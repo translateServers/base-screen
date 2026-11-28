@@ -5,12 +5,12 @@
 .gitattributes[FC3T]: F:Git 行尾与二进制资产声明 | R:- | A:- | S:文本强制 LF 关闭 autocrlf；图片/字体/压缩包标 binary 防 eol 破坏
 .gitignore[FC4T]: F:版本库忽略规则 | R:- | A:- | S:忽略 node_modules/.turbo/dist、数据库快照与 material-attestation-key.json 等本机状态；忽略 .workbuddy/.qoder/.trae/.zcode/.base-screen 本地工作区与 *.backup.*；AOCI 提交面由 .aoci/.gitignore 独占，本节不重复声明以免双份漂移。
 .node-version[FV2T]: F:声明项目 Node 版本 | R:- | A:- | S:版本为 22
-AGENTS.md[SG8S]: F:仓库开发指南，只写 Agent 该怎么做的规范与不可推导决策，系统结构交给 aoci.txt | R:code:README.md,code:CONTEXT.md,code:.github/workflows/release.yml | A:环境搭建与验证 / 包边界 / 产品定位与宿主边界 / 目录结构与命名 / 分层与边界 / 契约与产物 / 代码与测试 / AOCI 与仓库门禁的交互 | S:托管区块禁手改；engine/src 三层单向；智能体产物写 dataValue+dataBinding、dataSource=null；推送 vX.Y.Z 必须自动生成 GitHub Release
+AGENTS.md[SG8S]: F:仓库开发指南，只写 Agent 该怎么做的规范与不可推导决策，系统结构交给 aoci.txt | R:code:README.md,code:CONTEXT.md,code:.github/workflows/release.yml | A:环境搭建与验证 / 包边界 / 产品定位与宿主边界 / 目录结构与命名 / 分层与边界 / 契约与产物 / 代码与测试 / AOCI 与仓库门禁的交互 | S:托管区块禁手改；产品定位为可视化应用设计器与运行时，大屏是预设场景；engine/src 三层单向；智能体产物写 dataValue+dataBinding、dataSource=null；vX.Y.Z 标签自动生成 GitHub Release
 CONTEXT.md[SG6S]: F:Base Screen 领域词汇表，记录跨包须统一理解的概念及其唯一实现落点 | R:code:AGENTS.md,code:packages/engine/src/browser/styles/designer-tokens.css,code:tooling/verification/browser-harness/system/system-gallery.ts | A:契约与诊断 / 插件贡献词汇 / Designer 组合根 / 数据面板 / 物料 / 设计系统 | S:设计数值以 designer-tokens.css 为准，清单由 tests/tooling/design-system-contract.test.ts 锁定；主操作统一 button-primary-*，文档不得复制过期数值
 LICENSE[SZ3T]: F:MIT 开源许可证 | R:- | A:- | S:Copyright 2026 zhouan190
-README.md[SG9M]: F:Base Screen 项目总览与接入指南 | R:code:CONTEXT.md,code:AGENTS.md | A:适用场景 / 核心能力 / 快速体验 / 在你的应用中使用 / 核心模型 / 与宿主的职责划分 / 示例 / 包结构 | S:以 Screen Document 为统一文档、Web Components 为浏览器集成边界；发布面只有单包 base-screen，packages 下 12 个包均 private 构建期内联；项目、数据、资产、发布与长任务由宿主负责
+README.md[SG9M]: F:Base Screen 可视化应用项目总览与接入指南 | R:code:CONTEXT.md,code:AGENTS.md | A:适用场景 / 核心能力 / 快速体验 / 在你的应用中使用 / 核心模型 / 与宿主的职责划分 / 示例 / 包结构 | S:定位为可嵌入的可视化应用设计器与运行时；以 Screen Document 为统一文档、Web Components 为集成边界；单包 base-screen 构建期内联内部包；宿主负责项目、数据、资产与发布
 biome.json[FC5T]: F:Biome 格式化与检查配置 | R:- | A:- | S:2 空格 LF 100 列单引号始终分号；linter preset=none 仅 noDebugger=error；includes 排除 .aoci、生成物、host-tokens.css、common/vendor、数据库与本机签名私钥，避免格式工具覆盖托管或本机资产。
-package.json[FV5T]: F:monorepo 根包清单与验证脚本入口 | R:code:pnpm-workspace.yaml,code:tooling/checks/packages.mjs,code:tooling/checks/host-styles.mjs | A:工作区脚本 / 包管理 / 引擎约束 / 验证与发布 / 根开发依赖 | S:根包 private 不发布；packageManager 锁 pnpm 11.18.0 且 Node≥22.20；lint 串联 host-styles，verify:m0 以 verify:tarball 收尾；门禁链不含 format 写入
+package.json[FV5T]: F:monorepo 根包清单与验证脚本入口 | R:code:pnpm-workspace.yaml,code:tooling/checks/packages.mjs,code:tooling/checks/host-styles.mjs | A:工作区脚本 / 包管理 / 引擎约束 / 验证与发布 / 根开发依赖 | S:根包 private 不发布；定位为可视化应用设计器与运行时；packageManager 锁 pnpm 11.18.0 且 Node≥22.20；lint 串联 host-styles，verify:m0 以 verify:tarball 收尾
 pnpm-workspace.yaml[FO4T]: F:monorepo 的工作区包声明 | R:- | A:- | S:声明 packages 与 plugins 下的工作区范围供 pnpm 统一安装与链接
 tsconfig.base.json[FO5T]: F:全仓共享的 TypeScript 编译基线 | R:- | A:- | S:ES2022 目标 Bundler 解析，strict 全开含 noUncheckedIndexedAccess 与 exactOptionalPropertyTypes；verbatimModuleSyntax 与 isolatedModules，types 为空不引入全局类型
 turbo.json[FO5T]: F:monorepo 任务编排的配置 | R:- | A:- | S:build lint typecheck 依赖上游构建，test 纳入测试范围配置并输出报告，clean 关闭缓存
@@ -18,6 +18,7 @@ vitest.config.ts[FO4T]: F:单元测试的运行配置 | R:code:packages/engine/v
 
 ===/<repository>/.changeset/===
 config.json[FC3T]: F:Changesets 版本发布配置 | R:- | A:- | S:baseBranch=master；access=public；内部依赖升级用 patch
+visualization-positioning.md[FV5T]: F:可视化定位的 base-screen 补丁 Changeset | R:code:packages/base-screen/package.json,code:packages/base-screen/README.md | A:base-screen patch | S:声明下一次发布采用 patch；只调整对外定位与包说明，不修改包名或公共 API
 
 ===/<repository>/.github/===
 CODEOWNERS[FC2T]: F:全仓库代码所有者 | R:- | A:- | S:所有文件的 owner 为 @zhouan190
@@ -33,7 +34,7 @@ ci.yml[OV8S]: F:主干与 PR 的 CI 校验流水线 | R:- | A:verify-m0 / covera
 release.yml[OV8T]: F:发布标签触发的 GitHub Release 自动创建 | R:code:.github/workflows/ci.yml,code:packages/base-screen/CHANGELOG.md | A:v* 标签触发 / 变更日志抽取 / 幂等创建 Release | S:推送 v* 标签后从 base-screen CHANGELOG 抽取对应版本，使用 contents:write 创建 GitHub Release；已存在则幂等跳过
 
 ===/<repository>/examples/===
-README.md[SG9L]: F:三端示例总览与数据、智能体和 L3 沙箱接入说明 | R:code:examples/react-host/README.md | A:三端技术对照 / 页面与状态流 / REST 与数据层接入 / 组件工坊和物料生成 / L3 沙箱网络导航与验收 | S:三端共享源文件须逐字一致并同批落地；datasetPort 只决定数据集选项可用性，数据源页只有一条渲染路径；宿主资源、审核、存储和 L3 沙箱路由归宿主，不向大屏注入样式或传输配置。
+README.md[SG9L]: F:三端示例总览与数据、智能体和 L3 沙箱接入说明 | R:code:examples/react-host/README.md | A:三端技术对照 / 页面与状态流 / REST 与数据层接入 / 组件工坊和物料生成 / L3 沙箱网络导航与验收 | S:三端共享源文件须逐字一致并同批落地；示例以大屏和监控驾驶舱为形态，但演示可推广到更广泛可视化应用的宿主接入；datasetPort 只决定数据集选项可用性，数据源页只有一条渲染路径；宿主负责资源、审核、存储与 L3 路由
 
 ===/<repository>/examples/react-host/===
 CHANGELOG.md[SV2T]: F:React 示例前端变更日志 | R:- | A:0.0.4 依赖升级记录 | S:0.0.4 跟随 base-screen@0.4.0 与桥接、物料包升级
@@ -479,8 +480,8 @@ online-materials.css[FU6M]: F:Vue 在线物料浮层与编辑对话框样式 | R
 
 ===/<repository>/packages/base-screen/===
 CHANGELOG.md[SG7L]: F:base-screen 包变更日志 | R:code:packages/base-screen/README.md | A:0.2.0–0.4.0 变更 / 升级与迁移说明 | S:0.4.0 汇总版面硬校验、智能体提案与意图行为、L3 隔离代码物料、发布门禁及数据面板浮层稳定性；历史形态以源码与 ADR 为准
-README.md[SG8S]: F:base-screen 单包分发说明 | R:code:packages/base-screen/CHANGELOG.md | A:安装 / 子路径表 / 框架组件 | S:Viewer/Designer/物料/插件装进一个包按子路径引入；内部实现全内联宿主无需装 @base-screen/* 内部包；浏览器以 Web Components 对外
-package.json[FV5S]: F:base-screen 单包发布清单 | R:code:packages/base-screen/README.md,code:packages/base-screen/src/index.ts | A:子路径导出 / 构建与检查脚本 / 运行时与可选 peer 依赖 | S:当前 0.4.0；仅发布 dist；运行时只依赖 zod，内部包在构建期内联；自动注册入口与 host-tokens.css 保持 sideEffects，不可误 Tree-shake
+README.md[SG8S]: F:base-screen 单包分发说明 | R:code:packages/base-screen/CHANGELOG.md | A:安装 / 子路径表 / 框架组件 | S:定位为可视化应用设计器与运行时，大屏是成熟预设场景；Viewer/Designer/物料/插件按子路径引入；内部实现全内联，宿主无需安装 @base-screen/*；浏览器以 Web Components 对外
+package.json[FV5S]: F:base-screen 单包发布清单 | R:code:packages/base-screen/README.md,code:packages/base-screen/src/index.ts | A:子路径导出 / 构建与检查脚本 / 运行时与可选 peer 依赖 | S:当前 0.4.0；定位为可视化应用设计器与运行时，大屏是预设场景；仅发布 dist；运行时只依赖 zod，内部包构建期内联；自动注册入口与 host-tokens.css 保持 sideEffects
 tsconfig.api.json[FC2T]: F:API 报告生成 tsconfig | R:code:packages/base-screen/tsconfig.json | A:- | S:供 API Extractor 生成各子路径报告使用
 tsconfig.build.json[FC2T]: F:base-screen 构建 tsconfig | R:code:packages/base-screen/tsconfig.json | A:- | S:继承基础配置并排除测试与 API 报告
 tsconfig.json[FC3T]: F:base-screen TypeScript 编译配置 | R:- | A:- | S:ES 模块与严格检查配置，供源码与 API 生成共用
