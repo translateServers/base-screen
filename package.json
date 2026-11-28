@@ -1,12 +1,13 @@
 {
   "name": "base-screen-monorepo",
   "version": "0.0.0",
-  "description": "轻量、可嵌入、跨框架的大屏设计器基座：统一文档、画布设计、独立 Viewer 与物料扩展",
+  "description": "轻量、可嵌入、跨框架的可视化应用设计器与运行时基座：统一文档、画布设计、独立 Viewer 与物料扩展",
   "keywords": [
+    "data-visualization",
+    "visualization-designer",
+    "dashboard",
     "big-screen",
-    "dashboard-designer",
     "web-components",
-    "visualization",
     "embeddable",
     "designer"
   ],
