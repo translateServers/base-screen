@@ -6,10 +6,13 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-7.0-3178C6?logo=typescript&logoColor=white)
 ![Code style](https://img.shields.io/badge/code_style-Biome-60A5FA)
 
-> Lightweight, embeddable, cross-framework dashboard designer foundation for the web.
+> Lightweight, embeddable, cross-framework visualization application designer and runtime foundation for the web.
 
-Base Screen 是一个轻量、可嵌入、跨框架的大屏设计器基座，为现有 Web 应用提供可视化编辑、只读渲染和
-物料扩展能力。宿主可以只接入展示页，也可以嵌入完整的设计器工作台，同时保留自己的业务界面和技术栈。
+Base Screen 是一个轻量、可嵌入、跨框架的可视化应用设计器与运行时基座，为现有 Web 应用提供可视化编排、
+只读渲染和物料扩展能力。宿主可以只接入展示页，也可以嵌入完整的设计器工作台，同时保留自己的业务界面和技术栈。
+
+这里的“可视化应用”包括数据大屏、监控驾驶舱、运营看板、信息展示页和嵌入式可视化面板。大屏是当前最成熟的
+预设场景，不是产品边界。
 
 项目以 **Screen Document** 作为统一文档，以 **Web Components** 作为浏览器集成边界，以 **物料目录**
 描述可使用的可视组件。Designer 编辑和 Viewer 展示围绕同一份文档工作；项目、数据、资产、发布和长任务的
@@ -19,8 +22,8 @@ Base Screen 是一个轻量、可嵌入、跨框架的大屏设计器基座，�
 
 ## 适用场景
 
-- 在已有业务系统中嵌入大屏编辑页，复用宿主的账号、权限、路由、项目存储和发布流程。
-- 根据同一份大屏文档提供编辑预览和只读展示，并通过宿主端口接入业务数据与变量。
+- 在已有业务系统中嵌入可视化应用编辑页，复用宿主的账号、权限、路由、项目存储和发布流程。
+- 根据同一份可视化文档提供编辑预览和只读展示，并通过宿主端口接入业务数据与变量。
 - 建立自己的可视化物料库，将原生 Web Components、React 或 Vue 组件接入统一的设计与渲染流程。
 
 Base Screen 的交付重点是可组合的前端基座。示例中的项目目录、资源列表和模拟数据用于说明接入方式，
