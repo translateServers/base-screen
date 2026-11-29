@@ -255,43 +255,47 @@ function parsedIntent(item: Case, style: string | undefined) {
 function expectSameOutcome(
   next: ReturnType<typeof compileScreenIntent>,
   legacy: ReturnType<typeof composeScreenDocument>,
+  label: string,
 ): void {
-  expect(next.ok).toBe(legacy.ok);
+  // 用例矩阵按 label 聚合成一条 it：soft 断言让一个输入失败时不挡住其余输入，
+  // 失败信息里带完整矩阵坐标，定位粒度与原「一条 it 一个输入」相同。
+  expect.soft(next.ok, label).toBe(legacy.ok);
   if (!next.ok || !legacy.ok) return;
   // 逐字相同：连键顺序都一致。
-  expect(JSON.stringify(next.value.document)).toBe(JSON.stringify(legacy.value.document));
-  expect(next.value.imageCount).toBe(legacy.value.imageCount);
-  expect(next.value.materials).toEqual(legacy.value.materials);
-  expect(next.value.sources).toEqual(legacy.value.sources);
+  expect.soft(JSON.stringify(next.value.document), label).toBe(
+    JSON.stringify(legacy.value.document),
+  );
+  expect.soft(next.value.imageCount, label).toBe(legacy.value.imageCount);
+  expect.soft(next.value.materials, label).toEqual(legacy.value.materials);
+  expect.soft(next.value.sources, label).toEqual(legacy.value.sources);
   // 降级告警：码与说明一致；路径不同是有意的（host-kit 写 IR 路径，后端写块标题）。
   // `INTENT_SHELL_UNAVAILABLE`（目录没有外壳、已平铺）是 host-kit 才有的说明，后端不产出。
   const nextWarnings = next.value.warnings.filter(
     (item) => item.code !== 'INTENT_SHELL_UNAVAILABLE',
   );
   // 说明文字：host-kit 的是英文开发者文案、后端是中文，等价只比码（用户可读文案由宿主按码映射）。
-  expect(nextWarnings.map((item) => item.code)).toEqual(
+  expect.soft(nextWarnings.map((item) => item.code), label).toEqual(
     legacy.value.warnings.map((item) => item.code),
   );
 }
 
 describe('ADR-0113 S2 · 编译器迁移前后等价', () => {
-  for (const item of CASES) {
-    describe(item.name, () => {
+  it('每个用例 × mode × style 都与后端逐字等价', () => {
+    for (const item of CASES) {
       for (const mode of MODES) {
         for (const style of STYLES) {
-          it(`mode=${mode ?? '缺省'} style=${style ?? '缺省'}`, () => {
-            const next = compileScreenIntent({
-              intent: parsedIntent(item, style),
-              catalog: item.catalog ?? COMPILE_CATALOG,
-              ...(item.references === undefined ? {} : { references: item.references }),
-              ...(mode === undefined ? {} : { mode }),
-            });
-            expectSameOutcome(next, legacyCompose(item, style, mode));
+          const label = `${item.name} · mode=${mode ?? '缺省'} style=${style ?? '缺省'}`;
+          const next = compileScreenIntent({
+            intent: parsedIntent(item, style),
+            catalog: item.catalog ?? COMPILE_CATALOG,
+            ...(item.references === undefined ? {} : { references: item.references }),
+            ...(mode === undefined ? {} : { mode }),
           });
+          expectSameOutcome(next, legacyCompose(item, style, mode), label);
         }
       }
-    });
-  }
+    }
+  });
 
   it('回退目录（只有四种基础物料）同样等价', () => {
     const catalog = FALLBACK_AGENT_CATALOG as unknown as IntentCatalog;
@@ -426,20 +430,21 @@ describe('ADR-0113 S2 · 编译器迁移前后等价', () => {
 });
 
 describe('ADR-0113 S2 · host-kit 编译产物通过契约与版面审计', () => {
-  for (const item of CASES.filter((candidate) => candidate.catalog === undefined)) {
-    it(item.name, () => {
+  it('每个用例的编译产物都通过契约解析与版面审计', () => {
+    for (const item of CASES.filter((candidate) => candidate.catalog === undefined)) {
       const outcome = compileScreenIntent({
         intent: parsedIntent(item, 'light-biz'),
         catalog: COMPILE_CATALOG,
         mode: 'llm',
         ...(item.references === undefined ? {} : { references: item.references }),
       });
-      if (!outcome.ok) throw new Error(`compile failed: ${JSON.stringify(outcome.diagnostics)}`);
+      expect.soft(outcome.ok, `${item.name}: ${JSON.stringify(outcome.diagnostics)}`).toBe(true);
+      if (!outcome.ok) continue;
 
       const parsed = parseScreenDocument(outcome.value.document);
-      expect(parsed.ok, JSON.stringify(parsed.diagnostics)).toBe(true);
-      if (!parsed.ok) return;
-      expect(auditScreenLayout(parsed.value)).toEqual([]);
-    });
-  }
+      expect.soft(parsed.ok, `${item.name}: ${JSON.stringify(parsed.diagnostics)}`).toBe(true);
+      if (!parsed.ok) continue;
+      expect.soft(auditScreenLayout(parsed.value), item.name).toEqual([]);
+    }
+  });
 });

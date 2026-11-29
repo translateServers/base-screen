@@ -77,6 +77,65 @@ describe('Blueprint runtime', () => {
     });
   });
 
+  it('dispatches ready lifecycle rules and ignores unrelated events', () => {
+    const document = makeDocument({
+      components: [makeComponent({ id: 'panel' })],
+      blueprint: {
+        rules: [
+          {
+            id: 'ready-hide',
+            trigger: { type: 'lifecycle', eventName: 'ready' },
+            actions: [{ type: 'component-visibility', componentId: 'panel', operation: 'hide' }],
+          },
+        ],
+      },
+    });
+    const compiled = compileScreenBlueprint(document);
+    expect(compiled.ok).toBe(true);
+    if (!compiled.ok) return;
+
+    const ready = dispatchScreenBlueprintEvent(compiled.value, compiled.value.initialVariables, {
+      type: 'lifecycle',
+      name: 'ready',
+      payload: null,
+    });
+    expect(ready).toMatchObject({
+      ok: true,
+      value: { visibilityEffects: [{ componentId: 'panel', operation: 'hide' }] },
+    });
+
+    const click = dispatchScreenBlueprintEvent(compiled.value, compiled.value.initialVariables, {
+      componentId: 'panel',
+      name: 'click',
+      payload: null,
+    });
+    expect(click).toMatchObject({ ok: true, value: { visibilityEffects: [] } });
+  });
+
+  it('fails closed when the lifecycle capability is unavailable', () => {
+    const document = makeDocument({
+      components: [makeComponent({ id: 'panel' })],
+      blueprint: {
+        rules: [
+          {
+            id: 'ready-hide',
+            trigger: { type: 'lifecycle', eventName: 'ready' },
+            actions: [{ type: 'component-visibility', componentId: 'panel', operation: 'hide' }],
+          },
+        ],
+      },
+    });
+
+    expect(
+      compileScreenBlueprint(document, {
+        hasBlueprintCapability: (id) => id !== 'blueprint.trigger.lifecycle',
+      }),
+    ).toMatchObject({
+      ok: false,
+      diagnostics: [{ code: 'BLUEPRINT_CAPABILITY_UNAVAILABLE' }],
+    });
+  });
+
   it('dispatches only matching rules into detached variable and host-event outputs', () => {
     const document = makeDocument({
       components: [makeComponent({ id: 'button' })],
