@@ -30,10 +30,16 @@ src/
 │   ├── metric-value.ts             # 三端共有的「指标读数」manifest
 │   ├── metric-value-material.ts    # Vue 桥（createVueMaterialDefinition + mapModel + 表格适配）
 │   ├── project-adapter.ts      # 宿主项目适配器：load/save，宿主维护 revision
-│   └── host-data-channel.ts    # resourcePort：标量/时序/排行三种投影
+│   ├── host-data-channel.ts    # resourcePort：标量/时序/排行三种投影
+│   ├── component-library.ts    # 组件库模型（三端逐字共享）
+│   ├── component-preview.ts    # 组件预览与封面（三端逐字共享）
+│   ├── code-editor.ts          # CodeMirror 代码面板（三端逐字共享）
+│   └── component-entry.ts      # 把组件库入口挂成独立 Vue 应用（设计器 light DOM slot）
 ├── components/                 # AppShell / ScreenList / ScreenEditor / ScreenViewer /
+│                               # ComponentLibrary / ComponentAtomicEdit / ComponentFragmentEdit /
+│                               # ComponentDialog / ComponentCover / ComponentEntry /
 │                               # ErrorBanner / SkeletonGrid / MetricValue(SFC 物料)
-└── styles/                     # base（令牌）/ layout（响应式外壳 + 查看器缩放）/ components
+└── styles/                     # base（令牌）/ layout / components / component-library
 ```
 
 ## 技术选型理由

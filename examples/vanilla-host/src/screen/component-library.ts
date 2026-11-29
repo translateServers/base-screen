@@ -1,4 +1,4 @@
-import type { ScreenParseResult } from 'base-screen/contracts';
+import type { ScreenJsonObject, ScreenParseResult, ScreenSize } from 'base-screen/contracts';
 import {
   type BaseScreenFragmentDefinition,
   parseBaseScreenFragmentDefinition,
@@ -8,7 +8,9 @@ import {
   BASE_SCREEN_MATERIAL_SPEC_SECTIONS,
   type BaseScreenAuthoringFinding,
   type BaseScreenMaterialSpec,
+  type BaseScreenMaterialSpecData,
   type BaseScreenMaterialSpecField,
+  type BaseScreenMaterialSpecNumberFormat,
   compileBaseScreenMaterialSpec,
   hasBaseScreenAuthoringErrors,
   parseBaseScreenMaterialSpec,
@@ -1580,4 +1582,175 @@ export function randomToken(length: number): string {
       ? crypto.randomUUID().replaceAll('-', '')
       : Math.random().toString(36).slice(2);
   return source.slice(0, length);
+}
+
+// ———————————————————————————— 规格编辑小工具（纯函数，三端界面共用） ————————————————————————————
+
+/** 外观类分组：颜色可调项只能落在这里（渲染代码用 `style.*` 读取）。 */
+const PROPS_SECTIONS: ReadonlySet<string> = new Set(['format', 'structure', 'motion']);
+
+/** 可调项按检查器分组排序：同一分组内保持作者顺序。 */
+export function sortSpecFieldsBySection(
+  fields: readonly BaseScreenMaterialSpecField[],
+): BaseScreenMaterialSpecField[] {
+  const order = new Map(
+    BASE_SCREEN_MATERIAL_SPEC_SECTIONS.map((section, index) => [section.id, index]),
+  );
+  return fields
+    .map((field, index) => ({ field, index }))
+    .sort(
+      (left, right) =>
+        (order.get(left.field.section) ?? 0) - (order.get(right.field.section) ?? 0) ||
+        left.index - right.index,
+    )
+    .map((item) => item.field);
+}
+
+/** 设置或去掉读数格式的前缀 / 单位（`undefined` 去掉，`true` 只提供字段，字符串同时是默认值）。 */
+export function setNumberFormatAffix(
+  format: BaseScreenMaterialSpecNumberFormat,
+  key: 'prefix' | 'unit',
+  value: boolean | string | undefined,
+): BaseScreenMaterialSpecNumberFormat {
+  const { prefix, unit, ...rest } = format;
+  const nextPrefix = key === 'prefix' ? value : prefix;
+  const nextUnit = key === 'unit' ? value : unit;
+  return {
+    ...rest,
+    ...(nextPrefix === undefined ? {} : { prefix: nextPrefix }),
+    ...(nextUnit === undefined ? {} : { unit: nextUnit }),
+  };
+}
+
+/** 设置或去掉数字可调项的最小值 / 最大值 / 步长。 */
+export function setSpecFieldBound(
+  field: BaseScreenMaterialSpecField,
+  key: 'min' | 'max' | 'step',
+  value: number | undefined,
+): BaseScreenMaterialSpecField {
+  const { min, max, step, ...rest } = field;
+  const next = {
+    min: key === 'min' ? value : min,
+    max: key === 'max' ? value : max,
+    step: key === 'step' ? value : step,
+  };
+  return {
+    ...rest,
+    ...(next.min === undefined ? {} : { min: next.min }),
+    ...(next.max === undefined ? {} : { max: next.max }),
+    ...(next.step === undefined ? {} : { step: next.step }),
+  };
+}
+
+export function withoutVisibleWhen(
+  field: BaseScreenMaterialSpecField,
+): BaseScreenMaterialSpecField {
+  const { visibleWhen: _drop, ...rest } = field;
+  return rest as BaseScreenMaterialSpecField;
+}
+
+/** 换控件类型：只保留各类型共有的定义，默认值换成该类型的合理初值；颜色只能落在外观类分组。 */
+export function retypeSpecField(
+  field: BaseScreenMaterialSpecField,
+  kind: BaseScreenMaterialSpecField['kind'],
+): BaseScreenMaterialSpecField {
+  const base = {
+    key: field.key,
+    label: field.label,
+    section:
+      kind === 'color' && PROPS_SECTIONS.has(field.section) ? ('surface' as const) : field.section,
+    ...(field.help === undefined ? {} : { help: field.help }),
+    ...(field.visibleWhen === undefined ? {} : { visibleWhen: field.visibleWhen }),
+  };
+  switch (kind) {
+    case 'number':
+      return { ...base, kind, default: typeof field.default === 'number' ? field.default : 0 };
+    case 'boolean':
+      return { ...base, kind, default: field.default === true };
+    case 'color':
+      return {
+        ...base,
+        kind,
+        default:
+          typeof field.default === 'string' && field.default.startsWith('#')
+            ? field.default
+            : '#38bdf8',
+      };
+    case 'choice':
+      return { ...base, kind, options: ['选项一', '选项二'], default: '选项一' };
+    default:
+      return {
+        ...base,
+        kind: 'text',
+        default: typeof field.default === 'string' ? field.default : '',
+      };
+  }
+}
+
+export function createDefaultSpecData(
+  kind: BaseScreenMaterialSpecData['kind'],
+): BaseScreenMaterialSpecData {
+  switch (kind) {
+    case 'scalar':
+      return { kind: 'scalar', valueType: 'number', sample: 42 };
+    case 'rows':
+      return {
+        kind: 'rows',
+        roles: [
+          { id: 'name', label: '名称', valueType: 'string' },
+          { id: 'value', label: '数值', valueType: 'number' },
+        ],
+        sample: [
+          { name: '甲', value: 120 },
+          { name: '乙', value: 80 },
+        ],
+      };
+    default:
+      return { kind: 'none' };
+  }
+}
+
+export function summarizeSpecFieldDefault(field: BaseScreenMaterialSpecField): string {
+  if (field.kind === 'boolean') return field.default === true ? '开' : '关';
+  const text = String(field.default);
+  return `${text.length > 12 ? `${text.slice(0, 12)}…` : text}${field.kind === 'number' && field.unit !== undefined ? field.unit : ''}`;
+}
+
+export function createUniqueFieldKey(base: string, existing: ReadonlySet<string>): string {
+  for (let index = 1; ; index += 1) {
+    const key = `${base}${index}`;
+    if (!existing.has(key)) return key;
+  }
+}
+
+/** 描述符字段的显示条件是否成立（只认 `eq`，与检查器一致）。 */
+export function descriptorFieldVisible(
+  field: {
+    readonly when?: readonly {
+      readonly path: readonly (string | number)[];
+      readonly operator: string;
+      readonly value?: unknown;
+    }[];
+  },
+  defaults: { readonly props: ScreenJsonObject; readonly style: ScreenJsonObject },
+): boolean {
+  for (const condition of field.when ?? []) {
+    const key = String(condition.path[0] ?? '');
+    const value = defaults.props[key] ?? defaults.style[key];
+    if (condition.operator === 'eq' && value !== condition.value) return false;
+  }
+  return true;
+}
+
+export function isScreenSize(value: unknown): value is ScreenSize {
+  return (
+    value !== null &&
+    typeof value === 'object' &&
+    typeof (value as ScreenSize).width === 'number' &&
+    typeof (value as ScreenSize).height === 'number'
+  );
+}
+
+export function clampNumber(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
 }

@@ -262,9 +262,9 @@ function expectSameOutcome(
   expect.soft(next.ok, label).toBe(legacy.ok);
   if (!next.ok || !legacy.ok) return;
   // 逐字相同：连键顺序都一致。
-  expect.soft(JSON.stringify(next.value.document), label).toBe(
-    JSON.stringify(legacy.value.document),
-  );
+  expect
+    .soft(JSON.stringify(next.value.document), label)
+    .toBe(JSON.stringify(legacy.value.document));
   expect.soft(next.value.imageCount, label).toBe(legacy.value.imageCount);
   expect.soft(next.value.materials, label).toEqual(legacy.value.materials);
   expect.soft(next.value.sources, label).toEqual(legacy.value.sources);
@@ -274,9 +274,12 @@ function expectSameOutcome(
     (item) => item.code !== 'INTENT_SHELL_UNAVAILABLE',
   );
   // 说明文字：host-kit 的是英文开发者文案、后端是中文，等价只比码（用户可读文案由宿主按码映射）。
-  expect.soft(nextWarnings.map((item) => item.code), label).toEqual(
-    legacy.value.warnings.map((item) => item.code),
-  );
+  expect
+    .soft(
+      nextWarnings.map((item) => item.code),
+      label,
+    )
+    .toEqual(legacy.value.warnings.map((item) => item.code));
 }
 
 describe('ADR-0113 S2 · 编译器迁移前后等价', () => {

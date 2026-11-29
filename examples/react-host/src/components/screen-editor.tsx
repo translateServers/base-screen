@@ -14,8 +14,8 @@ import { api } from '../lib/api';
 import { resolveApiBase } from '../lib/api-base';
 import { createLogger } from '../lib/logger';
 import { createHostAssetLibrary, HOST_ASSET_LIBRARY_GROUP_ID } from '../screen/asset-library';
+import { HOST_COMPONENT_LIBRARY_GROUP_ID, HostComponentEntry } from '../screen/component-entry';
 import { loadReactDesignerRuntime } from '../screen/composition-runtime';
-import { attachHostComponentWorkshop } from '../screen/fragment-shelf';
 import { createHostCatalogPort } from '../screen/host-catalog-port';
 import { createHostResourcePort } from '../screen/host-data-channel';
 import { createHostDatasetPort } from '../screen/host-dataset-port';
@@ -49,6 +49,7 @@ export function ScreenEditorPage(): ReactElement {
   const { screenId } = useParams<{ screenId: string }>();
   const navigate = useNavigate();
   const [setup, setSetup] = useState<EditorSetup | null>(null);
+  const [designerElement, setDesignerElement] = useState<BaseScreenDesignerElement | null>(null);
   const designerRef = useRef<BaseScreenDesignerElement | null>(null);
   const lastErrorRef = useRef<string | undefined>(undefined);
   const notifyError = (message: string): void => {
@@ -60,6 +61,7 @@ export function ScreenEditorPage(): ReactElement {
   useEffect(() => {
     if (screenId === undefined) return;
     setSetup(null);
+    setDesignerElement(null);
     designerRef.current = null;
     lastErrorRef.current = undefined;
 
@@ -92,6 +94,7 @@ export function ScreenEditorPage(): ReactElement {
     return () => {
       disposed = true;
       setSetup(null);
+      setDesignerElement(null);
       designerRef.current = null;
       logger.debug('edit view released');
     };
@@ -111,7 +114,10 @@ export function ScreenEditorPage(): ReactElement {
           backButton: true,
           hostResourceSelectionButton: true,
           fragmentSaveAction: true,
-          leftPanelGroups: [{ id: HOST_ASSET_LIBRARY_GROUP_ID, label: '素材库', icon: 'image' }],
+          leftPanelGroups: [
+            { id: HOST_ASSET_LIBRARY_GROUP_ID, label: '素材库', icon: 'image' },
+            { id: HOST_COMPONENT_LIBRARY_GROUP_ID, label: '组件库', icon: 'cube' },
+          ],
         };
 
   const onMounted = (handle: BaseScreenMountHandle<BaseScreenDesignerElement>): (() => void) => {
@@ -119,6 +125,7 @@ export function ScreenEditorPage(): ReactElement {
     if (setup === null || screenId === undefined) return () => undefined;
     const element = handle.element;
     designerRef.current = element;
+    setDesignerElement(element);
 
     handle.on(BASE_SCREEN_DESIGNER_BACK_REQUEST_EVENT, () => navigate('/'));
 
@@ -137,8 +144,8 @@ export function ScreenEditorPage(): ReactElement {
     const assetLibrary = createHostAssetLibrary({ designer: element, screenId });
     handle.onDispose(() => assetLibrary.dispose());
     element.append(assetLibrary.element);
-    // 组件工坊（ADR-0105）：在线制作原子组件与组合组件；预置「指标卡」，接管「存为组合」。
-    attachHostComponentWorkshop(element, (cleanup) => handle.onDispose(cleanup));
+    // 组件库入口（ADR-0106）：物料库组合来自后端；「存为组合」命名后存进组件库；左栏「管理组件」。
+    handle.onDispose(() => setDesignerElement(null));
 
     return () => {
       if (designerRef.current === element) designerRef.current = null;
@@ -170,13 +177,18 @@ export function ScreenEditorPage(): ReactElement {
   };
 
   return (
-    <BaseScreenDesigner
-      className="stage"
-      runtime={setup?.runtime ?? null}
-      mountOptions={mountOptions}
-      onMounted={onMounted}
-      onProjectState={onProjectState}
-      onDiagnostics={onDiagnostics}
-    />
+    <>
+      <BaseScreenDesigner
+        className="stage"
+        runtime={setup?.runtime ?? null}
+        mountOptions={mountOptions}
+        onMounted={onMounted}
+        onProjectState={onProjectState}
+        onDiagnostics={onDiagnostics}
+      />
+      {designerElement === null || screenId === undefined ? null : (
+        <HostComponentEntry designer={designerElement} screenId={screenId} />
+      )}
+    </>
   );
 }

@@ -1,5 +1,8 @@
 import { createRouter, createWebHashHistory } from 'vue-router';
 import AssetList from './components/AssetList.vue';
+import ComponentAtomicEdit from './components/ComponentAtomicEdit.vue';
+import ComponentFragmentEdit from './components/ComponentFragmentEdit.vue';
+import ComponentLibrary from './components/ComponentLibrary.vue';
 import DatasourceList from './components/DatasourceList.vue';
 import ScreenEditor from './components/ScreenEditor.vue';
 import ScreenList from './components/ScreenList.vue';
@@ -24,6 +27,18 @@ export const router = createRouter({
       name: 'assets',
       component: AssetList,
       meta: { hostShell: true },
+    },
+    {
+      path: '/components',
+      name: 'components',
+      component: ComponentLibrary,
+      meta: { hostShell: true },
+    },
+    { path: '/components/atomic/:type', name: 'component-atomic', component: ComponentAtomicEdit },
+    {
+      path: '/components/fragment/:id',
+      name: 'component-fragment',
+      component: ComponentFragmentEdit,
     },
     { path: '/screens/:screenId/edit', name: 'edit', component: ScreenEditor },
     { path: '/screens/:screenId/view', name: 'view', component: ScreenViewer },

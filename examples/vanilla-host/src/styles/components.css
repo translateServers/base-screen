@@ -356,38 +356,6 @@
   color: var(--bs-host-danger);
 }
 
-.spinner {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-2);
-  min-height: 44px;
-  color: var(--color-text-muted);
-}
-
-.spinner__dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--color-accent);
-  animation: spinner-pulse 900ms ease-in-out infinite;
-}
-
-.spinner__label {
-  font-size: 13px;
-}
-
-@keyframes spinner-pulse {
-  50% {
-    opacity: 0.35;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .spinner__dot {
-    animation: none;
-  }
-}
-
 /* 查看页顶栏的数据状态 chip：在线=绿、离线=橙。颜色只是辅助，文字本身已带「在线/离线」，
    因此色觉障碍用户也能读到状态（与屏内 production.status 文案同一套语义）。 */
 .viewer-bar__status {
