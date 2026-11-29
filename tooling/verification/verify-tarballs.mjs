@@ -1,4 +1,5 @@
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import {
   existsSync,
   mkdirSync,
@@ -10,6 +11,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative } from 'node:path';
+import { promisify } from 'node:util';
 import { satisfies, validRange } from 'semver';
 import { PACKAGE_DEFINITIONS } from '../checks/packages.mjs';
 
@@ -23,13 +25,118 @@ import {
 } from '../consumer-files/tarball-consumer-files.mjs';
 import { assertSingleCopy, readConsumerRange } from './single-copy.mjs';
 
-function run(command, args, cwd) {
+/**
+ * 消费者安装与构建是 IO 密集的（每个消费者一次 pnpm install），串行跑 19 个消费者要 5 分钟以上。
+ * 并发上限受 Windows 约束：Git Bash 的 tar 与 pnpm 垫片都要 fork，开太多会直接
+ * `Cannot fork: Resource temporarily unavailable`，实测并发 6 反而比串行更慢。
+ */
+const CONSUMER_CONCURRENCY = 3;
+
+const execFileAsync = promisify(execFile);
+
+async function runAsync(command, args, cwd) {
   const executable = process.platform === 'win32' && command === 'pnpm' ? 'pnpm.cmd' : command;
-  execFileSync(executable, args, {
-    cwd,
-    shell: process.platform === 'win32',
-    stdio: 'inherit',
+  try {
+    return await execFileAsync(executable, args, {
+      cwd,
+      shell: process.platform === 'win32',
+      maxBuffer: 32 * 1024 * 1024,
+    });
+  } catch (error) {
+    // 并发时子进程输出不再直接透传，失败时把它打出来，错误码才能定位到具体消费者。
+    const stdout = typeof error.stdout === 'string' ? error.stdout : '';
+    const stderr = typeof error.stderr === 'string' ? error.stderr : '';
+    if (stdout !== '') process.stderr.write(`${stdout}\n`);
+    if (stderr !== '') process.stderr.write(`${stderr}\n`);
+    const code = error.code ?? 'UNKNOWN';
+    throw new Error(
+      `TARBALL_COMMAND_FAILED ${code}: ${command} ${args.join(' ')} (cwd=${cwd}): ${error.message}`,
+    );
+  }
+}
+
+/** 并发池：任一任务抛错时仍让其余任务跑完，最后按任务顺序抛第一个失败（错误确定性）。 */
+async function runConcurrently(tasks) {
+  const failures = new Array(tasks.length);
+  let cursor = 0;
+  const workers = Array.from({ length: Math.min(CONSUMER_CONCURRENCY, tasks.length) }, async () => {
+    while (cursor < tasks.length) {
+      const index = cursor;
+      cursor += 1;
+      try {
+        await tasks[index]();
+      } catch (error) {
+        failures[index] = error;
+      }
+    }
   });
+  await Promise.all(workers);
+  const firstFailure = failures.find((error) => error !== undefined);
+  if (firstFailure !== undefined) throw firstFailure;
+}
+
+const TARBALL_CACHE_VERSION = 1;
+/** 验证结论只由「被 pack 的内容 + 这套脚本」决定；脚本自身入指纹，改脚本必然重跑。 */
+const TARBALL_VERIFICATION_SCRIPTS = [
+  'tooling/verification/verify-tarballs.mjs',
+  'tooling/verification/single-copy.mjs',
+  'tooling/consumer-files/tarball-consumer-files.mjs',
+  'tooling/consumer-files/host-app-vue-consumer-files.mjs',
+  'tooling/checks/packages.mjs',
+];
+
+function tarballCachePath() {
+  return join(process.cwd(), '.base-screen', 'local', 'cache', 'tarball-verification.json');
+}
+
+function fileDigest(file) {
+  return createHash('sha1').update(readFileSync(file)).digest('hex');
+}
+
+function collectFolderFiles(folder, out = []) {
+  if (!existsSync(folder)) return out;
+  for (const entry of readdirSync(folder, { withFileTypes: true })) {
+    const full = join(folder, entry.name);
+    if (entry.isDirectory()) collectFolderFiles(full, out);
+    else out.push(full);
+  }
+  return out;
+}
+
+function tarballFingerprint(directories) {
+  const parts = [];
+  for (const [directory, folder] of directories) {
+    parts.push(`${directory}:package.json:${fileDigest(join(folder, 'package.json'))}`);
+    for (const file of collectFolderFiles(join(folder, 'dist'))) {
+      parts.push(
+        `${directory}:${relative(folder, file).replaceAll('\\', '/')}:${fileDigest(file)}`,
+      );
+    }
+  }
+  for (const script of TARBALL_VERIFICATION_SCRIPTS) {
+    parts.push(`script:${script}:${fileDigest(join(process.cwd(), script))}`);
+  }
+  return createHash('sha1').update(parts.sort().join('\n')).digest('hex');
+}
+
+function readTarballCache() {
+  const path = tarballCachePath();
+  if (!existsSync(path)) return undefined;
+  try {
+    const cache = JSON.parse(readFileSync(path, 'utf8'));
+    return cache?.version === TARBALL_CACHE_VERSION ? cache.fingerprint : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function writeTarballCache(fingerprint) {
+  const path = tarballCachePath();
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(
+    path,
+    `${JSON.stringify({ version: TARBALL_CACHE_VERSION, fingerprint }, null, 2)}\n`,
+  );
 }
 
 // Git Bash 自带的 GNU tar 会把 `C:\...` 形式的路径操作数当成远程 `host:file` 去解析
@@ -231,7 +338,7 @@ function assertConsumerIsolation(consumer, name, requiredPackages, forbiddenPack
  * 这里盯三件事——运行时依赖里不能再出现 `@base-screen/*`、安装后不能出现
  * `@base-screen` scope 目录、子路径在纯净工程里能真实加载。
  */
-function verifySinglePackageConsumer() {
+async function verifySinglePackageConsumer() {
   const consumer = mkdtempSync(join(temporaryRoot, 'single-package-consumer-'));
   writeConsumerWorkspaceConfig(consumer);
   writeFileSync(
@@ -248,7 +355,7 @@ function verifySinglePackageConsumer() {
       2,
     )}\n`,
   );
-  run('pnpm', ['install', '--strict-peer-dependencies'], consumer);
+  await runAsync('pnpm', ['install', '--strict-peer-dependencies', '--prefer-offline'], consumer);
 
   const lockfile = readFileSync(join(consumer, 'pnpm-lock.yaml'), 'utf8');
   if (lockfile.includes('workspace:') || lockfile.includes('link:')) {
@@ -280,14 +387,14 @@ const parsed = parseScreenDocument({});
 if (typeof parsed.ok !== 'boolean') throw new Error('SINGLE_PACKAGE_PARSE_RESULT_INVALID');
 `,
   );
-  run('node', ['smoke.mjs'], consumer);
+  await runAsync('node', ['smoke.mjs'], consumer);
 }
 
-function verifyBridgeTarballConsumer(framework) {
+async function verifyBridgeTarballConsumer(framework) {
   const consumer = mkdtempSync(join(temporaryRoot, `${framework}-vite-consumer-`));
   writeConsumerWorkspaceConfig(consumer);
   writeTarballConsumerFiles(consumer, framework, consumerPackageSpec);
-  run('pnpm', ['install', '--strict-peer-dependencies'], consumer);
+  await runAsync('pnpm', ['install', '--strict-peer-dependencies', '--prefer-offline'], consumer);
   assertConsumerIsolation(
     consumer,
     framework,
@@ -305,41 +412,41 @@ function verifyBridgeTarballConsumer(framework) {
     ],
     [framework === 'react' ? 'vue' : 'react'],
   );
-  run('pnpm', ['run', 'typecheck'], consumer);
-  run('pnpm', ['run', 'build'], consumer);
-  run('pnpm', ['run', 'verify'], consumer);
+  await runAsync('pnpm', ['run', 'typecheck'], consumer);
+  await runAsync('pnpm', ['run', 'build'], consumer);
+  await runAsync('pnpm', ['run', 'verify'], consumer);
 }
 
-function verifyVanillaTarballConsumer() {
+async function verifyVanillaTarballConsumer() {
   const consumer = mkdtempSync(join(temporaryRoot, 'vanilla-vite-consumer-'));
   writeConsumerWorkspaceConfig(consumer);
   writeVanillaTarballConsumerFiles(consumer, consumerPackageSpec);
-  run('pnpm', ['install', '--strict-peer-dependencies'], consumer);
+  await runAsync('pnpm', ['install', '--strict-peer-dependencies', '--prefer-offline'], consumer);
   assertConsumerIsolation(
     consumer,
     'vanilla',
     ['contracts', 'material', 'sdk'],
     ['react', 'react-dom', 'vue'],
   );
-  run('pnpm', ['run', 'typecheck'], consumer);
-  run('pnpm', ['run', 'build'], consumer);
-  run('pnpm', ['run', 'verify'], consumer);
+  await runAsync('pnpm', ['run', 'typecheck'], consumer);
+  await runAsync('pnpm', ['run', 'build'], consumer);
+  await runAsync('pnpm', ['run', 'verify'], consumer);
 }
 
-function verifyViewerOnlyTarballConsumer() {
+async function verifyViewerOnlyTarballConsumer() {
   const consumer = mkdtempSync(join(temporaryRoot, 'vue-viewer-only-consumer-'));
   writeConsumerWorkspaceConfig(consumer);
   writeViewerOnlyTarballConsumerFiles(consumer, 'vue', consumerPackageSpec);
-  run('pnpm', ['install', '--strict-peer-dependencies'], consumer);
+  await runAsync('pnpm', ['install', '--strict-peer-dependencies', '--prefer-offline'], consumer);
   assertConsumerIsolation(
     consumer,
     'vue-viewer-only',
     ['contracts', 'material', 'plugin-core', 'plugin-sdk', 'sdk', 'vue'],
     ['react', 'react-dom'],
   );
-  run('pnpm', ['run', 'typecheck'], consumer);
-  run('pnpm', ['run', 'build'], consumer);
-  run('pnpm', ['run', 'verify'], consumer);
+  await runAsync('pnpm', ['run', 'typecheck'], consumer);
+  await runAsync('pnpm', ['run', 'build'], consumer);
+  await runAsync('pnpm', ['run', 'verify'], consumer);
 }
 
 /**
@@ -350,11 +457,11 @@ function verifyViewerOnlyTarballConsumer() {
  * 后端由 `page.route` 按 REST 契约履约（决策 D6）：该门禁只对包 ABI 与前端接入负责，
  * 后端真实性由 `examples/shared-backend` 的 jest e2e 覆盖。
  */
-function verifyHostAppVueTarballConsumer() {
+async function verifyHostAppVueTarballConsumer() {
   const consumer = mkdtempSync(join(temporaryRoot, 'host-app-vue-consumer-'));
   writeConsumerWorkspaceConfig(consumer);
   writeHostAppVueTarballConsumerFiles(consumer, consumerPackageSpec, root);
-  run('pnpm', ['install', '--strict-peer-dependencies'], consumer);
+  await runAsync('pnpm', ['install', '--strict-peer-dependencies', '--prefer-offline'], consumer);
   assertConsumerIsolation(
     consumer,
     'vue-host',
@@ -373,43 +480,63 @@ function verifyHostAppVueTarballConsumer() {
   );
   // echarts 是宿主声明、插件 peer 的共享依赖：宿主与插件必须只用同一份实例（ADR-0097）。
   assertSingleCopy(consumer, 'echarts', readConsumerRange(consumer, 'echarts'));
-  run('pnpm', ['run', 'typecheck'], consumer);
-  run('pnpm', ['run', 'build'], consumer);
-  run('pnpm', ['run', 'verify'], consumer);
+  await runAsync('pnpm', ['run', 'typecheck'], consumer);
+  await runAsync('pnpm', ['run', 'build'], consumer);
+  await runAsync('pnpm', ['run', 'verify'], consumer);
 }
 
 const root = process.cwd();
-const temporaryRoot = mkdtempSync(join(tmpdir(), 'base-screen-tarballs-'));
-const packedTarballs = new Map();
 // 外围插件不在 packages 固定清单里，但 Vue 宿主会消费它们；外部消费者改写
 // `@base-screen/plugin-*` 依赖时必须能解析到同批次 tarball。
+const packDirectories = [
+  ...packageBuildOrder().map((directory) => [directory, join(root, 'packages', directory)]),
+  ...EXAMPLE_PLUGIN_DIRECTORIES.map((directory) => [directory, join(root, 'plugins', directory)]),
+];
+
+// 整套验证只依赖「将被 pack 的内容 + 脚本自身」：两者逐字节相同就必然得到同样结论。
+// 命中时零命令执行；任何 dist、package.json 或本文脚本变化都会让指纹失配。
+const cacheFingerprint =
+  process.env.BASE_SCREEN_TARBALL_NO_CACHE === '1'
+    ? undefined
+    : tarballFingerprint(packDirectories);
+if (cacheFingerprint !== undefined && readTarballCache() === cacheFingerprint) {
+  console.log(`TARBALL_VERIFICATION_CACHED ${cacheFingerprint.slice(0, 12)}`);
+  process.exit(0);
+}
+
+const temporaryRoot = mkdtempSync(join(tmpdir(), 'base-screen-tarballs-'));
+const packedTarballs = new Map();
 try {
-  for (const [directory, packageDirectory] of [
-    ...packageBuildOrder().map((directory) => [directory, join(root, 'packages', directory)]),
-    ...EXAMPLE_PLUGIN_DIRECTORIES.map((directory) => [directory, join(root, 'plugins', directory)]),
-  ]) {
-    const packageTarballs = join(temporaryRoot, directory);
-    mkdirSync(packageTarballs, { recursive: true });
-    run('pnpm', ['pack', '--pack-destination', packageTarballs], packageDirectory);
-    const tarballName = readdirSync(packageTarballs).find((name) => name.endsWith('.tgz'));
-    if (!tarballName) throw new Error(`TARBALL_MISSING: ${directory}`);
-    packedTarballs.set(directory, join(packageTarballs, tarballName));
-  }
+  await runConcurrently(
+    packDirectories.map(([directory, packageDirectory]) => async () => {
+      const packageTarballs = join(temporaryRoot, directory);
+      mkdirSync(packageTarballs, { recursive: true });
+      await runAsync('pnpm', ['pack', '--pack-destination', packageTarballs], packageDirectory);
+      const tarballName = readdirSync(packageTarballs).find((name) => name.endsWith('.tgz'));
+      if (!tarballName) throw new Error(`TARBALL_MISSING: ${directory}`);
+      packedTarballs.set(directory, join(packageTarballs, tarballName));
+    }),
+  );
 
   for (const [directory, tarball] of packedTarballs) {
     assertTarballContents(tarball);
     assertTarballDependencySpecs(directory, tarball);
     if (directory === 'contracts') assertContractsSchemaSingularity(tarball);
+  }
+
+  // publint / attw 各自要 fork 一个 pnpm 垫片，Windows 上并发跑会耗光 fork 配额；
+  // 这两步是纯静态分析，串行总耗时可控，收益远小于风险。
+  for (const [directory, tarball] of packedTarballs) {
     if (PACKAGE_DEFINITIONS[directory] === undefined) continue;
-    run('pnpm', ['exec', 'publint', tarball], root);
+    await runAsync('pnpm', ['exec', 'publint', tarball], root);
     const attwArgs = ['exec', 'attw', tarball, '--profile', 'esm-only'];
     const excludedEntrypoints = nonScriptEntrypoints(tarball);
     if (excludedEntrypoints.length > 0)
       attwArgs.push('--exclude-entrypoints', ...excludedEntrypoints);
-    run('pnpm', attwArgs, root);
+    await runAsync('pnpm', attwArgs, root);
   }
 
-  for (const directory of packageBuildOrder()) {
+  const verifyPackageConsumer = async (directory) => {
     const definition = PACKAGE_DEFINITIONS[directory];
     const tarball = tarballSpec(directory);
     const consumer = mkdtempSync(join(temporaryRoot, `${directory}-consumer-`));
@@ -428,7 +555,7 @@ try {
         2,
       )}\n`,
     );
-    run('pnpm', ['install'], consumer);
+    await runAsync('pnpm', ['install', '--prefer-offline'], consumer);
     const smoke = join(consumer, 'smoke.mjs');
     const barePackage = definition.name;
     let smokeSource = `import '${barePackage}';\n`;
@@ -609,15 +736,21 @@ if (controller.phase !== 'ready' || controller.dirty) {
 `;
     }
     await import(`node:fs/promises`).then(({ writeFile }) => writeFile(smoke, smokeSource, 'utf8'));
-    run('node', [smoke], consumer);
-  }
+    await runAsync('node', [smoke], consumer);
+  };
 
-  verifySinglePackageConsumer();
-  verifyVanillaTarballConsumer();
-  verifyViewerOnlyTarballConsumer();
-  verifyBridgeTarballConsumer('react');
-  verifyBridgeTarballConsumer('vue');
-  verifyHostAppVueTarballConsumer();
+  await runConcurrently([
+    ...packageBuildOrder().map((directory) => () => verifyPackageConsumer(directory)),
+    () => verifySinglePackageConsumer(),
+    () => verifyVanillaTarballConsumer(),
+    () => verifyViewerOnlyTarballConsumer(),
+    () => verifyBridgeTarballConsumer('react'),
+    () => verifyBridgeTarballConsumer('vue'),
+    () => verifyHostAppVueTarballConsumer(),
+  ]);
+
+  // 只有整套验证全部通过才记缓存：中途失败绝不能让下次跳过。
+  if (cacheFingerprint !== undefined) writeTarballCache(cacheFingerprint);
 } finally {
   rmSync(temporaryRoot, { force: true, recursive: true });
 }
