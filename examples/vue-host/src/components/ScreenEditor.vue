@@ -17,8 +17,11 @@ import { resolveApiBase } from '../lib/api-base';
 import { createLogger } from '../lib/logger';
 import { showToast } from '../lib/toast';
 import { createHostAssetLibrary, HOST_ASSET_LIBRARY_GROUP_ID } from '../screen/asset-library';
+import {
+  attachHostComponentEntry,
+  HOST_COMPONENT_LIBRARY_GROUP_ID,
+} from '../screen/component-entry';
 import { loadVueDesignerRuntime } from '../screen/composition-runtime';
-import { attachHostComponentWorkshop } from '../screen/fragment-shelf';
 import { createHostCatalogPort } from '../screen/host-catalog-port';
 import { createHostResourcePort } from '../screen/host-data-channel';
 import { createHostDatasetPort } from '../screen/host-dataset-port';
@@ -85,7 +88,10 @@ onMounted(() => {
         backButton: true,
         hostResourceSelectionButton: true,
         fragmentSaveAction: true,
-        leftPanelGroups: [{ id: HOST_ASSET_LIBRARY_GROUP_ID, label: '素材库', icon: 'image' }],
+        leftPanelGroups: [
+          { id: HOST_ASSET_LIBRARY_GROUP_ID, label: '素材库', icon: 'image' },
+          { id: HOST_COMPONENT_LIBRARY_GROUP_ID, label: '组件库', icon: 'cube' },
+        ],
       },
     };
   })().catch((error: unknown) => {
@@ -136,8 +142,10 @@ function onDesignerMounted(
   const assetLibrary = createHostAssetLibrary({ designer: element, screenId });
   handle.onDispose(() => assetLibrary.dispose());
   element.append(assetLibrary.element);
-  // 组件工坊（ADR-0105）：在线制作原子组件与组合组件；预置「指标卡」，接管「存为组合」。
-  attachHostComponentWorkshop(element, (cleanup) => handle.onDispose(cleanup));
+  // 组件库入口（ADR-0106）：物料库组合来自后端；「存为组合」命名后存进组件库；左栏「管理组件」。
+  const componentEntry = attachHostComponentEntry({ designer: element, screenId });
+  handle.onDispose(() => componentEntry.dispose());
+  element.append(componentEntry.element);
 
   return () => {
     if (designer.value === element) designer.value = null;

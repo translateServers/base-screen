@@ -4,7 +4,7 @@ import { useLocation } from 'react-router-dom';
 /**
  * 应用外壳：顶栏（品牌 + 主导航 + 运行环境标记）+ 主区域。高度链由 CSS 保证。
  *
- * 导航三项（大屏 / 数据源 / 素材），都用 `href="#/..."`：三端共用 hash 路由，
+ * 导航四项（大屏 / 数据源 / 素材 / 组件库），都用 `href="#/..."`：三端共用 hash 路由，
  * 用原生链接而不是 `<Link>` 可以让「新标签页打开」与冒烟的 `page.goto('#/datasources')`
  * 表现一致；`aria-current="page"` 让冒烟与读屏都能判断当前页。
  */
@@ -12,7 +12,8 @@ export function AppShell({ children }: { readonly children: React.ReactNode }): 
   const { pathname } = useLocation();
   const onDatasources = pathname.startsWith('/datasources');
   const onAssets = pathname.startsWith('/assets');
-  const onScreens = onDatasources === false && onAssets === false;
+  const onComponents = pathname.startsWith('/components');
+  const onScreens = onDatasources === false && onAssets === false && onComponents === false;
   return (
     <div className="shell">
       <header className="shell__header">
@@ -40,6 +41,13 @@ export function AppShell({ children }: { readonly children: React.ReactNode }): 
             {...(onAssets ? { 'aria-current': 'page' as const } : {})}
           >
             素材
+          </a>
+          <a
+            className={`shell__tab${onComponents ? ' shell__tab--active' : ''}`}
+            href="#/components"
+            {...(onComponents ? { 'aria-current': 'page' as const } : {})}
+          >
+            组件库
           </a>
         </nav>
         <span className="shell__meta">REACT 19 · ENGINE EMBEDDED</span>

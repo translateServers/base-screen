@@ -21,10 +21,15 @@ src/
 │   ├── metric-value.ts             # 三端共有的「指标读数」manifest
 │   ├── metric-value-material.tsx   # React 物料桥（createReactMaterialDefinition + mapModel + 表格适配）
 │   ├── project-adapter.ts      # 宿主项目适配器：load/save，宿主维护 revision
-│   └── host-data-channel.ts    # resourcePort：host-resource -> /api/metrics/series
+│   ├── host-data-channel.ts    # resourcePort：host-resource -> /api/metrics/series
+│   ├── component-library.ts    # 组件库模型（三端逐字共享）
+│   ├── component-preview.ts    # 组件预览与封面（三端逐字共享）
+│   ├── code-editor.ts          # CodeMirror 代码面板（三端逐字共享）
+│   └── component-entry.tsx     # 编辑页组件库入口 + 「存为组合」对话框（React portal）
 ├── components/                 # app-shell / screen-list / screen-editor / screen-viewer /
-│                               # error-banner / spinner / toast
-└── styles/                     # base（令牌）/ layout（响应式外壳）/ components
+│                               # component-library / component-atomic-edit / component-fragment-edit /
+│                               # component-dialog / error-banner / spinner / toast
+└── styles/                     # base（令牌）/ layout / components / component-library
 ```
 
 ## 技术选型理由

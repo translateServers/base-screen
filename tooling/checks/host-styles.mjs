@@ -17,11 +17,12 @@ for (const host of hosts) {
     `examples/${host}/src/styles/asset-library.css`,
     new Set(['rgb(0 0 0 / 85%)']),
   );
+  // 组件库与工坊共用的深色代码面板：三端逐字共享同一份样式，允许这两个已记录的底色。
+  rawColorAllowlist.set(
+    `examples/${host}/src/styles/component-library.css`,
+    new Set(['#111418', '#f3f5f8']),
+  );
 }
-rawColorAllowlist.set(
-  'examples/vanilla-host/src/styles/component-library.css',
-  new Set(['#111418', '#f3f5f8']),
-);
 
 function cssFiles(directory) {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {

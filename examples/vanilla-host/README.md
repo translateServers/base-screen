@@ -23,10 +23,15 @@ src/
 │   ├── metric-value.ts            # 三端共有的「指标读数」manifest（host-resource 能力 + 表格适配）
 │   ├── metric-value-element.ts    # Vanilla 自定义元素实现 + tabularDataAdapter
 │   ├── project-adapter.ts     # 宿主项目适配器：load/save，宿主维护 revision
-│   └── host-data-channel.ts   # resourcePort：host-resource -> /api/metrics/series
-├── views/                     # screen-list / screen-edit / screen-view / not-found
-├── components/                # app-shell / error-banner / toast / spinner
-└── styles/                    # base（令牌）/ layout（响应式外壳）/ components
+│   ├── host-data-channel.ts   # resourcePort：host-resource -> /api/metrics/series
+│   ├── component-library.ts   # 组件库模型（三端逐字共享）：列表、草稿、发布、组合
+│   ├── component-preview.ts   # 组件预览与封面（三端逐字共享）
+│   ├── code-editor.ts         # CodeMirror 代码面板（三端逐字共享）
+│   └── component-entry.ts     # 编辑页组件库入口 + 「存为组合」对话框
+├── views/                     # screen-list / screen-edit / screen-view / component-list /
+│                              # component-atomic-edit / component-fragment-edit / not-found
+├── components/                # app-shell / error-banner / toast
+└── styles/                    # base（令牌）/ layout / components / component-library
 ```
 
 ## 技术选型理由

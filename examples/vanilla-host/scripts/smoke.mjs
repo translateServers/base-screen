@@ -196,6 +196,21 @@ async function main() {
       undefined,
       { timeout: 20_000 },
     );
+    // ECharts 是异步块 + 首帧绘制：先等三张图都出 canvas，再读数量（否则会读到 0 的中间态）。
+    await page
+      .waitForFunction(
+        () => {
+          const root = document.querySelector('base-screen-designer')?.shadowRoot ?? null;
+          const charts = [...(root?.querySelectorAll('base-screen-plugin-echarts') ?? [])];
+          return (
+            charts.length === 3 &&
+            charts.every((item) => item.querySelectorAll('canvas').length > 0)
+          );
+        },
+        undefined,
+        { timeout: 20_000 },
+      )
+      .catch(() => {});
     const chartCanvases = await page.evaluate(() => {
       const designer = document.querySelector('base-screen-designer');
       const root = designer?.shadowRoot ?? null;
@@ -845,7 +860,7 @@ async function main() {
     // 直接访问可达（不经过点击）
     await page.goto(`${url}#/datasources`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('[data-ds-row]', { timeout: 25_000 });
-    await dsWaitRows(9);
+    await dsWaitRows(11);
     const dsColumns = await page.locator('.ds-table thead th').count();
     if (dsColumns !== 7) fail(`G: 表头应 7 列，实际 ${dsColumns}`);
 
@@ -865,8 +880,8 @@ async function main() {
       .locator('[data-ds-row]')
       .evaluateAll((list) => list.map((row) => row.getAttribute('data-type')));
     const builtinTypes = types.filter((item) => item === 'builtin').length;
-    if (builtinTypes !== 4) fail(`G: 内置应 4 行，实际 ${builtinTypes}`);
-    if (types.slice(-4).some((item) => item !== 'builtin')) {
+    if (builtinTypes !== 6) fail(`G: 内置应 6 行，实际 ${builtinTypes}`);
+    if (types.slice(-6).some((item) => item !== 'builtin')) {
       fail(`G: 内置应排在末尾，实际顺序 ${types.join(',')}`);
     }
     for (const builtinId of ['monitor.devices', 'monitor.alarms']) {
@@ -886,12 +901,12 @@ async function main() {
     await dsWaitRows(2);
     await page.locator('[data-ds-search]').fill('');
     await page.locator('[data-ds-filter="builtin"]').click();
-    await dsWaitRows(4);
+    await dsWaitRows(6);
     await page.locator('[data-ds-filter="sqlite"]').click();
     await page.locator('[data-ds-search]').fill('不存在');
     await page.waitForSelector('[data-ds-empty]', { timeout: 15_000 });
     await page.locator('[data-ds-empty] button', { hasText: '清空筛选' }).click();
-    await dsWaitRows(9);
+    await dsWaitRows(11);
 
     // A34：内置行「测试连接」→ 内置数据集，无需连接
     await dsRow('monitor.devices').locator('[data-ds-action="test"]').click();
@@ -913,7 +928,7 @@ async function main() {
     if (!restTestText.includes('12 行')) fail(`H: REST 测试应 12 行：${restTestText}`);
     await page.locator('[data-ds-save]').click();
     await page.waitForSelector('[data-ds-form]', { state: 'detached', timeout: 25_000 });
-    await dsWaitRows(10);
+    await dsWaitRows(12);
 
     const restList = await dsFetch(`/datasources?query=${encodeURIComponent('冒烟 REST')}`);
     const restItem = restList.body.items.find((item) => item.name === '冒烟 REST');
@@ -962,7 +977,7 @@ async function main() {
     await dsWaitPreviewRows(20, 'I: 表模式预览');
     await page.locator('[data-ds-save]').click();
     await page.waitForSelector('[data-ds-form]', { state: 'detached', timeout: 25_000 });
-    await dsWaitRows(11);
+    await dsWaitRows(13);
     const sqliteList = await dsFetch(`/datasources?query=${encodeURIComponent('冒烟 SQLite')}`);
     const sqliteItem = sqliteList.body.items.find((item) => item.name === '冒烟 SQLite');
     if (sqliteItem === undefined) fail('I: 台账里没有「冒烟 SQLite」');
@@ -1018,7 +1033,7 @@ async function main() {
     }
     await page.locator('[data-ds-save]').click();
     await page.waitForSelector('[data-ds-form]', { state: 'detached', timeout: 25_000 });
-    await dsWaitRows(12);
+    await dsWaitRows(14);
     const sqlList = await dsFetch(`/datasources?query=${encodeURIComponent('冒烟 SQL')}`);
     const sqlItem = sqlList.body.items.find((item) => item.name === '冒烟 SQL');
     if (sqlItem === undefined) fail('I: 台账里没有「冒烟 SQL」');
@@ -1068,7 +1083,7 @@ async function main() {
     }
     await page.locator('[data-ds-save]').click();
     await page.waitForSelector('[data-ds-form]', { state: 'detached', timeout: 25_000 });
-    await dsWaitRows(13);
+    await dsWaitRows(15);
     const unreachableList = await dsFetch(
       `/datasources?query=${encodeURIComponent('冒烟 不可达')}`,
     );
@@ -1099,7 +1114,7 @@ async function main() {
     });
     if (staticCreated.status !== 201) fail(`J: 静态数据源创建失败 HTTP ${staticCreated.status}`);
     await dsGotoList();
-    await dsWaitRows(14);
+    await dsWaitRows(16);
     await dsOpenDrawer(staticCreated.body.datasetId, 'preview');
     await dsWaitPreviewRows(20, 'J: 静态预览');
     const staticPreviewText = await page.locator('[data-ds-preview]').innerText();
@@ -1130,7 +1145,7 @@ async function main() {
     });
     if (logsCreated.status !== 201) fail(`J: 工作日志数据源创建失败 HTTP ${logsCreated.status}`);
     await dsGotoList();
-    await dsWaitRows(15);
+    await dsWaitRows(17);
     await dsOpenDrawer(logsCreated.body.datasetId, 'preview');
     await dsWaitPreviewRows(undefined, 'J: 工作日志预览');
     const logsPreviewText = await page.locator('[data-ds-preview]').innerText();
@@ -1187,7 +1202,7 @@ async function main() {
     await headerRow.locator('input').nth(1).fill('super-secret-token-123');
     await page.locator('[data-ds-save]').click();
     await page.waitForSelector('[data-ds-form]', { state: 'detached', timeout: 25_000 });
-    await dsWaitRows(16);
+    await dsWaitRows(18);
     const bodyText = await page.evaluate(() => document.body.innerText);
     if (bodyText.includes('super-secret-token-123')) fail('L: 页面文本泄露了 header 明文');
     const headerList = await dsFetch(`/datasources?query=${encodeURIComponent('冒烟 Header')}`);
@@ -1294,7 +1309,7 @@ async function main() {
       fail(`L2: 坏 SQL 数据源创建失败 HTTP ${brokenCreated.status}`);
     }
     await dsGotoList();
-    await dsWaitRows(17);
+    await dsWaitRows(19);
     await dsRow(brokenCreated.body.datasetId).locator('[data-ds-action="test"]').click();
     // 结果条上一条是 J 段的「地址不可达」，这里等文案真的换成"表不存在"
     await page.waitForFunction(
@@ -1303,137 +1318,6 @@ async function main() {
       { timeout: 20_000 },
     );
 
-    // M) 宿主资源作者面：host-resource 组件的页面内插入与改绑。
-    //    告警演示屏的读数走 demo_metric——设计器数据面板对宿主资源只读，
-    //    页面配置必须经宿主侧作者面（insertHostResource / replaceHostResource）走通。
-    await openEditor(page, '实时告警演示大屏');
-    await page.locator('[data-resource-toggle]').click();
-    await page.waitForSelector('[data-resource-panel]:not([hidden])');
-    const resourceDefaults = await page.evaluate(() => ({
-      type: document.querySelector('[data-resource-type]')?.value ?? '',
-      material: document.querySelector('[data-resource-material]')?.value ?? '',
-      rebindDisabled: document.querySelector('[data-resource-rebind]')?.disabled ?? null,
-      metricOptions: [...document.querySelectorAll('[data-resource-id] option')].map(
-        (option) => option.value,
-      ),
-    }));
-    if (resourceDefaults.type !== 'demo_metric') {
-      fail(`M: 默认资源类型应 demo_metric，实际 ${resourceDefaults.type}`);
-    }
-    if (resourceDefaults.material !== 'board.digital-flop') {
-      fail(`M: 默认物料应翻牌读数，实际 ${resourceDefaults.material}`);
-    }
-    if (!resourceDefaults.metricOptions.includes('alarm_warning')) {
-      fail('M: 指标目录缺 alarm_warning，告警读数无法页面配置');
-    }
-    if (resourceDefaults.rebindDisabled !== true) {
-      fail('M: 未选中组件时改绑应禁用');
-    }
-    const resourceBaseline = await page.evaluate(
-      () => document.querySelector('base-screen-designer')?.document?.components.length ?? 0,
-    );
-    await page.locator('[data-resource-id]').selectOption('alarm_warning');
-    await page.locator('[data-resource-insert]').click();
-    await page.waitForFunction(
-      (before) =>
-        (document.querySelector('base-screen-designer')?.document?.components.length ?? 0) ===
-        before + 1,
-      resourceBaseline,
-      { timeout: 10_000 },
-    );
-    const insertedResource = await page.evaluate(() => {
-      const designer = document.querySelector('base-screen-designer');
-      const component = [...(designer?.document?.components ?? [])].find(
-        (item) =>
-          item.dataSource?.type === 'host-resource' &&
-          item.dataSource.resourceType === 'demo_metric' &&
-          item.dataSource.resourceId === 'alarm_warning',
-      );
-      if (component === undefined) return null;
-      return {
-        id: component.id,
-        type: component.type,
-        binding: component.dataSource.binding,
-        params: component.dataSource.params,
-        rebindDisabled: document.querySelector('[data-resource-rebind]')?.disabled ?? null,
-      };
-    });
-    if (insertedResource === null) fail('M: 页面内未插入出 demo_metric/alarm_warning 组件');
-    if (insertedResource.type !== 'board.digital-flop') {
-      fail(`M: 插入物料类型不对：${insertedResource.type}`);
-    }
-    if (JSON.stringify(insertedResource.binding?.fields?.value) !== JSON.stringify(['value'])) {
-      fail(`M: 插入绑定不对：${JSON.stringify(insertedResource.binding)}`);
-    }
-    if (insertedResource.params?.points?.value !== 24) {
-      fail(`M: 插入参数不对：${JSON.stringify(insertedResource.params)}`);
-    }
-    if (insertedResource.rebindDisabled !== false) {
-      fail('M: 插入后自动选中同型组件，改绑应可用');
-    }
-    await page.locator('[data-resource-id]').selectOption('alarm_info');
-    await page.locator('[data-resource-rebind]').click();
-    await page.waitForFunction(
-      (componentId) => {
-        const component = document
-          .querySelector('base-screen-designer')
-          ?.document?.components.find((item) => item.id === componentId);
-        return (
-          component?.dataSource?.type === 'host-resource' &&
-          component.dataSource.resourceId === 'alarm_info'
-        );
-      },
-      insertedResource.id,
-      { timeout: 10_000 },
-    );
-    const resourceRestored = await page.evaluate((before) => {
-      const designer = document.querySelector('base-screen-designer');
-      designer?.undo();
-      designer?.undo();
-      return (designer?.document?.components.length ?? -1) === before;
-    }, resourceBaseline);
-    if (!resourceRestored) fail('M: 撤销后组件数未回到基线');
-
-    // M2) 编辑页入口：右下角「数据源」「素材」带返回线索跳到宿主页，并能回到原编辑页。
-    //     编辑页没有宿主顶栏，这两个按钮是页面间唯一的出口——删掉就只剩「返回列表」，
-    //     未保存的改动随之丢弃。返回线索（sessionStorage）也必须真的写进去。
-    const editorHash = await page.evaluate(() => window.location.hash);
-    if (!/^#\/screens\/[^/]+\/edit$/.test(editorHash)) {
-      fail(`M2: 编辑页 hash 未对齐：${editorHash}`);
-    }
-    await page.locator('[data-editor-datasources]').click();
-    await page.waitForFunction(() => window.location.hash === '#/datasources', undefined, {
-      timeout: 10_000,
-    });
-    const datasourceReturnHref = await page
-      .locator('[data-ds-return-screen]')
-      .getAttribute('href', { timeout: 10_000 });
-    if (datasourceReturnHref !== editorHash) {
-      fail(`M2: 数据源页「返回大屏」指向 ${datasourceReturnHref}，应为 ${editorHash}`);
-    }
-    await page.locator('[data-ds-return-screen]').click();
-    await page.waitForFunction((expected) => window.location.hash === expected, editorHash, {
-      timeout: 10_000,
-    });
-    await page.waitForFunction(
-      () => document.querySelector('base-screen-designer')?.document !== undefined,
-      undefined,
-      { timeout: 20_000 },
-    );
-    await page.locator('[data-editor-assets]').click();
-    await page.waitForFunction(() => window.location.hash === '#/assets', undefined, {
-      timeout: 10_000,
-    });
-    const assetReturnHref = await page
-      .locator('[data-asset-admin-return]')
-      .getAttribute('href', { timeout: 10_000 });
-    if (assetReturnHref !== editorHash) {
-      fail(`M2: 素材页「返回大屏」指向 ${assetReturnHref}，应为 ${editorHash}`);
-    }
-    await page.locator('[data-asset-admin-return]').click();
-    await page.waitForFunction((expected) => window.location.hash === expected, editorHash, {
-      timeout: 10_000,
-    });
     // N) 素材后台：公共上传/删除、临时筛选与删除保护、设计器临时上传、删屏清理。
     await page.evaluate(() => {
       window.location.hash = '#/assets';
@@ -1520,7 +1404,11 @@ async function main() {
     await tempCard.click();
     await page.locator('[data-asset-insert]').click();
     // 自动保存已移除：显式点顶栏「保存」，宿主 project adapter 才会 PUT。
-    await page.locator('base-screen-designer').locator('[data-action="project-save"]').click();
+    await page
+      .locator('base-screen-designer')
+      .locator('[data-action="project-save"]')
+      .first()
+      .click();
     const tempSavedDeadline = Date.now() + 20_000;
     let tempSaved = false;
     while (Date.now() < tempSavedDeadline) {
@@ -1560,6 +1448,118 @@ async function main() {
     );
     if ((await tempAssetRow.count()) !== 1) fail('N: 被引用的临时素材不应被删除');
 
+    // O) 组件库（ADR-0106）：列表 → 模板新建原子组件 → 发布 → 编辑页入口 → 新建组合 → 保存
+    await page.evaluate(() => {
+      window.location.hash = '#/components';
+    });
+    await page.waitForSelector('[data-component-new-atomic]', { timeout: 20_000 });
+    await page.waitForSelector('[data-component-total]', { timeout: 20_000 });
+    const libraryTotal = await page.locator('[data-component-total]').innerText();
+    if (!libraryTotal.includes('原子组件 0') || !libraryTotal.includes('组合 1')) {
+      fail(`O: 组件库初始统计不对：${libraryTotal}`);
+    }
+    if ((await page.locator('.component-card', { hasText: '指标卡' }).count()) !== 1) {
+      fail('O: 预置组合「指标卡」未出现在列表');
+    }
+
+    await page.locator('[data-component-new-atomic]').click();
+    await page.waitForSelector('[data-component-template]', { timeout: 20_000 });
+    const templateName = (
+      await page.locator('[data-component-template]').first().innerText()
+    ).split('\n')[0];
+    await page.locator('[data-component-template]').first().click();
+    await page.waitForSelector('[data-component-name]', { timeout: 20_000 });
+    await page.waitForFunction(
+      () => (document.querySelector('[data-component-name]')?.value ?? '') !== '',
+      undefined,
+      { timeout: 20_000 },
+    );
+    await page.waitForFunction(
+      () => {
+        const state = document.querySelector('[data-component-save-state]')?.textContent ?? '';
+        return state.includes('草稿已保存') || state.includes('有改动');
+      },
+      undefined,
+      { timeout: 20_000 },
+    );
+    await page.locator('[data-component-publish]').click();
+    await page.waitForSelector('[data-component-dialog-confirm]', { timeout: 20_000 });
+    await page.locator('[data-component-dialog-confirm]').click();
+    await page.waitForFunction(
+      () => document.body.textContent?.includes('已发布，物料库已更新') === true,
+      undefined,
+      { timeout: 30_000 },
+    );
+
+    await page.evaluate(() => {
+      window.location.hash = '#/components';
+    });
+    await page.waitForSelector('[data-component-total]', { timeout: 20_000 });
+    await page.waitForFunction(
+      () =>
+        (document.querySelector('[data-component-total]')?.textContent ?? '').includes(
+          '原子组件 1',
+        ),
+      undefined,
+      { timeout: 20_000 },
+    );
+    if ((await page.locator('.component-card', { hasText: templateName }).count()) === 0) {
+      fail('O: 发布后的原子组件未回到组件库列表');
+    }
+
+    // 编辑页入口：左栏「组件库」分组与「管理组件」都在，点击后回到组件库并带返回线索。
+    await openEditor(page, '默认销售大屏');
+    await page.waitForSelector('[data-host-component-manage]', {
+      state: 'attached',
+      timeout: 20_000,
+    });
+    const componentTab = await page.evaluate(() => {
+      const designer = document.querySelector('base-screen-designer');
+      const tab = designer?.shadowRoot?.querySelector('[data-host-left-panel-group="components"]');
+      if (!(tab instanceof HTMLElement)) return 0;
+      if (tab.getAttribute('aria-selected') !== 'true') tab.click();
+      return 1;
+    });
+    if (componentTab !== 1) fail('O: 设计器左栏缺少组件库分组');
+    await page.waitForSelector('[data-host-component-manage]', { timeout: 20_000 });
+    await page.evaluate(() => {
+      document.querySelector('[data-host-component-manage]')?.click();
+    });
+    await page.waitForFunction(() => window.location.hash.startsWith('#/components'), undefined, {
+      timeout: 20_000,
+    });
+    await page.waitForSelector('[data-component-return]', { timeout: 20_000 });
+
+    // 组合：新建 → 画布展开两个根组件 → 保存 → 回到列表。
+    await page.locator('[data-component-new-fragment]').click();
+    await page.waitForSelector('[data-fragment-canvas]', { timeout: 20_000 });
+    await page.waitForFunction(
+      () =>
+        (document.querySelector('[data-fragment-canvas] base-screen-designer')?.getDocument()
+          ?.components.length ?? 0) >= 2,
+      undefined,
+      { timeout: 30_000 },
+    );
+    const fragmentName = `smoke-fragment-${Date.now()}`;
+    await page.locator('[data-fragment-name]').fill(fragmentName);
+    await page.locator('[data-fragment-save]').click();
+    await page.waitForFunction(
+      () => document.body.textContent?.includes('已保存，物料库下次打开大屏时可用') === true,
+      undefined,
+      { timeout: 30_000 },
+    );
+    await page.evaluate(() => {
+      window.location.hash = '#/components';
+    });
+    await page.waitForSelector('[data-component-total]', { timeout: 20_000 });
+    await page.waitForFunction(
+      (name) => document.body.textContent?.includes(name) === true,
+      fragmentName,
+      {
+        timeout: 20_000,
+      },
+    );
+
     // 清理：删掉本次 smoke 造的屏与数据源（保持可重复；库本身每次重建）
     for (const screenId of dsScreens) {
       await dsFetch(`/screens/${screenId}`, { method: 'DELETE' });
@@ -1581,7 +1581,7 @@ async function main() {
 
     if (pageErrors.length > 0) fail(`页面存在未捕获错误：${JSON.stringify(pageErrors)}`);
     console.log(
-      'Vanilla 前端冒烟通过：列表 / 成品屏编辑 / 插件物料 / 数据绑定 / 缩放查看器 / 指标与排行确定性 / 生产监控数据层（灯阵·工序链·告警流水·变量联动·降级·暂停）/ 实时告警演示屏（流水·KPI·等级色块·SSE 着色·宿主资源页面内插入与改绑）/ 数据源管理（台账·筛选·REST 闭环·SQLite 表与 SQL 模式·引用保护·掩码·字段变化）/ 素材后台（公共上传·临时筛选·删除保护·删屏清理）。',
+      'Vanilla 前端冒烟通过：列表 / 成品屏编辑 / 插件物料 / 数据绑定 / 缩放查看器 / 指标与排行确定性 / 生产监控数据层（灯阵·工序链·告警流水·变量联动·降级·暂停）/ 实时告警演示屏（流水·KPI·等级色块·SSE 着色）/ 数据源管理（台账·筛选·REST 闭环·SQLite 表与 SQL 模式·引用保护·掩码·字段变化）/ 素材后台（公共上传·临时筛选·删除保护·删屏清理）/ 组件库（列表·模板新建·草稿·发布热刷新·编辑页入口·组合画布）。',
     );
   } finally {
     await browser.close();

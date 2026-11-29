@@ -61,11 +61,12 @@ screen/host-intent.ts  screen/host-intent-reference.ts  screen/host-refresh-cont
 screen/host-resource-plugin.ts
 screen/host-runtime.ts
 screen/metric-value.ts  screen/online-materials.ts  screen/project-adapter.ts
+screen/component-library.ts  screen/component-preview.ts  screen/code-editor.ts
 store/screen-session-store.ts  store/screens-store.ts  types.ts
-styles/asset-library.css  styles/online-materials.css
+styles/asset-library.css  styles/online-materials.css  styles/component-library.css
 ```
 
-允许的差异目前有四类：
+允许的差异目前有五类：
 
 - **框架绑定**：React 用 `zustand` 的 `create` + selector，Vue / Vanilla 用 `zustand/vanilla`；
 - **实例标识**：`host-runtime.ts` 的 `INSTANCE_ID`（`vanilla-host` / `react-host` / `vue-host`），供观测区分来源；
@@ -73,6 +74,10 @@ styles/asset-library.css  styles/online-materials.css
   `screen/register.*`、`screen/metric-value-element.ts`（Vanilla 自定义元素）、
   `metric-value-material.tsx` / `.ts`（React / Vue 物料定义）与
   `screen/composition-runtime.ts`（React / Vue 的 runtime 适配）；
+- **组件库界面**（ADR-0106 §2.5）：模型、预览与代码面板逐字共享（见上表），
+  列表页与两个全页编辑器各端用自己框架实现——Vanilla `views/component-*.ts`、
+  React `components/component-*.tsx`、Vue `components/Component*.vue`；
+  三端共用同一套 `component-library.css` 与 `data-component-*` / `data-fragment-*` 钩子；
 - **组合层装配**：三端 `host-runtime.ts` 都通过标准 `createBaseScreenRuntime()` 完成官方/自有物料、插件、Blueprint 授权和默认命令端口装配；在线物料业务只负责加载条目并通过 `setCatalog()` 提交。React/Vue 的 `composition-runtime.ts` 直接返回同一单例，不再 adopt 或二次 activate。项目与数据集端口通过独立的 `@base-screen/host-kit` 复用已有 API，宿主只保留业务映射与告警快照。
 
 渲染层（`components/` `views/`）按各栈习惯编写，但**对外行为与 DOM 契约必须一致**：组合层组件内部
@@ -84,6 +89,9 @@ styles/asset-library.css  styles/online-materials.css
 | 路由 | 页面 | 关键行为 |
 | --- | --- | --- |
 | `#/` | 大屏列表 | 卡片列表、新建（POST 后跳编辑）、删除（二次确认）、空态 / 错误态 / 骨架屏 |
+| `#/components` | 组件库 | 原子组件与组合混排，按类型 / 状态筛选；模板 / 智能体起草新建；上架 / 下架 / 复制 / 删除（被引用时后端阻断）；卡片可切列表 |
+| `#/components/atomic/:type` | 原子组件编辑器 | 全页三栏（结构 / 预览 / 检查器）+ 代码面板；自动存草稿，发布前体检（L3 另有沙箱试运行与审核视图） |
+| `#/components/fragment/:id` | 组合编辑器 | 内嵌独立 `<base-screen-designer>` 作组合画布；保存时提取根组件回写分片并体检 |
 | `#/screens/:id/edit` | 设计器编辑 | React / Vue 嵌入 `<BaseScreenDesigner>`、Vanilla 嵌入 `<base-screen-designer>`；宿主 project adapter 载入与显式保存；保存规格见下 |
 | `#/screens/:id/view` | 只读查看 | 嵌入 `<base-screen-viewer>` 播放 canonical 文档 |
 | `#/assets` | 素材后台管理 | 公共素材列表/搜索/上传/删除；临时素材筛选、绑定大屏与删除保护 |
@@ -106,7 +114,7 @@ styles/asset-library.css  styles/online-materials.css
 - **显式保存**：宿主不订阅 `base-screen-change` / `base-screen-dirty-change`，也没有空闲定时器、
   重试或离开前 flush；未保存的改动随页面卸载丢弃。保存状态（未保存/保存中/已保存）由引擎顶栏显示。
 - **冲突**：引擎渲染冲突面板（继续编辑 / 重新加载），宿主通过 `onProjectState` 的 `conflict` 阶段转成 toast；revision 已过期时再次保存仍会冲突，需要走「重新加载」。挂载诊断携带失败阶段、实例可用性和恢复方式，运行中目录刷新失败保留设计器，不进入加载失败终态。
-- **导航**：顶栏返回、编辑页右下角「数据源」「素材」入口只做路由跳转，不隐式落盘。
+- **导航**：顶栏返回只做路由跳转，不隐式落盘；数据源与素材从应用顶栏进入，组件库从左栏「组件库」分组进入。
 
 ## REST 契约（由 shared-backend 实现，三端共用）
 
@@ -240,9 +248,9 @@ N 段是**素材后台与临时上传**闭环：`#/assets` 导航高亮与公共
 临时素材空态与筛选、设计器左栏临时上传并插入后进入保存文档、后台临时行显示绑定大屏、
 被引用时删除被 409 拦截、删除大屏后临时素材被清理。
 
-M 段是**宿主资源作者面**闭环：编辑页右下角打开作者面，页面内插入 `demo_metric`/`alarm_warning`
-的翻牌读数，自动选中同型组件后改绑到 `alarm_info`，两次撤销回到基线。M2 段锁住编辑页的
-页面间出口：「数据源」「素材」按钮带返回线索跳到宿主页，两页的「返回大屏」都必须指回原编辑页。
+O 段是**组件库**闭环：列表初始统计与预置组合、模板新建原子组件、自动存草稿、发布后物料库热刷新、
+编辑页左栏「组件库」分组与「管理组件」跳转、新建组合并在画布展开两个根组件后保存。
+（旧 M / M2 段的宿主资源作者面与编辑页右下角出口已随入口退役删除，不再有对应断言。）
 
 ## 成品屏种子
 
@@ -481,8 +489,8 @@ CAMS，CC BY 4.0），AQI 按 HJ 633-2012 分指数计算；来源 URL、抓取�
   让多个组件共享一次查询。
 - 参数位支持固定值与变量两种取值；切换不会丢另一形态。字段映射、参数与来源的修改在
   300ms 防抖后整体提交，面板用「已同步/未应用草稿」表达状态。
-- 数据源资产仍归 `#/datasources` 管理页：编辑页右下角的「数据源」入口直接跳转（保存需用户
-  先点顶栏「保存」）；数据源页顶部出现「返回大屏」，返回后设计器重新拉取数据集目录。
+- 数据源资产仍归 `#/datasources` 管理页：从应用顶栏「数据源」进入（保存大屏仍需用户先点顶栏
+  「保存」）；带来源线索时数据源页顶部出现「返回大屏」，返回后设计器重新拉取数据集目录。
 
 ### Blueprint 关系
 
@@ -529,12 +537,18 @@ Vue SFC / 原生自定义元素），但 `type`、`tagName` 与 schema 完全一
 经 `element.materialLibraryFragments` 注入）：容器底座 + 标题文本 + 指标读数。它在物料库「业务指标」分类里带
 「组合」角标，点击或拖入画布即展开为三个普通组件（父子成组、一次撤销），文档里不留分片引用（ADR-0100）。
 编辑页同时开启了 `fragmentSaveAction`：选中组件后右键「存为组合」，设计器派发 `base-screen-fragment-save-request`，
-由组件工坊接管命名、归类、体检与保存。
+由宿主入口接管命名、归类、体检与保存。
 
-### 组件工坊（ADR-0105）
+### 组件库与组件工坊（ADR-0106）
 
-编辑页右下角的「组件工坊」（`src/screen/component-workshop.ts`，三端逐字共享；接线在 `src/screen/fragment-shelf.ts`）
-在线制作两类组件，都先体检再发布，无需刷新页面：
+组件工坊是案例项目的**一级页面**「组件库」（`#/components`，三端一致）：列表按类型 / 状态筛选，
+删除被引用的原子组件由后端阻断并列出引用大屏；原子组件编辑器（左「结构」/ 中「预览」/ 右「检查器」+ 底部代码面板）
+与组合编辑器（内嵌独立设计器画布）都是全页编辑器。编辑页只消费：左栏「组件库」分组 + 「管理组件」，
+右键「存为组合」由宿主命名后存到后端（`src/screen/component-entry.*`；ADR-0105 的右下角悬浮工坊已退役）。
+
+模型、预览与代码面板三端逐字共享（`screen/component-library.ts`、`component-preview.ts`、`code-editor.ts`
+与 `styles/component-library.css`）；列表页与两个编辑器各端用自己框架实现，共用同一套
+`data-component-*` / `data-fragment-*` 钩子与冒烟断言。在线制作两类组件，都先体检再发布，无需刷新页面：
 
 - **原子组件**：写规格（可调项按分区声明、数据形状选无 / 单值 / 多行）与渲染函数体，右侧实时预览四态、预览检查器表单、
   显示体检结论（ADR-0099 原子判定与门禁、ADR-0102 表单范式、渲染代码静态检查）。发布即存为在线物料包
@@ -563,8 +577,7 @@ Vue SFC / 原生自定义元素），但 `type`、`tagName` 与 schema 完全一
 **后台素材页**：顶栏「素材」或 `#/assets`（三端一致）。公共素材在这里上传、搜索、删除；
 「临时素材」筛选展示设计器临时上传的图片、绑定大屏与过期时间。上传按钮只产生公共素材；
 临时素材只能从设计器产生。删除仍由后端引用扫描强制，被引用时返回 409 与 `refScreens`。
-编辑页右下角的「素材」入口带返回线索直接进入（不做隐式落盘）；素材页的「返回大屏」回到
-原编辑页。
+从应用顶栏「素材」进入；带来源线索时素材页的「返回大屏」回到原编辑页。
 
 **设计器左栏**由三端逐字共享的 `src/screen/asset-library.ts` 渲染：列表只返回公共素材 +
 当前大屏临时素材，支持搜索、素材网格、插入/替换/设为背景；管理动作（上传公共素材、删除）
@@ -600,7 +613,7 @@ PNG / JPEG / WebP / GIF 并校验文件头；`GET /api/assets` 默认只返回�
 
 ### 在线物料与自定义组件（ADR-0090）
 
-编辑页右下角的「在线物料」是宿主自有的管理员入口（示例不做鉴权，生产必须由宿主接管权限）。
+组件库的原子组件编辑器是宿主自有的管理员入口（示例不做鉴权，生产必须由宿主接管权限）。
 表单生成 ESM 与 Manifest，宿主在发布前 `import()` 校验、发布后 `import()` + `define()` 新
 Custom Element，重建 catalog 并调用 `refreshCatalog`——**不刷新页面**：
 
@@ -631,7 +644,7 @@ datasetId，**点一下即复制**（`navigator.clipboard`；剪贴板不可用�
 | `sqlite` | 受管目录里的 `.db` 文件名 + 表模式（表/列/等值过滤）或 SQL 模式（单条 `SELECT`/`WITH`） | 只读连接 + 命名参数绑定 |
 | `rest` | 完整 URL + 0..10 个 header + 0..10 个查询参数声明 | 服务端 `GET`，响应必须是对象数组或 `{rows:[...]}` |
 | `static` | 列定义 + 行数据（≤200 行 / 64 KiB，单元格只允许标量） | 直接返回 |
-| `builtin` | —— | 4 个内置数据集的代码常量（只读，不可增删改） |
+| `builtin` | —— | 6 个内置数据集的代码常量（只读，不可增删改） |
 
 ### 状态语义
 
@@ -712,8 +725,8 @@ cp my-data.db examples/shared-backend/data/datasources/
 
 绑定侧（设计器/查看器走这条）：
 
-- `GET /api/datasets` 的目录 = 4 个内置 + 只含 `ready` 的自建（`groupId: 'custom'`，分组名
-  「自定义数据源」）；上限 50 条（内置 4 + 最近 46 个自建，超出部分只影响设计器可见性，
+- `GET /api/datasets` 的目录 = 6 个内置 + 只含 `ready` 的自建（`groupId: 'custom'`，分组名
+  「自定义数据源」）；上限 50 条（内置 6 + 最近 44 个自建，超出部分只影响设计器可见性，
   管理页仍能看到全部）。
 - `catalogVisibleCount` = 实际进目录的自建条数（≤46）。管理页用它与 `total` 比较后提示
   「设计器面板仅显示最近 46 个自建数据源」——`total` 含内置与草稿，拿它猜不准。
@@ -763,7 +776,7 @@ cp my-data.db examples/shared-backend/data/datasources/
 | PRD | 覆盖位置 | 断言要点 |
 | --- | --- | --- |
 | A25 | 三端 smoke（G 段） | 顶栏「数据源」→ `#/datasources`、tab `aria-current=page`、点「大屏」回 `#/`、直接访问可达 |
-| A26 | 三端 smoke（G 段） | 9 行（4 内置 + 2 基础示例 + 3 空气质量）、表头 7 列、播种 REST 徽标「草稿」/ 播种静态「就绪」、内置 4 行在末尾且无编辑/删除、`scrollWidth <= clientWidth` |
+| A26 | 三端 smoke（G 段） | 11 行（6 内置 + 2 基础示例 + 3 空气质量）、表头 7 列、播种 REST 徽标「草稿」/ 播种静态「就绪」、内置 6 行在末尾且无编辑/删除、`scrollWidth <= clientWidth` |
 | A27 | 三端 smoke（G 段） | 搜索「示例」=2、筛选「内置」=4、SQLite + 不存在的关键词 → 空态 + 「清空筛选」→ 回 6 行 |
 | A28 | 三端 smoke（H 段） | 新建 REST（地址用脚本的 `API_BASE`，不硬编码 3000）→ 测试 `rowCount=12`、字段恰 `t/device/value` 且 `value` 为 number → 保存「就绪」→ 目录命中；**编辑器绑定**用 API 克隆监控屏文档改绑后，查看页出 12 格 |
 | A29 | 三端 smoke（I 段） | 表模式 `workshop.db`/`devices`/勾 `id,name,status` → 预览 20 行 → 保存「就绪」+ `configSummary='workshop.db · devices'` → 目录 `groupId=custom` → 改绑后查看页 24 格、契约查询首行 `id` 非空 |
@@ -787,6 +800,15 @@ cp my-data.db examples/shared-backend/data/datasources/
 | A42 | 三端 smoke（N 段）+ `assets.e2e-spec` | 被引用的临时素材删除返回 409 + `refScreens`；保存大屏后续期 |
 | A43 | 三端 smoke（N 段）+ `assets.e2e-spec` | 删除大屏后该屏未再引用的临时素材被清理；过期 sweep 不删除仍被引用的素材；公共素材不受影响 |
 | A44 | 根测试 `host-asset-library.test` | 三端共享文件逐字一致；上传校验、来源标签、409 引用屏解析 |
+
+### 组件库（A45–A48）
+
+| 项 | 覆盖位置 | 断言要点 |
+| --- | --- | --- |
+| A45 | 三端 smoke（O 段） | `#/components` 导航高亮；初始统计「原子组件 0 · 组合 1」，预置「指标卡」在列表 |
+| A46 | 三端 smoke（O 段） | 从模板新建 → 自动存草稿 → 发布 → 回到列表能看到该原子组件（物料包已热刷新） |
+| A47 | 三端 smoke（O 段） | 编辑页左栏有「组件库」分组与「管理组件」；点击进入 `#/components` 且带「返回大屏」 |
+| A48 | 三端 smoke（O 段） | 新建组合 → 组合画布展开 2 个根组件 → 保存 → 回到列表能看到该组合 |
 
 > 未列出的子项（配色对比度、字号、动画节奏等纯视觉项）由人眼验收，不进自动化。
 
