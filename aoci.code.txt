@@ -3,20 +3,21 @@
 ===/<repository>/===
 .editorconfig[FC2T]: F:编辑器统一缩进与行尾约定 | R:- | A:- | S:默认 UTF-8/LF/2 空格缩进；Markdown 不裁剪行尾空白
 .gitattributes[FC3T]: F:Git 行尾与二进制资产声明 | R:- | A:- | S:文本强制 LF 关闭 autocrlf；图片/字体/压缩包标 binary 防 eol 破坏
-.gitignore[FC4T]: F:版本库忽略规则 | R:- | A:- | S:忽略 node_modules/.turbo/dist、数据库快照与 material-attestation-key.json 等本机状态；忽略 .workbuddy/.qoder/.trae/.zcode/.base-screen 本地工作区与 *.backup.*；AOCI 提交面由 .aoci/.gitignore 独占，本节不重复声明以免双份漂移。
+.gitignore[FC4T]: F:版本库忽略规则 | R:- | A:- | S:忽略 node_modules/.turbo/dist、数据库快照、签名私钥与 tmp-dev-logs；忽略 .workbuddy/.qoder/.trae/.zcode/.base-screen 本地工作区与 *.backup.*；AOCI 提交面由 .aoci/.gitignore 独占，本节不重复声明。
 .node-version[FV2T]: F:声明项目 Node 版本 | R:- | A:- | S:版本为 22
 AGENTS.md[SG8S]: F:仓库开发指南，只写 Agent 该怎么做的规范与不可推导决策，系统结构交给 aoci.txt | R:code:README.md,code:CONTEXT.md,code:.github/workflows/release.yml | A:环境搭建与验证 / 包边界 / 产品定位与宿主边界 / 目录结构与命名 / 分层与边界 / 契约与产物 / 代码与测试 / AOCI 与仓库门禁的交互 | S:托管区块禁手改；产品定位为可视化应用设计器与运行时，大屏是预设场景；engine/src 三层单向；智能体产物写 dataValue+dataBinding、dataSource=null；vX.Y.Z 标签自动生成 GitHub Release
 CONTEXT.md[SG6S]: F:Base Screen 领域词汇表，记录跨包须统一理解的概念及其唯一实现落点 | R:code:AGENTS.md,code:packages/engine/src/browser/styles/designer-tokens.css,code:tooling/verification/browser-harness/system/system-gallery.ts | A:契约与诊断 / 插件贡献词汇 / Designer 组合根 / 数据面板 / 物料 / 设计系统 | S:设计数值以 designer-tokens.css 为准，清单由 tests/tooling/design-system-contract.test.ts 锁定；主操作统一 button-primary-*，文档不得复制过期数值
 LICENSE[SZ3T]: F:MIT 开源许可证 | R:- | A:- | S:Copyright 2026 zhouan190
 README.md[SG9M]: F:Base Screen 可视化应用项目总览与接入指南 | R:code:CONTEXT.md,code:AGENTS.md | A:适用场景 / 核心能力 / 快速体验 / 在你的应用中使用 / 核心模型 / 与宿主的职责划分 / 示例 / 包结构 | S:定位为可嵌入的可视化应用设计器与运行时；以 Screen Document 为统一文档、Web Components 为集成边界；单包 base-screen 构建期内联内部包；宿主负责项目、数据、资产与发布
-biome.json[FC5T]: F:Biome 格式化与检查配置 | R:- | A:- | S:2 空格 LF 100 列单引号始终分号；linter preset=none 仅 noDebugger=error；includes 排除 .aoci、生成物、host-tokens.css、common/vendor、数据库与本机签名私钥，避免格式工具覆盖托管或本机资产。
-package.json[FV5T]: F:monorepo 根包清单与验证脚本入口 | R:code:pnpm-workspace.yaml,code:tooling/checks/packages.mjs,code:tooling/checks/host-styles.mjs | A:工作区脚本 / 包管理 / 引擎约束 / 验证与发布 / 根开发依赖 | S:根包 private 不发布；定位为可视化应用设计器与运行时；packageManager 锁 pnpm 11.18.0 且 Node≥22.20；lint 串联 host-styles，verify:m0 以 verify:tarball 收尾
+biome.json[FC5T]: F:Biome 格式化与检查配置 | R:- | A:- | S:2 空格 LF 100 列单引号始终分号；preset=none 仅 noDebugger=error；includes 排除 .aoci、generated、host-tokens、vendor、数据库、签名私钥、tmp-dev-logs 与 pnpm-lock，避免格式工具覆盖托管或本机资产。
+package.json[FV5T]: F:monorepo 根包清单与验证脚本入口 | R:code:pnpm-workspace.yaml,code:tooling/checks/packages.mjs,code:tooling/checks/host-styles.mjs | A:工作区脚本 / 包管理 / 引擎约束 / 验证与发布 / 根开发依赖 | S:根包 private 不发布；定位为可视化应用设计器与运行时；packageManager 锁 pnpm 11.18.0 且 Node≥22.20；lint 串联 boundaries/material-atomicity/host-styles，verify:m0 以 verify:tarball 收尾；jsdom 供根级 DOM 测试。
 pnpm-workspace.yaml[FO4T]: F:monorepo 的工作区包声明 | R:- | A:- | S:声明 packages 与 plugins 下的工作区范围供 pnpm 统一安装与链接
 tsconfig.base.json[FO5T]: F:全仓共享的 TypeScript 编译基线 | R:- | A:- | S:ES2022 目标 Bundler 解析，strict 全开含 noUncheckedIndexedAccess 与 exactOptionalPropertyTypes；verbatimModuleSyntax 与 isolatedModules，types 为空不引入全局类型
 turbo.json[FO5T]: F:monorepo 任务编排的配置 | R:- | A:- | S:build lint typecheck 依赖上游构建，test 纳入测试范围配置并输出报告，clean 关闭缓存
 vitest.config.ts[FO4T]: F:单元测试的运行配置 | R:code:packages/engine/vite.config.ts | A:- | S:配置 vitest 的测试范围与环境，体量极小
 
 ===/<repository>/.changeset/===
+component-workshop-framework-authoring.md[SV3T]: F:组件工坊框架源码物料与自定义分组的发布补丁 Changeset | R:code:packages/base-screen/package.json,code:packages/plugin-sdk/package.json,code:packages/sdk/package.json | A:base-screen patch / plugin-sdk patch / sdk patch | S:-
 config.json[FC3T]: F:Changesets 版本发布配置 | R:- | A:- | S:baseBranch=master；access=public；内部依赖升级用 patch
 visualization-positioning.md[FV5T]: F:可视化定位的 base-screen 补丁 Changeset | R:code:packages/base-screen/package.json,code:packages/base-screen/README.md | A:base-screen patch | S:声明下一次发布采用 patch；只调整对外定位与包说明，不修改包名或公共 API
 
@@ -30,17 +31,17 @@ config.yml[FC2T]: F:issue 模板配置与文档联系入口 | R:- | A:- | S:允�
 feature_request.md[SQ2T]: F:功能建议 issue 模板 | R:- | A:- | S:要求先说使用场景再谈方案；存储/数据/发布类请求默认导向宿主端口
 
 ===/<repository>/.github/workflows/===
-ci.yml[OV8S]: F:主干与 PR 的 CI 校验流水线 | R:- | A:verify-m0 / coverage-signal / browser-verification | S:固定 Node 22.23.2 与 pnpm 11.18.0；verify:m0 后须 git diff --exit-code 确保验证不改 tracked 文件
+ci.yml[OV8S]: F:主干与 PR 的 CI 校验流水线 | R:- | A:verify-m0 / coverage-signal / browser-verification / 门禁缓存 | S:固定 Node 22.23.2 与 pnpm 11.18.0；build 后恢复 .base-screen/local/cache 供 check:api 与 verify:tarball 复用；verify:m0 后跑 check:api-changesets 与 git diff --exit-code 确保验证不改 tracked 文件。
 release.yml[OV8T]: F:发布标签触发的 GitHub Release 自动创建 | R:code:.github/workflows/ci.yml,code:packages/base-screen/CHANGELOG.md | A:v* 标签触发 / 变更日志抽取 / 幂等创建 Release | S:推送 v* 标签后从 base-screen CHANGELOG 抽取对应版本，使用 contents:write 创建 GitHub Release；已存在则幂等跳过
 
 ===/<repository>/examples/===
-README.md[SG9L]: F:三端示例总览与数据、智能体和 L3 沙箱接入说明 | R:code:examples/react-host/README.md | A:三端技术对照 / 页面与状态流 / REST 与数据层接入 / 组件工坊和物料生成 / L3 沙箱网络导航与验收 | S:三端共享源文件须逐字一致并同批落地；示例以大屏和监控驾驶舱为形态，但演示可推广到更广泛可视化应用的宿主接入；datasetPort 只决定数据集选项可用性，数据源页只有一条渲染路径；宿主负责资源、审核、存储与 L3 路由
+README.md[SG9L]: F:三端示例总览与数据、智能体和 L3 沙箱接入说明 | R:code:examples/react-host/README.md | A:三端技术对照 / 页面与状态流 / REST 与数据层接入 / 组件工坊和物料生成 / L3 沙箱网络导航与验收 | S:三端共享源文件须逐字一致并同批落地；示例以大屏和监控驾驶舱为形态，但可推广到更广泛可视化应用的宿主接入；datasetPort 只决定数据集选项可用性，数据源页只有一条渲染路径；宿主负责资源、审核、存储与 L3 路由
 
 ===/<repository>/examples/react-host/===
 CHANGELOG.md[SV2T]: F:React 示例前端变更日志 | R:- | A:0.0.4 依赖升级记录 | S:0.0.4 跟随 base-screen@0.4.0 与桥接、物料包升级
-README.md[SG5T]: F:React 示例前端架构与运行说明 | R:code:examples/README.md | A:目录结构 / 技术选型 / 运行 / 页面路由 | S:物料样式内联，因 React 桥不传播文档全局样式进 shadow root；HashRouter 免 SPA fallback，三端路由行为对等
+README.md[SG5T]: F:React 示例前端架构与运行说明 | R:code:examples/README.md | A:目录结构 / 技术选型 / 运行 / 页面路由 / 组件库与框架源码文件 | S:物料样式内联，因 React 桥不传播文档全局样式进 shadow root；HashRouter 免 SPA fallback，三端路由行为对等
 index.html[EU2T]: F:React 示例 HTML 入口 | R:- | A:- | S:body 启用 bs-host；#app 以 module 加载 /src/main.tsx
-package.json[FV4T]: F:React 示例前端包清单 | R:- | A:dev/build/preview/typecheck/verify 脚本 | S:当前 0.0.4；私有包；workspace 依赖 base-screen、@base-screen/react 与 plugin-materials；verify 执行 smoke.mjs
+package.json[FV4T]: F:React 示例前端包清单 | R:- | A:dev/build/preview/typecheck/verify 脚本 | S:当前 0.0.4；私有包；依赖 base-screen、@base-screen/react、plugin-materials、CodeMirror、echarts 与 typescript；verify 执行 smoke.mjs
 tsconfig.json[FC3T]: F:React 示例 TypeScript 编译配置 | R:- | A:- | S:ES2022+Bundler+react-jsx，strict 全开；noEmit 不产出
 vite.config.ts[FV4T]: F:React 示例 Vite 构建与开发配置 | R:code:examples/react-host/src/lib/api-base.ts | A:- | S:dev 把 /api 代理到 127.0.0.1:3000，生产靠运行时解析 API Base 不依赖代理；dedupe react/react-dom 避免双 dispatcher；dev 端口 5174
 
@@ -49,19 +50,23 @@ smoke.mjs[TQ8L]: F:React 前端真实浏览器冒烟脚本 | R:code:examples/REA
 
 ===/<repository>/examples/react-host/src/===
 App.tsx[AG2T]: F:React 应用根组件 | R:code:examples/react-host/src/components/app-shell.tsx | A:- | S:仅渲染 AppRoutes
-main.tsx[EG6T]: F:React 示例应用入口 | R:code:examples/react-host/src/screen/register.tsx,code:examples/react-host/src/screen/component-workshop.ts | A:注册宿主物料 / 配置 L3 沙箱路由 / 挂载 HashRouter / 引入公共令牌与样式 | S:公共 host-tokens.css 必须先于宿主样式加载；沙箱 host 在应用挂载前配置；不用 StrictMode 以免双调用 effect 重复挂载自定义元素。
-routes.tsx[EA5T]: F:React 应用路由表 | R:code:examples/react-host/src/components/app-shell.tsx | A:列表 / 数据源 / 素材 / 编辑 / 查看路由 | S:与 Vanilla/Vue 逐条对等用 hash history；宿主外壳只包自有页面，编辑与查看页整屏交给基座不叠第二层布局
+main.tsx[EG6T]: F:React 示例应用入口 | R:code:examples/react-host/src/screen/register.tsx,code:examples/react-host/src/screen/component-workshop.ts | A:注册宿主物料 / 配置 L3 沙箱路由 / 注册 F 级加载器、预览与发布编译器 / 挂载 HashRouter / 引入公共令牌与样式 | S:公共 host-tokens.css 必须先于宿主样式加载；沙箱 host 在应用挂载前配置；启动时 configureMaterialPackageCase('react') 声明案例视图；不用 StrictMode 以免双调用 effect 重复挂载自定义元素。
+routes.tsx[EA5T]: F:React 应用路由表 | R:code:examples/react-host/src/components/app-shell.tsx | A:列表 / 数据源 / 素材 / 组件库 / 编辑与查看路由 | S:与 Vanilla/Vue 逐条对等用 hash history；宿主外壳只包自有页面，编辑与查看页整屏交给基座不叠第二层布局
 types.ts[FG5S]: F:React 前端与后端 REST 契约投影 | R:code:examples/react-host/src/lib/api.ts | A:大屏与汇总 / 数据集与参数 / 素材 / 在线物料与 attestation / 沙箱文档体 / 组件库草稿与组合 / 调试面 | S:与后端逐字段对齐；素材只存 host_image 身份不存 URL；L3 attestation 只在包形状上可选；沙箱文档体只含 html+scriptHashes，hash 只在 URL；?smoke 调试面只暴露状态与手动刷新入口。
 vite-env.d.ts[FG1T]: F:Vite 客户端类型引用声明 | R:- | A:- | S:单行三斜线引用 vite/client
 
 ===/<repository>/examples/react-host/src/components/===
-app-shell.tsx[EU5T]: F:React 应用外壳顶栏与主区域 | R:code:examples/react-host/src/App.tsx | A:品牌 / 三项主导航 / 环境标记 | S:导航用原生 href=#/... 而非 Link，使新标签打开与冒烟 page.goto 行为一致；用 aria-current 标识当前页
+app-shell.tsx[EU5T]: F:React 应用外壳顶栏与主区域 | R:code:examples/react-host/src/App.tsx | A:品牌 / 四项主导航（大屏、数据源、素材、组件库） / 环境标记 | S:导航用原生 href=#/... 而非 Link，使新标签打开与冒烟 page.goto 行为一致；用 aria-current 标识当前页
 asset-list.tsx[ED6M]: F:宿主素材后台页 | R:code:examples/react-host/src/components/datasource-list.tsx | A:公共/临时素材筛选 / 搜索 / 删除保护 / 上传 | S:设计器左栏只做消费与临时上传，此处上传只产生公共素材；删除引用数由后端计算
+component-atomic-edit.tsx[EU7L]: F:React 原子组件全页编辑器，含框架源码、L2 模板与 L3 隔离代码 | R:code:examples/react-host/src/screen/component-library.ts,code:examples/react-host/src/screen/component-preview.ts,code:examples/react-host/src/screen/code-editor.ts,code:examples/react-host/src/screen/component-workshop.ts | A:可调项与自定义分组 / 事件声明与触发代码 / 预览与体检 / 框架源码编译 / 草稿自动保存与发布 | S:F 级编译未完成不自动存稿，避免新源码配旧产物；编译失败保留上一版预览并进体检；存稿 1.2s、预览 500ms；自定义分组上限 4；事件 payload 仅 number/string/boolean
+component-dialog.tsx[EU5M]: F:组件库宿主对话框：确认、危险操作与 L3 发布前审核 | R:code:examples/react-host/src/lib/modal-focus.ts | A:确认弹层 / 审核弹层（试运行快照、代码 diff、预置库与事件） / 焦点陷阱与 Escape | S:三端共用 ds-overlay+ds-dialog 与同名 data-* 钩子；Escape 与焦点陷阱走 trapModalFocus；审核弹层只展示沙箱事实，不改变发布门禁
+component-fragment-edit.tsx[EU7L]: F:组合全页编辑器（ADR-0106 §2.4） | R:code:examples/react-host/src/screen/component-library.ts | A:内嵌独立设计器作组合画布 / 打开时 insertComponentFragment 展开 / 保存时对全部根组件 createComponentFragment 回写 / 体检与后端存储 / 预置组合只读复制 | S:组合画布文档只在内存，不是一张大屏；只用公共 API；预置组合只读需复制；大纲刷新周期 800ms
+component-library.tsx[EU7L]: F:组件库一级页面（ADR-0106 §2.2） | R:code:examples/react-host/src/screen/component-library.ts,code:examples/react-host/src/screen/component-preview.ts,code:examples/react-host/src/screen/component-workshop.ts,code:examples/react-host/src/lib/api.ts | A:原子与组合混排 / 筛选分页与布局偏好 / 封面与上下架删除 / 智能体起草 / 新建模板、隔离代码、框架与 MetricValue 起点 | S:删除被引用原子组件由后端阻断并列出引用屏；起草只存草稿不发布；布局偏好存 localStorage；三端按钮与 data-* 钩子同名供冒烟
 datasource-dialogs.tsx[EU5S]: F:数据源页的确认删除/删除受阻/字段变更/放弃四类弹层 | R:code:examples/react-host/src/components/datasource-drawer.tsx | A:四类确认弹层 / 列表与动作 / Overlay 统一焦点陷阱 | S:Overlay 挂 trapModalFocus：Escape 经 onEscapeRef 调最新回调且 effect 空依赖；弹层卸载即释放陷阱，调用方勿再绑 document keydown 或手动 focus。
 datasource-drawer.tsx[ED7L]: F:数据源新建/编辑抽屉与配置表单 | R:code:examples/react-host/src/components/datasource-dialogs.tsx | A:配置表单 / 连接测试 / 数据预览 / 保存 / 焦点与错误通告 / SQLite 标签页键盘模型 | S:初始焦点落 name；Escape 经 requestCloseRef 取最新回调，effect 空依赖。formError 出现后聚焦 ds-form-error alert；SQLite 标签页用 roving tabindex，方向键切页并移动焦点。
 datasource-list.tsx[ED7L]: F:数据源管理列表页 | R:code:examples/react-host/src/components/datasource-drawer.tsx | A:筛选分页 / 新建编辑 / 删除保护 / 结果提示 | S:result.ok 才是业务成败（/test 与 /preview 失败也返回 200）；删除保护引用清单来自 409 响应而非列表快照；筛选与分页都在服务端，前端不二次过滤
 error-banner.tsx[EU3T]: F:React 统一错误横幅组件 | R:- | A:- | S:固定内边距，几何稳定不引入布局抖动；onRetry 缺省时不渲染重试按钮
-screen-editor.tsx[EA8S]: F:React 大屏编辑页与 SDK 组合装配 | R:code:examples/react-host/src/screen/composition-runtime.ts,code:examples/react-host/src/screen/fragment-shelf.ts | A:异步装配 runtime 与宿主端口 / 挂载 BaseScreenDesigner / 意图素材与工坊接线 / 冲突与错误提示 / 项目适配器 | S:runtime 与 mountOptions 都就绪前传 null 不挂载；公共项目端口在 configure 内提交；开启 fragmentSaveAction 由工坊接管存为组合；保存仅显式触发，不在离开时隐式落盘。
+screen-editor.tsx[EA8S]: F:React 大屏编辑页与 SDK 组合装配 | R:code:examples/react-host/src/screen/composition-runtime.ts,code:examples/react-host/src/screen/fragment-shelf.ts | A:异步装配 runtime 与宿主端口 / 挂载 BaseScreenDesigner / 意图素材与工坊接线 / 组件库分组与存为组合 / 冲突与错误提示 / 项目适配器 | S:runtime 与 mountOptions 都就绪前传 null 不挂载；公共项目端口在 configure 内提交；开启 fragmentSaveAction 由工坊接管存为组合；保存仅显式触发，不在离开时隐式落盘。
 screen-list.tsx[EU6M]: F:React 大屏列表页 | R:code:examples/react-host/src/store/screens-store.ts | A:新建 / 一句话生成 / 编辑 / 查看 / 删除卡片 | S:新建与删除用页面内控件而非 window.prompt/confirm（嵌入式浏览器会静默返回 null）；生成期间整体锁住防重复建屏
 screen-viewer.tsx[EU7L]: F:React 大屏只读查看页 | R:code:examples/react-host/src/screen/host-runtime.ts,code:examples/react-host/src/screen/host-refresh-controller.ts | A:等比缩放播放 / 端口装配与轮询 / 数据状态与告警浮条 / URL 变量播种 | S:frame 保持 canonical 像素用 transform 适配视口；datasetPort、hostCatalogPort 与 observer 须在 configure 内提交，初始化后换端口被拒；在线离线按组件判定，任一组件失败即离线
 spinner.tsx[EU2T]: F:React 骨架屏占位组件 | R:- | A:- | S:尺寸固定避免加载态与就绪态之间的布局跳动
@@ -69,7 +74,7 @@ toast.ts[EU3T]: F:React 全局单例 Toast | R:- | A:- | S:与 Vanilla 端同形
 
 ===/<repository>/examples/react-host/src/lib/===
 api-base.ts[FG5T]: F:API Base 运行时解析 | R:- | A:- | S:优先级为运行时注入 __HOST_APP_CONFIG__ > 构建期 VITE_API_URL > 同源相对 /api；同源相对同时覆盖 dev 代理与同源托管
-api.ts[IN8L]: F:React 示例后端 REST 客户端 | R:code:examples/react-host/src/lib/api-base.ts,code:examples/react-host/src/types.ts | A:Result 风格 fetch / 大屏与数据源 CRUD / 素材与在线物料 / 组件库草稿与组合 / 智能体接口 / L3 沙箱 HEAD+PUT | S:错误 payload 平铺字段须透传；数据源测试与预览要看 200+body.ok；multipart 不设 Content-Type；沙箱 resolve 仅 404 后 PUT 并返回规范化 API 基址地址；HEAD 空体按 null 处理。
+api.ts[IN8L]: F:React 示例后端 REST 客户端 | R:code:examples/react-host/src/lib/api-base.ts,code:examples/react-host/src/types.ts | A:Result 风格 fetch / 大屏与数据源 CRUD / 素材与在线物料 / 组件库草稿与组合 / 智能体接口 / L3 沙箱 HEAD+PUT / 按案例隔离线上组件 | S:错误 payload 平铺字段须透传；数据源测试与预览要看 200+body.ok；multipart 不设 Content-Type；沙箱 resolve 仅 404 后 PUT 并返回规范化 API 基址地址；HEAD 空体按 null 处理；线上组件按 configureMaterialPackageCase 声明的案例过滤
 asset-model.ts[LD6T]: F:宿主素材库共享纯逻辑 | R:code:examples/react-host/src/types.ts | A:身份与内容路径 / 上传校验 / 文案 / 引用错误解析 | S:三端逐字一致且不含 DOM/fetch/框架状态；客户端上传白名单与后端一致（图片类型、≤5MB）
 datasource-model.ts[LD8L]: F:数据源类型与纯函数模型（三端逐字一致） | R:- | A:类型映射 / datasetId 生成 / 掩码占位 / 草稿状态与校验 / 中文文案 | S:根测试断言三端 sha256 一致且与后端 slugify 一致；SQL 边界为只读单语句≤500行3秒超时；掩码固定 8 点不泄露长度
 format.ts[CG2T]: F:日期与数字格式化 | R:- | A:- | S:无效日期返回 --；数字按 zh-CN 千分位且最多 2 位小数
@@ -81,10 +86,15 @@ render-diagnostics.ts[EO5S]: F:查看器渲染诊断宿主浮层 | R:code:exampl
 agent-catalog.ts[IA6S]: F:智能体物料目录摘要构建 | R:code:examples/react-host/src/lib/api.ts | A:从 runtime.catalog 压成生成摘要 / 样式签名 / 标量默认值 / 绑定角色与事件负载 / 状态预置键 / 容器隐藏项 | S:权威来源是合并后的 runtime.catalog，在线物料发布后下一句即生效；不搬 tagName/构造/DOM/面板/完整 schema；只有声明选择桥与 host-resource 的物料才标记可直接绑定素材。
 asset-library.ts[IU7L]: F:宿主素材库左栏与统一选择器（ADR-0089） | R:code:examples/react-host/src/lib/asset-model.ts | A:消费公开 slot / 插入替换背景 / 选图请求桥 / 临时上传 | S:三端逐字共享且 vanilla 为基准；文档只存 host_image 身份不存 URL；设计器只允许临时上传，公共素材目录归后台
 asset-return.ts[FG3T]: F:素材页返回线索 | R:- | A:- | S:sessionStorage 记住来源屏；只接受 #/screens/ 编辑路由，不可用静默降级
-component-workshop.ts[AE7L]: F:组件工坊宿主侧实现，在线制作原子组件与组合组件（ADR-0105/0117） | R:code:examples/react-host/src/screen/fragment-shelf.ts,code:examples/react-host/src/screen/online-materials.ts | A:规格模块打包与受控加载 / L2 模板与 L3 隔离物料 / 沙箱路由 HEAD+PUT / 预览与试运行门禁 / 物料与分片存储端口 / 工坊界面 | S:三端逐字共享且 harness 挂同一份；L3 发布仍须人工审核且包内代码不在宿主 realm 执行；Manifest 重编译必须一致；未知预置库在验签前拒绝；同标签只 define 一次。
+code-editor.ts[IU5M]: F:组件编辑器代码面板（ADR-0106 D2 / 0117 / 0119） | R:code:examples/react-host/src/components/component-atomic-edit.tsx,code:examples/react-host/src/screen/component-library.ts | A:CodeMirror 编辑与补全 / 字段补全（机制三） / 语法诊断 / 保存与运行快捷键 / JSON 与 HTML 语言模式 / 改名高亮（机制二） | S:CodeMirror 只是示例依赖；语法错误读 Lezer 树不执行代码；setValue 不触发 onChange；html 模式用于 F 级源码、json 用于 L2 模板；L3 代码只编辑文本，运行与发布仍走沙箱门禁。
+component-entry.tsx[IE6M]: F:大屏编辑页内的组件库入口（ADR-0106） | R:code:examples/react-host/src/screen/component-library.ts,code:examples/react-host/src/screen/host-runtime.ts | A:物料库组合注入 / 存为组合命名与分类 / 左栏组件库分组管理 | S:存为组合对话框挂 body 后交给 trapModalFocus，初始焦点为首个输入框，关闭统一释放陷阱；组合来自后端，宿主预置指标卡只读。
+component-library.ts[IA7L]: F:组件库宿主侧模型与 L2/L3/F 物料生命周期（ADR-0106/0116/0117/0119/0120） | R:code:examples/react-host/src/screen/component-workshop.ts,code:examples/react-host/src/lib/api.ts | A:模板与选项 / 原子与组合汇总 / 规格与代码体检 / 草稿保存发布 / L3 试运行与人工审核及 F 级双编译 / 跨案例隔离与 catalog 热刷新 | S:发布顺序固定为体检→L3 沙箱试运行或 F 级双编译→人工审核→新 tagName 编译→写包→热刷新→删草稿；保存草稿不影响已发布版本；F 级只接受本案例来源；旧模板在线物料只可用不可编辑。
+component-preview.ts[IU5M]: F:组件预览与封面渲染（ADR-0106 §2.3） | R:code:examples/react-host/src/screen/component-library.ts,code:examples/react-host/src/screen/component-workshop.ts | A:编译预览 / 四态数据 / L2 与 L3 隔离预览 / 框架预览编译器注册 / 封面与组合线框封面 | S:预览与画布必须走同一 SDK 解释器；L3 预览只走隔离运行时；F 级预览走注册的框架编译器；渲染模块按源码缓存只 import 一次，预览不得注册永久 Custom Element。
+component-workshop.ts[AE7L]: F:组件工坊宿主侧核心实现（三端逐字一致） | R:code:examples/react-host/src/screen/fragment-shelf.ts,code:examples/react-host/src/screen/online-materials.ts | A:规格模块打包回读 / 物料与分片存储端口 / L2 模板与 L3 隔离物料 / F 级包格式与 Worker 编译池 / 沙箱路由与预览试运行门禁 / 工坊界面 | S:三端逐字共享；Manifest 重编译须一致；L3 代码不在宿主 realm 执行且发布仍人工审核；F 级适配器真编译、双编译比哈希、签名为发布门禁；未知预置库先拒；同标签只 define 一次。
 composition-runtime.ts[FG2T]: F:编辑与查看页共享 runtime 加载入口 | R:code:examples/react-host/src/screen/host-runtime.ts | A:- | S:仅转调 loadHostRuntime，保证编辑查看共用同一标准 runtime 与在线物料状态
 datasource-return.ts[FG3T]: F:数据源页返回线索 | R:- | A:- | S:同 asset-return，sessionStorage 记住来源屏；只接受编辑路由，不可用降级
 fragment-shelf.ts[IE5S]: F:宿主组件工坊接线 | R:code:examples/react-host/src/screen/component-workshop.ts,code:examples/react-host/src/lib/api.ts | A:原子组件存后端 MaterialPackage / 组合存 localStorage / 预置指标卡 / 接管存为组合 | S:三端逐字共享；组合存储仅示例级，真实宿主应落自己的后端；发布后经 host-runtime 的 applyOnlineMaterialPackage 热刷新
+framework-materials.ts[IE7L]: F:React 框架源码物料的编译器、挂载元素工厂与加载/发布门禁（ADR-0119） | R:code:examples/react-host/src/screen/online-authoring-adapter.ts,code:examples/react-host/src/screen/react-tsx-compiler.ts,code:examples/react-host/src/screen/component-workshop.ts,code:examples/react-host/src/screen/metric-value-material.tsx | A:挂载一次/响应式更新/正确卸载元素 / 双编译确定性与缓存 / 发布签名与清单一致性门禁 / bsEmit 事件出口 / MetricValue 起点派生 / 封面预览编译器 | S:首次有 model 只挂载一次、后续只 root.render；disconnect 必须 root.unmount；编译两次比哈希；缺签名或清单不一致拒绝加载；F 级与 L1 同 realm 但用独立元素实现。
 host-alarm-controller.ts[IM7M]: F:宿主告警源参考实现，把 SSE 告警汇总为按 key 的最高等级与条数 | R:code:examples/react-host/src/screen/host-data-channel.ts | A:告警事件流 / revision 幂等与乱序丢弃 / 重连重同步 / 首快照等待 | S:宿主只给分级不给样式，外观由组件状态判定；acknowledged 与 suppressed 不计入；首快照 ready 默认最多等 800ms
 host-catalog-port.ts[IM6M]: F:宿主变量来源目录端口 | R:code:examples/react-host/src/screen/host-dataset-port.ts | A:list/describe 供变量面板 / resolve 供渲染器求值 clock-notice-status | S:production.clock/notice/status 三个来源；取数抛错时返回失败诊断而非 reject，实例沿用 initialValue 避免整屏不渲染
 host-data-channel.ts[IN7M]: F:宿主数据通道 resourcePort | R:code:examples/react-host/src/lib/api.ts,code:examples/react-host/src/screen/host-alarm-controller.ts | A:resolve 投影表格 / push 实例经 SSE 订阅 / 告警汇总推送 | S:resourceType 白名单失败关闭；复用键只由资源身份与参数派生不混入会话凭证；可推送类型须与 host-resource-plugin 的 delivery.push 一致；告警 SSE 多组件共用，最后读者离开 2 秒后断开
@@ -97,8 +107,11 @@ host-resource-plugin.ts[IE5S]: F:宿主资源类型插件声明 | R:code:example
 host-runtime.ts[IR8M]: F:宿主标准 runtime 与在线物料装配 | R:code:examples/react-host/src/screen/host-resource-plugin.ts | A:单例创建 / 插件与蓝图能力授权 / 在线物料加载与增删 | S:request-component-data 能力须从宿主提交列表让出以免与统一物料插件撞身份；初始化失败清 Promise 允许重试；在线物料类型与内置冲突则跳过
 metric-value-material.tsx[IS5S]: F:React 指标读数自有物料桥 | R:code:examples/react-host/src/screen/metric-value.ts | A:函数组件经桥接为物料 / mapModel 映射数据投影 / 消费共享视觉常量 | S:原子物料只画数值与单位；React 桥不传播全局样式故布局内联，颜色与字体走 metric-value.ts 的 --bs-host-* 常量；不写宿主宽高
 metric-value.ts[IE5T]: F:三端共有指标读数物料 manifest、视觉常量与指标卡分片 | R:code:examples/react-host/src/screen/metric-value-material.tsx | A:type/tagName/schema 声明 / 数据能力与绑定角色 / METRIC_CARD_FRAGMENT / METRIC_VALUE_*_STYLE | S:三端文件逐字一致；读数颜色取 --bs-host-accent，30px 与 600 字重是读数组件有意规格；标题与底座仍由文档层组合承担
-online-materials.ts[IA7L]: F:React 在线物料宿主侧实现（ADR-0090/0117） | R:code:examples/react-host/src/screen/host-runtime.ts,code:examples/react-host/src/screen/component-workshop.ts | A:物料包格式校验 / ESM 加载与签名校验 / L2/L3 物料加载链 / catalog 热刷新 / 审核与持久化 | S:三端逐字共享；Base Screen 不 fetch 不 import 只接收重建后的 catalog；持久化 Manifest 必须等于同标签重编译结果；带 isolated 的代码只走沙箱，不得在宿主 realm import。
+online-authoring-adapter.ts[IE5T]: F:React 案例内部的源适配器契约与专用编译 Worker 池接线（ADR-0119 §3.2） | R:code:examples/react-host/src/screen/react-tsx-compiler.ts,code:examples/react-host/src/screen/component-workshop.ts | A:适配器 id/fileLabel/compile/toRenderModule / Worker 实例按需创建 / 非 Worker 环境回退主线程 | S:只有案例宿主自己实例化；Worker 只编译不执行作者代码；单次 3s 超时、空闲 30s 回收由共享池管理。
+online-materials.ts[IA7L]: F:React 在线物料宿主侧实现（ADR-0090/0117/0119） | R:code:examples/react-host/src/screen/host-runtime.ts,code:examples/react-host/src/screen/component-workshop.ts | A:物料包格式校验 / ESM 加载与签名校验 / L2 与 L3 物料加载链 / F 级框架加载器按 kind 分派 / catalog 热刷新 / 审核与持久化 | S:三端逐字共享；Base Screen 不 fetch 不 import 只接收重建后的 catalog；持久化 Manifest 必须等于同标签重编译结果；带 isolated 的代码只走沙箱；框架包头 kind 未注册即失败关闭。
 project-adapter.ts[IP6T]: F:宿主项目适配器 | R:code:examples/react-host/src/lib/api.ts | A:load/save 映射业务 API 与信封 | S:业务 API 与信封映射归宿主，迁移校验取消与冲突归官方 host-kit 辅助层
+react-tsx-compiler.ts[IE5S]: F:React TSX → 零裸导入 ESM 模块的确定性编译器（ADR-0119 §3.2） | R:code:examples/react-host/src/screen/online-authoring-adapter.ts | A:transpileModule 转译 / 默认导出函数改写 / import 解构改写 / 危险 API 扫描 / 大小与确定性门禁 | S:只允许从 react 导入并与宿主共用同一实例；默认导出仅支持函数声明（其它写法显式拒绝）；产物导出 create(runtime)；危险 API 复用 plugin-sdk 规则；不引入新转译依赖。
+react-tsx-compiler.worker.ts[IE4T]: F:React TSX 编译 Worker（ADR-0119 §3.2） | R:code:examples/react-host/src/screen/react-tsx-compiler.ts | A:消息 id/source 校验 / 只调用编译器 / 回传结果 | S:只跑编译器不执行作者代码；组件名固定 online-material 保证确定性；生命周期由主线程适配器管理。
 register.tsx[FG3T]: F:宿主物料注册入口 | R:code:examples/react-host/src/screen/metric-value-material.tsx | A:缓存返回物料目录条目 / 工具条类型映射 | S:框架桥产物直接交标准 runtime；结果 Object.freeze 幂等
 
 ===/<repository>/examples/react-host/src/store/===
@@ -108,6 +121,7 @@ screens-store.ts[FD6S]: F:大屏列表状态机 | R:code:examples/react-host/src
 ===/<repository>/examples/react-host/src/styles/===
 asset-library.css[OC6L]: F:宿主素材库左栏与选择器样式 | R:code:examples/react-host/src/styles/base.css | A:- | S:三端逐字共享且配色密度取自 --bs-host-*；620px 大对话框保留有记录的自有阴影例外，其余不复制颜色字面量
 base.css[FC5T]: F:宿主公共令牌语义别名与基础样式 | R:code:packages/engine/src/browser/styles/host/host-tokens.css | A:- | S:别名只在 .bs-host 作用域定义且全部映射到 --bs-host-*，不再维护本地色板；body 必须启用 bs-host，中文字体 fallback 是有意例外
+component-library.css[OC5L]: F:组件库列表、原子与组合编辑器样式（ADR-0106/0117/0119/0120） | R:code:examples/react-host/src/styles/base.css | A:物料卡片与筛选 / 三栏编辑器预览代码区 / 框架源码与事件分组面板 / 试运行与审核 / 组合画布与大纲 / 设计器入口与对话框 | S:配色密度取公共 --bs-host-* 令牌；状态切换不改几何；编辑器锁视口高且只在栏内滚动；禁止恢复未令牌化色值。
 components.css[FC6L]: F:宿主通用组件样式 | R:code:examples/react-host/src/styles/base.css | A:- | S:交互色、阴影与圆角走公共令牌；封面线性渐变是已登记装饰例外；hover 不改几何，指标物料样式不在本文件
 layout.css[FC6M]: F:应用外壳与舞台布局样式 | R:code:examples/react-host/src/styles/base.css | A:- | S:三端逐字共享且表面色取公共令牌；列表走全高链，stage 固定占满视口；viewer frame 等比缩放而工具栏不缩放；不覆写基座 1024x640 下限
 online-materials.css[OC6M]: F:在线物料面板与编辑对话框样式 | R:code:examples/react-host/src/styles/base.css | A:- | S:三端逐字共享且配色取 --bs-host-*；禁用态不用 opacity；对话框尺寸用 min 与 vw/vh 自适应并保留滚动轨道
@@ -250,11 +264,11 @@ health.module.ts[IE2T]: F:存活探针 NestJS 模块 | R:code:examples/shared-ba
 material-package.dto.ts[IG5T]: F:在线物料包请求 DTO 与签名元信息 | R:code:examples/shared-backend/src/material-packages/material-package.types.ts | A:保存/更新/可见性 / type 命名空间 / code 上限 / 可选 model+promptHash 签名元信息 / revision | S:type 必须匹配 host.online.*；code 上限 200KiB；更新带 revision；attestationMeta 只收长度有界的模型与提示哈希，真正签名只能由后端生成。
 
 ===/<repository>/examples/shared-backend/src/material-packages/===
-material-attestation.service.ts[AS8S]: F:L3 隔离代码物料的 ECDSA 发布签名与公钥服务 | R:code:examples/shared-backend/src/material-packages/material-packages.service.ts | A:P-256 密钥持久化 / contentHash / 固定 payload / IEEE-P1363 签名 / 公钥 JWK 输出 | S:私钥只落 data/material-attestation-key.json 且必须忽略入库；签名用 ieee-p1363 才能被 SubtleCrypto 验证；签名必须绑定代码哈希、模型、提示哈希、审核人与时间。
-material-package.types.ts[FG4T]: F:在线物料包领域类型与上限常量 | R:code:examples/shared-backend/prisma/schema.prisma | A:包形状与 attestation 可选契约 / 引用形状 / type 前缀 / 代码与 Manifest 字节上限 | S:代码与 Manifest 由宿主生成审核，后端只持久化；type 前缀 host.online.；代码上限 200KiB、Manifest 64KiB；非 L3 包不得带 attestation。
-material-packages.controller.ts[IE5T]: F:在线物料包 REST 控制器与公钥端点 | R:code:examples/shared-backend/src/material-packages/material-packages.service.ts | A:列表/新建/更新/上下架/删除 / 公钥读取 / Swagger 契约 | S:type 须 host.online.*；更新 type 不可改且用 revision 乐观锁；被引用删除返回 409；公钥端点只暴露 JWK，不暴露私钥。
+material-attestation.service.ts[AS8S]: F:L3 隔离代码与 F 级框架物料的 ECDSA 发布签名与公钥服务 | R:code:examples/shared-backend/src/material-packages/material-packages.service.ts | A:P-256 密钥持久化 / contentHash / 固定 payload（可选 toolchain 第 6 段） / IEEE-P1363 签名 / 公钥 JWK 输出 | S:私钥只落 data/material-attestation-key.json 且必须忽略入库；签名用 ieee-p1363 才能被 SubtleCrypto 验证；签名绑定代码哈希、模型、提示哈希、审核人与时间；toolchain 只对 F 级记录且旧 5 段签名继续可验。
+material-package.types.ts[FG4T]: F:在线物料包领域类型与上限常量 | R:code:examples/shared-backend/prisma/schema.prisma | A:包形状与 attestation 可选契约 / 引用形状 / 案例视图类型 / type 前缀 / 代码与 Manifest 字节上限 | S:后端只持久化不执行；type 前缀 host.online.；代码上限 200KiB、Manifest 64KiB；attestation 为 L3 与 F 级可选，普通在线物料为 null；案例视图只返回本框架包与中立包。
+material-packages.controller.ts[IE5T]: F:在线物料包 REST 控制器与公钥端点 | R:code:examples/shared-backend/src/material-packages/material-packages.service.ts | A:三端案例列表（case/vanilla|vue|react） / 兼容别名 / 新建更新 / 上下架删除 / 公钥读取 / Swagger 契约 | S:type 须 host.online.*；更新 type 不可改且用 revision 乐观锁；被引用删除返回 409；公钥端点只暴露 JWK；旧混合列表等价 vanilla 视图。
 material-packages.module.ts[IE2T]: F:在线物料包 NestJS 模块 | R:code:examples/shared-backend/src/app.module.ts | A:导入 PrismaModule / 注册控制器 / 提供并导出包服务与签名服务 | S:签名服务只在本模块持有；包与签名服务导出复用，禁止第二套密钥状态。
-material-packages.service.ts[IA8M]: F:在线物料包存取、引用保护与 L3 自动签名 | R:code:examples/shared-backend/src/material-packages/material-attestation.service.ts | A:CRUD / Manifest 规范化 / revision 乐观锁 / 引用检查 / 隔离代码识别与签名 / 公钥转发 | S:只存不执行代码；type 创建后不可变；删除前扫文档 component.type 被引用则 409；只有识别为 isolated 的模块自动签名，普通在线物料 attestation 必须为 null。
+material-packages.service.ts[IA8M]: F:在线物料包存取、引用保护与 L3/F 级自动签名 | R:code:examples/shared-backend/src/material-packages/material-attestation.service.ts | A:CRUD / Manifest 规范化 / 案例隔离过滤 / revision 乐观锁与引用检查 / 隔离代码与框架包识别签名 / 公钥转发 | S:只存不执行代码；type 创建后不可变；删除前扫文档 component.type 被引用则 409；L3 与 F 级代码物料自动签名，普通在线物料 attestation 为 null；F 级独立复核包头、摘要与危险 API。
 
 ===/<repository>/examples/shared-backend/src/metrics/dto/===
 metrics-query.dto.ts[FG5T]: F:mock 指标查询参数 DTO 与 id 常量 | R:code:examples/shared-backend/src/metrics/metrics.service.ts | A:series/ranking 参数形状 / METRIC_IDS | S:刻意不用 IsIn/Min/Max，取值白名单与区间由 Service 抛 UNKNOWN_METRIC/INVALID_POINTS；DTO 只管形状
@@ -301,7 +315,7 @@ app.e2e-spec.ts[TQ7M]: F:宿主 API 主 e2e | R:code:examples/shared-backend/src
 assets.e2e-spec.ts[TQ6M]: F:素材接口 e2e | R:code:examples/shared-backend/src/assets/assets.service.ts | A:上传/列表/内容/删除保护/临时素材续期与回收验收 | S:用 createAssetPng 造测试图；独立库避免级联删除污染种子；素材落 data/assets/test
 datasources.e2e-spec.ts[TQ9L]: F:数据源管理与 SQL 安全边界 HTTP e2e | R:code:examples/shared-backend/src/sqlite/sqlite-sql-guard.ts | A:CRUD/安全错误码/文件未变验收 / 注入与超时 / 独立库隔离 | S:必须走真实 AppModule HTTP 链路；A20/A21 验证守卫→执行器→文件真未变；真实上游与短超时注入保持稳定且不与其它 e2e 共库。
 global-setup.ts[FG4T]: F:e2e 迁移与多测试库预置 | R:code:examples/shared-backend/test/setup-env.ts | A:- | S:测试进程外 prisma migrate deploy；DATABASE_URL 以子进程环境变量显式传入优先于 .env；每个写库 spec 用独立附加库避免并行断言串扰
-material-packages.e2e-spec.ts[TQ6S]: F:在线物料包接口 e2e | R:code:examples/shared-backend/src/material-packages/material-packages.service.ts | A:CRUD/可见性/引用保护验收 | S:用 host.online.kpi-e2e 类型与最小 ESM 代码；独立库避免并行污染
+material-packages.e2e-spec.ts[TQ6L]: F:在线物料包接口 e2e，含 F 级框架包 | R:code:examples/shared-backend/src/material-packages/material-packages.service.ts | A:CRUD/可见性/引用保护 / F 级包签名与跨案例隔离 / 危险编译产物拒绝 | S:用 host.online.* 类型与最小 ESM 代码；独立库避免并行污染；F 级用例需构造规范包头与 sha256 摘要。
 material-sandbox.e2e-spec.ts[TQ8S]: F:L3 沙箱路由 e2e | R:code:examples/shared-backend/src/material-sandbox/material-sandbox.controller.ts | A:非法与不匹配哈希 / CSP 指令注入 / 100KB 以上请求 / 4MB 超限 / 404 与幂等 / 固定响应头 | S:必须挂真实路径级 body parser，覆盖 >100KB 成功与 >4MB 413；校验所有安全响应头与 CSP 指令，防止 DTO 或全局 parser 改动绕过。
 setup-env.ts[FG4T]: F:e2e 环境变量初始化 | R:code:examples/shared-backend/test/global-setup.ts | A:- | S:模块导入前设独立 test.db 与故障注入开关；关闭数据源/素材播种与清理定时器保证确定空库；素材目录隔离
 sqlite-executor.e2e-spec.ts[TQ7L]: F:SQLite 执行器层 e2e | R:code:examples/shared-backend/src/sqlite/sqlite-executor.service.ts | A:超时/截断/进程健康/只读验收 | S:真起子进程真开库文件但不启 AppModule 以免搅乱失败原因；用注入 300ms 代替真等 3s
@@ -312,9 +326,9 @@ temp-dir.ts[TQ5T]: F:e2e 临时受管目录助手 | R:code:examples/shared-backe
 
 ===/<repository>/examples/vanilla-host/===
 CHANGELOG.md[SG2T]: F:Vanilla 示例前端变更日志 | R:- | A:0.0.4 依赖升级记录 | S:0.0.4 跟随 base-screen@0.4.0 与物料包升级
-README.md[SG5T]: F:Vanilla 示例前端架构与运行说明 | R:code:examples/README.md | A:目录结构 / 零框架实现 / 路由与视图 | S:三端功能对等，本工程是零框架参考实现；router 用动态 import 做路由级代码分割；物料自定义元素与 manifest 跟 React/Vue 同 type/tagName
+README.md[SG5T]: F:Vanilla 示例前端架构与运行说明 | R:code:examples/README.md | A:目录结构 / 零框架实现 / 路由与视图 / 组件库与组合 | S:三端功能对等，本工程是零框架参考实现；router 用动态 import 做路由级代码分割；物料自定义元素与 manifest 跟 React/Vue 同 type/tagName
 index.html[FG2T]: F:Vanilla 示例 HTML 入口 | R:- | A:- | S:body 启用 bs-host；#app 以 module 加载 /src/main.ts
-package.json[FV4T]: F:Vanilla 示例前端包清单 | R:- | A:dev/build/preview/typecheck/verify 脚本 | S:当前 0.0.4；私有包；依赖 workspace 协议的 base-screen、plugin-materials、codemirror 系列、echarts 与 zustand；verify 执行 smoke.mjs
+package.json[FV4T]: F:Vanilla 示例前端包清单 | R:- | A:dev/build/preview/typecheck/verify 脚本 | S:当前 0.0.4；私有包；依赖 base-screen、plugin-materials、codemirror 系列、echarts、lang-html 与 zustand；typescript 在 devDependencies；verify 执行 smoke.mjs
 tsconfig.json[FC3T]: F:Vanilla 前端 TypeScript 编译配置 | R:- | A:- | S:ES2022+Bundler 解析；strict 全开；noEmit
 vite.config.ts[FV4T]: F:Vanilla 前端 Vite 构建与开发配置 | R:code:examples/vanilla-host/src/lib/api-base.ts | A:- | S:dev 把 /api 代理到 127.0.0.1:3000，生产靠运行时解析 API Base；dev 端口 5175
 
@@ -326,12 +340,11 @@ app-shell.ts[EU5T]: F:Vanilla 应用外壳顶栏与主区域 | R:code:examples/v
 datasource-dialogs.ts[EU5S]: F:Vanilla 数据源四类弹层 | R:code:examples/vanilla-host/src/lib/dom.ts | A:确认删除 / 删除受阻 / 字段变更 / 放弃 / 统一焦点陷阱 | S:弹层挂到 body 后才建立 trap；Escape 与关闭走同一 close，先卸载再释放陷阱并恢复原焦点。三个确认弹层共用 mountDialog，勿再单独绑 document keydown。
 datasource-drawer.ts[ED7L]: F:Vanilla 数据源新建/编辑抽屉与配置表单 | R:code:examples/vanilla-host/src/components/datasource-dialogs.ts | A:配置表单 / 连接测试 / 数据预览 / 保存 / 焦点与错误通告 / SQLite 标签页键盘模型 | S:初始焦点落 name，Escape 关闭。每次 render 同步 drawer 的 aria-describedby；校验失败后聚焦 ds-form-error。SQLite 标签页用 roving tabindex，方向键切页后焦点随新页。
 error-banner.ts[EU3T]: F:Vanilla 统一错误横幅 | R:code:examples/vanilla-host/src/lib/dom.ts | A:- | S:message 加可选重试按钮；用 el 构建且几何稳定不引入布局抖动
-spinner.ts[EU2T]: F:Vanilla 骨架屏占位 | R:code:examples/vanilla-host/src/lib/dom.ts | A:- | S:尺寸固定避免加载态与就绪态之间的布局跳动
 toast.ts[EU3T]: F:Vanilla 全局单例 Toast | R:code:examples/vanilla-host/src/lib/dom.ts | A:- | S:三视图共用一个容器避免多实例；4 秒自动移除点击可提前关闭
 
 ===/<repository>/examples/vanilla-host/src/lib/===
 api-base.ts[FG5T]: F:API Base 运行时解析（Vanilla） | R:- | A:- | S:优先级为运行时注入 __HOST_APP_CONFIG__ > 构建期 VITE_API_URL > 同源相对 /api；同源相对覆盖 dev 代理与同源托管
-api.ts[IN8L]: F:Vanilla 后端 REST 客户端（三端逐字一致） | R:code:examples/vanilla-host/src/lib/api-base.ts,code:examples/vanilla-host/src/types.ts | A:Result 风格 fetch / 大屏与数据源 CRUD / 素材与在线物料 / 组件库 / 智能体与 L3 沙箱 HEAD+PUT | S:错误 payload 平铺字段须透传；数据源测试与预览看 200+body.ok；multipart 不设 Content-Type；沙箱 resolve 只在 404 后 PUT 并返回规范 API 地址；HEAD 空体按 null 处理。
+api.ts[IN8L]: F:Vanilla 后端 REST 客户端（三端逐字一致） | R:code:examples/vanilla-host/src/lib/api-base.ts,code:examples/vanilla-host/src/types.ts | A:Result 风格 fetch / 大屏与数据源 CRUD / 素材与在线物料 / 组件库草稿与组合 / 智能体与 L3 沙箱 HEAD+PUT / 按案例隔离线上组件 | S:错误 payload 平铺字段须透传；数据源测试与预览看 200+body.ok；multipart 不设 Content-Type；沙箱 resolve 只在 404 后 PUT 并返回规范 API 地址；HEAD 空体按 null 处理；线上组件按 configureMaterialPackageCase 声明的案例过滤。
 asset-model.ts[LD6T]: F:宿主素材库共享纯逻辑（Vanilla） | R:code:examples/vanilla-host/src/types.ts | A:身份路径 / 上传校验 / 文案 / 引用错误解析 | S:三端逐字一致且不含 DOM/fetch/框架状态；客户端上传白名单与后端一致
 datasource-model.ts[LD8L]: F:数据源类型与纯函数模型（Vanilla） | R:- | A:类型映射 / datasetId 生成 / 掩码 / 草稿校验 / 文案 | S:三端逐字节相同由根测试断言 sha256；SQL 边界只读单语句≤500行3秒超时；掩码固定8点不泄露长度
 dom.ts[FG4T]: F:最小 DOM 构建助手 | R:- | A:el 创建元素 / clear 清空 | S:无框架环境下保持视图声明式可读；支持 class/text/attrs/on 与子节点
@@ -342,7 +355,7 @@ navigation.ts[FG3T]: F:hash 路由跳转助手 | R:code:examples/vanilla-host/sr
 render-diagnostics.ts[EO5S]: F:查看器渲染诊断宿主浮层（Vanilla） | R:code:examples/vanilla-host/src/lib/logger.ts | A:消费 base-screen-diagnostic 事件 / 浮层 / 释放 | S:浮层挂在未缩放的 viewer-stage 上避免跟随画布缩放；不消费时组件校验失败会出现画布空白但状态在线的排障黑洞
 
 ===/<repository>/examples/vanilla-host/src/===
-main.ts[EG6T]: F:Vanilla 示例应用入口 | R:code:examples/vanilla-host/src/router.ts,code:examples/vanilla-host/src/screen/component-workshop.ts | A:引入样式 / 配置 L3 沙箱路由 / 注册物料 / 启动 hash 路由 | S:公共令牌必须先于宿主样式加载；沙箱 host 在路由启动前配置；容器只占位，编辑查看页整屏交给基座。
+main.ts[EG6T]: F:Vanilla 示例应用入口 | R:code:examples/vanilla-host/src/router.ts,code:examples/vanilla-host/src/screen/component-workshop.ts | A:引入样式 / 配置 L3 沙箱路由 / 声明案例视图 / 注册物料 / 启动 hash 路由 | S:公共令牌必须先于宿主样式加载；沙箱 host 在路由启动前配置；启动时 configureMaterialPackageCase('vanilla') 声明案例视图；容器只占位，编辑查看页整屏交给基座。
 router.ts[EA6S]: F:Vanilla hash 路由与视图分发 | R:code:examples/vanilla-host/src/lib/navigation.ts | A:parseRoute 解析 / navigate 跳转 / 视图动态 import / 渲染令牌 | S:先切掉查询串再匹配路由使 ?line= 与 ?smoke= 不误判；渲染令牌让并发 hashchange 的前一次作废，否则容器挂两份视图；换视图前清空容器以免残留 fixed 层拦截点击
 types.ts[FG5S]: F:Vanilla 前端与后端 REST 契约投影 | R:code:examples/vanilla-host/src/lib/api.ts | A:大屏与汇总 / 数据集与参数 / 素材 / 在线物料与 attestation / 沙箱文档体 / 组件库草稿与组合 / 调试面 | S:与后端逐字段对齐；素材只存 host_image 身份不存 URL；L3 attestation 为可选；沙箱体只含 html+scriptHashes，hash 只在 URL；?smoke 调试面只暴露状态与手动刷新入口。
 vite-env.d.ts[FG1T]: F:Vite 客户端类型引用声明（Vanilla） | R:- | A:- | S:单行三斜线引用 vite/client
@@ -351,11 +364,11 @@ vite-env.d.ts[FG1T]: F:Vite 客户端类型引用声明（Vanilla） | R:- | A:-
 agent-catalog.ts[IA6S]: F:智能体物料目录摘要（Vanilla） | R:code:examples/vanilla-host/src/lib/api.ts | A:从 runtime.catalog 压成生成摘要 / 样式签名 / 角色与事件 / 状态预置键 / 容器隐藏项 | S:权威来源是合并后的 runtime.catalog，上线组件下一句即进提示词；不搬 tagName/构造/DOM/面板/完整 schema；素材绑定只认声明选择桥与 host-resource 的物料。
 asset-library.ts[IU7L]: F:宿主素材库左栏与统一选择器（ADR-0089） | R:code:examples/vanilla-host/src/lib/asset-model.ts | A:消费公开 slot / 插入替换背景 / 选图请求桥 / 临时上传 | S:三端逐字共享且 vanilla 为基准；文档只存 host_image 身份不存 URL；设计器只允许临时上传
 asset-return.ts[FG3T]: F:素材页返回线索（Vanilla） | R:- | A:- | S:sessionStorage 记住来源屏；只接受编辑路由，存储不可用静默降级
-code-editor.ts[IU5S]: F:组件编辑器代码面板（ADR-0106 D2/0117） | R:code:examples/vanilla-host/src/views/component-atomic-edit.ts | A:CodeMirror 编辑与补全 / 语法诊断 / 保存与运行快捷键 / L3 代码悬停说明 | S:CodeMirror 只是示例依赖；语法错误读 Lezer 树不执行代码；setValue 不触发 onChange；L3 代码只编辑文本，运行与发布仍走沙箱门禁。
+code-editor.ts[IU5M]: F:组件编辑器代码面板（ADR-0106 D2 / 0117 / 0119） | R:code:examples/vanilla-host/src/views/component-atomic-edit.ts,code:examples/vanilla-host/src/screen/component-library.ts | A:CodeMirror 编辑与补全 / 字段补全（机制三） / 语法诊断 / 保存与运行快捷键 / JSON 与 HTML 语言模式 / 改名高亮（机制二） | S:CodeMirror 只是示例依赖；语法错误读 Lezer 树不执行代码；setValue 不触发 onChange；html 模式用于 F 级源码、json 用于 L2 模板；L3 代码只编辑文本，运行与发布仍走沙箱门禁。
 component-entry.ts[IE6M]: F:大屏编辑页内的组件库入口（ADR-0106） | R:code:examples/vanilla-host/src/screen/component-library.ts,code:examples/vanilla-host/src/views/screen-edit.ts | A:物料库组合注入 / 存为组合命名与焦点 / 左栏管理组件分组 | S:存为组合对话框挂 body 后交给 trapModalFocus，初始焦点为首个输入框；关闭统一走 close 释放陷阱。勿再手动 select/focus 名称框或另绑 Escape。
-component-library.ts[IA7L]: F:组件库宿主侧模型与 L2/L3 物料生命周期（ADR-0106/0116/0117） | R:code:examples/vanilla-host/src/screen/component-workshop.ts,code:examples/vanilla-host/src/lib/api.ts | A:模板与选项 / 原子与组合汇总 / 规格与代码体检 / 草稿保存发布 / L3 试运行与人工审核 / catalog 热刷新 | S:发布顺序固定为体检→L3 沙箱试运行→人工审核→新 tagName 编译→写包→热刷新→删草稿；保存草稿不影响已发布版本；旧模板在线物料只可用不可编辑。
-component-preview.ts[IU5M]: F:组件预览与封面渲染（ADR-0106 §2.3） | R:code:examples/vanilla-host/src/screen/component-library.ts | A:编译预览 / 四态数据 / L2/L3 隔离预览 / 封面与组合线框封面 | S:预览与画布必须走同一 SDK 解释器；L3 预览只走隔离运行时；渲染模块按源码缓存只 import 一次，预览不得注册永久 Custom Element。
-component-workshop.ts[AE7L]: F:组件工坊宿主侧核心实现（Vanilla，三端逐字一致） | R:code:examples/vanilla-host/src/screen/fragment-shelf.ts,code:examples/vanilla-host/src/screen/online-materials.ts | A:规格模块打包回读 / 物料与分片存储端口 / L2 模板与 L3 隔离物料 / 沙箱路由 HEAD+PUT / 预览与试运行门禁 / 工坊 UI | S:三端逐字共享；Manifest 重编译须一致；L3 代码不在宿主 realm 执行且发布仍人工审核；未知预置库先拒；同标签只 define 一次；禁用态用令牌不用 opacity。
+component-library.ts[IA7L]: F:组件库宿主侧模型与 L2/L3/F 物料生命周期（ADR-0106/0116/0117/0119/0120） | R:code:examples/vanilla-host/src/screen/component-workshop.ts,code:examples/vanilla-host/src/lib/api.ts | A:模板与选项 / 原子与组合汇总 / 规格与代码体检 / 草稿保存发布 / L3 试运行与人工审核及 F 级双编译 / 跨案例隔离与 catalog 热刷新 | S:发布顺序固定为体检→L3 沙箱试运行或 F 级双编译→人工审核→新 tagName 编译→写包→热刷新→删草稿；保存草稿不影响已发布版本；F 级只接受本案例来源；旧模板在线物料只可用不可编辑。
+component-preview.ts[IU5M]: F:组件预览与封面渲染（ADR-0106 §2.3） | R:code:examples/vanilla-host/src/screen/component-library.ts,code:examples/vanilla-host/src/screen/component-workshop.ts | A:编译预览 / 四态数据 / L2 与 L3 隔离预览 / 框架预览编译器注册 / 封面与组合线框封面 | S:预览与画布必须走同一 SDK 解释器；L3 预览只走隔离运行时；F 级预览走注册的框架编译器（vanilla 不注册）；渲染模块按源码缓存只 import 一次；预览不得注册永久 Custom Element。
+component-workshop.ts[AE7L]: F:组件工坊宿主侧核心实现（Vanilla，三端逐字一致） | R:code:examples/vanilla-host/src/screen/fragment-shelf.ts,code:examples/vanilla-host/src/screen/online-materials.ts | A:规格模块打包回读 / 物料与分片存储端口 / L2 模板与 L3 隔离物料 / F 级包格式与 Worker 编译池 / 沙箱路由与预览试运行门禁 / 工坊界面 | S:三端逐字共享；Manifest 重编译须一致；L3 代码不在宿主 realm 执行且发布仍人工审核；F 级适配器真编译、双编译比哈希、签名为发布门禁；未知预置库先拒；同标签只 define 一次。
 datasource-return.ts[FG3T]: F:数据源页返回线索（Vanilla） | R:- | A:- | S:同 asset-return，sessionStorage 记住来源屏；只接受编辑路由，静默降级
 fragment-shelf.ts[IE5S]: F:宿主组件工坊接线 | R:code:examples/vanilla-host/src/screen/component-workshop.ts,code:examples/vanilla-host/src/lib/api.ts | A:原子组件存后端 MaterialPackage / 组合存 localStorage / 预置指标卡 / 接管存为组合 | S:三端逐字共享；组合存储仅示例级，真实宿主应落自己的后端；发布后经 host-runtime 的 applyOnlineMaterialPackage 热刷新
 host-alarm-controller.ts[IM7M]: F:宿主告警源参考实现（Vanilla），把 SSE 告警汇总为按 key 的最高等级与条数 | R:code:examples/vanilla-host/src/screen/host-data-channel.ts | A:告警事件流 / revision 幂等与乱序丢弃 / 重连重同步 / 首快照等待 | S:宿主只给分级不给样式，外观由组件状态判定；acknowledged 与 suppressed 不计入；首快照 ready 默认最多等 800ms
@@ -370,7 +383,7 @@ host-resource-plugin.ts[IE5S]: F:宿主资源类型插件声明（Vanilla） | R
 host-runtime.ts[IR8M]: F:宿主标准 runtime 与在线物料装配（Vanilla） | R:code:examples/vanilla-host/src/screen/host-resource-plugin.ts | A:单例创建 / 插件能力授权 / 在线物料加载增删 | S:request-component-data 能力须让出避免撞身份；初始化失败清 Promise 允许重试；在线物料类型与内置冲突则跳过
 metric-value-element.ts[IS5T]: F:Vanilla 指标读数自定义元素物料 | R:code:examples/vanilla-host/src/screen/metric-value.ts | A:model setter 与 connectedCallback 触发重绘 / 共享样式常量渲染数值与单位 / 表格适配器投影首行有限数 | S:渲染盒由引擎先写入，物料不写宽高；display 为 none 时不得覆盖；视觉常量与公共令牌由 metric-value.ts 提供
 metric-value.ts[IE5S]: F:三端共有指标读数 manifest、共享视觉常量与指标卡分片 | R:code:examples/vanilla-host/src/screen/metric-value-element.ts | A:稳定 type/tagName/schema / static 与 host-resource 数据能力及 value 角色 / 容器与数值样式常量 / METRIC_CARD_FRAGMENT | S:三端身份与 schema 一致以复用种子文档；读数仅含数值和单位，标题与底座由分片的 base.text、base.container 承担
-online-materials.ts[IA7L]: F:在线物料宿主侧实现（ADR-0090/0117） | R:code:examples/vanilla-host/src/screen/host-runtime.ts,code:examples/vanilla-host/src/screen/component-workshop.ts | A:在线包格式与 ESM / 签名验签与 L2/L3 加载 / 审核持久化 / catalog 热刷新 / 撤回 | S:三端逐字共享；Base Screen 不 fetch 不 import 只接收重建后的 catalog；持久化 Manifest 必须等于同标签重编译；L3 只走沙箱；生成元素不得把 display 覆盖成 block。
+online-materials.ts[IA7L]: F:在线物料宿主侧实现（ADR-0090/0117/0119） | R:code:examples/vanilla-host/src/screen/host-runtime.ts,code:examples/vanilla-host/src/screen/component-workshop.ts | A:在线包格式与 ESM / 签名验签与 L2/L3 加载 / F 级框架加载器按 kind 分派 / 审核持久化 / catalog 热刷新 / 撤回 | S:三端逐字共享；Base Screen 不 fetch 不 import 只接收重建后的 catalog；持久化 Manifest 必须等于同标签重编译；L3 只走沙箱；框架包头 kind 未注册即失败关闭；生成元素不得把 display 覆盖成 block。
 project-adapter.ts[IP6T]: F:宿主项目适配器（Vanilla） | R:code:examples/vanilla-host/src/lib/api.ts | A:load/save 映射业务 API 与信封 | S:业务 API 与信封映射归宿主，迁移校验取消与冲突归官方 host-kit 辅助层
 register.ts[FG3T]: F:宿主物料注册入口（Vanilla） | R:code:examples/vanilla-host/src/screen/metric-value-element.ts | A:返回物料目录条目 / 工具条类型映射 | S:宿主只提供自有物料条目，元素注册交标准 runtime；结果 Object.freeze 幂等
 
@@ -381,14 +394,14 @@ screens-store.ts[FD6S]: F:大屏列表状态机（Vanilla） | R:code:examples/v
 ===/<repository>/examples/vanilla-host/src/styles/===
 asset-library.css[OC6L]: F:宿主素材库左栏与统一资源选择器样式（Vanilla） | R:code:examples/vanilla-host/src/styles/base.css | A:搜索上传与素材网格 / 选中操作与状态反馈 / 响应式资源选择对话框 | S:配色、密度与卡片几何取公共 --bs-host-* 令牌；公共令牌由入口统一引入，本文件不重复 @import；大对话框阴影保留自有配方
 base.css[FC5T]: F:Vanilla 宿主语义别名与全局基础样式 | R:- | A:.bs-host 令牌别名映射 / 全高页面与盒模型重置 / 背景、字体及基础控件继承 | S:别名值全部来自公共 --bs-host-*，不复制本地调色板；必须由 body.bs-host 作用域启用，公共令牌层先于本文件加载
-component-library.css[OC5L]: F:组件库列表、原子与组合编辑器样式（ADR-0106/0117） | R:code:examples/vanilla-host/src/styles/base.css | A:物料卡片与筛选 / 三栏编辑预览代码区 / L3 试运行与审核 / 组合画布与大纲 / 设计器入口及对话框 | S:页面区用宿主别名，贴近设计器的入口直接取 --bs-host-*；状态切换不改几何；编辑器锁视口高且只在栏内滚动；禁止恢复已令牌化的原始色值。
+component-library.css[OC5L]: F:组件库列表、原子与组合编辑器样式（ADR-0106/0117/0119/0120） | R:code:examples/vanilla-host/src/styles/base.css | A:物料卡片与筛选 / 三栏编辑预览代码区 / 框架源码与事件分组面板 / 试运行与审核 / 组合画布与大纲 / 设计器入口及对话框 | S:页面区用宿主别名，贴近设计器的入口直接取 --bs-host-*；状态切换不改几何；编辑器锁视口高且只在栏内滚动；禁止恢复已令牌化的原始色值。
 components.css[FC6L]: F:Vanilla 通用页面组件、数据源管理与素材后台样式 | R:code:examples/vanilla-host/src/styles/base.css | A:按钮、卡片、表单、提示与状态 chip / 查看页浮层 / 数据源列表、抽屉与对话框 / 素材后台缩略图 | S:hover 只改颜色与阴影不改尺寸；数据表在自身容器横向滚动；封面渐变属产品装饰例外，其余语义色取公共令牌
 layout.css[FC6M]: F:Vanilla 应用外壳、嵌入舞台与查看器布局样式 | R:code:examples/vanilla-host/src/styles/base.css | A:全高弹性外壳 / fixed 嵌入舞台与返回浮层 / 等比缩放查看器 frame / 资源编写浮层 | S:不覆写基座最小宽高；.stage 固定占满视口；查看器只 transform frame，工具栏与 frame 平级不缩放
 online-materials.css[OC6M]: F:在线物料面板与编辑对话框样式（Vanilla） | R:code:examples/vanilla-host/src/styles/base.css | A:双栏列表与编辑区 / 表单、预览、体检与操作区 / 窄屏单栏适配 | S:三端共用；对话框以 min 与 vw/vh 自适应；滚动区预留稳定轨道，hover 与禁用态只改颜色描边不改尺寸
 
 ===/<repository>/examples/vanilla-host/src/views/===
 asset-list.ts[EU7L]: F:宿主素材后台视图（Vanilla） | R:code:examples/vanilla-host/src/lib/asset-model.ts | A:公共/临时素材筛选 / 搜索 / 上传 / 删除保护 | S:设计器左栏只做消费与临时上传，此处上传只产生公共素材；删除引用数由后端计算
-component-atomic-edit.ts[EU7L]: F:原子组件全页编辑器，含 L2 模板与 L3 隔离代码（ADR-0106/0116/0117） | R:code:examples/vanilla-host/src/screen/component-library.ts,code:examples/vanilla-host/src/screen/component-preview.ts,code:examples/vanilla-host/src/screen/code-editor.ts | A:可调项与数据定义 / 预览与问题 / L3 代码与 env 说明 / 沙箱试运行与审核 / 草稿自动保存与发布 | S:改动 1.2 秒后只存草稿不影响已发布版本；发布先体检，L3 再跑沙箱试运行并看审核证据；颜色字段只在外观分组；可调项改名同步引用。
+component-atomic-edit.ts[EU7L]: F:原子组件全页编辑器，含框架源码、L2 模板与 L3 隔离代码（ADR-0106/0116/0117/0119/0120） | R:code:examples/vanilla-host/src/screen/component-library.ts,code:examples/vanilla-host/src/screen/component-preview.ts,code:examples/vanilla-host/src/screen/code-editor.ts,code:examples/vanilla-host/src/screen/component-workshop.ts | A:可调项与自定义分组 / 事件声明与触发代码 / 预览与体检 / 框架源码编译 / 草稿自动保存与发布 | S:F 级编译未完成不自动存稿，避免新源码配旧产物；编译失败保留上一版预览并进体检；存稿 1.2s、预览 500ms；自定义分组上限 4；事件 payload 仅 number/string/boolean
 component-fragment-edit.ts[EU7L]: F:组合全页编辑器（ADR-0106 §2.4） | R:code:examples/vanilla-host/src/screen/component-library.ts | A:内嵌独立设计器作为组合画布 / 展开与回写分片 / 体检保存 | S:只用公共 API：打开时 insertComponentFragment 展开，保存时对全部根组件 createComponentFragment 回写；组合画布文档只在内存不是一张大屏；预置组合只读需复制
 component-list.ts[EU7L]: F:组件库一级页面与智能体起草入口（ADR-0106/0116/0117） | R:code:examples/vanilla-host/src/screen/component-library.ts,code:examples/vanilla-host/src/screen/component-preview.ts | A:原子与组合混排 / 筛选分页 / 新建模板或隔离代码 / 智能体起草 / 上下架删除 / 返回大屏 | S:删除被引用原子组件由后端阻断并列出引用屏；起草只存草稿不发布；模板建议只是提示，不改变 L3 仍需沙箱与人工审核的门禁。
 datasource-list.ts[EU8L]: F:数据源管理视图（Vanilla） | R:code:examples/vanilla-host/src/components/datasource-drawer.ts | A:筛选分页 / 新建编辑 / 删除保护 / 结果提示 | S:result.ok 才是业务成败；删除保护引用清单来自 409 响应；筛选分页都在服务端前端不二次过滤
@@ -399,9 +412,9 @@ screen-view.ts[EU7L]: F:Vanilla 大屏只读查看视图 | R:code:examples/vanil
 
 ===/<repository>/examples/vue-host/===
 CHANGELOG.md[SG2T]: F:Vue 示例前端变更日志 | R:- | A:0.0.4 依赖升级记录 | S:0.0.4 跟随 base-screen@0.4.0 与 Vue 桥、物料包升级
-README.md[SG6T]: F:Vue 示例前端架构与运行说明 | R:code:examples/README.md | A:目录结构 / tarball 外部消费者 / 三端对等 | S:同时是 verify:tarball 载体，CI 复制到仓库外换真实 tarball 验证从发布物消费 ABI
+README.md[SG6T]: F:Vue 示例前端架构与运行说明 | R:code:examples/README.md | A:目录结构 / tarball 外部消费者 / 三端对等 / 组件库与框架源码文件 | S:同时是 verify:tarball 载体，CI 复制到仓库外换真实 tarball 验证从发布物消费 ABI
 index.html[FG2T]: F:Vue 示例 HTML 入口 | R:code:examples/vue-host/src/main.ts | A:zh-CN 页面元数据 / #app 挂载点 / module 脚本入口 | S:body.bs-host 启用宿主别名；#app 由 /src/main.ts 挂载
-package.json[FV4T]: F:Vue 示例前端包清单 | R:- | A:dev/build/preview/typecheck/verify 脚本 | S:当前 0.0.4；私有包；workspace 依赖 Vue3、base-screen、@base-screen/vue 与 plugin-materials；typecheck 用 vue-tsc；verify 执行 smoke.mjs
+package.json[FV4T]: F:Vue 示例前端包清单 | R:- | A:dev/build/preview/typecheck/verify 脚本 | S:当前 0.0.4；私有包；依赖 Vue3、base-screen、@base-screen/vue、plugin-materials、CodeMirror 与 @vue/compiler-sfc；typescript 在 dependencies 供浏览器编译；typecheck 用 vue-tsc；verify 执行 smoke.mjs
 tsconfig.json[FC3T]: F:Vue 前端 TypeScript 编译配置 | R:- | A:- | S:ES2022+Bundler+noEmit，strict 全开；include 含 vue 文件
 vite.config.ts[FV4T]: F:Vue 前端 Vite 构建与开发配置 | R:code:examples/vue-host/src/lib/api-base.ts | A:- | S:vue 插件把 base-screen-/host-app- 前缀当自定义元素不走组件编译；dev 代理 /api 到 3000
 
@@ -410,21 +423,30 @@ smoke.mjs[TQ8L]: F:Vue 前端真实浏览器冒烟脚本 | R:code:examples/READM
 
 ===/<repository>/examples/vue-host/src/===
 App.vue[EA4T]: F:Vue 应用根组件与外壳分发 | R:code:examples/vue-host/src/components/AppShell.vue | A:- | S:按 path 给 RouterView 打 key，换 screenId 时重挂载而非复用；查询串不参与 key；基座页面自带顶栏不叠宿主布局
-main.ts[EG6T]: F:Vue 示例应用入口 | R:code:examples/vue-host/src/router.ts,code:examples/vue-host/src/screen/component-workshop.ts | A:引入公共令牌与样式 / 配置 L3 沙箱路由 / 幂等注册元素物料 / 挂载路由应用 | S:公共 host-tokens.css 必须先于宿主样式加载；沙箱 host 在应用挂载前配置；缺失 #app 直接抛错；设计器与查看器经命令式 DOM 集成。
+main.ts[EG6T]: F:Vue 示例应用入口 | R:code:examples/vue-host/src/router.ts,code:examples/vue-host/src/screen/component-workshop.ts | A:引入公共令牌与样式 / 配置 L3 沙箱路由 / 声明案例视图 / 注册 F 级加载器、预览与发布编译器 / 幂等注册元素物料 / 挂载路由应用 | S:公共 host-tokens.css 必须先于宿主样式加载；沙箱 host 在应用挂载前配置；启动时 configureMaterialPackageCase('vue') 声明案例视图；缺失 #app 直接抛错；设计器与查看器经命令式 DOM 集成。
 router-meta.d.ts[FG2T]: F:vue-router RouteMeta 类型增强 | R:code:examples/vue-host/src/router.ts | A:- | S:写在带 export{} 的文件避免被当环境声明抹掉真实导出；声明 hostShell 标记
-router.ts[EA5T]: F:Vue hash 路由表 | R:code:examples/vue-host/src/App.vue | A:列表/数据源/素材/编辑/查看路由 | S:hash history 免 SPA fallback 与三端对等；仅宿主自有页面带 hostShell 标记；通配路由重定向首页
+router.ts[EA5T]: F:Vue hash 路由表 | R:code:examples/vue-host/src/App.vue | A:列表 / 数据源 / 素材 / 组件库 / 原子与组合编辑 / 大屏编辑与查看路由 | S:hash history 免 SPA fallback 与三端对等；仅宿主自有页面带 hostShell 标记；大屏编辑与查看整屏交给基座；通配路由重定向首页.
 types.ts[FG5S]: F:Vue 前端与后端 REST 契约投影 | R:code:examples/vue-host/src/lib/api.ts | A:大屏与汇总 / 数据集与参数 / 素材 / 在线物料与 attestation / 沙箱文档体 / 组件库草稿与组合 / 调试面 | S:与后端逐字段对齐；素材只存 host_image 身份不存 URL；L3 attestation 为可选；沙箱体只含 html+scriptHashes，hash 只在 URL；?smoke 调试面只暴露状态与手动刷新入口。
 vite-env.d.ts[FG2T]: F:Vite 与 Vue SFC 类型声明 | R:- | A:- | S:引用 vite/client 并声明 *.vue 模块为 DefineComponent
 
 ===/<repository>/examples/vue-host/src/components/===
-AppShell.vue[EU5T]: F:Vue 应用外壳顶栏与主区域 | R:code:examples/vue-host/src/App.vue | A:品牌 / 三主导航 / 运行环境标记 | S:用 RouterLink 与 computed 判断当前页；aria-current 标识当前页；设计器嵌入时不叠第二层布局
+AppShell.vue[EU5T]: F:Vue 应用外壳顶栏与主区域 | R:code:examples/vue-host/src/App.vue | A:品牌 / 四项主导航（大屏、数据源、素材、组件库） / 运行环境标记 | S:用 RouterLink 与 computed 判断当前页；aria-current 标识当前页；设计器嵌入时不叠第二层布局
 AssetList.vue[EU6M]: F:Vue 素材后台组件 | R:code:examples/vue-host/src/lib/asset-model.ts | A:公共/临时素材筛选 / 搜索 / 上传 / 删除保护 | S:设计器左栏只做消费与临时上传，此处上传只产生公共素材；删除引用数由后端计算
+ComponentAgentDialog.vue[EU5S]: F:让智能体起草组件的宿主对话框（ADR-0116 D7 / ADR-0117 D12） | R:code:examples/vue-host/src/screen/component-library.ts,code:examples/vue-host/src/lib/modal-focus.ts | A:一句话起草（模板/隔离代码） / 后端起草与最多两轮修复 / 体检结论列表 / 存草稿并打开编辑器 | S:智能体只写规格与受限模板或沙箱代码，不能发布；修不好如实列体检结论；对话框挂 body 后交给 trapModalFocus，Escape 取消并中止请求。
+ComponentAtomicEdit.vue[EU7L]: F:Vue 原子组件全页编辑器，含框架源码、L2 模板与 L3 隔离代码 | R:code:examples/vue-host/src/screen/component-library.ts,code:examples/vue-host/src/screen/component-preview.ts,code:examples/vue-host/src/screen/code-editor.ts,code:examples/vue-host/src/screen/component-workshop.ts | A:可调项与自定义分组 / 事件声明与触发代码 / 预览与体检 / 框架源码编译 / 草稿自动保存与发布 | S:F 级编译未完成不自动存稿，避免新源码配旧产物；编译失败保留上一版预览并进体检；存稿 1.2s、预览 500ms；自定义分组上限 4；事件 payload 仅 number/string/boolean
+ComponentCover.vue[EU4T]: F:组件库卡片封面 | R:code:examples/vue-host/src/screen/component-preview.ts | A:挂载渲染封面 / 组合线框封面 / 源或目录变化重绘 / 卸载清空 | S:封面与编辑器共用同一条预览路径；失败只显示一行说明；卸载时清空挂载点。
+ComponentDefaultEditor.vue[EU4T]: F:按控件类型编辑可调项的默认值 | R:code:examples/vue-host/src/screen/component-library.ts | A:数字 / 开关 / 选择 / 文本控件 / 颜色值兜底 / change 事件 | S:字段表单与检查器共用同一套控件；颜色值非合法十六进制时回退 #000000。
+ComponentDialog.vue[EU5S]: F:组件库宿主对话框：确认、危险操作与 L3 发布前审核 | R:code:examples/vue-host/src/lib/modal-focus.ts | A:确认弹层 / 审核弹层（试运行快照、代码 diff、预置库与事件） / 焦点陷阱与 Escape | S:三端共用 ds-overlay+ds-dialog 与同名 data-* 钩子；Escape 与焦点陷阱走 trapModalFocus；审核弹层只展示沙箱事实，不改变发布门禁。
+ComponentEntry.vue[EU5M]: F:大屏编辑页内的组件库入口（ADR-0106） | R:code:examples/vue-host/src/screen/component-library.ts,code:examples/vue-host/src/screen/host-runtime.ts | A:物料库组合注入 / 存为组合命名与分类 / 左栏组件库分组管理 | S:面板挂在设计器 light DOM slot；存为组合对话框 Teleport 到 body 并交给 trapModalFocus；组合来自后端，预置指标卡只读。
+ComponentFragmentEdit.vue[EU7L]: F:组合全页编辑器（ADR-0106 §2.4） | R:code:examples/vue-host/src/screen/component-library.ts | A:内嵌独立设计器作组合画布 / 打开时 insertComponentFragment 展开 / 保存时对全部根组件 createComponentFragment 回写 / 体检与后端存储 / 预置组合只读复制 | S:组合画布文档只在内存，不是一张大屏；只用公共 API；预置组合只读需复制；大纲刷新周期 800ms。
+ComponentLibrary.vue[EU7L]: F:组件库一级页面（ADR-0106 §2.2） | R:code:examples/vue-host/src/screen/component-library.ts,code:examples/vue-host/src/screen/component-preview.ts,code:examples/vue-host/src/screen/component-workshop.ts,code:examples/vue-host/src/lib/api.ts | A:原子与组合混排 / 筛选分页与布局偏好 / 封面与上下架删除 / 智能体起草 / 新建模板、隔离代码、框架与 MetricValue 起点 | S:删除被引用原子组件由后端阻断并列出引用屏；起草只存草稿不发布；布局偏好存 localStorage；三端按钮与 data-* 钩子同名供冒烟。
+ComponentTemplateCover.vue[EU4T]: F:模板选择器封面 | R:code:examples/vue-host/src/screen/component-preview.ts | A:挂载渲染封面 / 卸载清空 | S:与组件库卡片同一条预览路径；只渲染到自身 span，不引入额外外壳。
 DatasourceDialogs.vue[EU5S]: F:Vue 数据源四类弹层 | R:code:examples/vue-host/src/lib/datasource-model.ts | A:四类弹层 / 列表与动作 / 焦点陷阱生命周期 | S:setupFocus 在 kind 变化后 nextTick 重建陷阱，先释放旧陷阱；卸载时释放以恢复触发焦点。Escape 统一 emit cancel，不再单独监听 document。
 DatasourceDrawer.vue[ED7L]: F:Vue 数据源新建/编辑抽屉与配置表单 | R:code:examples/vue-host/src/components/DatasourceDialogs.vue,code:examples/vue-host/src/lib/datasource-model.ts,code:examples/vue-host/src/lib/modal-focus.ts | A:三种类型配置表单 / 连接测试与预览 / 保存与字段变更二次确认 / 草稿脏判定与冲突建议名 / 焦点陷阱与错误通告 / SQLite 标签页键盘模型 | S:掩码 header 回填 value 必须留空，把占位符当值提交会写坏 token；测试/预览看响应体 ok 而非 HTTP 状态；表单报错后聚焦 ds-form-error，脏表单关闭先确认放弃。
 DatasourceList.vue[EU7M]: F:Vue 数据源管理列表组件 | R:code:examples/vue-host/src/components/DatasourceDrawer.vue | A:筛选分页 / 新建编辑 / 删除保护 / 结果提示 | S:result.ok 才是业务成败；删除保护引用清单来自 409 响应；筛选分页都在服务端
 ErrorBanner.vue[EU3T]: F:Vue 统一错误横幅 | R:- | A:- | S:message 加可选重试按钮；固定内边距几何稳定不引入布局抖动
 MetricValue.vue[IS4T]: F:Vue 指标读数物料 SFC | R:code:examples/vue-host/src/screen/metric-value.ts | A:unit 与 value props / 共享容器和数值样式内联绑定 / 数值单位与空值呈现 | S:原子物料不含标题或底座；渲染盒由引擎写入，组件不写宽高；内联样式不依赖全局规则传入 shadow root
-ScreenEditor.vue[EA7S]: F:Vue 大屏编辑页组件 | R:code:examples/vue-host/src/screen/composition-runtime.ts,code:examples/vue-host/src/screen/fragment-shelf.ts | A:异步装配 runtime 与宿主端口 / 挂载 BaseScreenDesigner / 意图素材与工坊接线 / 冲突提示 / 项目适配器 | S:runtime 与 mountOptions 都就绪前传 null；公共端口在 configure 一次提交；开启合成分片保存时由工坊接管；保存显式触发，不在离开时隐式保存。
+ScreenEditor.vue[EA7S]: F:Vue 大屏编辑页组件 | R:code:examples/vue-host/src/screen/composition-runtime.ts,code:examples/vue-host/src/screen/fragment-shelf.ts | A:异步装配 runtime 与宿主端口 / 挂载 BaseScreenDesigner / 意图素材与工坊接线 / 组件库分组与存为组合 / 冲突提示 / 项目适配器 | S:runtime 与 mountOptions 都就绪前传 null；公共端口在 configure 一次提交；开启合成分片保存时由工坊接管；保存显式触发，不在离开时隐式保存。
 ScreenList.vue[EU6S]: F:Vue 大屏列表页组件 | R:code:examples/vue-host/src/composables/use-stores.ts | A:新建 / 生成 / 编辑查看删除卡片 | S:通过 composable 消费 zustand store 快照；用页面内控件不用 window.prompt/confirm
 ScreenViewer.vue[EU7L]: F:Vue 大屏只读查看页组件 | R:code:examples/vue-host/src/screen/host-runtime.ts,code:examples/vue-host/src/screen/host-refresh-controller.ts | A:等比缩放播放 / 端口装配与轮询 / 数据状态与告警浮条 / URL 变量播种 | S:frame 保持 canonical 像素用 transform 适配，工具栏不随缩放；configure 只收目录数据通道与贡献索引不收项目适配器；在线离线按组件判定
 SkeletonGrid.vue[EU2T]: F:Vue 骨架屏占位组件 | R:- | A:- | S:尺寸固定避免加载态与就绪态之间的布局跳动
@@ -434,7 +456,7 @@ use-stores.ts[IG5T]: F:zustand 到 Vue 响应式的桥接 composable | R:code:ex
 
 ===/<repository>/examples/vue-host/src/lib/===
 api-base.ts[FG5T]: F:API Base 运行时解析（Vue） | R:- | A:- | S:优先级为运行时注入 __HOST_APP_CONFIG__ > 构建期 VITE_API_URL > 同源相对 /api；同源相对覆盖 dev 代理与同源托管
-api.ts[IN8L]: F:Vue 后端 REST 客户端（三端逐字一致） | R:code:examples/vue-host/src/lib/api-base.ts,code:examples/vue-host/src/types.ts | A:Result 风格 fetch / 大屏与数据源 CRUD / 素材与在线物料 / 组件库 / 智能体与 L3 沙箱 HEAD+PUT | S:错误 payload 平铺字段须透传；数据源测试与预览看 200+body.ok；multipart 不设 Content-Type；沙箱 resolve 只在 404 后 PUT 并返回规范 API 地址；HEAD 空体按 null 处理。
+api.ts[IN8L]: F:Vue 后端 REST 客户端（三端逐字一致） | R:code:examples/vue-host/src/lib/api-base.ts,code:examples/vue-host/src/types.ts | A:Result 风格 fetch / 大屏与数据源 CRUD / 素材与在线物料 / 组件库草稿与组合 / 智能体与 L3 沙箱 HEAD+PUT / 按案例隔离线上组件 | S:错误 payload 平铺字段须透传；数据源测试与预览看 200+body.ok；multipart 不设 Content-Type；沙箱 resolve 只在 404 后 PUT 并返回规范 API 地址；HEAD 空体按 null 处理；线上组件按 configureMaterialPackageCase 声明的案例过滤。
 asset-model.ts[LD6T]: F:宿主素材库共享纯逻辑（Vue） | R:code:examples/vue-host/src/types.ts | A:身份路径 / 上传校验 / 文案 / 引用错误解析 | S:三端逐字一致且不含 DOM/fetch/框架状态；客户端上传白名单与后端一致
 datasource-model.ts[LD8L]: F:数据源类型与纯函数模型（Vue） | R:- | A:类型与状态标签 / slug 与 datasetId 预览 / 掩码占位 / 声明类型映射 / 草稿状态与校验 / 中文文案与提交 config | S:三端同构文件逐字节相同由根测试锁定 sha256；只放纯类型与纯函数，不 fetch、不引框架、不读存储；掩码固定 8 点不泄露长度，header 回填值留空否则 token 变 8 点；SQL 边界只读单语句≤500 行 3 秒超时；服务端校验权威，本地只拦可本地改的错误；静态单元格只接受标量，文本不会解析成对象。
 format.ts[CG2T]: F:日期与数字格式化（Vue） | R:- | A:- | S:无效日期返回 --；数字按 zh-CN 千分位且最多 2 位小数
@@ -447,10 +469,15 @@ toast.ts[EU3T]: F:Vue 全局单例 Toast | R:- | A:- | S:容器不属于视图�
 agent-catalog.ts[IA6S]: F:智能体物料目录摘要（Vue） | R:code:examples/vue-host/src/lib/api.ts | A:从 runtime.catalog 压成生成摘要 / 样式签名 / 角色与事件 / 状态预置键 / 容器隐藏项 | S:权威来源是合并后的 runtime.catalog，上线组件下一句即进提示词；不搬 tagName/构造/DOM/面板/完整 schema；素材绑定只认声明选择桥与 host-resource 的物料。
 asset-library.ts[IU7L]: F:宿主素材库左栏与统一选择器（ADR-0089） | R:code:examples/vue-host/src/lib/asset-model.ts | A:消费公开 slot / 插入替换背景 / 选图请求桥 / 临时上传 | S:三端逐字共享且 vanilla 为基准；文档只存 host_image 身份不存 URL；设计器只允许临时上传
 asset-return.ts[FG3T]: F:素材页返回线索（Vue） | R:- | A:- | S:sessionStorage 记住来源屏；只接受编辑路由，存储不可用静默降级
-component-workshop.ts[AE7L]: F:组件工坊宿主侧核心实现（Vue，三端逐字一致） | R:code:examples/vue-host/src/screen/fragment-shelf.ts,code:examples/vue-host/src/screen/online-materials.ts | A:规格模块打包回读 / 物料与分片存储端口 / L2 模板与 L3 隔离物料 / 沙箱路由 HEAD+PUT / 预览与试运行门禁 / 工坊 UI | S:三端逐字共享；Manifest 重编译须一致；L3 代码不在宿主 realm 执行且发布仍人工审核；未知预置库先拒；同标签只 define 一次；禁用态用令牌不用 opacity。
+code-editor.ts[IU5M]: F:组件编辑器代码面板（ADR-0106 D2 / 0117 / 0119） | R:code:examples/vue-host/src/components/ComponentAtomicEdit.vue,code:examples/vue-host/src/screen/component-library.ts | A:CodeMirror 编辑与补全 / 字段补全（机制三） / 语法诊断 / 保存与运行快捷键 / JSON 与 HTML 语言模式 / 改名高亮（机制二） | S:CodeMirror 只是示例依赖；语法错误读 Lezer 树不执行代码；setValue 不触发 onChange；html 模式用于 F 级源码、json 用于 L2 模板；L3 代码只编辑文本，运行与发布仍走沙箱门禁。
+component-entry.ts[IE5T]: F:把组件库入口挂成独立 Vue 应用到大屏编辑页（ADR-0106 §2.2） | R:code:examples/vue-host/src/components/ComponentEntry.vue,code:examples/vue-host/src/screen/component-library.ts | A:创建设计器 light DOM slot 容器 / createApp 挂载 ComponentEntry / dispose 卸载并移除 | S:设计器是自定义元素，入口用独立 Vue 应用渲染，不归主应用虚拟树；容器 slot 为组件库分组；dispose 先 unmount 再移除。
+component-library.ts[IA7L]: F:组件库宿主侧模型与 L2/L3/F 物料生命周期（ADR-0106/0116/0117/0119/0120） | R:code:examples/vue-host/src/screen/component-workshop.ts,code:examples/vue-host/src/lib/api.ts | A:模板与选项 / 原子与组合汇总 / 规格与代码体检 / 草稿保存发布 / L3 试运行与人工审核及 F 级双编译 / 跨案例隔离与 catalog 热刷新 | S:发布顺序固定为体检→L3 沙箱试运行或 F 级双编译→人工审核→新 tagName 编译→写包→热刷新→删草稿；保存草稿不影响已发布版本；F 级只接受本案例来源；旧模板在线物料只可用不可编辑。
+component-preview.ts[IU5M]: F:组件预览与封面渲染（ADR-0106 §2.3） | R:code:examples/vue-host/src/screen/component-library.ts,code:examples/vue-host/src/screen/component-workshop.ts | A:编译预览 / 四态数据 / L2 与 L3 隔离预览 / 框架预览编译器注册 / 封面与组合线框封面 | S:预览与画布必须走同一 SDK 解释器；L3 预览只走隔离运行时；F 级预览走注册的框架编译器；渲染模块按源码缓存只 import 一次；预览不得注册永久 Custom Element。
+component-workshop.ts[AE7L]: F:组件工坊宿主侧核心实现（Vue，三端逐字一致） | R:code:examples/vue-host/src/screen/fragment-shelf.ts,code:examples/vue-host/src/screen/online-materials.ts | A:规格模块打包回读 / 物料与分片存储端口 / L2 模板与 L3 隔离物料 / F 级包格式与 Worker 编译池 / 沙箱路由与预览试运行门禁 / 工坊界面 | S:三端逐字共享；Manifest 重编译须一致；L3 代码不在宿主 realm 执行且发布仍人工审核；F 级适配器真编译、双编译比哈希、签名为发布门禁；未知预置库先拒；同标签只 define 一次。
 composition-runtime.ts[FG2T]: F:编辑查看页共享 runtime 加载入口（Vue） | R:code:examples/vue-host/src/screen/host-runtime.ts | A:- | S:仅转调 loadHostRuntime 保证编辑查看共用同一标准 runtime 与在线物料状态
 datasource-return.ts[FG3T]: F:数据源页返回线索（Vue） | R:- | A:- | S:同 asset-return，sessionStorage 记住来源屏；只接受编辑路由静默降级
 fragment-shelf.ts[IE5S]: F:宿主组件工坊接线 | R:code:examples/vue-host/src/screen/component-workshop.ts,code:examples/vue-host/src/lib/api.ts | A:原子组件存后端 MaterialPackage / 组合存 localStorage / 预置指标卡 / 接管存为组合 | S:三端逐字共享；组合存储仅示例级，真实宿主应落自己的后端；发布后经 host-runtime 的 applyOnlineMaterialPackage 热刷新
+framework-materials.ts[IE7L]: F:Vue 框架源码物料的编译器、挂载元素工厂与加载/发布门禁（ADR-0119） | R:code:examples/vue-host/src/screen/online-authoring-adapter.ts,code:examples/vue-host/src/screen/vue-sfc-compiler.ts,code:examples/vue-host/src/screen/component-workshop.ts,code:examples/vue-host/src/components/MetricValue.vue | A:挂载一次/响应式更新/正确卸载元素 / 双编译确定性与缓存 / 发布签名与清单一致性门禁 / bsEmit 事件出口 / MetricValue 起点派生 / 封面预览编译器 | S:首次有 model 只挂载一次、后续只 Object.assign propsState；disconnect 必须 app.unmount；编译两次比哈希；缺签名或清单不一致拒绝加载；scoped 样式注入 shadow root；F 级与 L1 同 realm 但独立元素实现。
 host-alarm-controller.ts[IM7M]: F:宿主告警源参考实现（Vue），把 SSE 告警汇总为按 key 的最高等级与条数 | R:code:examples/vue-host/src/screen/host-data-channel.ts | A:告警事件流 / revision 幂等与乱序丢弃 / 重连重同步 / 首快照等待 | S:宿主只给分级不给样式，外观由组件状态判定；acknowledged 与 suppressed 不计入；首快照 ready 默认最多等 800ms
 host-catalog-port.ts[IM6M]: F:宿主变量来源目录端口（Vue） | R:code:examples/vue-host/src/screen/host-dataset-port.ts | A:list/describe 供变量面板 / resolve 供渲染器求值 | S:production.clock/notice/status 三来源；取数抛错返回失败诊断而非 reject，实例沿用 initialValue 避免整屏不渲染
 host-data-channel.ts[IN7M]: F:宿主数据通道 resourcePort（Vue） | R:code:examples/vue-host/src/lib/api.ts,code:examples/vue-host/src/screen/host-alarm-controller.ts | A:resolve 投影表格 / push 实例经 SSE 订阅 / 告警汇总推送 | S:resourceType 白名单失败关闭；复用键只由资源身份与参数派生不混入会话凭证；可推送类型须与 host-resource-plugin 的 delivery.push 一致；告警 SSE 多组件共用，最后读者离开 2 秒后断开
@@ -463,9 +490,12 @@ host-resource-plugin.ts[IE5S]: F:宿主资源类型插件声明（Vue） | R:cod
 host-runtime.ts[IR8M]: F:宿主标准 runtime 与在线物料装配（Vue） | R:code:examples/vue-host/src/screen/host-resource-plugin.ts | A:单例创建 / 插件能力授权 / 在线物料加载增删 | S:request-component-data 能力须让出避免撞身份；初始化失败清 Promise 允许重试；在线物料类型与内置冲突则跳过
 metric-value-material.ts[IS5T]: F:Vue 指标读数物料桥与表格适配器 | R:code:examples/vue-host/src/screen/metric-value.ts,code:examples/vue-host/src/components/MetricValue.vue | A:createVueMaterialDefinition 组装构造器 / dataState 与 props 映射 / 首行 value 字段投影 | S:仅接受首行有限数并返回普通 { value } 对象；元素注册由调用方负责；SFC 内联消费共享样式，不依赖全局样式传播
 metric-value.ts[IE5S]: F:三端共有指标读数 manifest、共享视觉常量与指标卡分片 | R:code:examples/vue-host/src/screen/metric-value-material.ts | A:稳定 type/tagName/schema / static 与 host-resource 数据能力及 value 角色 / 容器与数值样式常量 / METRIC_CARD_FRAGMENT | S:三端身份与 schema 一致以复用种子文档；读数仅含数值和单位，标题与底座由分片的 base.text、base.container 承担
-online-materials.ts[IA7L]: F:在线物料宿主侧实现（ADR-0090/0117） | R:code:examples/vue-host/src/screen/host-runtime.ts,code:examples/vue-host/src/screen/component-workshop.ts | A:在线包格式与 ESM / 签名验签与 L2/L3 加载 / 审核持久化 / catalog 热刷新 / 撤回 | S:三端逐字共享；Base Screen 不 fetch 不 import 只接收重建后的 catalog；持久化 Manifest 必须等于同标签重编译；L3 只走沙箱；生成元素不得把 display 覆盖成 block。
+online-authoring-adapter.ts[IE5T]: F:Vue 案例内部的源适配器契约与专用编译 Worker 池接线（ADR-0119 §3.2） | R:code:examples/vue-host/src/screen/vue-sfc-compiler.ts,code:examples/vue-host/src/screen/component-workshop.ts | A:适配器 id(vue-sfc)/fileLabel/compile/toRenderModule / Worker 实例按需创建 / 非 Worker 环境回退主线程 | S:只有案例宿主自己实例化；Worker 只编译不执行作者代码；单次 3s 超时、空闲 30s 回收由共享池管理。
+online-materials.ts[IA7L]: F:在线物料宿主侧实现（ADR-0090/0117/0119） | R:code:examples/vue-host/src/screen/host-runtime.ts,code:examples/vue-host/src/screen/component-workshop.ts | A:在线包格式与 ESM / 签名验签与 L2/L3 加载 / F 级框架加载器按 kind 分派 / 审核持久化 / catalog 热刷新 / 撤回 | S:三端逐字共享；Base Screen 不 fetch 不 import 只接收重建后的 catalog；持久化 Manifest 必须等于同标签重编译；L3 只走沙箱；框架包头 kind 未注册即失败关闭；生成元素不得把 display 覆盖成 block。
 project-adapter.ts[IP6T]: F:宿主项目适配器（Vue） | R:code:examples/vue-host/src/lib/api.ts | A:load/save 映射业务 API 与信封 | S:业务 API 与信封映射归宿主，迁移校验取消与冲突归官方 host-kit 辅助层
 register.ts[FG3T]: F:宿主物料注册入口（Vue） | R:code:examples/vue-host/src/screen/metric-value-material.ts | A:返回物料目录条目 / 工具条类型映射 | S:框架桥产物直接交标准 runtime；结果 Object.freeze 幂等
+vue-sfc-compiler.ts[IE5S]: F:Vue SFC → 零裸导入 ESM 模块的确定性编译器（ADR-0119 §3.2） | R:code:examples/vue-host/src/screen/online-authoring-adapter.ts | A:parse/compileScript/compileStyle / script setup 与 template / scoped 样式注入 / import 改写 / 危险 API 扫描 / 大小与确定性门禁 | S:只允许从 vue 导入并与宿主共用同一实例；必须 script setup + template；style module 拒绝、scoped 由 compileStyle 编译；产物导出 create(runtime) 并挂 __bsStyles/__scopeId；危险 API 复用 plugin-sdk 规则。
+vue-sfc-compiler.worker.ts[IE4T]: F:Vue SFC 编译 Worker（ADR-0119 §3.2） | R:code:examples/vue-host/src/screen/vue-sfc-compiler.ts | A:消息 id/source 校验 / 只调用编译器 / 回传结果 | S:只跑编译器不执行作者代码；组件名固定 online-material 保证确定性；生命周期由主线程适配器管理。
 
 ===/<repository>/examples/vue-host/src/store/===
 screen-session-store.ts[FD5T]: F:当前大屏会话状态机（Vue） | R:- | A:begin/loaded/conflicted/failedToLoad/reset | S:编辑与查看页共用，三端文案统一由 store 生成；保存进度不在此 store，冲突为须重载终态
@@ -474,6 +504,7 @@ screens-store.ts[FD6S]: F:大屏列表状态机（Vue） | R:code:examples/vue-h
 ===/<repository>/examples/vue-host/src/styles/===
 asset-library.css[FU6L]: F:宿主素材库左栏与统一资源选择器样式 | R:code:examples/vue-host/src/styles/base.css,code:packages/engine/src/browser/styles/designer-tokens.css | A:素材搜索上传与卡片网格 / 选中操作区 / 原生 dialog 选择桥 / 窄屏布局 | S:不重复引擎列头与外层留白；卡片宽距与缩略图比例复用 --bs-host-card-*；620px 选择器阴影为已登记原始色例外，改尺寸需复核门禁
 base.css[FC5T]: F:Vue 宿主语义别名、全局盒模型与页面基座 | R:code:examples/vue-host/src/styles/layout.css,code:packages/engine/src/browser/styles/host/host-tokens.css | A:bs-host 语义别名 / html-body-app 全高链 / 全局排版与盒模型 / 页面背景 | S:只做 --bs-host-* 命名映射而不定义新色值；字体栈可含本机回退，配色与密度不得脱离公共令牌；全局 * 盒模型影响宿主全部视图
+component-library.css[OC5L]: F:组件库列表、原子与组合编辑器样式（ADR-0106/0117/0119/0120） | R:code:examples/vue-host/src/styles/base.css | A:物料卡片与筛选 / 三栏编辑预览代码区 / 框架源码与事件分组面板 / 试运行与审核 / 组合画布与大纲 / 设计器入口与对话框 | S:配色密度取公共 --bs-host-* 令牌；状态切换不改几何；编辑器锁视口高且只在栏内滚动；禁止恢复未令牌化色值。
 components.css[FU6L]: F:Vue 宿主通用组件与业务页样式 | R:code:examples/vue-host/src/styles/base.css,code:tooling/checks/host-styles.mjs | A:按钮与表单 / 大屏卡片列表 / 查看器状态与 Toast / 数据源表格抽屉弹层 / 素材后台 | S:数据源表只在 .ds-table-wrap 内横滚，页面不得溢出；删除确认固定行高；封面深色渐变为已登记装饰例外，不参与主题语义
 layout.css[FU6M]: F:Vue 宿主外壳、嵌入舞台与查看器布局 | R:code:examples/vue-host/src/styles/base.css,code:examples/vue-host/src/components/ScreenViewer.vue | A:宿主页全高外壳 / fixed 嵌入舞台 / 等比缩放查看器 / 浮层返回状态栏 / 资源作者面板 | S:设计器与查看器不叠宿主外壳；frame 保持 canonical 尺寸，仅由 transform 缩放，工具栏不随之缩放；不覆写基座 1024×640 最小尺寸
 online-materials.css[FU6M]: F:Vue 在线物料浮层与编辑对话框样式 | R:code:examples/vue-host/src/styles/base.css,code:examples/vue-host/src/screen/component-workshop.ts | A:双栏物料列表与编辑区 / 表单与预览 / 状态错误提示 / 窄屏单栏 | S:对话框以 auto/minmax(0,1fr) 网格约束滚动区；列表与编辑区预留 scrollbar-gutter；窄屏列表限高 180px，表单降两列
@@ -756,7 +787,7 @@ designer-target-display-controller.ts[IE7M]: F:目标显示器控制器 | R:code
 designer-text-edit-controller.ts[IE6S]: F:文本编辑控制器 | R:code:packages/engine/src/common/operations/designer-text-edit-operations.ts | A:- | S:画布内联文本编辑的进入提交与取消
 designer-tooltip-controller.ts[IE7M]: F:提示气泡控制器 | R:code:packages/engine/src/browser/dom/designer-ui-primitives.ts | A:- | S:悬浮提示的定位显示与隐藏
 designer-topbar-controller.ts[IE5T]: F:顶栏控制器 | R:code:packages/engine/src/browser/dom/menu/designer-menu.ts | A:- | S:顶栏菜单与操作按钮事件绑定
-designer-viewport-controller.ts[EA7M]: F:视口控制与交互状态管理含缩放平移适配与首屏缩放决策 | R:code:packages/engine/src/browser/viewport/designer-viewport.ts | A:- | S:空格抓手前置条件是 hover 而非键盘焦点，连续空格也须阻止默认滚动；fitOnFirstRender 只在 100% 放不下时退到适应窗口，视窗未布局返回 false 由调用方重试；切工具清空格状态
+designer-viewport-controller.ts[EA7M]: F:视口控制与交互状态管理含缩放平移适配与首屏缩放决策 | R:code:packages/engine/src/browser/viewport/designer-viewport.ts | A:- | S:空格抓手前置条件是 hover 而非键盘焦点，连续空格也须阻止默认滚动；fitSelection 只缩小不放大（上限 100%）并把选区中心对到视窗中心；fitOnFirstRender 只在 100% 放不下时退到适应窗口，视窗未布局返回 false 由调用方重试；切工具清空格状态
 
 ===/<repository>/packages/engine/src/browser/controllers/entry/===
 designer-coordinate-entry-controller.ts[IE5T]: F:坐标输入控制器 | R:code:packages/engine/src/common/operations/element/designer-coordinate-entry.ts | A:- | S:x/y 精确坐标输入的校验与应用
@@ -766,9 +797,9 @@ designer-size-entry-controller.ts[IE5T]: F:尺寸输入控制器 | R:code:packag
 
 ===/<repository>/packages/engine/src/browser/controllers/gesture/===
 designer-create-gesture.ts[IE7M]: F:拖出新建组件的创建手势 | R:code:packages/engine/src/browser/controllers/gesture/designer-gesture-environment.ts | A:- | S:新建样式经 resolveBaseScreenMaterialDefaultStyle 跟随文档主题；几何经统一夹取取整规则
-designer-drag-gesture.ts[IE7M]: F:组件移动拖拽手势 | R:code:packages/engine/src/browser/controllers/gesture/designer-gesture-environment.ts | A:- | S:移动超过 3px 才算拖拽；只移动未锁定的选区子树；位置提交按整像素
+designer-drag-gesture.ts[IE7M]: F:组件移动拖拽手势 | R:code:packages/engine/src/browser/controllers/gesture/designer-gesture-environment.ts | A:- | S:移动超过 3px 才算拖拽；只移动未锁定的选区子树；位置提交按整像素；多选时无位移点击已选组件收敛为单选（多选拖拽仍可用）；复制命名经 UI 文案目录生成。
 designer-gesture-callbacks.ts[IG4T]: F:手势回调接口 | R:code:packages/engine/src/browser/controllers/gesture/designer-gesture-controller.ts | A:- | S:分片拖放落点是组合包围盒左上角，未知分片返回 undefined
-designer-gesture-controller.ts[IE8M]: F:手势总控制器 | R:code:packages/core/src/geometry/hit-testing.ts | A:创建拖拽框选变换平移分派 / 细组件命中带 | S:严格命中落空时才按 10 屏幕像素命中带兜底细组件；锁定组件可选中查看
+designer-gesture-controller.ts[IE8M]: F:手势总控制器 | R:code:packages/core/src/geometry/hit-testing.ts | A:创建拖拽框选变换平移分派 / 细组件命中带 | S:严格命中落空时才按 10 屏幕像素命中带兜底细组件；锁定组件可选中查看；多选抓取层按指针下成员收敛为单选。
 designer-gesture-environment.ts[IG4S]: F:手势共享的画布坐标、吸附与指针捕获环境 | R:code:packages/engine/src/browser/viewport/designer-canvas-aids.ts | A:坐标换算 / 点与派生几何吸附预览 / 选区吸附 | S:Ctrl 或 Cmd 旁路吸附并清预览；派生几何由手势自己预览
 designer-group-editing-controller.ts[IE6S]: F:编组内编辑上下文控制器 | R:code:packages/core/src/hierarchy/hierarchy.ts | A:进入与退出组内编辑 | S:只在单选且可编辑子级时进入；退出时选中当前编辑父级并回到其父层
 designer-marquee-gesture.ts[IE6S]: F:框选手势 | R:code:packages/engine/src/browser/controllers/gesture/designer-gesture-controller.ts | A:- | S:拖出矩形框选组件的命中判定
@@ -788,8 +819,8 @@ designer-panel-controller-callbacks.ts[IG4T]: F:面板控制器回调契约 | R:
 designer-panel-controller.ts[IE6S]: F:面板控制器门面，组合检查器、属性、选择与物料子控制器 | R:code:packages/engine/src/browser/controllers/panel/designer-panel-controller-callbacks.ts | A:- | S:数据面板滚动容器只登记给滚动守护不参与渲染；刷新内部的用户编辑提交须防重入
 designer-panel-inspector-controller.ts[IE7M]: F:检查器面板密度、分组折叠与搜索过滤控制器 | R:code:packages/engine/src/browser/dom/designer-inspector-search-dom.ts | A:- | S:密度与分组偏好存 localStorage，分组偏好上限 200；刷新期间事件路由须丢弃避免重入提交；折叠键就位后才应用偏好
 designer-panel-material-controller.ts[IE7L]: F:物料面板控制器 | R:code:packages/engine/src/common/operations/material-library/material-library-items.ts,code:packages/engine/src/common/operations/material-library/material-library-fragments.ts | A:物料与分片卡片渲染 / 搜索防抖 / 点击插入与拖拽 / 收藏 | S:分片拖放只携带分片 id，落点由 Engine 重查已解析分片整片插入；搜索渲染防抖 120ms；新建样式经主题默认样式解析；目录为空与筛选无结果文案区分
-designer-panel-property-controller.ts[IE7L]: F:属性面板控制器：组件属性样式与画布呈现设置的事务编排 | R:code:packages/engine/src/browser/dom/panel/designer-property-transactions.ts | A:- | S:缩放档位由单点写入，分段按钮与下拉共用同一校验；非法草稿报稳定诊断不执行事务；判断下拉用 tagName 而非 instanceof
-designer-panel-selection-controller.ts[IE7M]: F:选择面板控制器 | R:code:packages/core/src/hierarchy/hierarchy.ts | A:- | S:用户已选中面板文本时 Ctrl+C 归浏览器原生复制
+designer-panel-property-controller.ts[IE7L]: F:属性面板控制器：组件属性样式与画布呈现设置的事务编排 | R:code:packages/engine/src/browser/dom/panel/designer-property-transactions.ts | A:- | S:缩放档位由单点写入，分段按钮与下拉共用同一校验；非法草稿先按 canonical 重绘恢复旧值再落字段级提示与诊断（含声明范围），不执行事务；判断下拉用 tagName 而非 instanceof。
+designer-panel-selection-controller.ts[IE7M]: F:选择面板控制器 | R:code:packages/core/src/hierarchy/hierarchy.ts | A:- | S:用户已选中面板文本时 Ctrl+C 归浏览器原生复制；多选抓取层按指针下成员收敛为单选。
 
 ===/<repository>/packages/engine/src/browser/controllers/project/===
 designer-project-feedback-controller.ts[IE5T]: F:项目反馈控制器 | R:code:packages/engine/src/common/project/designer-project-gateway.ts | A:- | S:项目加载保存结果的反馈提示
@@ -926,11 +957,11 @@ designer-color-group-dom.ts[FG6S]: F:检查器色板组：连续颜色字段合�
 designer-component-properties-dom.ts[FG8L]: F:检查器主渲染按单件多选与画布分派属性控件 | R:code:packages/engine/src/browser/dom/panel/designer-panel-primitives.ts,code:packages/engine/src/browser/dom/panel/designer-multi-selection-dom.ts | A:- | S:编辑非默认状态时外观读基础⊕覆盖视图，位置尺寸只读；外观只有描述符一条渲染路径；锁定组件禁用除锁定与隐藏外控件；不透明度与翻转对所有物料显示
 designer-component-states-dom.ts[FG7L]: F:检查器外观状态与判定两段 DOM（ADR-0110 §2.5） | R:code:packages/engine/src/browser/controllers/panel/designer-component-states-controller.ts | A:状态段 / 判定段 / 覆盖标记 / 冻结只读段 | S:编辑非默认状态时位置尺寸与状态开关整段只读；判定段含取值、按行查找、当前结果、按分级生成与有序条件
 designer-data-source-model.ts[FG4T]: F:检查器 JSON 草稿解析与初始数据源再导出 | R:code:packages/engine/src/common/operations/material-component/material-component.ts | A:- | S:解析失败与非法值都返回 undefined，由调用方决定提示
-designer-multi-selection-dom.ts[FG6M]: F:多选检查器汇总、对齐分布与批量几何样式控件 | R:code:packages/engine/src/browser/dom/panel/designer-panel-primitives.ts | A:- | S:编组锁定隐藏基础可见；批量几何显示焦点组件当前值；多选值不同统一显示混合；样式交集为空只显示几何
+designer-multi-selection-dom.ts[FG6M]: F:多选检查器汇总、对齐分布与批量几何样式控件 | R:code:packages/engine/src/browser/dom/panel/designer-panel-primitives.ts | A:- | S:编组锁定隐藏基础可见；批量几何显示焦点组件当前值；多选值不同统一显示混合；X/Y 仅同父可写、跨父只读并提示；样式交集为空仍提供引擎级不透明度。
 designer-panel-dom.ts[FG3T]: F:检查器面板公开 API 的再导出桶 | R:code:packages/engine/src/browser/dom/panel/designer-component-properties-dom.ts | A:- | S:仅重导出类型与函数不承载实现
-designer-panel-primitives.ts[FG7L]: F:检查器面板字段控件与批量输入模板集 | R:code:packages/engine/src/browser/dom/designer-ui-primitives.ts,code:packages/engine/src/browser/dom/designer-field-primitives.ts | A:- | S:数值输入补 Shift 十倍微调；布尔走开关字段行，checkbox 只留真多选；复位按钮不能落在 label 里；批量控件只有五种形态
+designer-panel-primitives.ts[FG7L]: F:检查器面板字段控件与批量输入模板集 | R:code:packages/engine/src/browser/dom/designer-ui-primitives.ts,code:packages/engine/src/browser/dom/designer-field-primitives.ts | A:- | S:数值输入补 Shift 十倍微调；布尔走开关字段行，checkbox 只留真多选；复位按钮不能落在 label 里；不透明度在面板按百分比读写而事务写 0–1；批量控件只有五种形态。
 designer-panel-transaction-utils.ts[FG4T]: F:面板事务的控件判定更新与成功包装小工具 | R:- | A:- | S:isControl 仅凭 dataset 与字符串 value 判定，兼容非 DOM 合成控件
-designer-property-transactions.ts[FG7M]: F:检查器属性编辑到文档事务的分派构造 | R:code:packages/engine/src/browser/dom/panel/designer-canvas-transactions.ts,code:packages/engine/src/browser/dom/panel/designer-panel-transaction-utils.ts | A:- | S:祖先查询须探测 closest，兼容合成控件；保留样式键物料申报优先否则回落引擎 schema；物料键是否开放编辑只看外观字段表
+designer-property-transactions.ts[FG7M]: F:检查器属性编辑到文档事务的分派构造 | R:code:packages/engine/src/browser/dom/panel/designer-canvas-transactions.ts,code:packages/engine/src/browser/dom/panel/designer-panel-transaction-utils.ts | A:- | S:祖先查询须探测 closest，兼容合成控件；保留样式键物料申报优先否则回落引擎 schema（含引擎级保留样式，不要求物料声明）；物料键是否开放编辑只看外观字段表；多选几何含 X/Y。
 
 ===/<repository>/packages/engine/src/browser/dom/plugin/===
 designer-plugin-panel-dom.ts[FG6S]: F:插件面板 append-only 挂载到设计器左栏 | R:code:packages/engine/src/browser/dom/designer-ui-primitives.ts | A:- | S:已存在面板只同步标题不重建以保留展开态；面板固定在 rail 末尾避免宿主重渲染改变键盘顺序
@@ -970,7 +1001,7 @@ designer-controls-color-palette.css[FG6L]: F:颜色调色板控件的触发器�
 designer-controls-date-field.css[FG5M]: F:日期字段输入框触发器与自绘日历弹层外观 | R:code:packages/engine/src/browser/styles/controls/designer-controls-inputs.css | A:- | S:输入框保留 designer-input 形态，触发器绝对定位压在右缘
 designer-controls-descriptor.css[FG4T]: F:描述符分组与摘要的外观 | R:- | A:- | S:分组用 details 语义，summary 隐藏原生 marker 自绘箭头
 designer-controls-fields.css[FG6L]: F:检查器字段行与数值读数排版 | R:code:packages/engine/src/browser/styles/controls/designer-controls-inputs.css | A:- | S:字段行只有 30px 一档；字段间距 6px，再收到 4px 标签粘连；行骨架标签列 74px 加控件列；附加行横跨两列
-designer-controls-inputs.css[FG6L]: F:输入、开关、步进器、滑杆与下拉等控件外观 | R:code:packages/engine/src/browser/styles/controls/designer-controls-fields.css,code:packages/engine/src/browser/dom/designer-select-dom.ts | A:- | S:描边即阴影、无真实 border，状态只换环不位移；禁用用底色与弱文本；混合值用虚线；复合控件焦点只留外壳，浮动下拉按整行夹紧
+designer-controls-inputs.css[FG6L]: F:输入、开关、步进器、滑杆与下拉等控件外观 | R:code:packages/engine/src/browser/styles/controls/designer-controls-fields.css,code:packages/engine/src/browser/dom/designer-select-dom.ts | A:- | S:描边即阴影、无真实 border，状态只换环不位移；禁用用底色与弱文本；混合值用虚线；复合控件焦点只留外壳，浮动下拉按整行夹紧；废弃的批量只读输入样式已删，批量坐标可写时不再有只读底色。
 designer-controls-quick-style.css[FG5M]: F:图表快捷样式按钮网格与配色预览的外观 | R:code:packages/engine/src/browser/styles/controls/designer-controls-actions.css | A:- | S:预设按钮禁用态与选中态共用统一 token 表达
 designer-controls-segmented.css[FG6S]: F:分段控件的轨道选中态与上下文变体外观 | R:code:packages/engine/src/browser/styles/controls/designer-controls-tabs.css | A:- | S:选中态字重最后加到 600 作当前值提示；禁用态换色不换透明度满足对比度契约；分段默认单行等高；画布缩放 6 档的 3×2 特例已删——缩放改成下拉后不再产生 segmented 节点，留着重叠规则只会误导下一个改布局的人
 designer-controls-style.ts[FG4T]: F:控件 CSS 分片的按序拼接常量 | R:code:packages/engine/src/browser/styles/controls/designer-controls-inputs.css | A:- | S:按字段色板输入日期分段快捷动作标签顺序拼接
@@ -1065,7 +1096,7 @@ designer-review.ts[FC3T]: F:评审态人员元信息的类型定义 | R:- | A:- 
 
 ===/<repository>/packages/engine/src/common/operations/===
 designer-authoring-bridge.ts[DB8S]: F:作者编辑的提交守卫与编辑器上下文构建 | R:- | A:- | S:提交前校验 requestId 未 dispose 修订未过期组件仍存在，任一失败关闭；编辑器上下文为只读投影不构造可写文档
-designer-clipboard.ts[AB6S]: F:组件复制与粘贴事务的构造 | R:code:packages/engine/src/common/operations/selection/designer-selection.ts | A:- | S:只复制选中根及其后代；粘贴按父先子后重建并改 id，仅根应用偏移；新 id 形如 base-copy-N
+designer-clipboard.ts[AB6S]: F:组件复制与粘贴事务的构造 | R:code:packages/engine/src/common/operations/selection/designer-selection.ts | A:- | S:只复制选中根及其后代；粘贴按父先子后重建并改 id，仅根应用偏移；副本根名由调用方注入的 renameRoot 生成（文案归 UI 层），新 id 形如 base-copy-N。
 designer-operation-registry.ts[AB7S]: F:操作定义注册表与文案元数据 | R:code:packages/engine/src/common/events/designer-event-policy.ts | A:- | S:操作 id 必须唯一否则构造抛错；checked 与 enabled 解耦；快捷键按 Cmd 转 Ctrl 大写规范化匹配
 designer-text-edit-operations.ts[AB6T]: F:画布文本直接编辑的可编辑判定与提交命令 | R:- | A:- | S:仅 base.text 且静态字符串数据源可编辑，fail-closed；数据驱动文本一律不可编辑
 designer-variable-editing.ts[DB6T]: F:变量编辑的名称描述取值与 id 生成 | R:code:packages/engine/src/common/operations/designer-variable-operations.ts | A:- | S:描述上限 4096 字符禁控制字符；静态取值解析失败时以花括号方括号引号开头者判非法；id 从 variable-1 递增
@@ -1112,7 +1143,7 @@ designer-plugin-panels.ts[IB6T]: F:插件面板动作校验与可见面板枚举
 
 ===/<repository>/packages/engine/src/common/operations/selection/===
 designer-group.ts[AB7M]: F:编组尺寸旋转与组壳包围盒派生 | R:code:packages/engine/src/common/operations/element/designer-geometry.ts | A:- | S:组壳逐边判断：贴子项（≤0.5px）的边跟随，留内边距的边只在越出时外扩，事务前无子项的容器四边保持；跳过锁定成员
-designer-multi-selection-operations.ts[AB7S]: F:多选批量样式与几何的事务构造 | R:code:packages/engine/src/common/operations/style/designer-material-appearance.ts | A:- | S:样式字段取外观区开放键交集，空交集只显示几何；字段不属交集拒绝整笔；跳过锁定成员，恰一条历史
+designer-multi-selection-operations.ts[AB7S]: F:多选批量样式与几何的事务构造 | R:code:packages/engine/src/common/operations/style/designer-material-appearance.ts | A:- | S:样式字段取外观区开放键交集（引擎级保留样式对所有物料生效），空交集只显示几何；字段不属交集拒绝整笔；几何含 X/Y/宽高旋转，坐标夹取并取整；跳过锁定成员，恰一条历史。
 designer-remove-operations.ts[DB6T]: F:组件删除的级联清理命令构造 | R:code:packages/engine/src/common/operations/blueprint/designer-blueprint-graph.ts | A:- | S:目标及后代一并移除，蓝图节点连线布局同步剪除；replace-blueprint 须排在 remove-components 之前
 designer-selection-actions.ts[AB6S]: F:选中组件的删除微调状态层级变更动作 | R:code:packages/engine/src/common/operations/selection/designer-remove-operations.ts | A:- | S:删除不要求同父，父子混选只删最上层；含锁定组件整体不删；微调以子树为单位
 designer-selection.ts[DB6S]: F:选中集合的子树展开与上下文解析 | R:- | A:- | S:selectedComponents 只含显式 id；顶层根裁剪只留祖先；全选只取当前编辑层级直接成员
@@ -1121,7 +1152,7 @@ designer-selection.ts[DB6S]: F:选中集合的子树展开与上下文解析 | R
 designer-component-states.ts[DB8L]: F:组件状态作者面纯逻辑（ADR-0110/0115） | R:code:packages/contracts/src/document/component-states.ts,code:packages/core/src/state/state-preset.ts | A:状态增删改 / 有序条件 / 按行查找 / 按分级生成 / 样式重定向与整体替换 | S:只产事务不碰 DOM；非默认状态的样式改写进覆盖；合并后须过 styleSchema；删状态连带删指向它的蓝图连线；分级外观必须走 core 预置。
 designer-inspector.ts[EA7S]: F:检查器上下文判定与分组摘要计算 | R:code:packages/engine/src/common/operations/selection/designer-selection.ts | A:- | S:按画布单件编组多选四态分派；无后代或禁用 children 的物料不算编组；可编组需同父至少两件且无锁定
 designer-material-appearance.ts[DB7S]: F:物料外观区的唯一来源（ADR-0102 D1） | R:code:packages/plugin-core/src/editor/editor-descriptor.ts | A:- | S:有描述符外观区用描述符，否则扁平面板转成内容与样式两分区；检查器、提交门禁与多选批量共用这一份字段表；缺 schema 视为不可编辑不抛错
-designer-quick-style.ts[DB7M]: F:图表快捷样式的预设色板与事务构造 | R:code:packages/engine/src/common/operations/style/designer-style-field.ts | A:- | S:九套预设色板；动作支持性由 manifest 的 styleSchema 与 propsSchema 声明判定，未声明样式键的物料不生成无效补丁
+designer-quick-style.ts[DB7M]: F:图表快捷样式的预设色板与事务构造 | R:code:packages/engine/src/common/operations/style/designer-style-field.ts | A:- | S:九套预设色板；动作支持性由 manifest 的 styleSchema 与 propsSchema 声明判定，未声明样式键的物料不生成无效补丁；系列色 seriesColor 与 color/gridColor 同列可改。
 designer-style-field.ts[DB5T]: F:检查器样式补丁与耦合字段联动 | R:code:packages/engine/src/common/operations/style/designer-material-appearance.ts | A:- | S:改边框色视作显示边框，零宽在同一事务启用到至少 1px；颜色未变或未开放宽度不动
 
 ===/<repository>/packages/engine/src/common/operations/workbench/===
@@ -1148,7 +1179,7 @@ designer-tools.ts[FC5T]: F:设计器绘制工具的登记与快捷键解析 | R:
 
 ===/<repository>/packages/engine/src/common/ui-text/===
 designer-blueprint-ui-text.ts[SL6L]: F:蓝图工作台用户可见文案目录 | R:code:packages/engine/src/common/ui-text/designer-ui-text.ts | A:- | S:纯数据目录含节点图节点、锚点、连线、右键菜单与模拟文案；动作名取插件声明，未声明时明确标出
-designer-ui-text.ts[SL7L]: F:设计器用户可见文案与诊断摘要唯一目录 | R:code:packages/engine/src/common/ui-text/designer-blueprint-ui-text.ts | A:画布/数据/检查器/变量/图层 / 变更评审与流式状态 / 项目与目标屏 / 描述符控件与无障碍名 / 示例值与分级 | S:browser 不得内联 CJK；短名和无障碍名同源；数量用参数函数；取值选择器整包传 text；正文与字段名避免重复。
+designer-ui-text.ts[SL7L]: F:设计器用户可见文案与诊断摘要唯一目录 | R:code:packages/engine/src/common/ui-text/designer-blueprint-ui-text.ts | A:画布/数据/检查器/变量/图层 / 变更评审与流式状态 / 项目与目标屏 / 描述符控件与无障碍名 / 示例值与分级 | S:browser 不得内联 CJK；短名和无障碍名同源；数量用参数函数；取值选择器整包传 text；跨父级批量坐标只读提示、字段级数值范围诊断与非法草稿文案同源。
 
 ===/<repository>/packages/engine/src/common/vendor/moveable/===
 LICENSE-MIT.md[SZ3T]: F:内置 Moveable 依赖的 MIT 许可证文本 | R:- | A:- | S:随 vendored snap 与 types 一同保留的授权声明
@@ -1186,19 +1217,19 @@ designer-element-public-api.ts[FC7S]: F:设计器元素公共 API 再导出汇�
 
 ===/<repository>/packages/engine/src/designer-element/runtime/===
 designer-element-controller-state.ts[EA8L]: F:设计器各浏览器控制器的组装与接线 | R:code:packages/engine/src/designer-element/runtime/designer-element-state.ts | A:- | S:提交撤销替换不经 renderInteraction，面板须在此拿新快照；编辑非默认状态时样式改动改写进状态覆盖；采纳提案是带 provenance 的普通事务与手动编辑共享历史；数据面板按需加载
-designer-element-events.ts[EA5M]: F:元素级事务命令执行、工具切换与键盘事件处理 | R:code:packages/engine/src/designer-element/runtime/designer-element-state.ts | A:- | S:画布拖拽产生的 click 不得被当作工具切换；评审只读态不执行编辑命令与微调但 Esc 仍交上层
+designer-element-events.ts[EA5M]: F:元素级事务命令执行、工具切换与键盘事件处理 | R:code:packages/engine/src/designer-element/runtime/designer-element-state.ts | A:- | S:画布拖拽产生的 click 不得被当作工具切换；评审只读态不执行编辑命令与微调但 Esc 仍交上层；选区变化即清空最近一次失败提示。
 designer-element-geometry.ts[EA6T]: F:几何投影文档与自动宽度控制器的构造 | R:code:packages/engine/src/common/operations/element/designer-auto-width.ts | A:- | S:几何文档来自自动宽度控制器的只读投影；几何变化同步选中与坐标尺寸输入但跳过当前聚焦控件与活动数字草稿避免覆盖
 designer-element-guards.ts[RG7S]: F:宿主端口与目录的类型守卫及格式化辅助 | R:- | A:- | S:以鸭子类型检查端口必需方法；三种插件 catalog 形状相同只能按条目内容区分，不得用 constructor 判定
 designer-element-host.ts[FC8S]: F:设计器元素宿主的能力契约接口 | R:code:packages/engine/src/designer-element/runtime/designer-element-state.ts | A:- | S:聚合配置、目录、文档、编辑、项目、变量、分片与端口等公共方法的接口形状，供运行时弱类型消费
 designer-element-lifecycle.ts[EA7M]: F:元素连接断开时的表面拆卸、释放与重连 | R:code:packages/engine/src/designer-element/runtime/designer-element-state.ts | A:- | S:断连取消延迟水合并逐项 disconnect 控制器，结束文本编辑以免 visibility 残留；重连恢复水合
 designer-element-operation-state.ts[EA7S]: F:元素操作宿主回调的组装与操作注册表、表面路由初始化 | R:code:packages/engine/src/common/operations/element/designer-element-operations.ts | A:- | S:把会话、面板控制器与视口等状态包装成操作宿主回调；启用态实时取自各控制器与项目适配器能力
 designer-element-plugin-commands.ts[EA7S]: F:插件命令与面板动作的元素运行时执行 | R:code:packages/engine/src/common/operations/plugin/designer-plugin-commands.ts | A:- | S:chrome 触发保持 args 为 null，面板触发才带 args；命令端口缺失时禁用；校验失败也发诊断避免面板点了没反应
-designer-element-rendering.ts[EA8L]: F:设计器运行时初始化、分帧水合与覆盖层渲染 | R:code:packages/engine/src/designer-element/runtime/designer-element-state.ts | A:Shadow DOM 装配 / 分帧水合 / 画布与面板渲染 / 主参照与幽灵渲染器 / 原生事件 | S:就绪即撤销骨架计时；骨架之后分帧水合；首屏缩放仅首次落定尝试；数据页仅一条渲染路径；幽灵渲染器隔离且不交互。
+designer-element-rendering.ts[EA8L]: F:设计器运行时初始化、分帧水合与覆盖层渲染 | R:code:packages/engine/src/designer-element/runtime/designer-element-state.ts | A:Shadow DOM 装配 / 分帧水合 / 画布与面板渲染 / 主参照与幽灵渲染器 / 原生事件 | S:就绪即撤销骨架计时；骨架之后分帧水合；首屏缩放仅首次落定尝试；数据页仅一条渲染路径；幽灵渲染器隔离且不交互；适应选区按选区包围盒计算并只缩小。
 designer-element-runtime.ts[EA8L]: F:设计器元素运行时接口聚合装配 | R:code:packages/engine/src/designer-element/runtime/designer-element-rendering.ts | A:API 方法汇总 / 生命周期 / 状态与控制器引用 | S:只组装现有能力不复制逻辑；实例销毁后 API 幂等；新 API 必须在 state 与 runtime 同批接线。
 designer-element-sample-data.ts[EA7M]: F:设计器示例数据提示、定位与常量保留 | R:code:packages/core/src/data/sample-values.ts | A:当前组件示例提示 / 绑定数据集入口 / 保留为常量事务 / 发布拦截逐项定位 / 参数和变量计数 | S:只处理 sample:true；发布拦截不提供强制逃生；定位只对组件，参数/变量仅计数；保留常量作为可撤销单次事务。
 designer-element-skeleton.ts[EA5T]: F:目录到达前首帧骨架与超时兜底 | R:code:packages/engine/src/designer-element/runtime/designer-element-rendering.ts | A:- | S:骨架与最终栅格同尺寸，宿主可立即放元素；catalog 迟到 15 秒切错误态避免永久加载动画；迟到仍可正常初始化
 designer-element-state.ts[EA8M]: F:设计器元素运行时状态与全部控制器的容器 | R:code:packages/engine/src/designer-element/runtime/designer-element-controller-state.ts | A:- | S:WeakMap 按元素持有状态；含分片、存为组合开关、编辑状态会话与骨架计时；用户手动缩放后归用户所有不再自动改
-designer-element-status.ts[EA7M]: F:项目状态、状态栏与操作控件渲染 | R:code:packages/engine/src/designer-element/runtime/designer-element-guards.ts | A:未保存/保存中/冲突状态 / 组件与选择统计 / 缩放与工具状态 / 诊断上报 | S:未保存只用状态圆点不加文本星号；组件数只计当前画板；状态切换不改布局几何。
+designer-element-status.ts[EA7M]: F:项目状态、状态栏与操作控件渲染 | R:code:packages/engine/src/designer-element/runtime/designer-element-guards.ts | A:未保存/保存中/冲突状态 / 组件与选择统计 / 缩放与工具状态 / 诊断上报 | S:未保存只用状态圆点不加文本星号；组件数只计当前画板；状态切换不改布局几何；文档成功提交即撤下上一次失败提示。
 designer-element-surface-bindings.ts[EA8M]: F:设计器表面事件到控制器分发绑定表 | R:code:packages/engine/src/browser/dom/designer-surface-router.ts | A:画布与图层事件 / 选择会话 / 文本编辑 / 菜单与剪贴板 / 意图和变更入口 | S:选择会话取消先于意图动作；图层行 id 须同步取；画布标签条右键给画布菜单；有文本选区时复制让位浏览器。
 
 ===/<repository>/packages/engine/src/===
@@ -1332,7 +1363,7 @@ tsconfig.build.json[FO4T]: F:plugin-sdk 构建期声明输出的编译配置 | R
 tsconfig.json[FO4T]: F:plugin-sdk 的类型检查编译配置 | R:code:packages/plugin-sdk/tsconfig.build.json | A:- | S:包级编译选项基线
 
 ===/<repository>/packages/plugin-sdk/etc/===
-plugin-sdk.api.md[SZ5L]: F:plugin-sdk 的公共 API 报告快照 | R:code:packages/plugin-sdk/src/index.ts | A:- | S:API Extractor 自动生成勿手改；含规格、L2 模板、L3 隔离与沙箱、渲染函数、体检和插件注册。
+plugin-sdk.api.md[SZ5L]: F:plugin-sdk 的公共 API 报告快照 | R:code:packages/plugin-sdk/src/index.ts | A:- | S:API Extractor 自动生成勿手改；含规格、L2 模板、L3 隔离与沙箱、渲染函数、体检、插件注册与共享危险 API 扫描导出。
 
 ===/<repository>/packages/plugin-sdk/src/===
 authoring-finding.ts[FG4T]: F:作者面体检结论类型与排序判定 | R:code:packages/plugin-sdk/src/material-spec-audit.ts | A:- | S:error 阻止发布 warning 只提示；先错误后警告同级保序
@@ -1342,19 +1373,19 @@ fragment-definition.ts[IB5T]: F:声明组合分片贡献 | R:code:packages/plugi
 index.ts[FC4T]: F:plugin-sdk 包公共入口再导出 | R:code:packages/plugin-sdk/src/material-isolated.ts,code:packages/plugin-sdk/src/material-template.ts | A:- | S:无副作用再导出；汇总体检、分片、配置组、规格与定义、渲染函数、L2 模板、L3 隔离、加载与状态视图。
 material-config-groups.ts[FE6S]: F:物料通用配置组（ADR-0102 §11） | R:code:packages/plugin-sdk/src/material-editor-audit.ts | A:读数格式 / 图表标题 / 图例 / 合并 | S:同类配置在所有物料同字段同顺序同文档键；前缀单位给字符串即同时作默认值；同键被多组声明时拒绝
 material-definition.ts[IB7S]: F:物料定义的纯数据 builder 与编辑器描述符辅助 | R:code:packages/plugin-sdk/src/diagnostics.ts | A:- | S:解析 manifest 与元素静态清单，二者须结构相等否则报身份冲突；元素静态 tabular adapter 一并校验；不渲染 UI
-material-editor-audit.ts[DQ7M]: F:检查器配置表单范式审计（ADR-0102 §13） | R:code:packages/plugin-core/src/editor/editor-descriptor-inference.ts | A:auditBaseScreenMaterialEditorForm | S:R9 默认可见字段≤12；R11 控件须等于推导；R12 不得写扁平面板；R14 配置组键须走配置组；R15 字段不能单独标 advanced
+material-editor-audit.ts[DQ7M]: F:检查器配置表单范式审计（ADR-0102 §13） | R:code:packages/plugin-core/src/editor/editor-descriptor-inference.ts | A:auditBaseScreenMaterialEditorForm | S:R9 默认可见字段≤12；R11 控件须等于推导；R12 不得写扁平面板；R14 配置组键须走配置组；R15 字段不能单独标 advanced，内置分区只有动效可 advanced，作者自定义分组可标 advanced。
 material-isolated-csp.ts[IS9T]: F:L3 沙箱文档的严格 CSP 与固定响应头构造 | R:code:packages/plugin-sdk/src/material-isolated.ts | A:固定指令 / 严格脚本哈希白名单 / 最多 16 个哈希 / frame-ancestors 校验 / meta CSP / 沙箱响应头 | S:script-src 只接受严格 sha256 哈希；其余指令由服务端写死；frame-ancestors 禁空白与分隔符；sandbox allow-scripts 不可省略。
 material-isolated-runtime.ts[RS8M]: F:沙箱 iframe 内引导、私有端口、实例生命周期与位图回传 | R:code:packages/plugin-sdk/src/material-isolated.ts | A:口令握手 / 预置库与 env / mount update pointer unmount / 宿主 tick 与 tock / 帧率限制 / 错误与 CSP 上报 | S:引导函数序列化后不得引用模块作用域；口令只从 window.name 读后立即清空；只按宿主 tick 绘制；位图拷贝而非移走作者画布；握手前错误和 CSP 最多排队 20 条。
 material-isolated.ts[LS9L]: F:L3 隔离代码物料定义、沙箱文档生成与包级 iframe 运行池 | R:code:packages/plugin-sdk/src/material-isolated-csp.ts,code:packages/plugin-sdk/src/material-isolated-runtime.ts,code:packages/plugin-sdk/src/material-spec.ts,code:packages/plugin-sdk/src/material-rendered-element.ts | A:规格与源码校验 / 恒定沙箱文档与哈希 / srcdoc 或宿主路由 / 握手和协议白名单 / 包级时钟与熔断 / 事件限流和位图边界 | S:宿主 realm 永不执行作者代码；同 tagName 实例共用一个仅 allow-scripts 的 iframe；文档不含握手口令；沙箱路由只接受 http(s) 且宿主须放行 frame-src；任一包级熔断会停用该包全部实例。
 material-loading-container.ts[EB6T]: F:物料加载态容器的 opt-in 呈现 | R:code:packages/plugin-sdk/src/material-loading.ts | A:- | S:不注册自定义元素不用全局 DOM 状态；loading 用 inert 与隐藏遮罩使内容不可交互但不移除重挂；空错误文案仍归物料自理
 material-loading.ts[EB5T]: F:物料共享加载指示视图的构造 | R:code:packages/plugin-sdk/src/material-loading-container.ts | A:- | S:框架无关 opt-in 视图，文案按文本渲染绝不按 HTML 解析；不发请求不访问全局 document 不使用定时器
 material-package.ts[IB7S]: F:宿主托管物料包的构造与定义 | R:code:packages/plugin-sdk/src/material-definition.ts | A:- | S:创建期完成全部 manifest 静态清单适配器校验与包内身份冲突检查，不触碰浏览器全局；materials 上限 512 且至少一个；define 显式注册全部自定义元素并返回目录条目
-material-rendered-element.ts[EB7M]: F:渲染函数物料的呈现器、元素定义与 L2 模板接入 | R:code:packages/plugin-sdk/src/material-spec.ts,code:packages/plugin-sdk/src/material-template.ts | A:作者只画 ready / 四态骨架 / 读数格式 / L2 模板每实例解释器 / L3 隔离入口拒绝 | S:作者只画 ready；尺寸与状态归骨架；加载与 idle 保留原画面；template 与 render 互斥，isolated 必须走沙箱入口。
-material-spec-audit.ts[DQ7M]: F:原子组件规格与 L2 模板的统一发布前体检 | R:code:packages/plugin-sdk/src/material-spec.ts,code:packages/plugin-sdk/src/material-template-audit.ts | A:SPEC 与原子规则 / R9 至 R15 表单审计 / D1 与 S1 / 渲染源码探测 / TPL1 至 TPL10 | S:体检不注册元素；template 带渲染代码报 TPL1；TPL8 与 TPL10 仅告警，其余模板规则为错误。
-material-spec.ts[DB8L]: F:物料规格解析、Manifest 编译与数据适配 | R:code:packages/plugin-sdk/src/material-config-groups.ts,code:packages/plugin-sdk/src/material-template.ts | A:规格解析 / L2 模板编译 / L3 isolated 元数据 / Manifest 与描述符派生 / 示例与数据适配 | S:规格是 JSON 安全纯数据且不含渲染代码；字段分区决定 props 或 style；数据只有无、单值、多行三形状；template 与 isolated 互斥，isolated 只允许最多 4 个不重复的宿主预置库。
+material-rendered-element.ts[EB7M]: F:渲染函数物料的呈现器、元素定义与 L2 模板接入 | R:code:packages/plugin-sdk/src/material-spec.ts,code:packages/plugin-sdk/src/material-template.ts | A:作者只画 ready / 四态骨架 / 读数格式 / L1 emit 触发事件 / L2 模板每实例解释器 / L3 隔离入口拒绝 | S:作者只画 ready；尺寸与状态归骨架；加载与 idle 保留原画面；emit 包一层 base-screen-material-event 并在挂载点就位后派发；template 与 render 互斥，isolated 必须走沙箱入口。
+material-spec-audit.ts[DQ7M]: F:原子组件规格与 L2 模板的统一发布前体检 | R:code:packages/plugin-sdk/src/material-spec.ts,code:packages/plugin-sdk/src/material-template-audit.ts | A:SPEC 与原子规则 / R9 至 R15 表单审计 / D1 与 S1 / 渲染源码探测 / 共享危险 API 扫描 / TPL1 至 TPL10 | S:体检不注册元素；template 带渲染代码报 TPL1；TPL8 与 TPL10 仅告警，其余模板规则为错误；eval/Function 与网络/存储/消息等危险 API 复用同一份扫描规则。
+material-spec.ts[DB8L]: F:物料规格解析、Manifest 编译与数据适配 | R:code:packages/plugin-sdk/src/material-config-groups.ts,code:packages/plugin-sdk/src/material-template.ts | A:规格解析 / 自定义分组与字段分区 / L2 模板编译 / L3 isolated 元数据 / Manifest 与描述符派生 / 示例与数据适配 | S:规格是 JSON 安全纯数据且不含渲染代码；字段分区决定 props 或 style（内置 6 项 + customSections，自定义≤4）；数据只有无、单值、多行三形状；template 与 isolated 互斥，isolated 只允许最多 4 个不重复的宿主预置库。
 material-state-view.ts[EB5T]: F:物料非 ready 态的统一呈现视图 | R:code:packages/plugin-sdk/src/material-loading.ts | A:- | S:四状态共用满盒容器切换不改几何；ready 返回 undefined 由物料自画；idle 占位不给文案，空态是查过无结果，二者不可混淆；错误文案按文本渲染不解释为 HTML
 material-style-keys.ts[FC6T]: F:样式键词典与描述性文案键的运行时副本 | R:code:tooling/checks/material-atomicity.mjs | A:- | S:与门禁 material-atomicity.mjs 各一份，改一处必须同步另一处；宿主侧按 R3 含 label 判定
-material-template-audit.ts[DQ8M]: F:L2 模板的示例渲染、可读性与几何体检 | R:code:packages/plugin-sdk/src/material-template.ts,code:packages/plugin-sdk/src/material-template-expression.ts | A:示例数据求值 / 字号下限 / 颜色候选对比度 / NaN 与除零 / 越界警告 / 无 DOM 审计 | S:体检不碰 DOM，用示例数据与默认参数空跑；when 两个分支都要检查；字号下限按 1920 宽画布 16px；对比度枚举 pick 和三元的全部颜色候选。
+material-template-audit.ts[DQ8M]: F:L2 模板的示例渲染、可读性与几何体检 | R:code:packages/plugin-sdk/src/material-template.ts,code:packages/plugin-sdk/src/material-template-expression.ts | A:示例数据求值 / 字号下限 / 颜色候选对比度 / NaN 与除零 / 越界警告 / 无 DOM 审计 | S:体检不碰 DOM，用示例数据与默认参数空跑；when 两个分支都要检查；字号下限按 1920 宽画布 16px；对比度枚举 pick 和三元的全部颜色候选；分区目标按规格 customSections 解析。
 material-template-expression.ts[KS9L]: F:L2 模板的非图灵完备绑定表达式解析与求值 | R:code:packages/plugin-sdk/src/material-template.ts | A:白名单根引用 / 算术比较逻辑三元 / 闭集函数 / AST 资源上限 / 求值步预算 / 聚合函数 | S:不得用 eval、Function 或对象属性查找；加号只做数值加法，字符串拼接只用 concat；禁止循环、递归、赋值、索引和正则；源码最多 400 字符、深度 16、节点 64，每次渲染最多 20000 步。
 material-template-render.ts[RS8L]: F:编译模板到 SVG 的解释渲染、事件与动画 | R:code:packages/plugin-sdk/src/material-template.ts,code:packages/plugin-sdk/src/material-template-expression.ts,code:packages/plugin-sdk/src/material-rendered-element.ts | A:createElementNS 白名单 / repeat when clip / 渐变与裁剪命名空间 / 声明事件派发 / loop 与 change 动画 / reduced motion | S:不生成或解析 SVG 或 HTML 字符串，文字只用 textContent；颜色结果再次按字面量校验；设计态与 reduced-motion 不播放动画也不派发事件；同实例命名空间隔离渐变和裁剪 id。
 material-template.ts[DS8L]: F:L2 受限 SVG 模板语法、编译与事件声明 | R:code:packages/plugin-sdk/src/material-template-expression.ts,code:packages/plugin-sdk/src/material-template-render.ts,code:packages/plugin-sdk/src/material-template-audit.ts,code:packages/plugin-sdk/src/material-spec.ts | A:节点和属性白名单 / 渐变与裁剪 / 绑定表达式 / 动画 / 事件载荷 / 诊断与节点索引 | S:只允许白名单节点与属性，禁止 foreignObject、事件属性和 url 颜色；节点最多 300、repeat 最多 200、动画与渐变各最多 8；文字必须有底板，字号与颜色不得由数据计算。
@@ -1506,16 +1537,16 @@ border-box.ts[EA7M]: F:装饰边框物料的 manifest 与元素 | R:code:plugins
 border-picker.ts[EB6S]: F:装饰边框样式选择器的检查器控件 | R:code:plugins/plugin-materials/src/board/identity.ts | A:- | S:契约与内建控件一致，宿主写 model 用户改值派发 change 宿主读 value 走 props 事务；拿不到 Store 故撤销 dirty 批量语义自动一致；每项画真实缩略图因为选边框是视觉决策
 capsule-progress.ts[EA7M]: F:胶囊进度物料的 manifest 与元素 | R:code:plugins/plugin-materials/src/board/board-element.ts | A:- | S:只画读数不内建标题；发光属 style 的 fillGlow；读数格式走通用配置组；display 为 none 时不得覆盖
 device-sample.ts[FG4T]: F:设备五态物料共用的示例数据 | R:code:plugins/plugin-materials/src/board/status-grid.ts | A:- | S:状态分布与灯阵必须共用同一份 12 台样例，否则插入的卡片自相矛盾；含不在五态内的值演示归未知
-digital-flop.ts[EA7M]: F:数字翻牌器物料的读数格式、可访问交互与减少动效 | R:code:plugins/plugin-materials/src/board/board-element.ts | A:按位翻牌 / 读数格式 / 数字色与格外文字色分离 / 交互态键盘触发 / reduced motion / 静态与宿主资源标量 | S:数字色对格底、格外文字色对背景分别校验；设计态移除 tabindex；交互态 Enter 空格发 valueClick；reduced-motion 跳过翻牌但仍显示数字。
+digital-flop.ts[EA7M]: F:数字翻牌器物料的读数格式、可访问交互与减少动效 | R:code:plugins/plugin-materials/src/board/board-element.ts | A:按位翻牌 / 读数格式 / 数字色与格外文字色分离 / 交互态键盘触发 / reduced motion / 静态与宿主资源标量 | S:数字色对格底、格外文字色对背景分别校验；设计态移除 tabindex；交互态 Enter 空格发 valueClick；reduced-motion 跳过翻牌但仍显示数字；固定位数 0=按实际位数，整排超盒只缩不放。
 element-base.ts[FC4T]: F:无 DOM 环境的元素基类替身 | R:code:plugins/plugin-materials/src/board/board-element.ts | A:- | S:插件模块须能被 Node 导入，故不能直接 extends HTMLElement；真正注册在 customElements 缺失时由 SDK 失败关闭
 fragments.ts[FE6M]: F:大屏插件的组合分片贡献（ADR-0100/0101） | R:code:plugins/plugin-materials/src/board/status-legend.ts,code:plugins/plugin-materials/src/board/title-decor.ts | A:设备状态卡 / 设备状态概览 / 标题栏 / 设备状态面板 | S:只组合本插件与官方物料不新增渲染逻辑；标题必须是 base.text；分片无法预置文档级数据源，插入后灯阵与图例应改读同一实例
 identity.ts[FC6M]: F:大屏物料的类型标签名、五态色与共享样式词汇 | R:code:plugins/plugin-materials/src/board/board-degradation.ts | A:- | S:五态色唯一来源，物料不得复写字面量；颜色须配文字；正常低饱和、故障高饱和；文字色另用 BOARD_STATUS_TEXT_COLORS，不得用指示色；标题装饰只画图元。
 index.ts[FC6S]: F:大屏物料定义的聚合导出 | R:code:plugins/plugin-materials/src/board/board-element.ts | A:- | S:汇总各 board 物料、检查器控件、样例数据、分片与布局纯函数导出；状态指示色与文字色同源导出，供插件注册接入。
 json-values.ts[DB6T]: F:物料读取 props style dataState 的安全取值器 | R:code:plugins/plugin-materials/src/board/tabular-columns-adapter.ts | A:- | S:把缺失与类型不符统一收敛为兜底值，避免各元素重复类型判断；readPath 任一段非对象返回 undefined 不抛异常
-marquee.ts[EA7M]: F:滚动字幕物料的 manifest 与元素 | R:code:plugins/plugin-materials/src/board/board-element.ts | A:- | S:无缝循环靠同段文本复制两份加轨道 -50% 位移，两份 padding 须一致；设计态不播只显第一份；周期 periodMs 用毫秒
+marquee.ts[EA7M]: F:滚动字幕物料的 manifest 与元素 | R:code:plugins/plugin-materials/src/board/board-element.ts | A:- | S:无缝循环靠同段文本复制两份加轨道 -50% 位移，两份 padding 须一致；speedPxS>0 按一份文本宽度换算时长，否则用 periodMs；暂停帧停在接缝；设计态与 reduced-motion 不播只显第一份。
 pipeline.ts[EA7L]: F:产线工序链物料的 manifest 与元素 | R:code:plugins/plugin-materials/src/board/tabular-columns-adapter.ts | A:工序节点 / 状态条与状态文字 / 越界读数提示 / 五态色回退 | S:行序即工序；可见数按 model.size 算不测 DOM；空态文案固定；五态色只取 identity。状态文字默认走 BOARD_STATUS_TEXT_COLORS，作者显式改色保持原值。
 scalar-adapter.ts[IB6T]: F:标量与文本物料的表格投影适配器 | R:code:plugins/plugin-materials/src/board/json-values.ts | A:- | S:标量投影结果必须是数字本身而非对象，只取第一行；文本适配器把绑定列所有行拼成一行，分隔符固定全角间隔号
-scroll-board.ts[EA7L]: F:轮播列表物料，含表头、等级色、键盘行导航与自动轮播 | R:code:plugins/plugin-materials/src/board/tabular-columns-adapter.ts | A:固定视口与逐行 transform / 等级色列 / roving tabindex / 聚焦暂停轮播 / 减少动效整页翻页 / 静态与宿主资源表格 | S:视口高度只由行数和行高决定；等级色条与等级文字并存；交互态整表仅一个 Tab 停靠点，聚焦时暂停轮播；reduced-motion 改用无过渡整页翻页而非停播。
+scroll-board.ts[EA7L]: F:轮播列表物料，含表头、等级色、键盘行导航与自动轮播 | R:code:plugins/plugin-materials/src/board/tabular-columns-adapter.ts | A:固定视口与逐行 transform / 等级色列 / roving tabindex / 聚焦暂停轮播 / 减少动效整页翻页 / 静态与宿主资源表格 | S:视口高度只由行数和行高决定；等级色条与等级文字并存；整表仅一个 Tab 停靠点，聚焦暂停轮播；columnConfig 按列 id 设宽度与对齐，未配置列等分剩余；reduced-motion 无过渡整页翻页。
 status-grid.ts[EA7L]: F:状态灯阵物料的 manifest、元素与布局纯函数 | R:code:plugins/plugin-materials/src/board/status-legend.ts,code:plugins/plugin-materials/src/board/device-sample.ts | A:- | S:格子恒为正方形，容量按 model.size 算不测 DOM，设计态与预览一致；文字按边长降级；图例拆到 status-legend，底栏只留溢出 +N
 status-legend.ts[EA7L]: F:状态分布物料：按设备五态计数的图例 | R:code:plugins/plugin-materials/src/board/status-grid.ts | A:- | S:只消费 status 角色绑定的一列，可与灯阵绑定同一数据；角色未绑定时失败关闭；总数说明由物料固定给出
 tabs.ts[EA7L]: F:标签页物料的可选标签、键盘切换与 tabChange 事件 | R:code:plugins/plugin-materials/src/board/identity.ts | A:第一列标签与第二列值 / 最多 12 项 / 会话选中态 / roving tabindex / 左右键与 Home End / tabChange | S:只做选中项，切换后显示什么由蓝图决定；值缺省取标签；选中是会话态，仅当 activeIndex 实际变化时重置；设计态不响应，交互态方向键循环切换。
@@ -1527,12 +1558,12 @@ water-level.ts[EA7M]: F:水位图物料的读数、圆矩罐体、波纹与键�
 ===/<repository>/plugins/plugin-materials/src/echarts/===
 chart-adapter.ts[IB5T]: F:ECharts 图表的适配接口与动态加载 | R:code:plugins/plugin-materials/src/echarts/echarts-runtime.ts | A:- | S:对外只暴露 handle 接口与 JSON-safe 载荷，第三方类型只在 runtime 文件内部；通过动态 import 加载 runtime 避免 echarts 进入首屏闭包
 chart-data-adapter.ts[IB5T]: F:图表数据的表格投影适配器 | R:code:plugins/plugin-materials/src/echarts/chart-option.ts | A:- | S:把 canonical 表格数据投影成图表数据供 option 构造消费
-chart-option.ts[DB7M]: F:图表 canonical 数据到 ECharts option 的纯映射 | R:code:plugins/plugin-materials/src/echarts/chart-data-adapter.ts | A:- | S:不含第三方类型；line 与 area 同族面积是折线加渐变填充，bar 用纵向渐变，pie 走环形布局不生成直角坐标系；多系列备用色板首系列用作者选色
+chart-option.ts[DB7M]: F:图表 canonical 数据到 ECharts option 的纯映射 | R:code:plugins/plugin-materials/src/echarts/chart-data-adapter.ts | A:- | S:不含第三方类型；line 与 area 同族面积是折线加渐变填充，bar 纵向渐变，pie 环形不生成直角坐标系；轴/网格/数据标签/线宽/柱宽/图例位置等显示项缺省保持旧观感；多系列备用色板首系列用作者选色。
 chart-render-scheduler.ts[RG5T]: F:图表渲染的调度与取消 | R:code:plugins/plugin-materials/src/echarts/element.ts | A:- | S:把高频数据更新合并为延迟渲染，卸载时取消排队避免对已断开元素绘制
 echarts-runtime.ts[IB7T]: F:ECharts 运行期的唯一静态依赖入口 | R:code:plugins/plugin-materials/src/echarts/chart-adapter.ts | A:- | S:只由 chart-adapter 动态 import，其他模块静态引用会把整包拉回首屏闭包；按需注册图型与组件而非整包导入以利 tree-shaking；模块只求值一次故并发加载 use 只执行一次
-element.ts[EA7M]: F:ECharts 图表物料元素与读屏细节表，含按需加载、交互点与失败降级 | R:code:plugins/plugin-materials/src/echarts/manifest.ts | A:按帧加载与实例化 / 可聚焦细节表与键盘操作 / seriesClick 交互点 / 失败降级 | S:宽高由渲染器写死、此处只设 display 不得覆盖 none；动态加载不重复发起；ready 挂可聚焦细节表、focus-within 才展开；换数或释放即移除；失败走状态视图降级
+element.ts[EA7M]: F:ECharts 图表物料元素与读屏细节表，含按需加载、交互点与失败降级 | R:code:plugins/plugin-materials/src/echarts/manifest.ts | A:按帧加载与实例化 / 可聚焦细节表与键盘操作 / seriesClick 交互点 / 失败降级 | S:宽高由渲染器写死、此处只设 display 不得覆盖 none；动态加载不重复发起；ready 挂可聚焦细节表、focus-within 才展开；换数或释放即移除；失败走状态视图降级。
 index.ts[FC4T]: F:ECharts 物料的聚合导出 | R:code:plugins/plugin-materials/src/echarts/element.ts | A:- | S:汇总图表物料定义与适配器导出，供插件注册统一接入
-manifest.ts[FC6M]: F:ECharts 图表物料家族的 manifest 定义 | R:code:plugins/plugin-materials/src/echarts/element.ts | A:- | S:标题、图例与仪表盘数值格式走通用配置组；检查器只走描述符；每个图表家族一个稳定 type
+manifest.ts[FC6M]: F:ECharts 图表物料家族的 manifest 定义 | R:code:plugins/plugin-materials/src/echarts/element.ts | A:- | S:标题、图例与仪表盘数值格式走通用配置组；检查器只走描述符；每个图表家族一个稳定 type；轴/网格/数据标签/线宽/柱宽/图例位置等显示项缺省保持旧观感。
 series-picker.ts[EB5T]: F:图表系列选择器的检查器控件 | R:code:plugins/plugin-materials/src/echarts/element.ts | A:- | S:插件为图表物料贡献的系列选择控件，遵循宿主写 model 用户改值派发 change 的内建控件契约
 
 ===/<repository>/plugins/plugin-materials/src/===
@@ -1553,7 +1584,7 @@ spotlight.ts[IB6T]: F:高亮蓝图动作的实现 | R:code:plugins/plugin-materi
 
 ===/<repository>/tooling/build/===
 api-report-worker.mjs[FO5T]: F:API 报告抽取的 worker 线程入口 | R:code:tooling/build/api-reports.mjs | A:- | S:在独立线程执行单个入口的 Extractor.invoke，处理消息回传与错误序列
-api-reports.mjs[FO7M]: F:API 报告生成的并行编排 | R:code:tooling/build/api-report-worker.mjs | A:- | S:每次 Extractor.invoke 要独立建 TypeScript program 约 2 秒，31 入口串行超 60 秒故用 worker 线程池并行；并发上限同时受核数与内存约束
+api-reports.mjs[FO7M]: F:API 报告生成的并行编排 | R:code:tooling/build/api-report-worker.mjs | A:- | S:每次 Extractor.invoke 要独立建 TypeScript program 约 2 秒，31 入口串行超 60 秒故用 worker 线程池并行；结果按输入指纹缓存到 .base-screen/local/cache/api-reports.json，update 与 --no-cache 全量；并发上限受核数与内存约束。
 emit-schema-golden.mjs[FO4T]: F:schema 黄金文件的生成脚本 | R:- | A:- | S:生成规范 schema 快照供回归比对，体量极小
 host-tokens.mjs[FO8M]: F:宿主公共令牌层的生成器 | R:code:tooling/checks/host-tokens.mjs | A:- | S:唯一真源是 designer-tokens.css，只声明公共名到源令牌的映射与输出顺序，值全部读取绝不手写字面量；解包覆盖位取兜底值并重映射内部标识符避免内部命名漏进公共层
 sync-package-license.mjs[FO4T]: F:包许可证文件的同步脚本 | R:- | A:- | S:把根许可证同步到各发布包，体量极小
@@ -1569,7 +1600,7 @@ designer-style-scan.mjs[FO6S]: F:设计器样式门禁的轻量 CSS 块扫描器
 designer-styles.mjs[XQ9L]: F:设计器样式分层、令牌与跨载体一致性的门禁 | R:code:tooling/checks/designer-style-scan.mjs,code:packages/engine/src/browser/styles/designer-tokens.css,code:packages/engine/src/browser/styles/designer-style.ts | A:样式层导入与顺序 / 选择器与默认主题 / 控件外观与债务基线 / 公共覆盖位成对校验 / 右栏网格与未解析令牌 / 尺寸档与蓝图几何漂移 | S:债务基线只许降不许升；publicTokens 与宿主公共令牌是独立契约；尺寸档从 CSS、控制器与文案反推校验；蓝图几何常量和 CSS 令牌必须同值
 designer-ui.mjs[FO7M]: F:设计器 UI 文案与表单控件来源的门禁 | R:code:packages/engine/src/common/ui-text/designer-ui-text.ts | A:- | S:browser 层外模块不得引入本地化 gate 或内联用户文案；开发者词汇不得进文案；表单行与控件只有字段原语一个来源，未迁移模块逐个列名只减不增
 engine-import.mjs[FO9L]: F:引擎模块分层与 DOM 耦合的门禁 | R:code:tooling/checks/boundaries.mjs | A:- | S:common 与 vendor 不得引用 DOM 全局；低层依赖闭包不得触及高层根；发布入口无注册与存储副作用；browser 与 common 子层方向与 designer-element 结构须显式登记，含反向回归用例
-host-styles.mjs[XQ6T]: F:三端宿主样式的令牌、字号与原始颜色门禁 | R:code:tooling/checks/designer-style-scan.mjs,code:packages/engine/src/browser/styles/host/host-tokens.css | A:bs-host 作用域 / 公共令牌映射 / 字号下限 / 原始色白名单 / 递归扫描 | S:仅放行 components 的三色装饰渐变、asset-library 的大阴影及 vanilla component-library 两色；其他原色失败；宿主语义别名必须映射 --bs-host-
+host-styles.mjs[XQ6T]: F:三端宿主样式的令牌、字号与原始颜色门禁 | R:code:tooling/checks/designer-style-scan.mjs,code:packages/engine/src/browser/styles/host/host-tokens.css | A:bs-host 作用域 / 公共令牌映射 / 字号下限 / 原始色白名单 / 递归扫描 | S:仅放行 components 三色装饰渐变、asset-library 大阴影与三端 component-library.css 的 #111418/#f3f5f8 代码面板底色；其他原色失败；宿主语义别名必须映射 --bs-host-。
 host-tokens.mjs[FO7S]: F:宿主公共令牌名的门禁 | R:code:tooling/build/host-tokens.mjs | A:- | S:守公共名集合与双主题配对，名字快照必需：只做重新生成无 diff 时删令牌会静默通过，快照让任何删改名都须显式修改并出现在 PR diff
 material-atomicity.mjs[FO7L]: F:物料原子化与表单范式的源码门禁 | R:code:packages/plugin-sdk/src/material-style-keys.ts | A:- | S:R4–R9 落实 ADR-0099，R10 落实 ADR-0100 分片规则；样式键词典与 plugin-sdk 副本须同步；宿主侧额外禁 label；图表家具按名单豁免；PARADIGM_DEBT 棘轮只减不增
 packages.mjs[FO7M]: F:工作区包定义的唯一清单 | R:- | A:- | S:集中声明各包的构建方式包名是否私有与副作用入口，供边界依赖 API 报告等检查共用
@@ -1698,7 +1729,7 @@ single-copy.mjs[FB5T]: F:单副本校验的助手 | R:code:tooling/verification/
 sync-examples.mjs[FB5T]: F:示例同步的脚本 | R:- | A:- | S:把验证过的配置同步回示例工程保持一致
 verify-browser-harness.mjs[FB4T]: F:浏览器验证的触发脚本 | R:code:tooling/verification/browser-harness/run-browser-harness.mjs | A:- | S:触发浏览器验证流程，体量极小
 verify-nebula-import.mjs[FB8M]: F:Nebula 导入的验证脚本 | R:code:tooling/import-nebula.mjs | A:- | S:逐一验证授权文档信封包装等夹具，覆盖分析不写输出变体拒绝决策映射丢弃取消畸形缺失未用决策路径冲突与写失败清理
-verify-tarballs.mjs[FB9L]: F:发布 tarball 的验证脚本 | R:code:tooling/consumer-files/tarball-consumer-files.mjs | A:- | S:单包分发承诺运行时依赖不再出现内部包；host-tokens.css 是唯一非脚本导出；echarts 宿主与插件须共用一份实例；Windows 下用自带 bsdtar；多种消费者安装构建验证
+verify-tarballs.mjs[FB9L]: F:发布 tarball 的验证脚本 | R:code:tooling/consumer-files/tarball-consumer-files.mjs | A:- | S:单包分发承诺运行时依赖不再出现内部包；host-tokens.css 是唯一非脚本导出；echarts 宿主与插件须共用一份实例；Windows 下用自带 bsdtar；多种消费者安装构建验证；结果按输入指纹缓存到 .base-screen/local/cache，--no-cache 全量。
 
 ===/<repository>/examples/shared-backend/prisma/migrations/20261122230000_add_component_library/===
 migration.sql[ID4T]: F:新增组件库草稿与组合两张表的迁移（ADR-0106） | R:code:examples/shared-backend/prisma/schema.prisma | A:- | S:ComponentDraft 的 type 唯一索引；已发布原子组件仍存 MaterialPackage
