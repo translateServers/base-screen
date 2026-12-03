@@ -35,10 +35,15 @@ export function createClipboard(
   return { components: document.components.filter((component) => copiedIds.has(component.id)) };
 }
 
+/**
+ * 粘贴事务：复制整棵子树并重写 id / 内部 parentId；被复制的根节点按 offset 平移。
+ * `renameRoot` 由调用方注入（用户可见文案归 UI 层），用于给副本根节点起可区分的名字。
+ */
 export function createPasteTransaction(
   document: ScreenDocument,
   clipboard: BaseScreenClipboard,
   offset: { readonly x: number; readonly y: number },
+  renameRoot?: (name: string) => string,
 ): ScreenDocumentTransaction {
   const existingIds = new Set(document.components.map((component) => component.id));
   const copiedIds = new Set(clipboard.components.map((component) => component.id));
@@ -60,11 +65,13 @@ export function createPasteTransaction(
       ) {
         continue;
       }
+      const isRoot = component.parentId === null || !copiedIds.has(component.parentId);
       commands.push({
         type: 'add-component',
         component: {
           ...component,
           id: idMap.get(id)!,
+          name: isRoot && renameRoot !== undefined ? renameRoot(component.name) : component.name,
           parentId:
             component.parentId === null || !copiedIds.has(component.parentId)
               ? null

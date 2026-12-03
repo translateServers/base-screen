@@ -366,6 +366,8 @@ export function syncCanvasFrameSize(element: DesignerElementHost, document: Scre
 export function renderInteraction(element: DesignerElementHost): void {
   const elementState = getDesignerElementState(element);
 
+  // 状态栏反馈是"最近一次失败"的临时读数：选区变化即开启新上下文，清掉旧提示。
+  if (elementState.statusFeedback !== undefined) elementState.statusFeedback.textContent = '';
   elementState.panelController.captureInspectorGroupPreferences(element.shadowRoot);
   elementState.runtime.renderSelection(element);
   elementState.coordinateEntryController.sync();

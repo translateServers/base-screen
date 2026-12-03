@@ -179,7 +179,7 @@ describe('DesignerPanelController multi selection editing', () => {
     expect(inputs.some((element) => element.dataset.property !== undefined)).toBe(false);
   });
 
-  it('renders only geometry when the multi selection mixes material types', () => {
+  it('renders geometry and reserved opacity when the multi selection mixes material types', () => {
     const ownerDocument = new FakeDocument();
     const properties = ownerDocument.createElement('div');
     renderDesignerProperties(
@@ -193,7 +193,8 @@ describe('DesignerPanelController multi selection editing', () => {
     const batchProperties = inputs
       .map((element) => element.dataset.multiProperty)
       .filter((value) => value !== undefined);
-    expect(batchProperties).toEqual(['width', 'height', 'rotation']);
+    // 类型不同缺少样式交集时仍保留通用透明度，避免批量面板只剩几何。
+    expect(batchProperties).toEqual(['x', 'y', 'width', 'height', 'rotation', 'style:opacity']);
   });
 
   it('commits a batch geometry change as one transaction skipping locked members', () => {

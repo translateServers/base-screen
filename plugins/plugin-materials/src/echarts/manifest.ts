@@ -40,6 +40,47 @@ const SHOW_TOOLTIP_FIELD: BaseScreenMaterialEditorFieldInput = {
   label: '显示提示框',
 };
 
+/**
+ * 图表显示项：坐标轴 / 网格 / 数据标签 / 图例位置 / 数值格式 / 线宽与柱宽。
+ * 全部为可选键（存量文档没有它们），缺省值在 chart-option 里回落到原有观感。
+ */
+const CHART_DISPLAY_PROPERTIES: Readonly<Record<string, BaseScreenMaterialPropSchema>> = {
+  showAxis: { kind: 'boolean' },
+  showGrid: { kind: 'boolean' },
+  showDataLabels: { kind: 'boolean' },
+  legendPosition: { kind: 'enum', values: ['auto', 'top', 'bottom', 'left', 'right'] },
+  decimals: { kind: 'number', minimum: 0, maximum: 6 },
+  thousandsSeparator: { kind: 'boolean' },
+  lineWidth: { kind: 'number', minimum: 1, maximum: 12 },
+  barWidth: { kind: 'number', minimum: 4, maximum: 80 },
+};
+
+const CHART_DISPLAY_DEFAULTS = {
+  showAxis: true,
+  showGrid: true,
+  showDataLabels: false,
+  legendPosition: 'auto',
+  decimals: 0,
+  thousandsSeparator: true,
+  lineWidth: 2,
+  barWidth: 28,
+} as const;
+
+/** 仪表盘已有自己的小数位配置（读数格式组），不重复声明数值格式键。 */
+function chartDisplayProperties(
+  gauge: boolean,
+): Readonly<Record<string, BaseScreenMaterialPropSchema>> {
+  if (!gauge) return CHART_DISPLAY_PROPERTIES;
+  const { decimals: _decimals, thousandsSeparator: _thousands, ...rest } = CHART_DISPLAY_PROPERTIES;
+  return rest;
+}
+
+function chartDisplayDefaults(gauge: boolean): Readonly<Record<string, unknown>> {
+  if (!gauge) return CHART_DISPLAY_DEFAULTS;
+  const { decimals: _decimals, thousandsSeparator: _thousands, ...rest } = CHART_DISPLAY_DEFAULTS;
+  return rest;
+}
+
 const CHART_STYLE_SCHEMA = {
   kind: 'object',
   properties: {
@@ -57,7 +98,10 @@ const PLUGIN_ECHARTS_PROPS_SCHEMA = {
   properties: {
     ...CHART_TITLE.properties,
     showTooltip: { kind: 'boolean' },
+    // 通用图表在切换图型时也要有图例开关；存量文档没有该键，按显示处理。
+    showLegend: { kind: 'boolean' },
     seriesType: { kind: 'enum', values: ['line', 'bar', 'area', 'pie'] },
+    ...CHART_DISPLAY_PROPERTIES,
   },
   required: [...CHART_TITLE.required, 'showTooltip', 'seriesType'],
 } satisfies BaseScreenMaterialObjectSchema;
@@ -72,7 +116,9 @@ export const PLUGIN_ECHARTS_MATERIAL_MANIFEST: BaseScreenMaterialManifest = {
   defaultProps: {
     titleText: '',
     showTooltip: true,
+    showLegend: true,
     seriesType: 'line',
+    ...CHART_DISPLAY_DEFAULTS,
   },
   defaultData: {
     fields: [
@@ -106,6 +152,11 @@ export const PLUGIN_ECHARTS_MATERIAL_MANIFEST: BaseScreenMaterialManifest = {
   events: ['seriesClick'],
   editorDescriptor: parseChartEditorDescriptor('plugin.echarts', PLUGIN_ECHARTS_PROPS_SCHEMA, {
     seriesPicker: true,
+    legend: true,
+    cartesian: true,
+    labels: true,
+    numberFormat: true,
+    seriesWidths: true,
   }),
   dataCapabilities: ['static', 'dataset', 'variable', 'host-resource'],
   dataBinding: {
@@ -148,6 +199,7 @@ export const PLUGIN_ECHARTS_MATERIAL_MANIFESTS: readonly BaseScreenMaterialManif
       properties: {
         ...groups.properties,
         showTooltip: { kind: 'boolean' },
+        ...chartDisplayProperties(gauge),
         ...(gauge ? GAUGE_RANGE_PROPERTIES : {}),
       },
       required: [...groups.required, 'showTooltip', ...(gauge ? ['min', 'max'] : [])],
@@ -164,6 +216,7 @@ export const PLUGIN_ECHARTS_MATERIAL_MANIFESTS: readonly BaseScreenMaterialManif
       defaultProps: {
         ...groups.defaults,
         showTooltip: true,
+        ...chartDisplayDefaults(gauge),
         ...(gauge ? { min: 0, max: 100 } : {}),
       },
       defaultStyle: {
@@ -175,7 +228,14 @@ export const PLUGIN_ECHARTS_MATERIAL_MANIFESTS: readonly BaseScreenMaterialManif
       },
       propsSchema,
       propertyPanel: [],
-      editorDescriptor: parseChartEditorDescriptor(type, propsSchema, { legend: true, gauge }),
+      editorDescriptor: parseChartEditorDescriptor(type, propsSchema, {
+        legend: true,
+        gauge,
+        cartesian: !gauge && kind !== 'pie' && kind !== 'donut' && kind !== 'radar',
+        labels: !gauge && kind !== 'heatmap',
+        numberFormat: !gauge,
+        seriesWidths: kind === 'line' || kind === 'area' || kind === 'bar' || kind === 'hbar',
+      }),
     };
   }),
 ];
@@ -191,6 +251,10 @@ function parseChartEditorDescriptor(
     readonly seriesPicker?: boolean;
     readonly legend?: boolean;
     readonly gauge?: boolean;
+    readonly cartesian?: boolean;
+    readonly labels?: boolean;
+    readonly numberFormat?: boolean;
+    readonly seriesWidths?: boolean;
   },
 ): BaseScreenMaterialEditorDescriptor {
   const structure: BaseScreenMaterialEditorFieldInput[] = [
@@ -216,6 +280,70 @@ function parseChartEditorDescriptor(
         ]
       : []),
   ];
+  // 图例位置与图例开关同段：有图例的图表都要能选位置（饼图默认在底部，直角坐标默认右上）。
+  if (options.legend === true && options.gauge !== true) {
+    structure.push({
+      id: 'legendPosition',
+      target: 'props',
+      path: ['legendPosition'],
+      label: '图例位置',
+    });
+  }
+  const display: BaseScreenMaterialEditorFieldInput[] = [
+    ...(options.cartesian === true
+      ? [
+          { id: 'showAxis', target: 'props' as const, path: ['showAxis'], label: '显示坐标轴' },
+          { id: 'showGrid', target: 'props' as const, path: ['showGrid'], label: '显示网格线' },
+        ]
+      : []),
+    ...(options.labels === true
+      ? [
+          {
+            id: 'showDataLabels',
+            target: 'props' as const,
+            path: ['showDataLabels'],
+            label: '显示数据标签',
+          },
+        ]
+      : []),
+  ];
+  // 线宽 / 柱宽 / 数值格式属于细节调参，整段默认收起：基础密度下先给结构与大项。
+  const detail: BaseScreenMaterialEditorFieldInput[] = [
+    ...(options.seriesWidths === true
+      ? [
+          {
+            id: 'lineWidth',
+            target: 'props' as const,
+            path: ['lineWidth'],
+            label: '线宽',
+            unit: 'px',
+            min: 1,
+            max: 12,
+          },
+          {
+            id: 'barWidth',
+            target: 'props' as const,
+            path: ['barWidth'],
+            label: '柱宽',
+            unit: 'px',
+            min: 4,
+            max: 80,
+            help: '柱状图单根柱子的最大宽度。',
+          },
+        ]
+      : []),
+    ...(options.numberFormat === true
+      ? [
+          { id: 'decimals', target: 'props' as const, path: ['decimals'], label: '小数位' },
+          {
+            id: 'thousandsSeparator',
+            target: 'props' as const,
+            path: ['thousandsSeparator'],
+            label: '显示千分位',
+          },
+        ]
+      : []),
+  ];
   const parsed = parseBaseScreenMaterialEditorDescriptor(
     {
       appearance: [
@@ -223,6 +351,10 @@ function parseChartEditorDescriptor(
           ? [{ id: 'format', label: '读数格式', fields: GAUGE_NUMBER_FORMAT.fields }]
           : []),
         { id: 'structure', label: '结构', fields: structure },
+        ...(display.length > 0 ? [{ id: 'display', label: '显示', fields: display }] : []),
+        ...(detail.length > 0
+          ? [{ id: 'detail', label: '图形细节', collapsed: true, fields: detail }]
+          : []),
         {
           id: 'text',
           label: '文字',

@@ -43,6 +43,8 @@ export class PluginEchartsElement extends HTMLElement {
   protected chartFamily: ChartFamilyKind | undefined;
   #model: BaseScreenMaterialModel | undefined;
   #handle: EchartsChartHandle | undefined;
+  /** 已加载的运行期模块：实例化仍排到帧任务里，确保宿主盒已布局。 */
+  #adapter: EchartsChartAdapter | undefined;
   #resizeObserver: ResizeObserver | undefined;
   #renderQueued = false;
   /** ECharts 运行期正在动态加载：避免同一元素重复发起加载。 */
@@ -70,12 +72,14 @@ export class PluginEchartsElement extends HTMLElement {
   }
 
   connectedCallback(): void {
+    this.#observeSize();
     this.renderMaterial();
   }
 
   disconnectedCallback(): void {
     cancelChartRender(this.#deferredRender);
     this.#renderQueued = false;
+    this.#disconnectResizeObserver();
     // 运行期加载仍在进行时不取消 Promise：回调会检查连通性，重新挂载时复用已缓存模块。
     this.#releaseHandle();
   }
@@ -239,6 +243,23 @@ export class PluginEchartsElement extends HTMLElement {
       this.#renderLoadFailure();
       return undefined;
     }
+    if (this.#adapter !== undefined) {
+      // 宿主盒没有布局（折叠的预览页、display:none 容器）：此时 init 会得到 0×0 画布，
+      // ECharts 会打出 width/height 警告。等 ResizeObserver 报告可见尺寸后再画。
+      if (this.clientWidth <= 0 || this.clientHeight <= 0) {
+        return undefined;
+      }
+      try {
+        this.#createHandle(this.#adapter);
+      } catch {
+        // 首帧实例化失败同样走降级路径，不能变成未处理的 Promise 拒绝。
+        this.#releaseHandle();
+        this.#loadFailed = true;
+        this.#renderLoadFailure();
+        return undefined;
+      }
+      return this.#handle;
+    }
     if (!this.#loading) {
       this.#loading = true;
       void loadEchartsChartAdapter().then(
@@ -246,14 +267,12 @@ export class PluginEchartsElement extends HTMLElement {
           this.#loading = false;
           // 加载期间元素可能已被卸载：此时不创建任何实例，重新挂载会复用已缓存的模块。
           if (!this.isConnected) return;
-          try {
-            this.#createHandle(adapter);
-            this.#paint();
-          } catch {
-            // 首帧实例化失败同样走降级路径，不能变成未处理的 Promise 拒绝。
-            this.#releaseHandle();
-            this.#loadFailed = true;
-            this.#renderLoadFailure();
+          this.#adapter = adapter;
+          // 实例化必须回到帧任务：动态 import 的微任务可能落在宿主盒完成布局之前，
+          // 在 0×0 上初始化会让 ECharts 打出 width/height 警告。
+          if (!this.#renderQueued) {
+            this.#renderQueued = true;
+            scheduleChartRender(this.#deferredRender);
           }
         },
         () => {
@@ -288,19 +307,39 @@ export class PluginEchartsElement extends HTMLElement {
     const handle = adapter.createChartHandle(host);
     handle.onSeriesClick((payload) => this.#emitSeriesClick(payload));
     this.#handle = handle;
-    // 设计器里改尺寸只改宿主盒，canvas 不会自己跟着变；观察自身尺寸后显式 resize。
+  }
+
+  /**
+   * 尺寸观察从挂载起就存在：隐藏容器里的图表先不实例化，等宿主盒拿到可见尺寸再画；
+   * 已实例化的图表在改尺寸时显式 resize（canvas 不会自己跟着宿主盒变）。
+   */
+  #observeSize(): void {
+    if (this.#resizeObserver !== undefined) return;
     const ResizeObserverCtor = this.ownerDocument.defaultView?.ResizeObserver;
-    if (ResizeObserverCtor !== undefined) {
-      this.#resizeObserver = new ResizeObserverCtor(() => this.#handle?.resize());
-      this.#resizeObserver.observe(this);
+    if (ResizeObserverCtor === undefined) return;
+    this.#resizeObserver = new ResizeObserverCtor(() => this.#handleSizeChange());
+    this.#resizeObserver.observe(this);
+  }
+
+  #disconnectResizeObserver(): void {
+    this.#resizeObserver?.disconnect();
+    this.#resizeObserver = undefined;
+  }
+
+  #handleSizeChange(): void {
+    if (this.clientWidth <= 0 || this.clientHeight <= 0) return;
+    if (this.#handle !== undefined) {
+      this.#handle.resize();
+      return;
     }
+    if (this.#renderQueued) return;
+    this.#renderQueued = true;
+    scheduleChartRender(this.#deferredRender);
   }
 
   #releaseHandle(): void {
     this.#summary?.remove();
     this.#summary = undefined;
-    this.#resizeObserver?.disconnect();
-    this.#resizeObserver = undefined;
     this.#handle?.dispose();
     this.#handle = undefined;
   }

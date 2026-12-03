@@ -49,8 +49,22 @@ const SCROLL_BOARD_PROPS_SCHEMA = {
     autoScroll: { kind: 'boolean' },
     // 列 id（不是字段标签）。指向 `columns` 绑定里的某一列；不在绑定里时按「未启用」处理。
     statusColumn: { kind: 'string', maxLength: 64 },
+    // 按列 id 的显示配置：宽度（px，0 = 等分）与对齐。未配置的列沿用默认对齐。
+    columnConfig: {
+      kind: 'array',
+      items: {
+        kind: 'object',
+        properties: {
+          column: { kind: 'string', maxLength: 64 },
+          width: { kind: 'number', minimum: 0, maximum: 2000 },
+          align: { kind: 'enum', values: ['left', 'center', 'right'] },
+        },
+        required: ['column', 'width', 'align'],
+      },
+      maxItems: 64,
+    },
   },
-  // `statusColumn` 不进 required：不启用等级色列的文档不必写它。
+  // `statusColumn` / `columnConfig` 不进 required：不启用这些配置的文档不必写它们。
   required: ['headerVisible', 'rowCount', 'intervalMs', 'autoScroll'],
 } satisfies BaseScreenMaterialObjectSchema;
 
@@ -89,6 +103,11 @@ export const PLUGIN_BOARD_SCROLL_BOARD_MANIFEST: BaseScreenMaterialManifest = {
     autoScroll: true,
     // 等级色列默认关闭：空列 id 即「未启用」，不渲染色条。
     statusColumn: '',
+    // 默认示例只声明默认数据的列，便于在检查器里直接改宽度/对齐。
+    columnConfig: [
+      { column: 'name', width: 0, align: 'left' },
+      { column: 'value', width: 0, align: 'right' },
+    ],
   },
   defaultData: {
     fields: [
@@ -194,6 +213,35 @@ function parseScrollBoardEditorDescriptor(): BaseScreenMaterialEditorDescriptor 
               unit: 'px',
               min: 20,
               max: 96,
+            },
+          ],
+        },
+        {
+          id: 'columns',
+          label: '列配置',
+          collapsed: true,
+          help: '按列 id 设置宽度与对齐；未配置的列等分剩余宽度并沿用默认对齐。',
+          fields: [
+            {
+              id: 'columnConfig',
+              target: 'props',
+              path: ['columnConfig'],
+              label: '列',
+              control: 'repeatable-array',
+              itemFields: [
+                { id: 'column', target: 'props', path: ['column'], label: '列 id' },
+                {
+                  id: 'width',
+                  target: 'props',
+                  path: ['width'],
+                  label: '宽度',
+                  unit: 'px',
+                  min: 0,
+                  max: 2000,
+                  help: '0 表示等分剩余宽度。',
+                },
+                { id: 'align', target: 'props', path: ['align'], label: '对齐' },
+              ],
             },
           ],
         },
@@ -395,6 +443,7 @@ export class PluginBoardScrollBoardElement extends BoardMaterialElement {
     const statusColumnIndex =
       statusColumnId === '' ? -1 : data.columns.findIndex((column) => column.id === statusColumnId);
     const palette = alarmLevelPalette(model.style);
+    const columnConfig = readColumnConfig(model.props.columnConfig);
 
     const root = doc.createElement('div');
     root.dataset.boardScrollBoard = '';
@@ -409,9 +458,19 @@ export class PluginBoardScrollBoardElement extends BoardMaterialElement {
       header.style.cssText = `flex:0 0 auto;display:flex;height:${rowHeight}px;align-items:center;border-bottom:1px solid ${borderColor};color:${styleColor(model.style.headerColor, '#8aa4c0')};font:600 ${fontSize}px/1 sans-serif;`;
       // 启用等级色条时表头补一个等宽占位，否则表头与数据列会错开 4 px + 间距。
       if (statusColumnIndex >= 0) header.appendChild(this.#statusBar('transparent'));
-      for (const column of data.columns) {
-        header.appendChild(this.#cell(column.label, 1, fontSize, false, undefined, 'columnheader'));
-      }
+      data.columns.forEach((column, columnIndex) => {
+        header.appendChild(
+          this.#cell(
+            column.label,
+            columnIndex,
+            fontSize,
+            columnAlign(columnConfig, column.id, columnIndex, data.columns.length),
+            undefined,
+            'columnheader',
+            columnConfig.get(column.id)?.width,
+          ),
+        );
+      });
       root.appendChild(header);
     }
 
@@ -466,8 +525,10 @@ export class PluginBoardScrollBoardElement extends BoardMaterialElement {
             value === null || value === undefined ? '' : String(value),
             columnIndex,
             fontSize,
-            columnIndex === data.columns.length - 1,
+            columnAlign(columnConfig, column.id, columnIndex, data.columns.length),
             columnIndex === statusColumnIndex ? statusColor : undefined,
+            'cell',
+            columnConfig.get(column.id)?.width,
           ),
         );
       });
@@ -553,16 +614,26 @@ export class PluginBoardScrollBoardElement extends BoardMaterialElement {
     text: string,
     columnIndex: number,
     fontSize: number,
-    alignEnd = false,
+    align: 'left' | 'center' | 'right',
     color?: string,
     role: 'cell' | 'columnheader' = 'cell',
+    widthPx?: number,
   ): HTMLElement {
     const cell = this.ownerDocument.createElement('span');
     cell.dataset.boardCell = String(columnIndex);
     cell.setAttribute('role', role);
     cell.textContent = text;
     const colorStyle = color === undefined ? '' : `color:${color};`;
-    cell.style.cssText = `flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:${fontSize}px;${colorStyle}${alignEnd ? 'text-align:right;font-variant-numeric:tabular-nums;' : ''}`;
+    // 配置了宽度的列用固定 flex 基准（仍允许收缩），其余列等分剩余空间。
+    const widthStyle =
+      widthPx !== undefined && widthPx > 0 ? `flex:0 1 ${Math.round(widthPx)}px;` : 'flex:1 1 0;';
+    const alignStyle =
+      align === 'right'
+        ? 'text-align:right;font-variant-numeric:tabular-nums;'
+        : align === 'center'
+          ? 'text-align:center;'
+          : '';
+    cell.style.cssText = `${widthStyle}min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:${fontSize}px;${colorStyle}${alignStyle}`;
     return cell;
   }
 
@@ -637,6 +708,42 @@ export class PluginBoardScrollBoardElement extends BoardMaterialElement {
  */
 export const PLUGIN_BOARD_SCROLL_BOARD_TABULAR_DATA_ADAPTER: BaseScreenMaterialTabularDataAdapter =
   createBoardColumnsAdapter('columns');
+
+type BoardColumnAlign = 'left' | 'center' | 'right';
+
+interface BoardColumnDisplayConfig {
+  /** 固定宽度（px）；0 表示等分剩余宽度。 */
+  readonly width: number;
+  readonly align: BoardColumnAlign;
+}
+
+/** 列配置按列 id 索引；非法条目跳过而不是报错（列 id 是配置，不是数据契约）。 */
+function readColumnConfig(value: unknown): ReadonlyMap<string, BoardColumnDisplayConfig> {
+  const configs = new Map<string, BoardColumnDisplayConfig>();
+  if (!Array.isArray(value)) return configs;
+  for (const entry of value) {
+    if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) continue;
+    const record = entry as Record<string, unknown>;
+    const column = readString(record.column, '').trim();
+    if (column === '') continue;
+    const width = Math.max(0, Math.min(2000, readNumber(record.width, 0)));
+    const rawAlign = record.align;
+    const align: BoardColumnAlign =
+      rawAlign === 'right' || rawAlign === 'center' ? rawAlign : 'left';
+    configs.set(column, { width, align });
+  }
+  return configs;
+}
+
+/** 未配置的列沿用默认对齐：末列右对齐（数值列），其余左对齐。 */
+function columnAlign(
+  configs: ReadonlyMap<string, BoardColumnDisplayConfig>,
+  columnId: string,
+  columnIndex: number,
+  columnCount: number,
+): BoardColumnAlign {
+  return configs.get(columnId)?.align ?? (columnIndex === columnCount - 1 ? 'right' : 'left');
+}
 
 /**
  * 从 style 读出告警等级色（语义色组，ADR-0099 §2.6）：`criticalColor` 等扁平键优先，
