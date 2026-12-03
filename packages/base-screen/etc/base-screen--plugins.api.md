@@ -1796,6 +1796,12 @@ interface PluginDesignReadPort {
 export function resolveBaseScreenMaterialSectionTarget(spec: Pick<BaseScreenMaterialSpec, 'customSections'>, section: string): 'props' | 'style';
 
 // @public
+export function scanBaseScreenDangerousRenderCode(source: string): readonly {
+    readonly message: string;
+    readonly severity: 'error' | 'warning';
+}[];
+
+// @public
 const SCREEN_BLUEPRINT_CAPABILITY_IDS: readonly ['blueprint.trigger.material-event', 'blueprint.trigger.variable-event', 'blueprint.trigger.lifecycle', 'blueprint.trigger.timer', 'blueprint.value.event-payload', 'blueprint.value.variable', 'blueprint.condition.compare', 'blueprint.action.set-variable', 'blueprint.action.emit-host-event', 'blueprint.action.component-visibility', 'blueprint.action.request-variable', 'blueprint.action.request-component-data', 'blueprint.trigger.canvas-event', 'blueprint.trigger.page-changed', 'blueprint.action.canvas-visibility', 'blueprint.action.page-navigation', 'blueprint.trigger.component-state-changed', 'blueprint.action.component-state'];
 
 // @public

@@ -29,6 +29,7 @@ import {
   descriptorFieldVisible as conditionHolds,
   createAtomicComponentType,
   createCustomSection,
+  createEventPayloadKey,
   createSpecEvent,
   createDefaultSpecData as defaultData,
   summarizeSpecFieldDefault as defaultSummary,
@@ -63,6 +64,7 @@ import {
   setNumberFormatAffix as setAffix,
   setAtomicVisibility,
   setSpecFieldBound as setBound,
+  setEventPayloadType,
   sortSpecFieldsBySection as sortBySection,
   createUniqueFieldKey as uniqueKey,
   withoutVisibleWhen as withoutWhen,
@@ -137,6 +139,8 @@ const requestedTemplate =
 /** F 级新建入口（ADR-0119 §3.5）：`?framework=vue` 跳过模板选择，直接生成起步 Vue 源码。 */
 const requestedFramework =
   typeof route.query.framework === 'string' ? route.query.framework : undefined;
+/** S5 起点：`sample=metric` 时从静态 MetricValue.vue 复制源码与规格，而不是空白起步。 */
+const requestedSample = typeof route.query.sample === 'string' ? route.query.sample : undefined;
 const template =
   ATOMIC_COMPONENT_TEMPLATES.find((item) => item.id === requestedTemplate) ??
   ATOMIC_COMPONENT_TEMPLATES[0]!;
@@ -189,6 +193,8 @@ const code = ref<CodeEditorHandle | undefined>();
 let saveTimer: number | undefined;
 let refreshTimer: number | undefined;
 let refreshToken = 0;
+/** F 级编译未结束时不能自动存稿：否则会存下「新源码 + 旧编译产物/旧摘要」的错位对。 */
+let compilePending = false;
 let disposed = false;
 let observer: ResizeObserver | undefined;
 let controller: AbortController | undefined;
@@ -242,6 +248,8 @@ function applySource(next: AtomicComponentSource): void {
 }
 
 async function saveDraft(): Promise<void> {
+  // 编译还没回来时先不落库；refresh() 成功后会重新排队一次存稿。
+  if (framework.value !== undefined && compilePending) return;
   window.clearTimeout(saveTimer);
   if (legacyReadOnly.value) return;
   if (saveState.value !== 'dirty' || type.value === '') return;
@@ -276,74 +284,90 @@ async function saveDraft(): Promise<void> {
 async function refresh(): Promise<void> {
   const token = ++refreshToken;
   const current = source();
-  if (current.framework !== undefined) {
-    // F 级（ADR-0119 §3.5）：编译和预览走与 L1/L2/L3 平行但单独的路径——compilePreview()
-    // 不认识 framework 形态。每次成功编译都将最新 compiledComponent/authoringDigest 写回 framework.value，
-    // 保证随后的 saveDraft()/publishAtomicComponent() 允与当前源码一致，不会存下「旧编译产物 + 新源码」的
-    // 错位对。
-    const nextCompiled = await compileVueFrameworkPreview(
-      current.spec,
-      current.framework.authoringSource,
-      { id: type.value === '' ? 'draft' : type.value },
-    );
+  const frameworkSource = current.framework;
+  const frameworkCompile = frameworkSource !== undefined;
+  let frameworkCompileOk = false;
+  if (frameworkCompile) compilePending = true;
+  try {
+    if (frameworkSource !== undefined) {
+      // F 级（ADR-0119 §3.5）：编译和预览走与 L1/L2/L3 平行但单独的路径——compilePreview()
+      // 不认识 framework 形态。每次成功编译都将最新 compiledComponent/authoringDigest 写回 framework.value，
+      // 保证随后的 saveDraft()/publishAtomicComponent() 与当前源码一致，不会存下「旧编译产物 + 新源码」的
+      // 错位对。
+      const nextCompiled = await compileVueFrameworkPreview(
+        current.spec,
+        frameworkSource.authoringSource,
+        { id: type.value === '' ? 'draft' : type.value },
+      );
+      if (disposed || token !== refreshToken) return;
+      // 编译成功后再体检：用刚写回的新摘要，避免把「旧摘要 vs 新源码」误报成摘要错位。
+      const freshFramework = nextCompiled.ok
+        ? {
+            ...frameworkSource,
+            compiledComponent: nextCompiled.value.compiledComponent,
+            authoringDigest: nextCompiled.value.authoringDigest,
+          }
+        : frameworkSource;
+      const nextFindings = await auditAtomicComponent({ ...current, framework: freshFramework });
+      if (disposed || token !== refreshToken) return;
+      findings.value = nextFindings;
+      if (nextCompiled.ok) {
+        framework.value = freshFramework;
+        compiled.value = nextCompiled.value.preview;
+        compileError.value = undefined;
+        frameworkCompileOk = true;
+      } else {
+        const message = nextCompiled.diagnostics[0]?.message ?? '框架组件编译失败。';
+        compileError.value = message;
+        // 编译错误进体检面板（ADR-0119 §3.5），不只是画布上的提示；发布门禁据此拦截。
+        findings.value = [
+          { rule: 'F1', severity: 'error', message: `编译失败：${message}` },
+          ...nextFindings,
+        ];
+      }
+      return;
+    }
+    const [nextCompiled, nextFindings] = await Promise.all([
+      compilePreview(current),
+      auditAtomicComponent(current),
+    ]);
     if (disposed || token !== refreshToken) return;
-    // 编译成功后再体检：用刚写回的新摘要，避免把「旧摘要 vs 新源码」误报成摘要错位。
-    const freshFramework = nextCompiled.ok
-      ? {
-          ...current.framework,
-          compiledComponent: nextCompiled.value.compiledComponent,
-          authoringDigest: nextCompiled.value.authoringDigest,
-        }
-      : current.framework;
-    const nextFindings = await auditAtomicComponent({ ...current, framework: freshFramework });
-    if (disposed || token !== refreshToken) return;
-    findings.value = nextFindings;
+    let merged = nextFindings;
+    if (nextCompiled.ok && nextCompiled.value.isolated !== undefined) {
+      // 预览就是沙箱运行：把它记下的异常 / 拦截如实列出来（警告；发布前的试运行才是门禁）。
+      const seen = new Set<string>();
+      const runtime = nextCompiled.value.isolated
+        .audit()
+        .filter((record) => {
+          const key = `${record.kind}:${record.message}`;
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        })
+        .slice(-6)
+        .map((record) => ({
+          rule: 'SANDBOX',
+          severity: 'warning' as const,
+          message: `预览运行时${record.kind === 'csp' ? '被 CSP 拦下' : ''}：${record.message}`,
+        }));
+      merged = [...merged, ...runtime];
+    }
+    findings.value = merged;
     if (nextCompiled.ok) {
-      framework.value = freshFramework;
-      compiled.value = nextCompiled.value.preview;
+      compiled.value = nextCompiled.value;
       compileError.value = undefined;
     } else {
-      const message = nextCompiled.diagnostics[0]?.message ?? '框架组件编译失败。';
-      compileError.value = message;
-      // 编译错误进体检面板（ADR-0119 §3.5），不只是画布上的提示；发布门禁据此拦截。
-      findings.value = [
-        { rule: 'F1', severity: 'error', message: `编译失败：${message}` },
-        ...nextFindings,
-      ];
+      compileError.value = nextCompiled.message;
     }
-    return;
-  }
-  const [nextCompiled, nextFindings] = await Promise.all([
-    compilePreview(current),
-    auditAtomicComponent(current),
-  ]);
-  if (disposed || token !== refreshToken) return;
-  let merged = nextFindings;
-  if (nextCompiled.ok && nextCompiled.value.isolated !== undefined) {
-    // 预览就是沙箱运行：把它记下的异常 / 拦截如实列出来（警告；发布前的试运行才是门禁）。
-    const seen = new Set<string>();
-    const runtime = nextCompiled.value.isolated
-      .audit()
-      .filter((record) => {
-        const key = `${record.kind}:${record.message}`;
-        if (seen.has(key)) return false;
-        seen.add(key);
-        return true;
-      })
-      .slice(-6)
-      .map((record) => ({
-        rule: 'SANDBOX',
-        severity: 'warning' as const,
-        message: `预览运行时${record.kind === 'csp' ? '被 CSP 拦下' : ''}：${record.message}`,
-      }));
-    merged = [...merged, ...runtime];
-  }
-  findings.value = merged;
-  if (nextCompiled.ok) {
-    compiled.value = nextCompiled.value;
-    compileError.value = undefined;
-  } else {
-    compileError.value = nextCompiled.message;
+  } finally {
+    if (frameworkCompile && token === refreshToken) {
+      compilePending = false;
+      // 编译期间被跳过的自动存稿在这里补上；编译失败不补，避免把错位对落库。
+      if (!disposed && frameworkCompileOk && saveState.value === 'dirty') {
+        window.clearTimeout(saveTimer);
+        saveTimer = window.setTimeout(() => void saveDraft(), 0);
+      }
+    }
   }
 }
 
@@ -578,7 +602,7 @@ function updateEvent(name: string, next: BaseScreenMaterialSpecEvent): void {
 
 function addPayloadToEvent(event: BaseScreenMaterialSpecEvent): void {
   const existing = new Set(Object.keys(event.payload ?? {}));
-  const key = `value${existing.size + 1}`;
+  const key = createEventPayloadKey(existing);
   updateEvent(event.name, addEventPayloadField(event, key, 'string'));
 }
 
@@ -592,7 +616,7 @@ function renameEvent(event: BaseScreenMaterialSpecEvent, input: HTMLInputElement
   const events = spec.value.events ?? [];
   if (!EVENT_KEY_PATTERN.test(next)) {
     input.value = event.name;
-    showToast('事件名用小写字母开头，只能含字母和数字（最多 40 个字符）。', 'error');
+    showToast('事件名用小写字母开头，只能含字母和数字（最多 32 个字符）。', 'error');
     return;
   }
   if (events.some((item) => item.name === next)) {
@@ -659,25 +683,49 @@ function leave(path: string): void {
   void router.push(path);
 }
 
-/** 从静态 MetricValue 示例开始（ADR-0119 §3.5 S5）：替换当前 F 草稿的规格与源码。 */
+/** 从静态 MetricValue 示例开始（ADR-0119 §3.5 S5）：以它复制出一个全新的在线草稿，不覆盖当前组件。 */
 async function useMetricSample(): Promise<void> {
   if (framework.value === undefined) return;
+  if (saveState.value === 'dirty') {
+    await saveDraft();
+    if (['failed', 'conflict', 'dirty'].includes(String(saveState.value))) {
+      showToast('请先保存当前草稿，再从示例新建。', 'error');
+      return;
+    }
+  }
   const ok = await confirm({
-    title: '从 MetricValue 示例开始',
-    lines: ['会用示例的规格与源码替换当前草稿；已发布版本不受影响。'],
-    confirm: '替换',
+    title: '以 MetricValue 为起点新建',
+    lines: [
+      '会用静态示例的规格与源码创建一个新组件草稿；当前组件与已发布版本都不受影响。',
+      '新草稿发布前不会出现在物料库里。',
+    ],
+    confirm: '新建草稿',
   });
   if (!ok) return;
-  const created = await createVueFrameworkMetricDraftSource(type.value);
+  const nextType = createAtomicComponentType('metric-value');
+  const created = await createVueFrameworkMetricDraftSource(nextType);
   if (!created.ok) {
     showToast(created.message, 'error');
     return;
   }
+  const saved = await saveAtomicDraft({ type: nextType, source: created.value, revision: 0 });
+  if (!saved.ok) {
+    showToast(`新建草稿失败：${saved.message}`, 'error');
+    return;
+  }
+  window.clearTimeout(saveTimer);
+  type.value = nextType;
+  pkg.value = undefined;
+  draft.value = saved.value;
+  published.value = undefined;
+  references.value = [];
   legacyReadOnly.value = false;
   applySource(created.value);
-  saveState.value = 'dirty';
+  savedAt.value = new Date();
+  saveState.value = 'clean';
+  history.replaceState(null, '', `#/components/atomic/${encodeURIComponent(nextType)}`);
   scheduleRefresh(0);
-  void saveDraft();
+  showToast('已用 MetricValue 示例新建草稿', 'success');
 }
 
 async function confirmPublish(): Promise<void> {
@@ -1153,8 +1201,14 @@ onMounted(() => {
   const start = async (): Promise<void> => {
     if (routeType === undefined && requestedFramework === 'vue') {
       // F 级新建入口（ADR-0119 §3.5）：不走模板选择，用起步 Vue 源码生成草稿。
-      const nextType = createAtomicComponentType('vue-component');
-      const created = await createVueFrameworkDraftSource(nextType);
+      // S5：sample=metric 时改为从构建期 MetricValue.vue 复制源码与规格，仍生成全新身份。
+      const nextType = createAtomicComponentType(
+        requestedSample === 'metric' ? 'metric-value' : 'vue-component',
+      );
+      const created =
+        requestedSample === 'metric'
+          ? await createVueFrameworkMetricDraftSource(nextType)
+          : await createVueFrameworkDraftSource(nextType);
       if (disposed) return;
       if (!created.ok) {
         missing.value = created.message;
@@ -1490,7 +1544,7 @@ function writeCodeHeight(height: number): void {
                 void useMetricSample();
               "
             >
-              从 MetricValue 示例开始
+              以 MetricValue 为起点新建
             </button>
             <button
               type="button"
@@ -2011,7 +2065,7 @@ function writeCodeHeight(height: number): void {
                   @change="
                     updateEvent(
                       event.name,
-                      addEventPayloadField(event, field.key, ($event.target as HTMLSelectElement).value as 'number' | 'string' | 'boolean'),
+                      setEventPayloadType(event, field.key, ($event.target as HTMLSelectElement).value as 'number' | 'string' | 'boolean'),
                     )
                   "
                 >

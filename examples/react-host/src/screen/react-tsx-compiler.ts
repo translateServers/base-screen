@@ -1,4 +1,5 @@
 import type { ScreenParseResult } from 'base-screen/contracts';
+import { scanBaseScreenDangerousRenderCode } from 'base-screen/plugins';
 import * as ts from 'typescript';
 
 /**
@@ -11,8 +12,8 @@ import * as ts from 'typescript';
  * 输出是一段**零裸导入的 ESM 模块文本**:`export function create(runtime) { ... return Component; }`,
  * `runtime.react` 由加载器在求值时注入,与宿主持有的是同一个 React 实例(保证 hooks 身份一致)。
  *
- * 当前版本在主线程做编译(与 Vue 适配器一致,先把编译逻辑做对、测试覆盖到真实挂载生命周期;
- * 按 ADR §3.2 挪进专用 Worker 是后续切片)。
+ * 编译函数本身是纯函数、确定性;浏览器里由 `online-authoring-adapter.ts` 放进宿主专属 Worker 执行,
+ * 非 Worker 环境(jsdom/Node 单测)才退回主线程,两条路径产物逐字一致(ADR-0119 §3.2)。
  *
  * **本切片明确收紧的作者面(S2 最小 TSX 组件验收范围,不是静默限制)**:默认导出只支持具名或匿名的
  * `export default function Name(props) { ... }` 函数声明形式;其它默认导出写法(箭头函数常量、
@@ -22,27 +23,11 @@ import * as ts from 'typescript';
 const MAX_SOURCE_BYTES = 64 * 1024;
 const REACT_IMPORT_PATTERN =
   /import\s+(?:(\w+)\s*,\s*)?(?:\{([^}]*)\}|(?:\*\s+as\s+(\w+)))?\s*from\s*(['"])react\4\s*;?/g;
-const DANGEROUS_PATTERNS: readonly (readonly [RegExp, string])[] = [
+/** F 级独有的 import/require 门禁；其余危险 API 复用 plugin-sdk 的 L1 规则。 */
+const DANGEROUS_IMPORT_PATTERNS: readonly (readonly [RegExp, string])[] = [
   [/\bimport\s/, '组件代码里有未知来源的 import:只允许从 "react" 导入。'],
   [/\bimport\s*\(/, '组件代码里有动态 import():F 级组件不能加载其它模块。'],
   [/\brequire\s*\(/, '组件代码里有 require:不允许动态加载其它代码。'],
-  [
-    /\beval\s*\(|\bnew\s+Function\b|\bFunction\s*\(/,
-    '组件代码里有 eval / Function:不允许动态执行代码。',
-  ],
-  [
-    /\b(?:fetch|XMLHttpRequest|WebSocket|EventSource)\b|\bsendBeacon\b/,
-    '组件代码里有网络请求:F 级组件不允许发起网络请求。',
-  ],
-  // 与 L1 的危险 API 扫描对齐（ADR-0119 §3.6）：存储读写与直接向页面发消息同样拒绝。
-  [
-    /\b(?:localStorage|sessionStorage|indexedDB)\b|document\.cookie/,
-    '组件代码里有浏览器存储读写:F 级组件不允许读写页面存储。',
-  ],
-  [
-    /\bpostMessage\s*\(|\bwindow\.(?:parent|top)\b/,
-    '组件代码里有直接向页面发消息的调用:F 级组件不允许。',
-  ],
 ];
 const DEFAULT_EXPORT_FUNCTION_PATTERN = /export\s+default\s+function\s*(\w*)\s*\(/;
 const GENERATED_COMPONENT_NAME = '__FrameworkComponent';
@@ -114,9 +99,13 @@ export function compileReactTsxToModule(
   }
   content = content.replace(REACT_IMPORT_PATTERN, '');
 
-  for (const [pattern, message] of DANGEROUS_PATTERNS) {
+  for (const [pattern, message] of DANGEROUS_IMPORT_PATTERNS) {
     if (pattern.test(content)) return failure(message);
   }
+  const dangerousApi = scanBaseScreenDangerousRenderCode(content).find(
+    (item) => item.severity === 'error',
+  );
+  if (dangerousApi !== undefined) return failure(`组件代码里有危险调用:${dangerousApi.message}`);
 
   const functionMatch = DEFAULT_EXPORT_FUNCTION_PATTERN.exec(content);
   if (functionMatch === null) {

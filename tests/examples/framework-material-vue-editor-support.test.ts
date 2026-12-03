@@ -84,6 +84,10 @@ describe('MetricValue sample start (ADR-0119 §3.5 S5)', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.value.framework?.kind).toBe('vue-sfc');
+    expect(result.value.spec.name).toBe('指标读数');
     expect(result.value.spec.fields.some((field) => field.key === 'value')).toBe(true);
+    // 起点必须来自真实静态资产，而不是 framework-materials.ts 里的第二份硬编码副本。
+    expect(result.value.framework?.authoringSource).toContain('data-metric-value');
+    expect(result.value.framework?.authoringSource).toContain('METRIC_VALUE_CONTAINER_STYLE');
   });
 });

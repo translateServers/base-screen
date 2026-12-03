@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as workshop from '../../examples/react-host/src/screen/component-workshop';
 import {
   compileReactFrameworkMaterialPackage,
   loadReactFrameworkMaterialEntry,
@@ -99,6 +100,12 @@ export default function (props) { return <div>{props.bsProps && props.bsProps.la
 });
 
 describe('mount-once React material element lifecycle (ADR-0119 §3.4a)', () => {
+  // 验签由加载门禁用例覆盖，这里只验证挂载/更新/卸载语义。
+  beforeEach(() => {
+    vi.spyOn(workshop, 'verifyCodeBearingAttestation').mockResolvedValue({ ok: true });
+  });
+  afterEach(() => vi.restoreAllMocks());
+
   it('mounts once, preserves internal state across externally pushed prop updates, and unmounts cleanly on disconnect', async () => {
     (window as unknown as { __lifecycleTestUnmounted?: boolean }).__lifecycleTestUnmounted = false;
 

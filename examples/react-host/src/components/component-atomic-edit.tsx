@@ -30,6 +30,7 @@ import {
   descriptorFieldVisible as conditionHolds,
   createAtomicComponentType,
   createCustomSection,
+  createEventPayloadKey,
   createSpecEvent,
   createDefaultSpecData as defaultData,
   summarizeSpecFieldDefault as defaultSummary,
@@ -65,6 +66,7 @@ import {
   setNumberFormatAffix as setAffix,
   setAtomicVisibility,
   setSpecFieldBound as setBound,
+  setEventPayloadType,
   sortSpecFieldsBySection as sortBySection,
   createUniqueFieldKey as uniqueKey,
   withoutVisibleWhen as withoutWhen,
@@ -157,6 +159,8 @@ export function ComponentAtomicEditPage(): React.ReactElement {
     ATOMIC_COMPONENT_TEMPLATES[0]!;
   /** F 级新建入口（ADR-0119 §3.5）：`?framework=react` 跳过模板选择，直接生成起步 TSX。 */
   const requestedFramework = searchParams.get('framework');
+  /** S5 起点：`sample=metric` 时从构建期静态 MetricValue 组件复制源码与规格。 */
+  const requestedSample = searchParams.get('sample');
 
   const [type, setType] = useState('');
   const [spec, setSpec] = useState<BaseScreenMaterialSpec>(
@@ -228,6 +232,8 @@ export function ComponentAtomicEditPage(): React.ReactElement {
   const saveTimer = useRef<number | undefined>(undefined);
   const refreshTimer = useRef<number | undefined>(undefined);
   const refreshToken = useRef(0);
+  /** F 级编译未结束时不能自动存稿，避免存下「新源码 + 旧产物/旧摘要」。 */
+  const compilePending = useRef(false);
   const disposed = useRef(false);
   const stageMount = useRef<HTMLDivElement>(null);
   const stageBox = useRef<HTMLDivElement>(null);
@@ -309,6 +315,8 @@ export function ComponentAtomicEditPage(): React.ReactElement {
   }, []);
 
   const saveDraft = useCallback(async (): Promise<void> => {
+    // 编译还没回来时先不落库；refresh() 成功后会重新排队一次存稿。
+    if (state.current.framework !== undefined && compilePending.current) return;
     window.clearTimeout(saveTimer.current);
     const current = state.current;
     if (legacyReadOnly) return;
@@ -354,78 +362,94 @@ export function ComponentAtomicEditPage(): React.ReactElement {
   const refresh = useCallback(async (): Promise<void> => {
     const token = ++refreshToken.current;
     const current = source();
-    if (current.framework !== undefined) {
-      // F 级（ADR-0119 §3.5）：走 React 框架编译器，编译成功写回最新产物/摘要，
-      // 编译失败保留上一版预览并在体检面板列出错误。
-      const nextCompiled = await compileReactFrameworkPreview(
-        current.spec,
-        current.framework.authoringSource,
-        { id: state.current.type === '' ? 'draft' : state.current.type },
-      );
-      if (disposed.current || token !== refreshToken.current) return;
-      const nextFramework = nextCompiled.ok
-        ? {
-            ...current.framework,
-            compiledComponent: nextCompiled.value.compiledComponent,
-            authoringDigest: nextCompiled.value.authoringDigest,
-          }
-        : current.framework;
-      // 编译成功后再体检：用刚写回的新摘要，避免「旧摘要 vs 新源码」误报。
-      const nextFindings = await auditAtomicComponent({ ...current, framework: nextFramework });
-      if (disposed.current || token !== refreshToken.current) return;
-      if (nextCompiled.ok) {
-        setFramework(nextFramework);
-        state.current.framework = nextFramework;
-        setCompiled(nextCompiled.value.preview);
-        setCompileError(undefined);
-        setFindings(nextFindings);
-        state.current.findings = nextFindings;
-      } else {
-        const message = nextCompiled.diagnostics[0]?.message ?? 'React 组件编译失败。';
-        setCompileError(message);
-        const merged = [
-          { rule: 'F1', severity: 'error' as const, message: `编译失败：${message}` },
-          ...nextFindings,
-        ];
-        setFindings(merged);
-        state.current.findings = merged;
+    const frameworkSource = current.framework;
+    const frameworkCompile = frameworkSource !== undefined;
+    let frameworkCompileOk = false;
+    if (frameworkCompile) compilePending.current = true;
+    try {
+      if (frameworkSource !== undefined) {
+        // F 级（ADR-0119 §3.5）：走 React 框架编译器，编译成功写回最新产物/摘要，
+        // 编译失败保留上一版预览并在体检面板列出错误。
+        const nextCompiled = await compileReactFrameworkPreview(
+          current.spec,
+          frameworkSource.authoringSource,
+          { id: state.current.type === '' ? 'draft' : state.current.type },
+        );
+        if (disposed.current || token !== refreshToken.current) return;
+        const nextFramework = nextCompiled.ok
+          ? {
+              ...frameworkSource,
+              compiledComponent: nextCompiled.value.compiledComponent,
+              authoringDigest: nextCompiled.value.authoringDigest,
+            }
+          : frameworkSource;
+        // 编译成功后再体检：用刚写回的新摘要，避免「旧摘要 vs 新源码」误报。
+        const nextFindings = await auditAtomicComponent({ ...current, framework: nextFramework });
+        if (disposed.current || token !== refreshToken.current) return;
+        if (nextCompiled.ok) {
+          setFramework(nextFramework);
+          state.current.framework = nextFramework;
+          setCompiled(nextCompiled.value.preview);
+          setCompileError(undefined);
+          setFindings(nextFindings);
+          state.current.findings = nextFindings;
+          frameworkCompileOk = true;
+        } else {
+          const message = nextCompiled.diagnostics[0]?.message ?? 'React 组件编译失败。';
+          setCompileError(message);
+          const merged = [
+            { rule: 'F1', severity: 'error' as const, message: `编译失败：${message}` },
+            ...nextFindings,
+          ];
+          setFindings(merged);
+          state.current.findings = merged;
+        }
+        return;
       }
-      return;
+      const [nextCompiled, nextFindings] = await Promise.all([
+        compilePreview(current),
+        auditAtomicComponent(current),
+      ]);
+      if (disposed.current || token !== refreshToken.current) return;
+      let merged = nextFindings;
+      if (nextCompiled.ok && nextCompiled.value.isolated !== undefined) {
+        // 预览就是沙箱运行：把它记下的异常 / 拦截如实列出来（警告；发布前的试运行才是门禁）。
+        const seen = new Set<string>();
+        const runtime = nextCompiled.value.isolated
+          .audit()
+          .filter((record) => {
+            const key = `${record.kind}:${record.message}`;
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+          })
+          .slice(-6)
+          .map((record) => ({
+            rule: 'SANDBOX',
+            severity: 'warning' as const,
+            message: `预览运行时${record.kind === 'csp' ? '被 CSP 拦下' : ''}：${record.message}`,
+          }));
+        merged = [...merged, ...runtime];
+      }
+      setFindings(merged);
+      state.current.findings = merged;
+      if (nextCompiled.ok) {
+        setCompiled(nextCompiled.value);
+        setCompileError(undefined);
+      } else {
+        setCompileError(nextCompiled.message);
+      }
+    } finally {
+      if (frameworkCompile && token === refreshToken.current) {
+        compilePending.current = false;
+        // 编译期间被跳过的自动存稿在这里补上；编译失败不补，避免把错位对落库。
+        if (!disposed.current && frameworkCompileOk && state.current.saveState === 'dirty') {
+          window.clearTimeout(saveTimer.current);
+          saveTimer.current = window.setTimeout(() => void saveDraft(), 0);
+        }
+      }
     }
-    const [nextCompiled, nextFindings] = await Promise.all([
-      compilePreview(current),
-      auditAtomicComponent(current),
-    ]);
-    if (disposed.current || token !== refreshToken.current) return;
-    let merged = nextFindings;
-    if (nextCompiled.ok && nextCompiled.value.isolated !== undefined) {
-      // 预览就是沙箱运行：把它记下的异常 / 拦截如实列出来（警告；发布前的试运行才是门禁）。
-      const seen = new Set<string>();
-      const runtime = nextCompiled.value.isolated
-        .audit()
-        .filter((record) => {
-          const key = `${record.kind}:${record.message}`;
-          if (seen.has(key)) return false;
-          seen.add(key);
-          return true;
-        })
-        .slice(-6)
-        .map((record) => ({
-          rule: 'SANDBOX',
-          severity: 'warning' as const,
-          message: `预览运行时${record.kind === 'csp' ? '被 CSP 拦下' : ''}：${record.message}`,
-        }));
-      merged = [...merged, ...runtime];
-    }
-    setFindings(merged);
-    state.current.findings = merged;
-    if (nextCompiled.ok) {
-      setCompiled(nextCompiled.value);
-      setCompileError(undefined);
-    } else {
-      setCompileError(nextCompiled.message);
-    }
-  }, [source]);
+  }, [saveDraft, source]);
 
   const scheduleRefresh = useCallback(
     (delay = REFRESH_DELAY): void => {
@@ -643,7 +667,7 @@ export function ComponentAtomicEditPage(): React.ReactElement {
 
   const addPayloadToEvent = (event: BaseScreenMaterialSpecEvent): void => {
     const existing = new Set(Object.keys(event.payload ?? {}));
-    const key = `value${existing.size + 1}`;
+    const key = createEventPayloadKey(existing);
     updateEvent(event.name, addEventPayloadField(event, key, 'string'));
   };
 
@@ -656,7 +680,7 @@ export function ComponentAtomicEditPage(): React.ReactElement {
     if (next === from) return true;
     const events = state.current.spec.events ?? [];
     if (!EVENT_KEY_PATTERN.test(next)) {
-      showToast('事件名用小写字母开头，只能含字母和数字（最多 40 个字符）。', 'error');
+      showToast('事件名用小写字母开头，只能含字母和数字（最多 32 个字符）。', 'error');
       return false;
     }
     if (events.some((event) => event.name === next)) {
@@ -721,26 +745,54 @@ export function ComponentAtomicEditPage(): React.ReactElement {
     navigate(href);
   };
 
-  /** 从静态 MetricValue 示例开始（ADR-0119 §3.5 S5）：替换当前 F 草稿的规格与源码。 */
+  /** 从静态 MetricValue 示例开始（ADR-0119 §3.5 S5）：复制出全新的在线草稿，不覆盖当前组件。 */
   const useMetricSample = async (): Promise<void> => {
     if (framework === undefined) return;
+    if (state.current.saveState === 'dirty') {
+      await saveDraft();
+      if (['failed', 'conflict', 'dirty'].includes(state.current.saveState)) {
+        showToast('请先保存当前草稿，再从示例新建。', 'error');
+        return;
+      }
+    }
     const ok = await confirm({
-      title: '从 MetricValue 示例开始',
-      lines: ['会用示例的规格与源码替换当前草稿；已发布版本不受影响。'],
-      confirm: '替换',
+      title: '以 MetricValue 为起点新建',
+      lines: [
+        '会用静态示例的规格与源码创建一个新组件草稿；当前组件与已发布版本都不受影响。',
+        '新草稿发布前不会出现在物料库里。',
+      ],
+      confirm: '新建草稿',
     });
     if (!ok) return;
-    const created = await createReactFrameworkMetricDraftSource(state.current.type);
+    const nextType = createAtomicComponentType('metric-value');
+    const created = await createReactFrameworkMetricDraftSource(nextType);
     if (!created.ok) {
       showToast(created.message, 'error');
       return;
     }
+    const saved = await saveAtomicDraft({ type: nextType, source: created.value, revision: 0 });
+    if (!saved.ok) {
+      showToast(`新建草稿失败：${saved.message}`, 'error');
+      return;
+    }
+    window.clearTimeout(saveTimer.current);
+    setType(nextType);
+    state.current.type = nextType;
+    setPkg(undefined);
+    state.current.pkg = undefined;
+    setDraft(saved.value);
+    state.current.draft = saved.value;
+    setPublished(undefined);
+    state.current.published = undefined;
+    setReferences([]);
     setLegacyReadOnly(false);
     applySource(created.value);
-    setSaveState('dirty');
-    state.current.saveState = 'dirty';
+    setSavedAt(new Date());
+    setSaveState('clean');
+    state.current.saveState = 'clean';
+    history.replaceState(null, '', `#/components/atomic/${encodeURIComponent(nextType)}`);
     scheduleRefresh(0);
-    void saveDraft();
+    showToast('已用 MetricValue 示例新建草稿', 'success');
   };
 
   const confirmPublish = (): Promise<void> =>
@@ -1005,8 +1057,14 @@ export function ComponentAtomicEditPage(): React.ReactElement {
     const start = async (): Promise<void> => {
       if (routeType === undefined && requestedFramework === 'react') {
         // F 级新建入口（ADR-0119 §3.5）：不走模板选择，用起步 TSX 生成草稿。
-        const nextType = createAtomicComponentType('react-component');
-        const created = await createReactFrameworkDraftSource(nextType);
+        // S5：sample=metric 时改为从构建期 MetricValue 组件复制源码与规格，仍生成全新身份。
+        const nextType = createAtomicComponentType(
+          requestedSample === 'metric' ? 'metric-value' : 'react-component',
+        );
+        const created =
+          requestedSample === 'metric'
+            ? await createReactFrameworkMetricDraftSource(nextType)
+            : await createReactFrameworkDraftSource(nextType);
         if (disposed.current) return;
         if (!created.ok) {
           setMissing(created.message);
@@ -1071,7 +1129,7 @@ export function ComponentAtomicEditPage(): React.ReactElement {
     };
     // 只在路由切换时重新载入；saveDraft / scheduleRefresh 读取 ref，不是依赖项。
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [routeType, template, requestedFramework]);
+  }, [routeType, template, requestedFramework, requestedSample]);
 
   // 代码面板：换组件或换形态时重建（内容随后由 applySource 写入）。
   const codeMode =
@@ -1305,7 +1363,7 @@ export function ComponentAtomicEditPage(): React.ReactElement {
                   ) : null}
                   {framework === undefined ? null : (
                     <MenuItem
-                      text="从 MetricValue 示例开始"
+                      text="以 MetricValue 为起点新建"
                       onClick={() => {
                         setMenuOpen(false);
                         void useMetricSample();
@@ -2058,7 +2116,7 @@ function EventsBlock({
                 onChange={(change) =>
                   onUpdate(
                     event.name,
-                    addEventPayloadField(
+                    setEventPayloadType(
                       event,
                       field.key,
                       change.target.value as 'number' | 'string' | 'boolean',
