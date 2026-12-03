@@ -46,6 +46,17 @@ jobs:
             ${{ runner.os }}-node-22.23.2-
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
+      # check:api 与 verify:tarball 各自带内容指纹缓存（.base-screen/local/cache）。
+      # 必须放在 build 之后：key 要覆盖 dist 产物，而 dist 是构建产物。
+      # 脚本会用「dist 内容 + 自身哈希」重新校验指纹，键粗一点只会少命中，不会误用。
+      - name: Restore gate check caches
+        uses: actions/cache@v4
+        continue-on-error: true
+        with:
+          path: .base-screen/local/cache
+          key: ${{ runner.os }}-gate-${{ hashFiles('packages/*/dist/**', 'packages/*/package.json', 'tooling/build/api-reports.mjs', 'tooling/verification/verify-tarballs.mjs', 'tooling/verification/single-copy.mjs', 'tooling/consumer-files/**', 'tooling/checks/packages.mjs') }}
+          restore-keys: |
+            ${{ runner.os }}-gate-
       - name: Resolve Playwright cache location
         id: playwright-cache
         shell: bash
