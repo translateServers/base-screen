@@ -298,5 +298,9 @@ export function emitChange(
   element: DesignerElementHost,
   document: ScreenDocument | undefined,
 ): void {
+  const elementState = getDesignerElementState(element);
+
+  // 文档已成功提交：上一次输入的失败提示不再代表当前状态，立即撤下。
+  if (elementState.statusFeedback !== undefined) elementState.statusFeedback.textContent = '';
   element.dispatchEvent(new CustomEvent('base-screen-change', { detail: { document } }));
 }

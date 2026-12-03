@@ -183,8 +183,13 @@ export function appendBatchStyleControl(
     row.control.appendChild(palette.element);
     appendDesignerFieldMessage(row.field, palette.controls[0]!, `multi-style-${style}`);
   } else {
-    const input = createControl(parent.ownerDocument, value, schema, control, labelText);
+    // 不透明度在面板上按百分比读写（与单选公共区一致），事务侧仍写 0–1 的 canonical 值。
+    const percent = style === 'opacity' && schema.kind === 'number';
+    const displayValue =
+      percent && !mixed && typeof value === 'number' ? Math.round(value * 100) : value;
+    const input = createControl(parent.ownerDocument, displayValue, schema, control, labelText);
     input.dataset.multiProperty = `style:${style}`;
+    if (percent) input.dataset.opacityPercent = 'true';
     input.disabled = disabled;
     input.setAttribute('data-tip', hint);
     if (mixed) {

@@ -1,13 +1,14 @@
 import type { ScreenDocument } from '@base-screen/contracts';
 import type { ScreenInteractionState } from '@base-screen/core';
-import type { BaseScreenMaterialCatalog } from '@base-screen/plugin-core';
+import {
+  BASE_SCREEN_RESERVED_STYLE_SCHEMAS,
+  type BaseScreenMaterialCatalog,
+} from '@base-screen/plugin-core';
 import { commonStyleFields } from '../../../common/operations/selection/designer-multi-selection-operations.js';
 import type { DesignerInspectorContext } from '../../../common/operations/style/designer-inspector.js';
 import { designerMaterialEditorKeys } from '../../../common/operations/style/designer-material-appearance.js';
 import { DESIGNER_UI_TEXT } from '../../../common/ui-text/designer-ui-text.js';
-import { createDesignerFieldElement } from '../designer-field-primitives.js';
 import { appendDesignerQuickStyle } from '../designer-quick-style-dom.js';
-import { createDesignerButton, createDesignerInput } from '../designer-ui-primitives.js';
 import {
   appendActionButton,
   appendBatchArrangeButton,
@@ -168,8 +169,31 @@ function appendBatchGeometryControls(
     geometry,
     DESIGNER_UI_TEXT.propertiesPanel.batchObjectPosition,
   );
-  appendBatchReadOnlyInput(position, DESIGNER_UI_TEXT.propertiesPanel.x);
-  appendBatchReadOnlyInput(position, DESIGNER_UI_TEXT.propertiesPanel.y);
+  // 坐标是父级相对值：跨父级时批量写同一个本地坐标并不会视觉对齐，只保留读数能力。
+  const positionDisabled = disabled || !context.summary.sameParent;
+  const positionHint = disabled
+    ? hint
+    : context.summary.sameParent
+      ? hint
+      : DESIGNER_UI_TEXT.propertiesPanel.batchPositionCrossParentHint;
+  appendBatchNumberInput(
+    position,
+    DESIGNER_UI_TEXT.propertiesPanel.x,
+    'x',
+    focused.position.x,
+    context.components.some((item) => item.position.x !== focused.position.x),
+    positionDisabled,
+    positionHint,
+  );
+  appendBatchNumberInput(
+    position,
+    DESIGNER_UI_TEXT.propertiesPanel.y,
+    'y',
+    focused.position.y,
+    context.components.some((item) => item.position.y !== focused.position.y),
+    positionDisabled,
+    positionHint,
+  );
   const size = appendBatchFieldRow(geometry, DESIGNER_UI_TEXT.propertiesPanel.batchObjectSize);
   appendBatchNumberInput(
     size,
@@ -241,24 +265,10 @@ function appendBatchFieldRow(parent: HTMLElement, labelText: string): HTMLElemen
   return controls;
 }
 
-function appendBatchReadOnlyInput(parent: HTMLElement, labelText: string): void {
-  const label = createDesignerFieldElement(parent.ownerDocument, {
-    className: 'designer-inspector-batch-readonly',
-    label: labelText,
-  });
-  const input = createDesignerInput(parent.ownerDocument, {
-    // 多选值不同只有一种说法（ADR-0102 §8）：与批量下拉、几何输入同为「混合」。
-    placeholder: DESIGNER_UI_TEXT.inspectorUi.mixed,
-    ariaLabel: `${labelText}：${DESIGNER_UI_TEXT.inspectorUi.mixed}`,
-    disabled: true,
-  });
-  label.appendChild(input);
-  parent.appendChild(label);
-}
-
 /**
  * 批量样式编辑区（ADR-0053 R2）：所有选中组件外观区 style 字段的交集；
- * 交集为空（混合类型）时只显示几何区。控件复用单选渲染（三段式调色板等）。
+ * 交集为空（混合类型）时仍提供引擎级保留样式（不透明度），避免整段空白。
+ * 控件复用单选渲染（三段式调色板等）。
  */
 function appendBatchStyleControls(
   properties: HTMLElement,
@@ -270,14 +280,12 @@ function appendBatchStyleControls(
   if (document === undefined) return;
   const componentIds = context.components.map((item) => item.id);
   const fields = commonStyleFields(document, componentIds, catalog);
-  if (fields.length === 0) {
-    appendBatchUnifiedStyleEmpty(properties);
-    return;
-  }
   const focused =
     context.components.find((item) => item.id === interaction.focusedComponentId) ??
     context.components[0];
   const manifest = focused === undefined ? undefined : catalog?.get(focused.type)?.manifest;
+  // 引擎级保留样式（不透明度等）对所有物料生效，跨类型选择也必须有可调项（ADR-0099 §2.3）。
+  const reservedFields = fields.includes('opacity') ? [] : (['opacity'] as const);
   if (manifest === undefined || focused === undefined) return;
   const disabled =
     context.summary.hasLocked && context.components.every((item) => item.status.locked);
@@ -286,6 +294,25 @@ function appendBatchStyleControls(
     : DESIGNER_UI_TEXT.propertiesPanel.batchActionsHint(context.summary.count);
   const style = appendSection(properties, DESIGNER_UI_TEXT.propertiesPanel.unifiedStyle);
   style.className += ' designer-inspector-batch-unified-style';
+  for (const field of reservedFields) {
+    const schema =
+      manifest.styleSchema?.properties?.[field] ?? BASE_SCREEN_RESERVED_STYLE_SCHEMAS[field];
+    if (schema?.kind !== 'number') continue;
+    appendBatchStyleControl(
+      style,
+      DESIGNER_UI_TEXT.propertiesPanel.opacity,
+      field,
+      focused.style[field],
+      context.components.some(
+        (item) => JSON.stringify(item.style[field]) !== JSON.stringify(focused.style[field]),
+      ),
+      schema,
+      'number',
+      false,
+      disabled,
+      hint,
+    );
+  }
   const editorKeys = (item: { readonly type: string }) => {
     const itemManifest = catalog?.get(item.type)?.manifest;
     return itemManifest === undefined ? [] : designerMaterialEditorKeys(itemManifest, 'style');
@@ -320,15 +347,4 @@ function batchControl(control: string): 'color' | 'boolean' | 'select' | 'number
   if (control === 'color' || control === 'boolean' || control === 'text') return control;
   if (control === 'select' || control === 'segmented') return 'select';
   return 'number';
-}
-
-function appendBatchUnifiedStyleEmpty(properties: HTMLElement): void {
-  const section = appendSection(properties, DESIGNER_UI_TEXT.propertiesPanel.unifiedStyle);
-  section.className += ' designer-inspector-batch-unified-style';
-  const empty = createDesignerButton(properties.ownerDocument, {
-    className: 'designer-inspector-batch-unified-empty',
-    disabled: true,
-    text: DESIGNER_UI_TEXT.propertiesPanel.noUnifiedStyle,
-  });
-  section.appendChild(empty);
 }

@@ -214,20 +214,36 @@ export class DesignerViewportController {
     return true;
   }
 
-  fitSelection(size: { readonly width: number; readonly height: number }): void {
+  /**
+   * 适应选区：缩放到选区完整可见，并把选区中心对到视窗中心。
+   * 只缩小不放大（上限 100%）：小选区若放大到数百百分比，视觉上像视图失控。
+   */
+  fitSelection(bounds: {
+    readonly left: number;
+    readonly top: number;
+    readonly width: number;
+    readonly height: number;
+  }): void {
     const viewport = this.#viewport;
     if (viewport === undefined) return;
     this.setZoom(
-      getFitDesignerZoom(
-        {
-          canvas: { width: size.width, height: size.height, backgroundColor: '#000000' },
-          components: [],
-          variables: [],
-          blueprint: { nodes: [], edges: [] },
-        },
-        { width: viewport.clientWidth, height: viewport.clientHeight },
+      Math.min(
+        1,
+        getFitDesignerZoom(
+          {
+            canvas: { width: bounds.width, height: bounds.height, backgroundColor: '#000000' },
+            components: [],
+            variables: [],
+            blueprint: { nodes: [], edges: [] },
+          },
+          { width: viewport.clientWidth, height: viewport.clientHeight },
+        ),
       ),
     );
+    this.centerOn({
+      x: bounds.left + bounds.width / 2,
+      y: bounds.top + bounds.height / 2,
+    });
   }
 
   /** 同步手型/平移状态到 viewport 表面，供 CSS 切换抓手工标（空格临时或抓手工具）。 */

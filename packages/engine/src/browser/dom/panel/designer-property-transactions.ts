@@ -188,7 +188,13 @@ export function createMultiSelectionTransaction(
   const multiProperty = target.dataset.multiProperty;
   if (multiProperty === undefined) return undefined;
   const componentIds = interaction.selectedComponentIds;
-  if (multiProperty === 'width' || multiProperty === 'height' || multiProperty === 'rotation') {
+  if (
+    multiProperty === 'x' ||
+    multiProperty === 'y' ||
+    multiProperty === 'width' ||
+    multiProperty === 'height' ||
+    multiProperty === 'rotation'
+  ) {
     return createMultiSelectionGeometryTransaction(
       document,
       componentIds,

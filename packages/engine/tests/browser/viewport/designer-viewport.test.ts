@@ -38,16 +38,49 @@ describe('designer viewport helpers', () => {
     const viewport = {
       clientWidth: 1060,
       clientHeight: 560,
+      focus: () => undefined,
       addEventListener: () => undefined,
     } as unknown as HTMLDivElement;
     controller.connect(viewport, {
       style: {},
+      offsetLeft: 0,
+      offsetTop: 0,
       getRootNode: () => null,
     } as unknown as HTMLDivElement);
 
-    controller.fitSelection({ width: 1000, height: 500 });
+    controller.fitSelection({ left: 100, top: 50, width: 1000, height: 500 });
 
     expect(controller.state.zoom).toBe(1);
+    // 选区中心 (600, 300) 对齐视窗中心 (530, 280)。
+    expect(controller.state.offset).toEqual({ x: -70, y: -20 });
+    vi.unstubAllGlobals();
+  });
+
+  it('caps selection fit zoom at 100% and centers the selection', () => {
+    vi.stubGlobal('Document', class Document {});
+    vi.stubGlobal('DocumentFragment', class DocumentFragment {});
+    const controller = new DesignerViewportController({
+      getDocument: () => document,
+      onBlur: () => undefined,
+      onToolChange: () => undefined,
+    });
+    const viewport = {
+      clientWidth: 1060,
+      clientHeight: 560,
+      focus: () => undefined,
+      addEventListener: () => undefined,
+    } as unknown as HTMLDivElement;
+    controller.connect(viewport, {
+      style: {},
+      offsetLeft: 0,
+      offsetTop: 0,
+      getRootNode: () => null,
+    } as unknown as HTMLDivElement);
+
+    controller.fitSelection({ left: 900, top: 400, width: 100, height: 50 });
+
+    expect(controller.state.zoom).toBe(1);
+    expect(controller.state.offset).toEqual({ x: -420, y: -145 });
     vi.unstubAllGlobals();
   });
 

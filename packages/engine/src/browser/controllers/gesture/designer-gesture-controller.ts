@@ -266,7 +266,7 @@ export class DesignerGestureController {
       });
     }
     event.preventDefault();
-    this.#drag.start(event, components);
+    this.#drag.start(event, components, false, component.id);
   }
 
   /** 指针位置下最上层的可见组件（几何命中，不看 DOM）。 */
@@ -319,7 +319,11 @@ export class DesignerGestureController {
       return;
     }
     event.preventDefault();
-    this.#drag.start(event, components, true);
+    // 多选框的抓取层盖在组件上：同样按指针下的成员收敛，点选即回到单选。
+    const hitId = hitTestScreenComponents(document, this.#environment.canvasPoint(event))[0];
+    const clickComponentId =
+      hitId === undefined ? undefined : this.#groupEditing.selectableComponentId(document, hitId);
+    this.#drag.start(event, components, true, clickComponentId ?? undefined);
   }
 
   private onPointerMove(event: PointerEvent): void {

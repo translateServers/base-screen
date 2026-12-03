@@ -34,14 +34,88 @@ const SERIES_PALETTE = ['#38bdf8', '#22d3ee', '#818cf8', '#f472b6', '#facc15', '
  */
 export function buildPluginEchartsOption(input: PluginEchartsOptionInput): Record<string, unknown> {
   const seriesType = normalizeSeriesType(input.seriesType);
-  if (seriesType === 'pie') return buildPieOption(input);
-  return buildCartesianOption(input, seriesType);
+  const option =
+    seriesType === 'pie' ? buildPieOption(input) : buildCartesianOption(input, seriesType);
+  if (input.props?.showLegend === false) delete option.legend;
+  return option;
+}
+
+interface ChartDisplayOptions {
+  readonly showAxis: boolean;
+  readonly showGrid: boolean;
+  readonly showDataLabels: boolean;
+  readonly lineWidth: number;
+  readonly barWidth: number;
+  readonly formatValue: (value: unknown) => string;
+}
+
+/** 显示项都按「缺省保持原观感」读取：存量文档没有这些键时与旧版渲染一致。 */
+function chartDisplayOptions(
+  props: Readonly<Record<string, unknown>> | undefined,
+): ChartDisplayOptions {
+  const lineWidth = Math.max(1, Math.min(12, Math.round(finiteNumber(props?.lineWidth, 2))));
+  const barWidth = Math.max(4, Math.min(80, Math.round(finiteNumber(props?.barWidth, 28))));
+  return {
+    showAxis: props?.showAxis !== false,
+    showGrid: props?.showGrid !== false,
+    showDataLabels: props?.showDataLabels === true,
+    lineWidth,
+    barWidth,
+    formatValue: chartValueFormatter(props),
+  };
+}
+
+function chartValueFormatter(
+  props: Readonly<Record<string, unknown>> | undefined,
+): (value: unknown) => string {
+  const decimals = Math.max(0, Math.min(6, Math.trunc(finiteNumber(props?.decimals, 0))));
+  const grouped = props?.thousandsSeparator !== false;
+  return (value) => {
+    const numeric = typeof value === 'number' ? value : Number(value);
+    if (!Number.isFinite(numeric)) return '--';
+    const fixed = numeric.toFixed(decimals);
+    if (!grouped) return fixed;
+    const negative = fixed.startsWith('-');
+    const [whole = '0', fraction] = (negative ? fixed.slice(1) : fixed).split('.');
+    const group = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return `${negative ? '-' : ''}${group}${fraction === undefined ? '' : `.${fraction}`}`;
+  };
+}
+
+function legendPositionStyle(
+  position: unknown,
+  fallback: 'top' | 'bottom',
+): Record<string, unknown> {
+  switch (position) {
+    case 'top':
+      return { top: 6, left: 'center' };
+    case 'bottom':
+      return { bottom: 4, left: 'center' };
+    case 'left':
+      return { left: 6, top: 'middle', orient: 'vertical' };
+    case 'right':
+      return { right: 6, top: 'middle', orient: 'vertical' };
+    default:
+      return fallback === 'bottom' ? { bottom: 4, left: 'center' } : { top: 6, right: 8 };
+  }
+}
+
+function seriesLabel(display: ChartDisplayOptions, color: string): Record<string, unknown> {
+  if (!display.showDataLabels) return { show: false };
+  return {
+    show: true,
+    position: 'top',
+    color,
+    fontSize: 10,
+    formatter: (params: { readonly value?: unknown }) => display.formatValue(params.value),
+  };
 }
 
 function buildCartesianOption(
   input: PluginEchartsOptionInput,
   seriesType: 'line' | 'bar' | 'area',
 ): Record<string, unknown> {
+  const display = chartDisplayOptions(input.props);
   const categories = input.data.series[0]?.points.map((point) => formatCategory(point.x)) ?? [];
   const series = input.data.series.map((entry, index) => {
     const color = seriesColorAt(input.seriesColor, index);
@@ -51,7 +125,8 @@ function buildCartesianOption(
         name: entry.label,
         type: 'bar',
         data,
-        barMaxWidth: 28,
+        barMaxWidth: display.barWidth,
+        label: seriesLabel(display, input.textColor),
         itemStyle: {
           borderRadius: [4, 4, 0, 0],
           color: {
@@ -74,8 +149,9 @@ function buildCartesianOption(
       data,
       smooth: seriesType === 'area',
       showSymbol: false,
-      lineStyle: { width: 2, color },
+      lineStyle: { width: display.lineWidth, color },
       itemStyle: { color },
+      label: seriesLabel(display, input.textColor),
     };
     if (seriesType !== 'area') return line;
     return {
@@ -108,6 +184,7 @@ function buildCartesianOption(
       backgroundColor: 'rgba(7, 22, 40, .92)',
       borderColor: input.gridColor,
       textStyle: { color: input.textColor, fontSize: 12 },
+      valueFormatter: (value: unknown) => display.formatValue(value),
     },
     grid: {
       left: 44,
@@ -119,15 +196,15 @@ function buildCartesianOption(
       type: 'category',
       data: categories,
       boundaryGap: seriesType === 'bar',
-      axisLine: { lineStyle: { color: input.gridColor } },
+      axisLine: { show: display.showAxis, lineStyle: { color: input.gridColor } },
       axisTick: { show: false },
-      axisLabel: { color: input.textColor, fontSize: 11 },
+      axisLabel: { show: display.showAxis, color: input.textColor, fontSize: 11 },
     },
     yAxis: {
       type: 'value',
       axisLine: { show: false },
-      axisLabel: { color: input.textColor, fontSize: 11 },
-      splitLine: { show: true, lineStyle: { color: input.gridColor, opacity: 0.6 } },
+      axisLabel: { show: display.showAxis, color: input.textColor, fontSize: 11 },
+      splitLine: { show: display.showGrid, lineStyle: { color: input.gridColor, opacity: 0.6 } },
     },
     series,
   };
@@ -141,8 +218,7 @@ function buildCartesianOption(
   }
   if (input.data.series.length > 1) {
     option.legend = {
-      top: 6,
-      right: 8,
+      ...legendPositionStyle(input.props?.legendPosition, 'top'),
       icon: 'roundRect',
       itemWidth: 8,
       itemHeight: 8,
@@ -154,6 +230,7 @@ function buildCartesianOption(
 
 /** 环形图：分类取横轴值，数值取第一个度量；多度量时只画第一条（环形不适合并列多系列）。 */
 function buildPieOption(input: PluginEchartsOptionInput): Record<string, unknown> {
+  const display = chartDisplayOptions(input.props);
   const first = input.data.series[0];
   const slices =
     first?.points.map((point) => ({
@@ -171,10 +248,14 @@ function buildPieOption(input: PluginEchartsOptionInput): Record<string, unknown
       backgroundColor: 'rgba(7, 22, 40, .92)',
       borderColor: input.gridColor,
       textStyle: { color: input.textColor, fontSize: 12 },
+      formatter: (params: {
+        readonly name?: string;
+        readonly value?: unknown;
+        readonly percent?: number;
+      }) => `${params.name ?? ''}：${display.formatValue(params.value)}（${params.percent ?? 0}%）`,
     },
     legend: {
-      bottom: 4,
-      left: 'center',
+      ...legendPositionStyle(input.props?.legendPosition, 'bottom'),
       icon: 'circle',
       itemWidth: 8,
       itemHeight: 8,
@@ -191,8 +272,16 @@ function buildPieOption(input: PluginEchartsOptionInput): Record<string, unknown
           borderColor: 'rgba(5, 13, 26, .85)',
           borderWidth: 2,
         },
-        label: { show: false },
-        labelLine: { show: false },
+        label: display.showDataLabels
+          ? {
+              show: true,
+              color: input.textColor,
+              fontSize: 11,
+              formatter: (params: { readonly name?: string; readonly value?: unknown }) =>
+                `${params.name ?? ''}: ${display.formatValue(params.value)}`,
+            }
+          : { show: false },
+        labelLine: { show: display.showDataLabels },
         emphasis: {
           scale: true,
           scaleSize: 6,
@@ -223,6 +312,7 @@ export function buildChartFamilyOption(
   kind: ChartFamilyKind,
   input: PluginEchartsOptionInput,
 ): Record<string, unknown> {
+  const display = chartDisplayOptions(input.props);
   let option: Record<string, unknown>;
   if (kind === 'line' || kind === 'area' || kind === 'bar') {
     option = buildCartesianOption(input, kind);
@@ -312,14 +402,15 @@ export function buildChartFamilyOption(
         tooltip,
         xAxis: {
           type: 'value',
-          axisLabel: { color: input.textColor },
-          splitLine: { lineStyle: { color: input.gridColor } },
+          axisLabel: { show: display.showAxis, color: input.textColor },
+          splitLine: { show: display.showGrid, lineStyle: { color: input.gridColor } },
         },
         series: input.data.series.map((entry, index) => ({
           type: 'scatter',
           name: entry.label,
           symbolSize: 8,
           itemStyle: { color: seriesColorAt(input.seriesColor, index) },
+          label: seriesLabel(display, input.textColor),
           data: entry.points.map((point, offset) => [
             typeof point.x === 'number' ? point.x : offset,
             point.y,
@@ -338,11 +429,15 @@ export function buildChartFamilyOption(
         ...frame,
         tooltip,
         grid: { left: 64, right: 24, top: 40, bottom: 56 },
-        xAxis: { type: 'category', data: categories, axisLabel: { color: input.textColor } },
+        xAxis: {
+          type: 'category',
+          data: categories,
+          axisLabel: { show: display.showAxis, color: input.textColor },
+        },
         yAxis: {
           type: 'category',
           data: input.data.series.map((entry) => entry.label),
-          axisLabel: { color: input.textColor },
+          axisLabel: { show: display.showAxis, color: input.textColor },
         },
         visualMap: {
           min: 0,
@@ -353,13 +448,22 @@ export function buildChartFamilyOption(
           textStyle: { color: input.textColor },
           inRange: { color: ['#0f2235', input.seriesColor] },
         },
-        series: [{ type: 'heatmap', data: points }],
+        series: [
+          {
+            type: 'heatmap',
+            data: points,
+            label: seriesLabel(display, input.textColor),
+          },
+        ],
       };
     }
     if (input.titleText !== '')
       option.title = { text: input.titleText, textStyle: { color: input.textColor } };
     if (input.data.series.length > 1 && kind === 'radar')
-      option.legend = { textStyle: { color: input.textColor } };
+      option.legend = {
+        ...legendPositionStyle(input.props?.legendPosition, 'top'),
+        textStyle: { color: input.textColor },
+      };
   }
   if (input.props?.showLegend === false) delete option.legend;
   return option;

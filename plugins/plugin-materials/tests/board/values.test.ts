@@ -42,6 +42,15 @@ describe('formatNumericText', () => {
   it('can disable separators for machine-like readouts', () => {
     expect(formatNumericText(model(1_234_567, { thousandsSeparator: false }))).toBe('1234567');
   });
+
+  it('pads to the configured digit slots and keeps the sign outside the cells', () => {
+    expect(formatNumericText(model(1_234, { digitCount: 6 }))).toBe('001,234');
+    expect(formatNumericText(model(-42, { digitCount: 4 }))).toBe('-0,042');
+    expect(formatNumericText(model(1_234, { digitCount: 4 }))).toBe('1,234');
+    // 位数是数字格总数：小数位先占格，前导零只补整数部分。
+    expect(formatNumericText(model(1_234.5, { digitCount: 6, decimals: 1 }))).toBe('01,234.5');
+    expect(formatNumericText(model(1_234, { digitCount: 0 }))).toBe('1,234');
+  });
 });
 
 describe('clampPercent', () => {

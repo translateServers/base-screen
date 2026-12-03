@@ -91,11 +91,6 @@
   padding: 0 var(--designer-control-padding-inline);
 }
 
-.designer-inspector-batch-readonly .designer-input:disabled {
-  background: var(--designer-surface-workspace);
-  color: var(--designer-text-muted);
-}
-
 .designer-inspector-geometry-grid [data-property-symbol] .designer-input {
   height: var(--designer-control-height);
   padding-right: calc(var(--designer-space-7) + 1px);

@@ -1,7 +1,15 @@
 import type { ScreenDiagnostic, ScreenDocument, ScreenParseResult } from '@base-screen/contracts';
 import type { ScreenDocumentTransaction } from '@base-screen/core';
+import {
+  BASE_SCREEN_RESERVED_STYLE_SCHEMAS,
+  type BaseScreenMaterialPropSchema,
+} from '@base-screen/plugin-core';
 import { createDesignerImageDensityTransaction } from '../../../common/operations/element/designer-image-density.js';
 import { findDesignerLevelScale } from '../../../common/operations/style/designer-component-states.js';
+import {
+  type DesignerInspectorContext,
+  getDesignerInspectorContext,
+} from '../../../common/operations/style/designer-inspector.js';
 import {
   createDesignerQuickStyleTransaction,
   type DesignerQuickStyleAction,
@@ -175,8 +183,7 @@ export class DesignerPanelPropertyController {
     }
     if (this.commitPropertyControl(target)) return;
     if (isDesignerDraft(target)) {
-      setDraftValidity(target, false);
-      this.callbacks.emitDiagnostics([invalidDraftDiagnostic()]);
+      this.rejectDraft(target, [invalidDraftDiagnostic()]);
     }
   }
 
@@ -315,8 +322,7 @@ export class DesignerPanelPropertyController {
     );
     if (transaction === undefined) return false;
     if (!transaction.ok) {
-      setDraftValidity(target, false);
-      this.callbacks.emitDiagnostics(transaction.diagnostics);
+      this.rejectDraft(target, transaction.diagnostics);
       return true;
     }
     const result = this.callbacks.executeTransaction(transaction.value);
@@ -341,9 +347,56 @@ export class DesignerPanelPropertyController {
       setDraftValidity(target, true);
       this.report(this.callbacks.executeTransaction(transaction.value));
     } else {
-      setDraftValidity(target, false);
-      this.callbacks.emitDiagnostics(transaction.diagnostics);
+      this.rejectDraft(target, transaction.diagnostics);
     }
+  }
+
+  /**
+   * 拒绝一次非法草稿：整栏按 canonical 文档重绘（恢复输入框里的旧值），
+   * 再在重建后的同一控件上落字段级提示，最后走统一诊断通道。
+   */
+  private rejectDraft(target: EventTarget | null, diagnostics: readonly ScreenDiagnostic[]): void {
+    const message = this.invalidDraftMessage(target);
+    const source = target as HTMLElement | null;
+    this.render(this.#properties);
+    const control =
+      this.#properties === undefined || source === null
+        ? undefined
+        : findDraftControl(this.#properties, source);
+    if (control !== undefined) {
+      setDraftValidity(control, false, message);
+      control.focus({ preventScroll: true });
+    } else {
+      setDraftValidity(target, false, message);
+    }
+    this.callbacks.emitDiagnostics(diagnostics);
+  }
+
+  /** 数值字段的拒绝提示尽量带上声明范围；拿不到 schema 时退回通用文案。 */
+  private invalidDraftMessage(target: EventTarget | null): string {
+    const dataset = (target as { readonly dataset?: DOMStringMap } | null)?.dataset;
+    if (dataset === undefined) return DESIGNER_UI_TEXT.panel.enterValidValue;
+    const document = this.callbacks.getGeometryDocument?.() ?? this.callbacks.getDocument();
+    const context = getDesignerInspectorContext(
+      document,
+      this.callbacks.getInteraction(),
+      this.callbacks.getCatalog(),
+    );
+    const schema = draftControlSchema(dataset, context);
+    if (schema?.kind !== 'number') return DESIGNER_UI_TEXT.panel.enterValidValue;
+    const scale = dataset.opacityPercent === 'true' ? 100 : 1;
+    const minimum = schema.minimum === undefined ? undefined : schema.minimum * scale;
+    const maximum = schema.maximum === undefined ? undefined : schema.maximum * scale;
+    if (minimum === undefined && maximum === undefined) {
+      return DESIGNER_UI_TEXT.panel.enterValidValue;
+    }
+    return DESIGNER_UI_TEXT.panel.enterValidNumberRange(
+      minimum !== undefined && maximum !== undefined
+        ? `${minimum}–${maximum}`
+        : minimum !== undefined
+          ? `≥ ${minimum}`
+          : `≤ ${maximum}`,
+    );
   }
 
   private report(result: ScreenParseResult<ScreenDocument>): void {
@@ -383,6 +436,46 @@ function isTextArea(target: EventTarget | null): boolean {
   return (target as { readonly tagName?: string } | null)?.tagName === 'TEXTAREA';
 }
 
+function draftControlSchema(
+  dataset: DOMStringMap,
+  context: DesignerInspectorContext,
+): BaseScreenMaterialPropSchema | undefined {
+  if (context.kind !== 'single-material' && context.kind !== 'single-group') return undefined;
+  if (dataset.style !== undefined) {
+    return (
+      context.manifest?.styleSchema.properties[dataset.style] ??
+      BASE_SCREEN_RESERVED_STYLE_SCHEMAS[dataset.style]
+    );
+  }
+  if (dataset.prop !== undefined) {
+    return context.manifest?.propsSchema.properties[dataset.prop];
+  }
+  return undefined;
+}
+
+const DRAFT_DATASET_KEYS = [
+  'property',
+  'prop',
+  'style',
+  'canvasProperty',
+  'canvasSetting',
+  'multiProperty',
+  'descriptorFieldId',
+] as const;
+
+/** 重绘后按同一稳定 dataset 键找回控件（不依赖元素顺序）。 */
+function findDraftControl(container: HTMLElement, source: HTMLElement): HTMLElement | undefined {
+  const sourceDataset = source.dataset;
+  if (sourceDataset === undefined) return undefined;
+  const key = DRAFT_DATASET_KEYS.find((name) => sourceDataset[name] !== undefined);
+  if (key === undefined) return undefined;
+  const value = sourceDataset[key];
+  for (const control of container.querySelectorAll<HTMLElement>('input, select, textarea')) {
+    if (control.tagName === source.tagName && control.dataset[key] === value) return control;
+  }
+  return undefined;
+}
+
 function invalidDraftDiagnostic(): ScreenDiagnostic {
   return {
     severity: 'error',
@@ -392,7 +485,11 @@ function invalidDraftDiagnostic(): ScreenDiagnostic {
   };
 }
 
-function setDraftValidity(target: EventTarget | null, valid: boolean): void {
+function setDraftValidity(
+  target: EventTarget | null,
+  valid: boolean,
+  messageText: string = DESIGNER_UI_TEXT.panel.enterValidValue,
+): void {
   if (
     !(target instanceof HTMLInputElement) &&
     !(target instanceof HTMLSelectElement) &&
@@ -401,8 +498,10 @@ function setDraftValidity(target: EventTarget | null, valid: boolean): void {
     return;
   }
   target.ariaInvalid = String(!valid);
-  const message = target.parentElement?.querySelector<HTMLElement>('[data-field-message]');
+  // 控件可能嵌在调色板/滑杆这类组合控件里：先找字段容器，再退到直接父级。
+  const container = target.closest<HTMLElement>('.designer-field') ?? target.parentElement;
+  const message = container?.querySelector<HTMLElement>('[data-field-message]');
   if (message !== null && message !== undefined) {
-    message.textContent = valid ? '' : DESIGNER_UI_TEXT.panel.enterValidValue;
+    message.textContent = valid ? '' : messageText;
   }
 }

@@ -1008,8 +1008,8 @@ export const DESIGNER_UI_TEXT = {
     batchAllLocked: '全部选中组件已锁定。',
     batchObjectPosition: '对象位置',
     batchObjectSize: '对象尺寸',
+    batchPositionCrossParentHint: '跨父级选择时坐标只显示焦点组件，不能批量修改。',
     unifiedStyle: '统一样式配置',
-    noUnifiedStyle: '无统一样式配置',
     geometry: '几何',
     name: '名称',
     x: 'X',
@@ -1474,6 +1474,7 @@ export const DESIGNER_UI_TEXT = {
   panel: {
     fieldValueInvalid: '字段值无效，未保存修改。',
     enterValidValue: '请输入有效值。',
+    enterValidNumberRange: (range: string) => `请输入 ${range} 范围内的数值。`,
   },
   dataset: {
     group: '数据分组',
@@ -1648,6 +1649,11 @@ export function designerDiagnosticSummary(code: ScreenDiagnostic['code']): strin
       return DESIGNER_UI_TEXT.diagnostics.commandTargetLocked;
     case 'CORE_COMMAND_TARGET_HIDDEN':
       return DESIGNER_UI_TEXT.diagnostics.commandTargetHidden;
+    // 输入值未通过物料 schema 校验（字号越界、透明度越界等）：用字段级说法，
+    // 不要落进"操作未完成"这种不知道错在哪的通用文案。
+    case 'CORE_COMMAND_INVALID':
+    case 'PLUGIN_CORE_MANIFEST_FIELD_INVALID':
+      return DESIGNER_UI_TEXT.panel.fieldValueInvalid;
     case 'PLUGIN_CORE_LIFECYCLE_INVALID':
       return DESIGNER_UI_TEXT.diagnostics.lifecycleInvalid;
     default:

@@ -22,9 +22,13 @@ import {
 import { nextMaterialComponentId } from '../../../common/operations/material-component/material-component.js';
 import { removeComponentCommands } from '../../../common/operations/selection/designer-remove-operations.js';
 import { selectedComponents } from '../../../common/operations/selection/designer-selection.js';
+import { DESIGNER_UI_TEXT } from '../../../common/ui-text/designer-ui-text.js';
 import { isEditableTarget } from '../../dom/designer-editable-target.js';
 import { createInitialDataSource } from '../../dom/panel/designer-panel-dom.js';
 import type { DesignerPanelControllerCallbacks } from './designer-panel-controller-callbacks.js';
+
+/** 连续粘贴时每份副本的递增偏移（与蓝图节点复制的 24px 约定一致）。 */
+const DESIGNER_PASTE_OFFSET = 24;
 
 /** Owns selection commands and the internal component clipboard. */
 export class DesignerPanelSelectionController {
@@ -98,10 +102,15 @@ export class DesignerPanelSelectionController {
       return failure('Clipboard is empty.');
     }
     this.#pasteCount++;
-    const transaction = createPasteTransaction(document, this.#clipboard, {
-      x: this.#pasteCount * 20,
-      y: this.#pasteCount * 20,
-    });
+    const transaction = createPasteTransaction(
+      document,
+      this.#clipboard,
+      {
+        x: this.#pasteCount * DESIGNER_PASTE_OFFSET,
+        y: this.#pasteCount * DESIGNER_PASTE_OFFSET,
+      },
+      DESIGNER_UI_TEXT.artboard.copyName,
+    );
     const result = this.callbacks.executeTransaction(transaction);
     if (result.ok) {
       this.select(
@@ -120,7 +129,12 @@ export class DesignerPanelSelectionController {
     }
     this.copy();
     if (this.#clipboard === undefined) return failure('Nothing to duplicate.');
-    const transaction = createPasteTransaction(document, this.#clipboard, { x: 0, y: 0 });
+    const transaction = createPasteTransaction(
+      document,
+      this.#clipboard,
+      { x: DESIGNER_PASTE_OFFSET, y: DESIGNER_PASTE_OFFSET },
+      DESIGNER_UI_TEXT.artboard.copyName,
+    );
     const result = this.callbacks.executeTransaction(transaction);
     if (result.ok) {
       this.select(

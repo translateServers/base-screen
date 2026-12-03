@@ -1,8 +1,15 @@
 import type { ScreenDocument, ScreenJsonValue, ScreenParseResult } from '@base-screen/contracts';
 import type { ScreenDocumentCommand, ScreenDocumentTransaction } from '@base-screen/core';
 import { isScreenComponentEffectivelyLocked } from '@base-screen/core';
-import type { BaseScreenMaterialCatalog } from '@base-screen/plugin-core';
-import { clampScreenSize, roundScreenGeometry } from '../element/designer-geometry.js';
+import {
+  BASE_SCREEN_RESERVED_STYLE_SCHEMAS,
+  type BaseScreenMaterialCatalog,
+} from '@base-screen/plugin-core';
+import {
+  clampScreenCoordinate,
+  clampScreenSize,
+  roundScreenGeometry,
+} from '../element/designer-geometry.js';
 import {
   type DesignerMaterialEditorKey,
   designerMaterialEditorKeys,
@@ -55,12 +62,15 @@ export function createMultiSelectionStyleTransaction(
   for (const component of selectedComponents(document, componentIds)) {
     if (isScreenComponentEffectivelyLocked(document, component.id)) continue;
     const manifest = catalog.get(component.type)?.manifest;
+    if (manifest === undefined) return undefined;
+    // 引擎级保留样式（不透明度等）对所有物料生效，不要求在物料外观区声明。
+    const reserved = BASE_SCREEN_RESERVED_STYLE_SCHEMAS[style] !== undefined;
     if (
-      manifest === undefined ||
-      !designerMaterialEditorKeys(manifest, 'style').some(
+      !reserved &&
+      (!designerMaterialEditorKeys(manifest, 'style').some(
         (entry) => entry.key === style && isBatchableEditorKey(entry),
       ) ||
-      manifest.styleSchema?.properties?.[style] === undefined
+        manifest.styleSchema?.properties?.[style] === undefined)
     ) {
       return undefined;
     }
@@ -89,13 +99,13 @@ function isBatchableEditorKey(entry: DesignerMaterialEditorKey): boolean {
   return entry.field.batchable !== false && BATCHABLE_CONTROLS.has(entry.field.control);
 }
 
-/** 多选批量几何字段：宽/高/旋转（ADR-0053 R1，不提供 X/Y）。 */
-export type DesignerMultiSelectionGeometryField = 'width' | 'height' | 'rotation';
+/** 多选批量几何字段：X/Y/宽/高/旋转。 */
+export type DesignerMultiSelectionGeometryField = 'x' | 'y' | 'width' | 'height' | 'rotation';
 
 /**
  * 批量几何提交事务（ADR-0053 R1/R3/R4）：对每个非锁定选中组件生成一条
- * `update-components`（patch size/rotation，几何写路径复用 designer-geometry 规则），
- * 跳过锁定成员；值不合法（尺寸 ≤ 0、旋转越界）时拒绝整笔。恰一条历史记录。
+ * `update-components`（patch position/size/rotation，几何写路径复用 designer-geometry 规则），
+ * 跳过锁定成员；值不合法（坐标越界、尺寸 ≤ 0、旋转越界）时拒绝整笔。恰一条历史记录。
  */
 export function createMultiSelectionGeometryTransaction(
   document: ScreenDocument,
@@ -107,7 +117,18 @@ export function createMultiSelectionGeometryTransaction(
   const commands: ScreenDocumentCommand[] = [];
   for (const component of selectedComponents(document, componentIds)) {
     if (isScreenComponentEffectivelyLocked(document, component.id)) continue;
-    if (property === 'width' || property === 'height') {
+    if (property === 'x' || property === 'y') {
+      commands.push({
+        type: 'update-components',
+        componentIds: [component.id],
+        patch: {
+          position: {
+            ...component.position,
+            [property]: roundScreenGeometry(clampScreenCoordinate(value)),
+          },
+        },
+      });
+    } else if (property === 'width' || property === 'height') {
       if (value <= 0) return undefined;
       commands.push({
         type: 'update-components',

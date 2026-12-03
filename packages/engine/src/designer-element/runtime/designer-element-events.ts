@@ -130,6 +130,8 @@ export function fitViewportToSelectionOrCanvas(element: DesignerElementHost): vo
     return;
   }
   elementState.viewportController.fitSelection({
+    left: bounds.left,
+    top: bounds.top,
     width: bounds.right - bounds.left,
     height: bounds.bottom - bounds.top,
   });

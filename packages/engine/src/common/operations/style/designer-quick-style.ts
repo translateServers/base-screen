@@ -52,6 +52,7 @@ const PRESET_STYLE_FIELDS: Readonly<Record<string, 0 | 1 | 2>> = {
   gridColor: 2,
   borderColor: 2,
   headerBackgroundColor: 2,
+  seriesColor: 2,
 };
 
 export function designerQuickStyleActionSupported(
@@ -68,6 +69,7 @@ export function designerQuickStyleActionSupported(
     return (
       stringStyle(manifest, 'color') ||
       stringStyle(manifest, 'gridColor') ||
+      stringStyle(manifest, 'seriesColor') ||
       seriesColorSchema(manifest) !== undefined
     );
   }
@@ -105,7 +107,7 @@ export function designerQuickStyleActionApplied(
   }
   if (action.kind === 'colors') {
     let matched = false;
-    for (const field of ['color', 'gridColor']) {
+    for (const field of ['color', 'gridColor', 'seriesColor']) {
       if (!stringStyle(manifest, field)) continue;
       matched = true;
       if (component.style[field] !== action.value) return false;
@@ -207,6 +209,7 @@ function quickStylePatch(
     const stylePatch: Record<string, ScreenJsonValue> = {};
     if (stringStyle(manifest, 'color')) stylePatch.color = action.value;
     if (stringStyle(manifest, 'gridColor')) stylePatch.gridColor = action.value;
+    if (stringStyle(manifest, 'seriesColor')) stylePatch.seriesColor = action.value;
     style = { ...style, ...stylePatch };
     props = patchSeriesColors(props, manifest, action.value);
   } else if (action.kind === 'text') {

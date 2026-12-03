@@ -38,10 +38,21 @@ const DIGITAL_FLOP_NUMBER_FORMAT = createBaseScreenNumberFormatConfig({
 /** 格外文字（前缀 / 单位 / 千分位）默认色：压在默认深底 #0b1a2b 上。 */
 export const DIGITAL_FLOP_DEFAULT_LABEL_COLOR = '#e6f1ff';
 
+/** 容器内边距（px）：自动缩放按它换算可用空间。 */
+const DIGITAL_FLOP_PADDING = 8;
+
+/**
+ * 位数上限：再多也挤不进大屏读数，且 `toFixed` 与列宽都以它兜底。
+ * `0` 表示不补位——按数值实际位数显示，存量文档没有该键时也走这个分支。
+ */
+const DIGITAL_FLOP_MAX_DIGITS = 12;
+
 const DIGITAL_FLOP_PROPS_SCHEMA = {
   kind: 'object',
   properties: {
     ...DIGITAL_FLOP_NUMBER_FORMAT.properties,
+    // 物料私有格式项：通用数字格式组不提供「位数」，其他数字类物料不需要它。
+    digitCount: { kind: 'number', minimum: 0, maximum: DIGITAL_FLOP_MAX_DIGITS },
     flipAnimation: { kind: 'boolean' },
   },
   required: [...DIGITAL_FLOP_NUMBER_FORMAT.required],
@@ -72,6 +83,7 @@ export const PLUGIN_BOARD_DIGITAL_FLOP_MANIFEST: BaseScreenMaterialManifest = {
   // 另放 `base.text` 组合，组件内建会让它无法独立排版、也无法在无标题场景复用。
   defaultProps: {
     ...DIGITAL_FLOP_NUMBER_FORMAT.defaults,
+    digitCount: 0,
     flipAnimation: true,
   },
   defaultData: 128_430,
@@ -103,7 +115,20 @@ export const PLUGIN_BOARD_DIGITAL_FLOP_MANIFEST: BaseScreenMaterialManifest = {
         },
       ],
       appearance: [
-        { id: 'format', label: '读数格式', fields: DIGITAL_FLOP_NUMBER_FORMAT.fields },
+        {
+          id: 'format',
+          label: '读数格式',
+          fields: [
+            ...DIGITAL_FLOP_NUMBER_FORMAT.fields,
+            {
+              id: 'digitCount',
+              target: 'props',
+              path: ['digitCount'],
+              label: '固定位数',
+              help: '含小数位的数字格总数，0 表示按数值实际位数显示。',
+            },
+          ],
+        },
         {
           id: 'text',
           label: '文字',
@@ -211,8 +236,7 @@ export class PluginBoardDigitalFlopElement extends BoardMaterialElement {
     const container = doc.createElement('div');
     container.dataset.boardDigitalFlop = '';
     // 只有一排数字格：没有标题行，读数占满整个组件盒。
-    container.style.cssText =
-      'display:flex;align-items:center;justify-content:center;width:100%;height:100%;box-sizing:border-box;padding:8px;';
+    container.style.cssText = `display:flex;align-items:center;justify-content:center;width:100%;height:100%;box-sizing:border-box;padding:${DIGITAL_FLOP_PADDING}px;overflow:hidden;`;
 
     const row = doc.createElement('div');
     row.style.cssText =
@@ -229,6 +253,7 @@ export class PluginBoardDigitalFlopElement extends BoardMaterialElement {
     container.appendChild(row);
     // 收尾统一走 `commit()`：它就位画面、标记「已成功渲染过」，并清掉降级角标。
     this.commit(container);
+    fitBoardFlopRow(container, row);
   }
 
   /** 非数字字符（千分位、小数点、负号）不入格：它们不需要翻牌，也不该占格底。 */
@@ -306,6 +331,23 @@ export class PluginBoardDigitalFlopElement extends BoardMaterialElement {
   };
 }
 
+/**
+ * 大字号或固定位数很多时整排会超出组件盒：按可用空间整体缩小，读数保持完整可见。
+ * 只缩不放，并用 transform 缩放，格内排版与翻牌动画都不受影响。
+ */
+function fitBoardFlopRow(container: HTMLElement, row: HTMLElement): void {
+  const availableWidth = container.clientWidth - DIGITAL_FLOP_PADDING * 2;
+  const availableHeight = container.clientHeight - DIGITAL_FLOP_PADDING * 2;
+  if (availableWidth <= 0 || availableHeight <= 0) return;
+  const width = row.scrollWidth;
+  const height = row.scrollHeight;
+  if (width <= 0 || height <= 0) return;
+  const scale = Math.min(1, availableWidth / width, availableHeight / height);
+  if (scale >= 1) return;
+  row.style.transform = `scale(${scale})`;
+  row.style.transformOrigin = 'center';
+}
+
 /** 数值 → 展示文本：接受数字或数字字符串，非法值显示为 `--` 而不是拼出 `NaN`。 */
 export function formatNumericText(model: {
   readonly props: Readonly<Record<string, unknown>>;
@@ -321,10 +363,23 @@ export function formatNumericText(model: {
   if (!Number.isFinite(value)) return '--';
   const decimals = Math.max(0, Math.min(6, Math.round(readNumber(model.props.decimals, 0))));
   const fixed = value.toFixed(decimals);
-  if (!readBoolean(model.props.thousandsSeparator, true)) return fixed;
-  const [integer = '0', fraction] = fixed.split('.');
-  const grouped = integer.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  return fraction === undefined ? grouped : `${grouped}.${fraction}`;
+  const negative = fixed.startsWith('-');
+  const body = negative ? fixed.slice(1) : fixed;
+  const [whole = '0', fraction] = body.split('.');
+  // 位数按「数字格总数」计：小数位先占格，其余补在前导零上；负数符号不入格。
+  const digitCount = Math.max(
+    0,
+    Math.min(DIGITAL_FLOP_MAX_DIGITS, Math.round(readNumber(model.props.digitCount, 0))),
+  );
+  const integerDigits =
+    digitCount > 0
+      ? Math.max(1, digitCount - (fraction === undefined ? 0 : [...fraction].length))
+      : 0;
+  const integer = whole.padStart(integerDigits, '0');
+  const grouped = readBoolean(model.props.thousandsSeparator, true)
+    ? integer.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+    : integer;
+  return `${negative ? '-' : ''}${grouped}${fraction === undefined ? '' : `.${fraction}`}`;
 }
 
 // 绑定宿主资源时，渲染器先从表格投影出标量再赋给 dataState.value；没有这个
