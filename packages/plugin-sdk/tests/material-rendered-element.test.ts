@@ -16,6 +16,8 @@ class FakeNode {
   readonly children: FakeNode[] = [];
   readonly attributes: Record<string, string> = {};
   readonly style = { cssText: '' };
+  /** 记录派发出去的事件：`emit` 的契约是"在 root 上派发冒泡且可穿透 Shadow DOM 的 DOM 事件"。 */
+  readonly events: CustomEvent[] = [];
   className = '';
   textContent = '';
   constructor(
@@ -33,6 +35,10 @@ class FakeNode {
   }
   replaceChildren(...nodes: FakeNode[]): void {
     this.children.splice(0, this.children.length, ...nodes);
+  }
+  dispatchEvent(event: Event): boolean {
+    this.events.push(event as CustomEvent);
+    return true;
   }
 }
 
@@ -88,6 +94,41 @@ describe('rendered material presenter (ADR-0105 §2.3)', () => {
     expect(root.textContent).toBe('12.3%');
     expect(contexts[0]?.value).toBe(12.34);
     expect(contexts[0]?.rows).toEqual([]);
+  });
+
+  it('emits the shared material event with a JSON detail on the painted root', () => {
+    let captured: BaseScreenMaterialRenderContext | undefined;
+    const { presenter } = present(SCALAR, (context) => {
+      captured = context;
+      context.root.textContent = 'ready';
+    });
+    presenter.update(model({ status: 'ready', value: '1' }));
+    const root = captured?.root as unknown as FakeNode;
+    captured?.emit('refresh', { id: 1 });
+    captured?.emit('tick');
+    expect(root.events).toHaveLength(2);
+    const [first, second] = root.events;
+    expect(first?.type).toBe('base-screen-material-event');
+    expect(first?.bubbles).toBe(true);
+    expect(first?.composed).toBe(true);
+    expect(first?.detail).toEqual({ name: 'refresh', payload: { id: 1 } });
+    // 省略负载时补 null：detail.payload 是必填 JSON 值，不是可选字段。
+    expect(second?.detail).toEqual({ name: 'tick', payload: null });
+  });
+
+  it('buffers events emitted during render until the root is mounted', () => {
+    // 渲染是同步的、root 在 render 返回后才挂进 frame：此刻立刻派发的事件发在游离节点上，宿主收不到。
+    const during: { readonly detached: boolean; readonly events: number }[] = [];
+    let emittedRoot: FakeNode | undefined;
+    const { presenter, frame } = present(SCALAR, (context) => {
+      emittedRoot = context.root as unknown as FakeNode;
+      context.emit('early', { ready: true });
+      during.push({ detached: frame().children.length === 0, events: emittedRoot.events.length });
+    });
+    presenter.update(model({ status: 'ready', value: '1' }));
+    expect(during).toEqual([{ detached: true, events: 0 }]);
+    expect(emittedRoot?.events).toHaveLength(1);
+    expect(emittedRoot?.events[0]?.detail).toEqual({ name: 'early', payload: { ready: true } });
   });
 
   it('keeps the painted frame while loading and replaces it on error', () => {

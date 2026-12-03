@@ -16,6 +16,7 @@
     "@base-screen/plugin-materials": "workspace:^",
     "@base-screen/react": "workspace:^",
     "@codemirror/autocomplete": "^6.18.0",
+    "@codemirror/lang-html": "^6.4.9",
     "@codemirror/lang-javascript": "^6.2.5",
     "@codemirror/language": "^6.10.0",
     "@codemirror/lint": "^6.8.0",
@@ -28,6 +29,7 @@
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-router-dom": "^7.18.4",
+    "typescript": "5.9.3",
     "zustand": "^5.0.15"
   },
   "devDependencies": {
@@ -35,7 +37,6 @@
     "@types/react": "19.2.18",
     "@types/react-dom": "19.2.4",
     "@vitejs/plugin-react": "^6.1.1",
-    "typescript": "5.9.3",
     "vite": "8.2.0"
   }
 }

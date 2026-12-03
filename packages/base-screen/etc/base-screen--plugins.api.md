@@ -298,6 +298,17 @@ interface BaseScreenMaterialConstructor extends CustomElementConstructor {
     readonly tabularDataAdapter?: BaseScreenMaterialTabularDataAdapter;
 }
 
+// @public
+export interface BaseScreenMaterialCustomSection {
+    readonly advanced?: true;
+    // (undocumented)
+    readonly id: string;
+    // (undocumented)
+    readonly label: string;
+    // (undocumented)
+    readonly target: 'props' | 'style';
+}
+
 // @public (undocumented)
 interface BaseScreenMaterialDataBindingRole {
     // (undocumented)
@@ -619,6 +630,7 @@ type BaseScreenMaterialPropSchema = BaseScreenMaterialStringSchema | BaseScreenM
 export interface BaseScreenMaterialRenderContext {
     // (undocumented)
     readonly document: Document;
+    emit(name: string, payload?: ScreenJsonObject): void;
     formatNumber(value: unknown): string;
     // (undocumented)
     readonly mode: BaseScreenMaterialMode;
@@ -640,6 +652,7 @@ export type BaseScreenMaterialRenderFunction = (context: BaseScreenMaterialRende
 export interface BaseScreenMaterialSpec {
     // (undocumented)
     readonly category: string;
+    readonly customSections?: readonly BaseScreenMaterialCustomSection[];
     // (undocumented)
     readonly data: BaseScreenMaterialSpecData;
     // (undocumented)
@@ -701,8 +714,7 @@ export interface BaseScreenMaterialSpecField {
     readonly max?: number;
     readonly min?: number;
     readonly options?: readonly string[];
-    // (undocumented)
-    readonly section: BaseScreenMaterialSpecSection;
+    readonly section: string;
     // (undocumented)
     readonly step?: number;
     readonly unit?: string;
@@ -1779,6 +1791,9 @@ interface PluginDesignReadPort {
     // (undocumented)
     read(): Promise<ScreenParseResult<BaseScreenPluginDesignSnapshot>>;
 }
+
+// @public
+export function resolveBaseScreenMaterialSectionTarget(spec: Pick<BaseScreenMaterialSpec, 'customSections'>, section: string): 'props' | 'style';
 
 // @public
 const SCREEN_BLUEPRINT_CAPABILITY_IDS: readonly ['blueprint.trigger.material-event', 'blueprint.trigger.variable-event', 'blueprint.trigger.lifecycle', 'blueprint.trigger.timer', 'blueprint.value.event-payload', 'blueprint.value.variable', 'blueprint.condition.compare', 'blueprint.action.set-variable', 'blueprint.action.emit-host-event', 'blueprint.action.component-visibility', 'blueprint.action.request-variable', 'blueprint.action.request-component-data', 'blueprint.trigger.canvas-event', 'blueprint.trigger.page-changed', 'blueprint.action.canvas-visibility', 'blueprint.action.page-navigation', 'blueprint.trigger.component-state-changed', 'blueprint.action.component-state'];

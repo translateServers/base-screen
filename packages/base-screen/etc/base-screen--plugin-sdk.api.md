@@ -284,6 +284,17 @@ interface BaseScreenMaterialConstructor extends CustomElementConstructor {
     readonly tabularDataAdapter?: BaseScreenMaterialTabularDataAdapter;
 }
 
+// @public
+export interface BaseScreenMaterialCustomSection {
+    readonly advanced?: true;
+    // (undocumented)
+    readonly id: string;
+    // (undocumented)
+    readonly label: string;
+    // (undocumented)
+    readonly target: 'props' | 'style';
+}
+
 // @public (undocumented)
 interface BaseScreenMaterialDataBindingRole {
     // (undocumented)
@@ -605,6 +616,7 @@ type BaseScreenMaterialPropSchema = BaseScreenMaterialStringSchema | BaseScreenM
 export interface BaseScreenMaterialRenderContext {
     // (undocumented)
     readonly document: Document;
+    emit(name: string, payload?: ScreenJsonObject): void;
     formatNumber(value: unknown): string;
     // (undocumented)
     readonly mode: BaseScreenMaterialMode;
@@ -626,6 +638,7 @@ export type BaseScreenMaterialRenderFunction = (context: BaseScreenMaterialRende
 export interface BaseScreenMaterialSpec {
     // (undocumented)
     readonly category: string;
+    readonly customSections?: readonly BaseScreenMaterialCustomSection[];
     // (undocumented)
     readonly data: BaseScreenMaterialSpecData;
     // (undocumented)
@@ -687,8 +700,7 @@ export interface BaseScreenMaterialSpecField {
     readonly max?: number;
     readonly min?: number;
     readonly options?: readonly string[];
-    // (undocumented)
-    readonly section: BaseScreenMaterialSpecSection;
+    readonly section: string;
     // (undocumented)
     readonly step?: number;
     readonly unit?: string;
@@ -1539,6 +1551,9 @@ interface PluginDesignReadPort {
     // (undocumented)
     read(): Promise<ScreenParseResult<BaseScreenPluginDesignSnapshot>>;
 }
+
+// @public
+export function resolveBaseScreenMaterialSectionTarget(spec: Pick<BaseScreenMaterialSpec, 'customSections'>, section: string): 'props' | 'style';
 
 // @public
 const SCREEN_MATERIAL_ERROR_CODES: readonly ['HOST_RESOURCE_ACCESS_DENIED', 'HOST_RESOURCE_UNAVAILABLE', 'HOST_RESOURCE_TIMEOUT', 'HOST_RESOURCE_FAILED', 'HOST_RESOURCE_INVALID', 'HOST_DATASET_INVALID', 'HOST_DATASET_BINDING_INVALID', 'HOST_DATASET_ADAPTER_FAILED'];

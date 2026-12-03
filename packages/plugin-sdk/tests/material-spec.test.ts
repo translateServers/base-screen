@@ -223,4 +223,23 @@ describe('material spec (ADR-0105 §2.2)', () => {
     expect(paths({ ...RING, type: 'Not A Type' })).toContain('type');
     expect(paths({ ...RING, extra: true })).toContain('extra');
   });
+
+  it('accepts statePresetKeys declared in a custom style section (ADR-0120 §4.1)', () => {
+    const base = {
+      type: 'host.online.custom-section-state',
+      name: '自定义分组状态',
+      category: '测试',
+      keywords: ['测试'],
+      defaultSize: { width: 200, height: 100 },
+      fields: [
+        { key: 'warnAt', label: '告警线', section: 'structure', kind: 'number', default: 80 },
+        { key: 'alarmTint', label: '告警色', section: 'alarm', kind: 'color', default: '#f97316' },
+      ],
+      customSections: [{ id: 'alarm', label: '告警', target: 'style' }],
+      data: { kind: 'none' },
+    };
+    expect(parseBaseScreenMaterialSpec({ ...base, statePresetKeys: ['alarmTint'] }).ok).toBe(true);
+    // props 落点的分区仍然不是样式字段，维持原有限制。
+    expect(parseBaseScreenMaterialSpec({ ...base, statePresetKeys: ['warnAt'] }).ok).toBe(false);
+  });
 });

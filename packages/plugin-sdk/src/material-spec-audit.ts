@@ -4,11 +4,11 @@ import {
 } from './authoring-finding.js';
 import { auditBaseScreenMaterialEditorForm } from './material-editor-audit.js';
 import {
-  BASE_SCREEN_MATERIAL_SPEC_SECTIONS,
   type BaseScreenMaterialSpec,
   type BaseScreenMaterialSpecField,
   compileBaseScreenMaterialSpec,
   parseBaseScreenMaterialSpec,
+  resolveBaseScreenMaterialSectionTarget,
 } from './material-spec.js';
 import {
   BASE_SCREEN_DESCRIPTIVE_TEXT_KEYS,
@@ -32,6 +32,13 @@ const DESCRIPTIVE_LABEL = /标题|副标题|说明|描述|备注|注释/;
 const STATE_TEXT_KEY = /^(?:empty|loading|error)(?:Text|Label|Message)$/;
 const LARGE_WIDTH = 1920;
 const LARGE_HEIGHT = 1080;
+
+/** 标签宽度：ASCII 记 1、CJK 记 2（R13 的 6 个汉字上限）。 */
+function labelWidth(label: string): number {
+  let width = 0;
+  for (const character of label) width += (character.codePointAt(0) ?? 0) > 0x2e80 ? 2 : 1;
+  return width;
+}
 /** 模板诊断的消息以规则号开头（`TPL4：…`，ADR-0116 §2.4）。 */
 const TEMPLATE_RULE = /^(TPL\d+)：/;
 
@@ -72,7 +79,44 @@ export function auditBaseScreenMaterialSpec(
   }
   const spec = parsed.value;
   const findings: BaseScreenAuthoringFinding[] = [];
-  spec.fields.forEach((field, index) => auditField(field, index, findings));
+  spec.fields.forEach((field, index) => auditField(field, index, spec, findings));
+  (spec.customSections ?? []).forEach((section, index) => {
+    const path = ['customSections', index, 'label'];
+    if (DESCRIPTIVE_LABEL.test(section.label)) {
+      findings.push({
+        rule: 'T4',
+        severity: 'error',
+        message: `分组「${section.label}」是描述性文案：分区标题不用「标题 / 说明」这类自我描述的词。`,
+        path,
+      });
+    }
+    // ADR-0120 §4.1：自定义分组 label 与字段标签同款文案检查（≤6 个汉字、不写「是否」、
+    // 不带括号或单位）。用 R13 的判据，归在 T4 名下（ADR 对该条目的称呼）。
+    if (labelWidth(section.label) > 12) {
+      findings.push({
+        rule: 'T4',
+        severity: 'error',
+        message: `分组「${section.label}」超过 6 个汉字。`,
+        path,
+      });
+    }
+    if (section.label.includes('是否')) {
+      findings.push({
+        rule: 'T4',
+        severity: 'error',
+        message: `分组「${section.label}」不写「是否」。`,
+        path,
+      });
+    }
+    if (/[（()）]|\b(?:px|ms)\b|%/.test(section.label)) {
+      findings.push({
+        rule: 'T4',
+        severity: 'error',
+        message: `分组「${section.label}」不带括号或单位，单位写进字段的 unit。`,
+        path,
+      });
+    }
+  });
   const compiled = compileBaseScreenMaterialSpec(spec, { tagName: AUDIT_TAG_NAME });
   if (!compiled.ok) {
     for (const item of compiled.diagnostics) {
@@ -123,6 +167,7 @@ export function auditBaseScreenMaterialSpec(
 function auditField(
   field: BaseScreenMaterialSpecField,
   index: number,
+  spec: Pick<BaseScreenMaterialSpec, 'customSections'>,
   findings: BaseScreenAuthoringFinding[],
 ): void {
   const path = ['fields', index];
@@ -150,9 +195,7 @@ function auditField(
       path: [...path, 'key'],
     });
   }
-  const target = BASE_SCREEN_MATERIAL_SPEC_SECTIONS.find(
-    (item) => item.id === field.section,
-  )?.target;
+  const target = resolveBaseScreenMaterialSectionTarget(spec, field.section);
   if (field.kind === 'color' && target === 'props') {
     findings.push({
       rule: 'P2',
@@ -190,6 +233,12 @@ const RENDER_RULES: readonly {
     pattern: /\blocalStorage\b|\bsessionStorage\b|\bindexedDB\b|document\.cookie/,
     severity: 'error',
     message: '渲染代码不读写浏览器存储：组件状态只来自 props / style / 数据。',
+  },
+  {
+    // ADR-0119 §3.6：F 级编译产物的扫描与 L1 共用同一套危险 API 检测（postMessage 等）。
+    pattern: /\bpostMessage\s*\(|\bwindow\.(?:parent|top)\b/,
+    severity: 'error',
+    message: '渲染代码不直接向页面发消息：事件用 emit 派发，数据经数据源进入。',
   },
   {
     pattern:

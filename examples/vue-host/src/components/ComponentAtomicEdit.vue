@@ -4,6 +4,7 @@ import type {
   BaseScreenAuthoringFinding,
   BaseScreenMaterialSpec,
   BaseScreenMaterialSpecData,
+  BaseScreenMaterialSpecEvent,
   BaseScreenMaterialSpecField,
   BaseScreenMaterialSpecNumberFormat,
 } from 'base-screen/plugins';
@@ -19,26 +20,44 @@ import {
   ATOMIC_COMPONENT_TEMPLATES,
   type AtomicComponentItem,
   type AtomicComponentSource,
+  addEventPayloadField,
   auditAtomicComponent,
   COMPONENT_DATA_OPTIONS,
   COMPONENT_FIELD_KIND_OPTIONS,
-  COMPONENT_SECTION_OPTIONS,
   clampNumber as clamp,
+  componentSectionOptions,
   descriptorFieldVisible as conditionHolds,
   createAtomicComponentType,
+  createCustomSection,
+  createSpecEvent,
   createDefaultSpecData as defaultData,
   summarizeSpecFieldDefault as defaultSummary,
   deleteAtomicComponent,
   diffSourceLines,
   discardAtomicDraft,
+  EVENT_KEY_PATTERN,
+  EVENT_PAYLOAD_KIND_OPTIONS,
+  eventPayloadFields,
+  eventTriggerSnippet,
+  FRAMEWORK_CONTEXT_COMPLETIONS,
+  fieldCompletionGroups,
+  fieldInsertion,
   findingTarget,
   ISOLATED_CONTEXT_COMPLETIONS,
   isIsolatedComponentSource,
+  isLegacyAtomicSource,
   isScreenSize as isSize,
   isTemplateComponentSource,
   loadComponentLibrary,
+  MAX_CUSTOM_SECTIONS,
+  MAX_EVENT_PAYLOAD_KEYS,
   publishAtomicComponent,
   RENDER_CONTEXT_COMPLETIONS,
+  reassignFieldsAfterCustomSectionRemoval,
+  removeEventPayloadField,
+  renameEventPayloadField,
+  renameHighlightTexts,
+  renameSpecEvent,
   retypeSpecField as retype,
   saveAtomicDraft,
   setNumberFormatAffix as setAffix,
@@ -60,6 +79,11 @@ import {
   readTemplateText,
   trialRunIsolatedMaterial,
 } from '../screen/component-workshop';
+import {
+  compileVueFrameworkPreview,
+  createVueFrameworkDraftSource,
+  createVueFrameworkMetricDraftSource,
+} from '../screen/framework-materials';
 import type { ComponentDraftShape, OnlineMaterialPackageShape } from '../types';
 import ComponentDefaultEditor from './ComponentDefaultEditor.vue';
 
@@ -95,9 +119,9 @@ interface DialogState {
   readonly resolve: (value: boolean) => void;
 }
 
-const PROPS_SECTIONS: ReadonlySet<string> = new Set(['format', 'structure', 'motion']);
 const AUTOSAVE_DELAY = 1200;
-const REFRESH_DELAY = 300;
+/** 源码停止输入后交给适配器编译（ADR-0119 §3.5：500ms）。 */
+const REFRESH_DELAY = 500;
 const CODE_HEIGHT_KEY = 'base-screen.host.component-editor.code-height';
 const KEY_PATTERN = /^[a-z][A-Za-z0-9]{0,39}$/;
 
@@ -110,6 +134,9 @@ const routeType = (() => {
 })();
 const requestedTemplate =
   typeof route.query.template === 'string' ? route.query.template : undefined;
+/** F 级新建入口（ADR-0119 §3.5）：`?framework=vue` 跳过模板选择，直接生成起步 Vue 源码。 */
+const requestedFramework =
+  typeof route.query.framework === 'string' ? route.query.framework : undefined;
 const template =
   ATOMIC_COMPONENT_TEMPLATES.find((item) => item.id === requestedTemplate) ??
   ATOMIC_COMPONENT_TEMPLATES[0]!;
@@ -119,6 +146,8 @@ const spec = ref<BaseScreenMaterialSpec>(template.build('host.online.pending').s
 const renderBody = ref('');
 const templateText = ref<string | undefined>();
 const isolated = ref(false);
+/** F 级来源状态（ADR-0119 §3.4/§3.5）；undefined 表示当前不是框架源码组件。 */
+const framework = ref<AtomicComponentSource['framework']>();
 const pkg = ref<OnlineMaterialPackageShape | undefined>();
 const draft = ref<ComponentDraftShape | undefined>();
 const published = ref<AtomicComponentSource | undefined>();
@@ -136,9 +165,17 @@ const compileError = ref<string | undefined>();
 const busy = ref(false);
 const menuOpen = ref(false);
 const problemsOpen = ref(false);
+/** 分组管理弹层（ADR-0120 §4.1）：新建一个自定义分组时填名称 + 选 props/style 落点。 */
+const sectionManagerOpen = ref(false);
+const editingSectionId = ref<string | undefined>();
+const newSectionLabel = ref('');
+const newSectionTarget = ref<'props' | 'style'>('props');
+const newSectionAdvanced = ref(false);
 const codeHeight = ref(readCodeHeight());
 const frameSize = ref({ width: 0, height: 0 });
 const missing = ref<string | undefined>();
+/** 历史 L1/L3（ADR-0119 §3.5）：只读可预览，原生实现回 vanilla 案例编辑。 */
+const legacyReadOnly = ref(false);
 const dialog = ref<DialogState | undefined>();
 const keyNote = ref('');
 
@@ -157,20 +194,35 @@ let observer: ResizeObserver | undefined;
 let controller: AbortController | undefined;
 
 const source = (): AtomicComponentSource =>
-  templateText.value === undefined
-    ? { spec: spec.value, renderBody: renderBody.value }
-    : {
-        // 不合法的 JSON 原样交给规格解析：体检会如实报「template 不是对象」，不阻止继续编辑。
-        spec: {
-          ...spec.value,
-          template: readTemplateText(templateText.value).value as NonNullable<
-            BaseScreenMaterialSpec['template']
-          >,
-        },
-        renderBody: '',
-      };
+  framework.value !== undefined
+    ? { spec: spec.value, renderBody: '', framework: framework.value }
+    : templateText.value === undefined
+      ? { spec: spec.value, renderBody: renderBody.value }
+      : {
+          // 不合法的 JSON 原样交给规格解析：体检会如实报「template 不是对象」，不阻止继续编辑。
+          spec: {
+            ...spec.value,
+            template: readTemplateText(templateText.value).value as NonNullable<
+              BaseScreenMaterialSpec['template']
+            >,
+          },
+          renderBody: '',
+        };
 
 function applySource(next: AtomicComponentSource): void {
+  framework.value = next.framework;
+  if (next.framework !== undefined) {
+    spec.value = next.spec;
+    renderBody.value = '';
+    isolated.value = false;
+    templateText.value = undefined;
+    previewSize.value = isSize(spec.value.defaultSize)
+      ? { ...spec.value.defaultSize }
+      : { width: 240, height: 120 };
+    selected.value = undefined;
+    code.value?.setValue(next.framework.authoringSource);
+    return;
+  }
   const { template: nextTemplate, ...rest } = next.spec;
   const isTemplate = isTemplateComponentSource(next);
   spec.value = isTemplate ? (rest as BaseScreenMaterialSpec) : next.spec;
@@ -191,6 +243,7 @@ function applySource(next: AtomicComponentSource): void {
 
 async function saveDraft(): Promise<void> {
   window.clearTimeout(saveTimer);
+  if (legacyReadOnly.value) return;
   if (saveState.value !== 'dirty' || type.value === '') return;
   saveState.value = 'saving';
   const result = await saveAtomicDraft({
@@ -223,6 +276,43 @@ async function saveDraft(): Promise<void> {
 async function refresh(): Promise<void> {
   const token = ++refreshToken;
   const current = source();
+  if (current.framework !== undefined) {
+    // F 级（ADR-0119 §3.5）：编译和预览走与 L1/L2/L3 平行但单独的路径——compilePreview()
+    // 不认识 framework 形态。每次成功编译都将最新 compiledComponent/authoringDigest 写回 framework.value，
+    // 保证随后的 saveDraft()/publishAtomicComponent() 允与当前源码一致，不会存下「旧编译产物 + 新源码」的
+    // 错位对。
+    const nextCompiled = await compileVueFrameworkPreview(
+      current.spec,
+      current.framework.authoringSource,
+      { id: type.value === '' ? 'draft' : type.value },
+    );
+    if (disposed || token !== refreshToken) return;
+    // 编译成功后再体检：用刚写回的新摘要，避免把「旧摘要 vs 新源码」误报成摘要错位。
+    const freshFramework = nextCompiled.ok
+      ? {
+          ...current.framework,
+          compiledComponent: nextCompiled.value.compiledComponent,
+          authoringDigest: nextCompiled.value.authoringDigest,
+        }
+      : current.framework;
+    const nextFindings = await auditAtomicComponent({ ...current, framework: freshFramework });
+    if (disposed || token !== refreshToken) return;
+    findings.value = nextFindings;
+    if (nextCompiled.ok) {
+      framework.value = freshFramework;
+      compiled.value = nextCompiled.value.preview;
+      compileError.value = undefined;
+    } else {
+      const message = nextCompiled.diagnostics[0]?.message ?? '框架组件编译失败。';
+      compileError.value = message;
+      // 编译错误进体检面板（ADR-0119 §3.5），不只是画布上的提示；发布门禁据此拦截。
+      findings.value = [
+        { rule: 'F1', severity: 'error', message: `编译失败：${message}` },
+        ...nextFindings,
+      ];
+    }
+    return;
+  }
   const [nextCompiled, nextFindings] = await Promise.all([
     compilePreview(current),
     auditAtomicComponent(current),
@@ -263,6 +353,7 @@ function scheduleRefresh(delay = REFRESH_DELAY): void {
 }
 
 function changed(): void {
+  if (legacyReadOnly.value) return;
   saveState.value = 'dirty';
   window.clearTimeout(saveTimer);
   saveTimer = window.setTimeout(() => void saveDraft(), AUTOSAVE_DELAY);
@@ -275,7 +366,7 @@ function setSpec(next: BaseScreenMaterialSpec): void {
 }
 
 function updateFields(fields: readonly Field[]): Field[] {
-  const sorted = sortBySection(fields);
+  const sorted = sortBySection(fields, spec.value.customSections);
   setSpec({ ...spec.value, fields: sorted });
   return sorted;
 }
@@ -299,7 +390,7 @@ function reorder(from: number, to: number): void {
   const section =
     target !== undefined &&
     target.section !== moved.section &&
-    !(moved.kind === 'color' && PROPS_SECTIONS.has(target.section))
+    !(moved.kind === 'color' && sectionTargetOf(target.section) === 'props')
       ? target.section
       : moved.section;
   fields.splice(to, 0, { ...moved, section });
@@ -328,9 +419,28 @@ function addField(kind: Field['kind']): void {
     },
     kind,
   );
-  const fields = sortBySection([...spec.value.fields, field]);
+  const fields = sortBySection([...spec.value.fields, field], spec.value.customSections);
   setSpec({ ...spec.value, fields });
   selected.value = fields.findIndex((item) => item.key === field.key);
+  insertFieldAccess(field);
+}
+
+/** 机制一（ADR-0120 §4.3）：新建字段的同一瞬间，代码里长出对应的访问点。 */
+function insertFieldAccess(field: Field): void {
+  const mode = codeMode.value;
+  if (mode === 'template') return;
+  const handle = code.value;
+  if (handle === undefined) return;
+  const insertion = fieldInsertion(
+    mode,
+    mode === 'framework' ? 'vue' : undefined,
+    handle.getValue(),
+    handle.cursorOffset(),
+    field,
+    spec.value,
+  );
+  if (insertion === undefined) return;
+  handle.insertAt(insertion.position, insertion.text);
 }
 
 function removeField(index: number): void {
@@ -343,11 +453,180 @@ function removeField(index: number): void {
   const format = spec.value.numberFormat;
   if (format?.visibleWhen?.key === field.key) {
     const { visibleWhen: _drop, ...rest } = format;
-    setSpec({ ...spec.value, numberFormat: rest, fields: sortBySection(fields) });
+    setSpec({
+      ...spec.value,
+      numberFormat: rest,
+      fields: sortBySection(fields, spec.value.customSections),
+    });
   } else {
     updateFields(fields);
   }
   showToast(`已删除「${field.label}」`, 'info');
+}
+
+// ———————————————————————————————————— 分组管理（ADR-0120 §4.1） ————————————————————————————————————
+
+function openSectionManager(): void {
+  editingSectionId.value = undefined;
+  newSectionLabel.value = '';
+  newSectionTarget.value = 'props';
+  sectionManagerOpen.value = true;
+}
+
+function beginEditCustomSection(id: string): void {
+  const section = (spec.value.customSections ?? []).find((item) => item.id === id);
+  if (section === undefined) return;
+  editingSectionId.value = id;
+  newSectionLabel.value = section.label;
+  newSectionTarget.value = section.target;
+  newSectionAdvanced.value = section.advanced === true;
+}
+
+function cancelCustomSectionEdit(): void {
+  editingSectionId.value = undefined;
+  newSectionLabel.value = '';
+  newSectionAdvanced.value = false;
+}
+
+function addCustomSection(): void {
+  const label = newSectionLabel.value.trim();
+  if (label === '') return;
+  const existing = new Set(sectionOptions.value.map((section) => section.id));
+  const section = createCustomSection(
+    label,
+    newSectionTarget.value,
+    existing,
+    newSectionAdvanced.value,
+  );
+  setSpec({ ...spec.value, customSections: [...(spec.value.customSections ?? []), section] });
+  newSectionLabel.value = '';
+  newSectionAdvanced.value = false;
+}
+
+/** 编辑自定义分组：保留 id，更新 label / target / advanced（ADR-0120 §4.1 可编辑）。 */
+function saveCustomSectionEdit(): void {
+  const id = editingSectionId.value;
+  if (id === undefined) {
+    addCustomSection();
+    return;
+  }
+  const label = newSectionLabel.value.trim();
+  if (label === '') return;
+  const customSections = (spec.value.customSections ?? []).map((section) =>
+    section.id === id
+      ? {
+          id,
+          label,
+          target: newSectionTarget.value,
+          ...(newSectionAdvanced.value ? { advanced: true as const } : {}),
+        }
+      : section,
+  );
+  setSpec({ ...spec.value, customSections });
+  editingSectionId.value = undefined;
+  newSectionLabel.value = '';
+  newSectionAdvanced.value = false;
+}
+
+async function removeCustomSection(id: string): Promise<void> {
+  const section = (spec.value.customSections ?? []).find((item) => item.id === id);
+  if (section === undefined) return;
+  const memberCount = spec.value.fields.filter((field) => field.section === id).length;
+  if (memberCount > 0) {
+    const ok = await confirm({
+      title: `删除分组「${section.label}」`,
+      lines: [`正在被 ${memberCount} 个可调项使用；删除后这些字段会移回内置的默认分组。`],
+      confirm: '删除分组',
+      danger: true,
+    });
+    if (!ok) return;
+  }
+  const fields =
+    memberCount > 0
+      ? reassignFieldsAfterCustomSectionRemoval(spec.value.fields, id, section.target)
+      : spec.value.fields;
+  setSpec({
+    ...spec.value,
+    customSections: (spec.value.customSections ?? []).filter((item) => item.id !== id),
+    fields: sortBySection(
+      fields,
+      (spec.value.customSections ?? []).filter((item) => item.id !== id),
+    ),
+  });
+  showToast(`已删除分组「${section.label}」`, 'info');
+}
+
+// ———————————————————————————————————— 事件编辑（ADR-0120 §4.2） ————————————————————————————————————
+
+function addEvent(): void {
+  const existing = new Set(spec.value.events?.map((event) => event.name) ?? []);
+  const event = createSpecEvent('新事件', existing);
+  setSpec({ ...spec.value, events: [...(spec.value.events ?? []), event] });
+}
+
+function removeEvent(name: string): void {
+  const events = (spec.value.events ?? []).filter((event) => event.name !== name);
+  setSpec({ ...spec.value, events });
+}
+
+function updateEvent(name: string, next: BaseScreenMaterialSpecEvent): void {
+  setSpec({
+    ...spec.value,
+    events: (spec.value.events ?? []).map((event) => (event.name === name ? next : event)),
+  });
+}
+
+function addPayloadToEvent(event: BaseScreenMaterialSpecEvent): void {
+  const existing = new Set(Object.keys(event.payload ?? {}));
+  const key = `value${existing.size + 1}`;
+  updateEvent(event.name, addEventPayloadField(event, key, 'string'));
+}
+
+/**
+ * 改事件名（ADR-0120 §4.2 的 `{ name, label, payload? }` 里 name 是作者可管理的身份）。
+ * 改名不重写作者代码里的触发调用——那是源码，不能猜；只提示作者自己同步。
+ */
+function renameEvent(event: BaseScreenMaterialSpecEvent, input: HTMLInputElement): void {
+  const next = input.value.trim();
+  if (next === event.name) return;
+  const events = spec.value.events ?? [];
+  if (!EVENT_KEY_PATTERN.test(next)) {
+    input.value = event.name;
+    showToast('事件名用小写字母开头，只能含字母和数字（最多 40 个字符）。', 'error');
+    return;
+  }
+  if (events.some((item) => item.name === next)) {
+    input.value = event.name;
+    showToast(`事件名 ${next} 已被其它事件占用。`, 'error');
+    return;
+  }
+  setSpec({ ...spec.value, events: renameSpecEvent(events, event.name, next) });
+  showToast(`事件已改名为 ${next}，记得同步代码里的触发名。`, 'info');
+}
+
+/** 改负载键名：只改声明，不改作者代码里构造 payload 的键。 */
+function renamePayloadKey(
+  event: BaseScreenMaterialSpecEvent,
+  from: string,
+  input: HTMLInputElement,
+): void {
+  const next = input.value.trim();
+  if (next === from) return;
+  if (!EVENT_KEY_PATTERN.test(next) || (event.payload !== undefined && next in event.payload)) {
+    input.value = from;
+    showToast('负载键用小写字母开头，只能含字母和数字，且不能与已有键重名。', 'error');
+    return;
+  }
+  updateEvent(event.name, renameEventPayloadField(event, from, next));
+}
+
+/** 复制触发代码到剪贴板（ADR-0120 §4.2）：按当前编辑形态生成对应调用片段；L2 模板物料没有
+ * 代码可触发（`codeMode === 'template'`），这种情况下不提供复制。 */
+async function copyEventTrigger(event: BaseScreenMaterialSpecEvent): Promise<void> {
+  if (codeMode.value === 'template') return;
+  const snippet = eventTriggerSnippet(event, codeMode.value);
+  await navigator.clipboard.writeText(snippet);
+  showToast(`已复制：${snippet}`, 'success');
 }
 
 function setDefaultSize(size: ScreenSize): void {
@@ -380,10 +659,37 @@ function leave(path: string): void {
   void router.push(path);
 }
 
+/** 从静态 MetricValue 示例开始（ADR-0119 §3.5 S5）：替换当前 F 草稿的规格与源码。 */
+async function useMetricSample(): Promise<void> {
+  if (framework.value === undefined) return;
+  const ok = await confirm({
+    title: '从 MetricValue 示例开始',
+    lines: ['会用示例的规格与源码替换当前草稿；已发布版本不受影响。'],
+    confirm: '替换',
+  });
+  if (!ok) return;
+  const created = await createVueFrameworkMetricDraftSource(type.value);
+  if (!created.ok) {
+    showToast(created.message, 'error');
+    return;
+  }
+  legacyReadOnly.value = false;
+  applySource(created.value);
+  saveState.value = 'dirty';
+  scheduleRefresh(0);
+  void saveDraft();
+}
+
 async function confirmPublish(): Promise<void> {
+  if (legacyReadOnly.value) return;
   await withBusy(async () => {
     window.clearTimeout(refreshTimer);
     await refresh();
+    if (compileError.value !== undefined) {
+      problemsOpen.value = true;
+      showToast(`编译失败，修正后再发布：${compileError.value}`, 'error');
+      return;
+    }
     const currentFindings = findings.value;
     const errors = currentFindings.filter((item) => item.severity === 'error');
     if (errors.length > 0) {
@@ -619,7 +925,8 @@ function locate(finding: BaseScreenAuthoringFinding): void {
 function replaceSelectedField(next: Field): void {
   if (selected.value === undefined) return;
   const index = selected.value;
-  const previousKey = spec.value.fields[index]?.key ?? '';
+  const previous = spec.value.fields[index];
+  const previousKey = previous?.key ?? '';
   const fields = spec.value.fields.map((item, at) => {
     if (at === index) return next;
     // 改名：引用它的显示条件一起改，避免悬空。
@@ -630,6 +937,16 @@ function replaceSelectedField(next: Field): void {
   });
   const sorted = updateFields(fields);
   selected.value = sorted.findIndex((item) => item.key === next.key);
+  // 机制二（ADR-0120 §4.3）：改名后温和高亮源码里的旧引用，不强制重写。
+  if (previous !== undefined && previousKey !== next.key && codeMode.value !== 'template') {
+    const texts = renameHighlightTexts(
+      codeMode.value,
+      spec.value,
+      previous,
+      codeMode.value === 'framework' ? 'vue' : undefined,
+    );
+    void nextTick(() => code.value?.highlightMatches(texts));
+  }
 }
 
 function retypeSelectedField(next: Field): void {
@@ -714,25 +1031,40 @@ function writeDescriptorFormat(field: DescriptorFieldView, value: string): void 
 }
 
 const codeMode = computed(() =>
-  templateText.value !== undefined ? 'template' : isolated.value ? 'isolated' : 'render',
+  framework.value !== undefined
+    ? 'framework'
+    : templateText.value !== undefined
+      ? 'template'
+      : isolated.value
+        ? 'isolated'
+        : 'render',
 );
 
 const selectedField = computed(() =>
   selected.value === undefined ? undefined : spec.value.fields[selected.value],
 );
 
+/** 内置 6 项 + 当前规格的自定义分组（ADR-0120 §4.1），顺序即检查器分区顺序。 */
+const sectionOptions = computed(() => componentSectionOptions(spec.value));
+
+function sectionTargetOf(id: string): 'props' | 'style' {
+  return sectionOptions.value.find((section) => section.id === id)?.target ?? 'props';
+}
+
 const fieldGroups = computed(() =>
-  COMPONENT_SECTION_OPTIONS.map((section) => ({
-    section,
-    members: spec.value.fields
-      .map((field, index) => ({ field, index }))
-      .filter((item) => item.field.section === section.id),
-  })).filter((group) => group.members.length > 0),
+  sectionOptions.value
+    .map((section) => ({
+      section,
+      members: spec.value.fields
+        .map((field, index) => ({ field, index }))
+        .filter((item) => item.field.section === section.id),
+    }))
+    .filter((group) => group.members.length > 0),
 );
 
 const selectedSections = computed(() =>
-  COMPONENT_SECTION_OPTIONS.filter(
-    (section) => selectedField.value?.kind !== 'color' || !PROPS_SECTIONS.has(section.id),
+  sectionOptions.value.filter(
+    (section) => selectedField.value?.kind !== 'color' || section.target !== 'props',
   ),
 );
 const earlierFields = computed(() =>
@@ -819,15 +1151,28 @@ onMounted(() => {
   const abort = new AbortController();
   controller = abort;
   const start = async (): Promise<void> => {
-    if (routeType === undefined) {
-      // 中文名 slug 为空：用模板 id 作类型前缀，类型更可读（host.online.ring-xxxx）。
-      const nextType = createAtomicComponentType(template.id);
+    if (routeType === undefined && requestedFramework === 'vue') {
+      // F 级新建入口（ADR-0119 §3.5）：不走模板选择，用起步 Vue 源码生成草稿。
+      const nextType = createAtomicComponentType('vue-component');
+      const created = await createVueFrameworkDraftSource(nextType);
+      if (disposed) return;
+      if (!created.ok) {
+        missing.value = created.message;
+        return;
+      }
       type.value = nextType;
-      applySource(template.build(nextType));
+      legacyReadOnly.value = false;
+      applySource(created.value);
       saveState.value = 'dirty';
       scheduleRefresh(0);
       // 新建即存一份草稿：组件库里马上能看到它，刷新也不丢。
       window.setTimeout(() => void saveDraft(), 0);
+      return;
+    }
+    if (routeType === undefined) {
+      // ADR-0119 §3.5：Vue 案例只提供「新建 Vue 组件」一种入口，不再暴露原生 L1/L2/L3。
+      missing.value =
+        '此案例只支持新建 Vue 框架源码组件；原生 L1/L2/L3 组件请在 vanilla 案例中创建。';
       return;
     }
     type.value = routeType;
@@ -842,10 +1187,16 @@ onMounted(() => {
         : (library.diagnostics[0]?.message ?? '读取失败。');
       return;
     }
+    if (item.working.framework !== undefined && item.working.framework.kind !== 'vue-sfc') {
+      missing.value = `这是 ${item.working.framework.kind} 来源的框架物料，请在对应框架的案例中编辑。`;
+      return;
+    }
     pkg.value = item.pkg;
     draft.value = item.draft;
     published.value = item.published;
     references.value = item.references;
+    // 历史 L1/L3：只读可预览；F 与 L2 仍按各自路径编辑。
+    legacyReadOnly.value = isLegacyAtomicSource(item.working);
     applySource(item.working);
     scheduleRefresh(0);
   };
@@ -873,23 +1224,43 @@ onUnmounted(() => {
 
 // 代码面板：换组件或换形态时重建（内容随后由 applySource 写入）。
 watch(
-  () => [codeMode.value, type.value] as const,
+  () => [codeMode.value, type.value, legacyReadOnly.value] as const,
   () => {
     const host = codeHost.value;
     if (host === null || type.value === '') return;
     code.value?.destroy();
     const handle = createCodeEditor({
-      value: templateText.value ?? renderBody.value,
+      value: templateText.value ?? framework.value?.authoringSource ?? renderBody.value,
       completions:
         codeMode.value === 'template'
           ? []
           : codeMode.value === 'isolated'
             ? ISOLATED_CONTEXT_COMPLETIONS
-            : RENDER_CONTEXT_COMPLETIONS,
-      language: codeMode.value === 'template' ? 'json' : 'javascript',
+            : codeMode.value === 'framework'
+              ? FRAMEWORK_CONTEXT_COMPLETIONS
+              : RENDER_CONTEXT_COMPLETIONS,
+      ...(codeMode.value === 'template'
+        ? {}
+        : {
+            fieldCompletions: () =>
+              fieldCompletionGroups(
+                codeMode.value as 'render' | 'isolated' | 'framework',
+                spec.value,
+                codeMode.value === 'framework' ? 'vue' : undefined,
+              ),
+          }),
+      language:
+        codeMode.value === 'template'
+          ? 'json'
+          : codeMode.value === 'framework'
+            ? 'html'
+            : 'javascript',
+      readOnly: legacyReadOnly.value,
       onChange: (value) => {
         if (templateText.value !== undefined) templateText.value = value;
-        else renderBody.value = value;
+        else if (framework.value !== undefined) {
+          framework.value = { ...framework.value, authoringSource: value };
+        } else renderBody.value = value;
         changed();
       },
       onSave: () => void saveDraft(),
@@ -1022,7 +1393,15 @@ function writeCodeHeight(height: number): void {
           @input="setSpec({ ...spec, name: ($event.target as HTMLInputElement).value })"
         />
         <span class="ds-badge component-badge component-badge--atomic">
-          {{ isolated ? '原子 · 隔离代码' : templateText !== undefined ? '原子 · 无代码' : '原子' }}
+          {{
+            framework !== undefined
+              ? '原子 · Vue 源码'
+              : isolated
+                ? '原子 · 隔离代码'
+                : templateText !== undefined
+                  ? '原子 · 无代码'
+                  : '原子'
+          }}
         </span>
         <span
           class="component-editor__save"
@@ -1043,7 +1422,7 @@ function writeCodeHeight(height: number): void {
         >
           {{ findings.length === 0 ? '体检通过' : `体检 ${errorsCount} 错误 · ${warningsCount} 警告` }}
         </button>
-        <div class="component-editor__menu-anchor">
+        <div v-if="!legacyReadOnly" class="component-editor__menu-anchor">
           <button
             type="button"
             class="button"
@@ -1102,6 +1481,18 @@ function writeCodeHeight(height: number): void {
               重新载入
             </button>
             <button
+              v-if="framework !== undefined"
+              type="button"
+              role="menuitem"
+              class="component-editor__menu-item"
+              @click="
+                menuOpen = false;
+                void useMetricSample();
+              "
+            >
+              从 MetricValue 示例开始
+            </button>
+            <button
               type="button"
               role="menuitem"
               class="component-editor__menu-item component-editor__menu-item--danger"
@@ -1115,6 +1506,7 @@ function writeCodeHeight(height: number): void {
           </div>
         </div>
         <button
+          v-if="!legacyReadOnly"
           type="button"
           class="button button--primary"
           data-component-publish=""
@@ -1124,9 +1516,17 @@ function writeCodeHeight(height: number): void {
           {{ pkg === undefined ? '发布' : '发布新版本' }}
         </button>
       </header>
+      <p v-if="legacyReadOnly" class="component-readonly-banner" data-component-readonly="">
+        此组件未声明来源语言，可在 vanilla 案例中继续编辑原生实现。这里只读可预览。
+      </p>
 
       <div class="component-editor__workspace">
-        <aside ref="leftColumn" class="component-editor__left" aria-label="结构">
+        <aside
+          ref="leftColumn"
+          class="component-editor__left"
+          aria-label="结构"
+          :inert="legacyReadOnly ? true : undefined"
+        >
           <section v-if="isolated" class="component-block" data-block="isolated" data-component-isolated="">
             <h3 class="component-block__title">运行环境</h3>
             <p class="component-hint">
@@ -1537,8 +1937,123 @@ function writeCodeHeight(height: number): void {
             </template>
           </section>
 
+          <section class="component-block" data-block="events" data-component-events="">
+            <h3 class="component-block__title">事件</h3>
+            <p class="component-hint">
+              组件可以向外派发的事件，进蓝图事件列表；
+              {{
+                codeMode === 'framework'
+                  ? '代码里用 bsEmit 触发。'
+                  : codeMode === 'isolated'
+                    ? '代码里用 env.emit 触发。'
+                    : codeMode === 'template'
+                      ? '无代码组件暂不支持触发，仅供蓝图侧声明。'
+                      : '代码里用 emit 触发。'
+              }}
+            </p>
+            <div
+              v-for="event in spec.events ?? []"
+              :key="event.name"
+              class="component-event"
+              :data-event="event.name"
+            >
+              <div class="component-event__head">
+                <input
+                  class="field component-input component-event__name"
+                  type="text"
+                  maxlength="40"
+                  aria-label="事件名"
+                  :value="event.name"
+                  @change="renameEvent(event, $event.target as HTMLInputElement)"
+                />
+                <input
+                  class="field component-input"
+                  type="text"
+                  maxlength="16"
+                  aria-label="事件标签"
+                  :value="event.label"
+                  @input="updateEvent(event.name, { ...event, label: ($event.target as HTMLInputElement).value })"
+                />
+                <button
+                  v-if="codeMode !== 'template'"
+                  type="button"
+                  class="button"
+                  :title="`复制触发代码：${eventTriggerSnippet(event, codeMode)}`"
+                  @click="copyEventTrigger(event)"
+                >
+                  复制触发代码
+                </button>
+                <button
+                  type="button"
+                  class="button component-icon-button"
+                  :aria-label="`删除事件「${event.label}」`"
+                  @click="removeEvent(event.name)"
+                >
+                  ×
+                </button>
+              </div>
+              <div
+                v-for="field in eventPayloadFields(event)"
+                :key="field.key"
+                class="component-event__payload-row"
+              >
+                <input
+                  class="field component-input component-event__payload-key"
+                  type="text"
+                  maxlength="40"
+                  :aria-label="`负载字段名「${field.key}」`"
+                  :value="field.key"
+                  @change="renamePayloadKey(event, field.key, $event.target as HTMLInputElement)"
+                />
+                <select
+                  class="field component-input"
+                  :value="field.type"
+                  @change="
+                    updateEvent(
+                      event.name,
+                      addEventPayloadField(event, field.key, ($event.target as HTMLSelectElement).value as 'number' | 'string' | 'boolean'),
+                    )
+                  "
+                >
+                  <option v-for="kind in EVENT_PAYLOAD_KIND_OPTIONS" :key="kind.id" :value="kind.id">
+                    {{ kind.label }}
+                  </option>
+                </select>
+                <button
+                  type="button"
+                  class="button component-icon-button"
+                  :aria-label="`删除负载字段「${field.key}」`"
+                  @click="updateEvent(event.name, removeEventPayloadField(event, field.key))"
+                >
+                  ×
+                </button>
+              </div>
+              <button
+                v-if="Object.keys(event.payload ?? {}).length < MAX_EVENT_PAYLOAD_KEYS"
+                type="button"
+                class="button component-add"
+                @click="addPayloadToEvent(event)"
+              >
+                + 负载字段
+              </button>
+            </div>
+            <button type="button" class="button component-add" data-component-add-event="" @click="addEvent()">
+              + 新增事件
+            </button>
+          </section>
+
           <section class="component-block" data-block="fields">
-            <h3 class="component-block__title">可调项</h3>
+            <div class="component-block__head">
+              <h3 class="component-block__title">可调项</h3>
+              <button
+                type="button"
+                class="button component-block__manage"
+                data-component-manage-sections=""
+                @click="openSectionManager()"
+              >
+                管理分组
+              </button>
+            </div>
             <p class="component-hint">
               每一项都会出现在检查器里；代码里用 props.名字（结构 / 读数格式 / 动效）或
               style.名字（其余）读取。
@@ -1767,7 +2282,11 @@ function writeCodeHeight(height: number): void {
           </section>
         </div>
 
-        <aside class="component-editor__right" aria-label="检查器">
+        <aside
+          class="component-editor__right"
+          aria-label="检查器"
+          :inert="legacyReadOnly ? true : undefined"
+        >
           <div v-if="selectedField !== undefined" class="component-inspector" :data-component-field-form="selectedField.key">
             <div class="component-inspector__head">
               <button type="button" class="button" @click="selectField(undefined)">← 检查器</button>
@@ -1819,7 +2338,9 @@ function writeCodeHeight(height: number): void {
                     const kind =
                       COMPONENT_FIELD_KIND_OPTIONS.find((item) => item.id === value)?.id ??
                       selectedField.kind;
-                    retypeSelectedField(retype(selectedField, kind));
+                    retypeSelectedField(
+                      retype(selectedField, kind, spec.customSections),
+                    );
                   })()
                 "
               >
@@ -2224,6 +2745,101 @@ function writeCodeHeight(height: number): void {
             </template>
           </div>
         </aside>
+      </div>
+    </div>
+    <div
+      v-if="sectionManagerOpen"
+      class="ds-overlay"
+      data-component-section-manager=""
+      @click.self="sectionManagerOpen = false"
+      @keydown.esc="sectionManagerOpen = false"
+    >
+      <div class="ds-dialog component-section-manager" role="dialog" aria-modal="true" aria-label="管理分组">
+        <h2 class="ds-dialog__title">管理分组</h2>
+        <p class="ds-desc">
+          内置 6 个分区固定在前；最多可以新建 {{ MAX_CUSTOM_SECTIONS }} 个自己命名的分组，排在后面。
+        </p>
+        <ul class="component-section-manager__list">
+          <li v-for="section in sectionOptions" :key="section.id" class="component-section-manager__item">
+            <span class="component-section-manager__label">{{ section.label }}</span>
+            <span class="component-section-manager__meta">
+              {{ section.target === 'props' ? '结构类' : '外观类' }}
+              {{ section.advanced === true ? '· 高级（默认收起）' : section.collapsed === true ? '· 默认收起' : '' }}
+            </span>
+            <template v-if="section.custom === true">
+              <button
+                type="button"
+                class="button component-icon-button"
+                :aria-label="`编辑分组「${section.label}」`"
+                :title="`编辑分组「${section.label}」`"
+                @click="beginEditCustomSection(section.id)"
+              >
+                编辑
+              </button>
+              <button
+                type="button"
+                class="button component-icon-button"
+                :aria-label="`删除分组「${section.label}」`"
+                :title="`删除分组「${section.label}」`"
+                @click="removeCustomSection(section.id)"
+              >
+                ×
+              </button>
+            </template>
+          </li>
+        </ul>
+        <div
+          v-if="editingSectionId !== undefined || (spec.customSections ?? []).length < MAX_CUSTOM_SECTIONS"
+          class="component-section-manager__new"
+        >
+          <input
+            v-model="newSectionLabel"
+            class="field component-input"
+            type="text"
+            maxlength="32"
+            :placeholder="editingSectionId === undefined ? '新分组名称' : '分组名称'"
+            aria-label="新分组名称"
+            @keydown.enter="saveCustomSectionEdit()"
+          />
+          <div class="component-choice-list" role="group" aria-label="新分组落点">
+            <button
+              type="button"
+              class="component-choice"
+              :class="{ 'component-choice--active': newSectionTarget === 'props' }"
+              :aria-pressed="newSectionTarget === 'props'"
+              @click="newSectionTarget = 'props'"
+            >
+              结构类
+            </button>
+            <button
+              type="button"
+              class="component-choice"
+              :class="{ 'component-choice--active': newSectionTarget === 'style' }"
+              :aria-pressed="newSectionTarget === 'style'"
+              @click="newSectionTarget = 'style'"
+            >
+              外观类
+            </button>
+          </div>
+          <label class="component-check">
+            <input v-model="newSectionAdvanced" type="checkbox" />
+            高级分组（检查器里默认收起，仅在展开后可见）
+          </label>
+          <button type="button" class="button button--primary" @click="saveCustomSectionEdit()">
+            {{ editingSectionId === undefined ? '新建分组' : '保存修改' }}
+          </button>
+          <button
+            v-if="editingSectionId !== undefined"
+            type="button"
+            class="button"
+            @click="cancelCustomSectionEdit()"
+          >
+            取消
+          </button>
+        </div>
+        <div class="ds-dialog__actions">
+          <button type="button" class="button" @click="sectionManagerOpen = false">完成</button>
+        </div>
       </div>
     </div>
     <ComponentDialog

@@ -1,11 +1,9 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { formatDateTime } from '../lib/format';
-import { trapModalFocus } from '../lib/modal-focus';
 import { showToast } from '../lib/toast';
 import {
-  ATOMIC_COMPONENT_TEMPLATES,
   type AtomicComponentItem,
   type ComponentItem,
   type ComponentLibrarySnapshot,
@@ -16,6 +14,7 @@ import {
   deleteFragment,
   draftAtomicComponentWithAgent,
   draftIsolatedAtomicComponentWithAgent,
+  isLegacyAtomicSource,
   loadComponentLibrary,
   readComponentReturn,
   saveAtomicDraft,
@@ -26,7 +25,6 @@ import { loadHostRuntime } from '../screen/host-runtime';
 import type { ComponentScreenReferenceShape } from '../types';
 import ComponentAgentDialog from './ComponentAgentDialog.vue';
 import ComponentCover from './ComponentCover.vue';
-import ComponentTemplateCover from './ComponentTemplateCover.vue';
 
 /**
  * 组件库（ADR-0106 §2.2 / brief P1）：案例项目的一级页面，与大屏、数据源、素材同级。
@@ -66,9 +64,6 @@ const blocked = ref<
   | undefined
 >();
 const busy = ref<string | undefined>();
-const templatesOpen = ref(false);
-const templatePanel = ref<HTMLDivElement | null>(null);
-let releaseTemplates: (() => void) | undefined;
 const agentOpen = ref(false);
 const catalog = ref<Awaited<ReturnType<typeof loadHostRuntime>>['catalog'] | undefined>();
 const returnTarget = readComponentReturn();
@@ -95,22 +90,6 @@ async function load(): Promise<void> {
 }
 
 onMounted(() => void load());
-
-watch(templatesOpen, async (open) => {
-  releaseTemplates?.();
-  releaseTemplates = undefined;
-  if (!open) return;
-  await nextTick();
-  if (templatePanel.value === null) return;
-  releaseTemplates = trapModalFocus(templatePanel.value, {
-    initialFocus: '[data-component-template]',
-    onEscape: () => {
-      templatesOpen.value = false;
-    },
-  });
-});
-
-onUnmounted(() => releaseTemplates?.());
 
 const total = computed(
   () => (snapshot.value?.atomic.length ?? 0) + (snapshot.value?.fragments.length ?? 0),
@@ -269,8 +248,19 @@ function readLayout(): Layout {
   }
 }
 
-function goNewAtomic(templateId: string): void {
-  void router.push(`/components/atomic/new?template=${encodeURIComponent(templateId)}`);
+/** F 级(ADR-0119 §3.5):不走模板选择对话框,源码形态与 L1/L2/L3 不同,新建入口直接分流。 */
+function goNewFrameworkAtomic(): void {
+  void router.push('/components/atomic/new?framework=vue');
+}
+
+/** 历史 L1/L3 在 Vue 案例只读可预览（ADR-0119 §3.5）。 */
+function isLegacyItem(item: ComponentItem): boolean {
+  return item.kind === 'atomic' && isLegacyAtomicSource(item.working);
+}
+
+function openLabel(item: ComponentItem): string {
+  if (item.kind === 'fragment' && item.preset) return '查看';
+  return isLegacyItem(item) ? '只读预览' : '编辑';
 }
 </script>
 
@@ -303,19 +293,11 @@ function goNewAtomic(templateId: string): void {
         </button>
         <button
           type="button"
-          class="button"
-          data-component-agent-draft=""
-          @click="agentOpen = true"
-        >
-          让智能体起草
-        </button>
-        <button
-          type="button"
           class="button button--primary"
-          data-component-new-atomic=""
-          @click="templatesOpen = true"
+          data-component-new-framework=""
+          @click="goNewFrameworkAtomic()"
         >
-          新建原子组件
+          新建 Vue 组件
         </button>
       </div>
     </header>
@@ -418,7 +400,7 @@ function goNewAtomic(templateId: string): void {
         <p>
           {{
             total === 0 && query === '' && kind !== 'fragment'
-              ? '还没有在线组件。从一个模板开始，几分钟就能做出第一个。'
+              ? '还没有在线组件。新建一个 Vue 组件，几分钟就能做出第一个。'
               : '没有符合条件的组件。'
           }}
         </p>
@@ -426,9 +408,9 @@ function goNewAtomic(templateId: string): void {
           v-if="total === 0 && query === '' && kind !== 'fragment'"
           type="button"
           class="button button--primary"
-          @click="templatesOpen = true"
+          @click="goNewFrameworkAtomic"
         >
-          从模板新建
+          新建 Vue 组件
         </button>
         <button v-else type="button" class="button" @click="clearFilters()">清除筛选</button>
       </div>
@@ -499,7 +481,7 @@ function goNewAtomic(templateId: string): void {
               </template>
               <template v-else>
                 <button type="button" class="button" @click="openItem(item)">
-                  {{ item.kind === 'fragment' && item.preset ? '查看' : '编辑' }}
+                  {{ openLabel(item) }}
                 </button>
                 <button
                   v-if="item.kind === 'atomic' && item.pkg !== undefined"
@@ -621,7 +603,7 @@ function goNewAtomic(templateId: string): void {
                   </template>
                   <template v-else>
                     <button type="button" class="button" @click="openItem(item)">
-                      {{ item.kind === 'fragment' && item.preset ? '查看' : '编辑' }}
+                      {{ openLabel(item) }}
                     </button>
                     <button
                       v-if="item.kind === 'atomic' && item.pkg !== undefined"
@@ -655,44 +637,6 @@ function goNewAtomic(templateId: string): void {
             </tr>
           </tbody>
         </table>
-      </div>
-    </div>
-
-    <div
-      v-if="templatesOpen"
-      class="ds-overlay"
-      data-component-templates=""
-      @click.self="templatesOpen = false"
-    >
-      <div
-        ref="templatePanel"
-        class="ds-dialog component-template-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-label="选择模板"
-      >
-        <h2 class="ds-dialog__title">从模板新建原子组件</h2>
-        <p class="ds-desc">模板都已符合组件范式；进入编辑器后可以改可调项、数据与代码。</p>
-        <div class="component-template-grid">
-          <button
-            v-for="template in ATOMIC_COMPONENT_TEMPLATES"
-            :key="template.id"
-            type="button"
-            class="component-template"
-            :data-component-template="template.id"
-            @click="
-              templatesOpen = false;
-              goNewAtomic(template.id);
-            "
-          >
-            <ComponentTemplateCover :source="template.build('host.online.template-preview')" />
-            <strong>{{ template.name }}</strong>
-            <span class="component-template__hint">{{ template.hint }}</span>
-          </button>
-        </div>
-        <div class="ds-dialog__actions">
-          <button type="button" class="button" @click="templatesOpen = false">取消</button>
-        </div>
       </div>
     </div>
 

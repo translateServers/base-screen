@@ -177,4 +177,38 @@ describe('material spec audit (ADR-0105 §2.5)', () => {
     expect(findings.at(-1)?.severity).toBe('warning');
     expect(hasBaseScreenAuthoringErrors(findings)).toBe(true);
   });
+
+  it('allows a custom section marked advanced (ADR-0120 §7 #2)', () => {
+    const spec = {
+      ...BASE,
+      fields: [
+        ...BASE.fields,
+        { key: 'speed', label: '转速', section: 'g1', kind: 'number', default: 1 },
+      ],
+      customSections: [{ id: 'g1', label: '高级组', target: 'props', advanced: true }],
+    };
+    expect(
+      auditBaseScreenMaterialSpec(spec, {
+        renderSource: 'root.textContent = formatNumber(props.speed);',
+      }),
+    ).toEqual([]);
+  });
+
+  it('rejects direct page messaging in L1 render code (ADR-0119 §3.6)', () => {
+    expect(rules(BASE, 'root.textContent = ""; window.parent.postMessage("x", "*");')).toContain(
+      'error:RENDER',
+    );
+  });
+
+  it('applies the T4 copy rules to custom section labels (ADR-0120 §4.1)', () => {
+    const spec = {
+      ...BASE,
+      fields: [
+        ...BASE.fields,
+        { key: 'speed', label: '转速', section: 'g1', kind: 'number', default: 1 },
+      ],
+      customSections: [{ id: 'g1', label: '一个很长很长的分组名（px）', target: 'props' }],
+    };
+    expect(rules(spec)).toContain('error:T4');
+  });
 });

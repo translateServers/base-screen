@@ -42,6 +42,14 @@ export interface CompiledPreview {
     readonly tagName: string;
     readonly audit: () => readonly BaseScreenIsolatedMaterialAuditRecord[];
   };
+  /**
+   * F 级（ADR-0119 框架源码，目前只有 vue-host 会设置）：预览用的挂载一次 Custom Element 标签。
+   * 走与 L3 相同的 `.model` 赋值路径——框架案例自己实现的挂载一次元素工厂和 L3 的沙箱元素
+   * 对外暴露的 model setter 形式一致，这里不需要为 F 级单独开一条渲染路径。
+   */
+  readonly framework?: {
+    readonly tagName: string;
+  };
 }
 
 export type CompilePreviewResult =
@@ -51,7 +59,35 @@ export type CompilePreviewResult =
 /** 渲染模块按源码缓存：同一份代码只 `import()` 一次（封面网格里同一模板的组件很多）。 */
 const renderCache = new Map<string, Promise<BaseScreenMaterialRenderFunction | string>>();
 
+/**
+ * 框架源码预览编译器(ADR-0119 §3.5):只有实现了对应框架的案例(目前只有 vue-host)
+ * 才能真正编译+挂载,所以不在这份三端共享的文件里硬编码哪个框架的导入(那会让 react-host/
+ * vanilla-host 没有那个模块而编译失败)。改用运行时注册表:各案例在自己的 main.ts 里注册自己能处理的
+ * authoringSource kind;没人注册过的 kind(在其他案例里看第一方框架源码的封面/预览时)返回一行说明,不报错。
+ */
+export type FrameworkPreviewCompiler = (
+  source: AtomicComponentSource,
+) => Promise<CompilePreviewResult>;
+const frameworkPreviewCompilers = new Map<string, FrameworkPreviewCompiler>();
+export function registerFrameworkPreviewCompiler(
+  kind: string,
+  compiler: FrameworkPreviewCompiler,
+): void {
+  frameworkPreviewCompilers.set(kind, compiler);
+}
+
 export async function compilePreview(source: AtomicComponentSource): Promise<CompilePreviewResult> {
+  if (source.framework !== undefined) {
+    const compiler = frameworkPreviewCompilers.get(source.framework.kind);
+    if (compiler === undefined) {
+      return {
+        ok: false,
+        stage: 'code',
+        message: `当前案例不支持渲染 ${source.framework.kind} 来源的框架组件。`,
+      };
+    }
+    return compiler(source);
+  }
   const parsed = parseBaseScreenMaterialSpec(source.spec);
   if (!parsed.ok) {
     return {
@@ -135,21 +171,26 @@ export interface PreviewRenderInput {
   readonly animate?: boolean;
 }
 
-const ISOLATED_PREVIEW_STYLE =
-  ':host{display:block}.isolated-preview{display:block;width:100%;height:100%}';
+const MOUNTED_PREVIEW_STYLE =
+  ':host{display:block}.mounted-preview{display:block;width:100%;height:100%}';
 
-/** 在 `mount` 里画一次；每次调用都重建 presenter（渲染函数可能换了）。 */
+/**
+ * 在 `mount` 里画一次；每次调用都重建 presenter（渲染函数可能换了）。
+ *
+ * L3 隔离组件与 F 级框架源码组件共用同一条路径：两者都是挂载一次的 Custom Element，
+ * 通过 `.model` 赋值驱动更新，与 L1/L2 的一次性绘制 presenter 不同。
+ */
 export function renderPreview(mount: HTMLElement, input: PreviewRenderInput): void {
   const shadow = mount.shadowRoot ?? mount.attachShadow({ mode: 'open' });
-  const isolated = input.compiled.isolated;
-  if (isolated !== undefined) {
-    // 同一个标签复用同一个元素：沙箱实例不重建，改默认值、改尺寸只是一条 update。
-    let element = shadow.querySelector<HTMLElement & { model: unknown }>('.isolated-preview');
-    if (element === null || element.localName !== isolated.tagName) {
-      element = document.createElement(isolated.tagName) as HTMLElement & { model: unknown };
-      element.className = 'isolated-preview';
+  const mountedTag = input.compiled.isolated?.tagName ?? input.compiled.framework?.tagName;
+  if (mountedTag !== undefined) {
+    // 同一个标签复用同一个元素：实例不重建，改默认值、改尺寸只是一条 update。
+    let element = shadow.querySelector<HTMLElement & { model: unknown }>('.mounted-preview');
+    if (element === null || element.localName !== mountedTag) {
+      element = document.createElement(mountedTag) as HTMLElement & { model: unknown };
+      element.className = 'mounted-preview';
       const sheet = document.createElement('style');
-      sheet.textContent = ISOLATED_PREVIEW_STYLE;
+      sheet.textContent = MOUNTED_PREVIEW_STYLE;
       shadow.replaceChildren(sheet, element);
     }
     element.model = {

@@ -3,6 +3,7 @@ import type {
   BaseScreenAuthoringFinding,
   BaseScreenMaterialSpec,
   BaseScreenMaterialSpecData,
+  BaseScreenMaterialSpecEvent,
   BaseScreenMaterialSpecField,
   BaseScreenMaterialSpecNumberFormat,
   BaseScreenMaterialSpecRole,
@@ -10,6 +11,7 @@ import type {
 import { createAppShell } from '../components/app-shell';
 import { showToast } from '../components/toast';
 import { el } from '../lib/dom';
+import { trapModalFocus } from '../lib/modal-focus';
 import { goToAtomicComponent, goToComponents, goToEdit } from '../lib/navigation';
 import type { Route, ViewModule } from '../router';
 import { type CodeEditorHandle, createCodeEditor } from '../screen/code-editor';
@@ -17,26 +19,43 @@ import {
   ATOMIC_COMPONENT_TEMPLATES,
   type AtomicComponentItem,
   type AtomicComponentSource,
+  addEventPayloadField,
   auditAtomicComponent,
   COMPONENT_DATA_OPTIONS,
   COMPONENT_FIELD_KIND_OPTIONS,
-  COMPONENT_SECTION_OPTIONS,
+  type ComponentSectionOption,
   clampNumber as clamp,
+  componentSectionOptions,
   descriptorFieldVisible as conditionHolds,
   createAtomicComponentType,
+  createCustomSection,
+  createSpecEvent,
   createDefaultSpecData as defaultData,
   summarizeSpecFieldDefault as defaultSummary,
   deleteAtomicComponent,
   diffSourceLines,
   discardAtomicDraft,
+  EVENT_KEY_PATTERN,
+  EVENT_PAYLOAD_KIND_OPTIONS,
+  eventPayloadFields,
+  eventTriggerSnippet,
+  fieldCompletionGroups,
+  fieldInsertion,
   findingTarget,
   ISOLATED_CONTEXT_COMPLETIONS,
   isIsolatedComponentSource,
   isScreenSize as isSize,
   isTemplateComponentSource,
   loadComponentLibrary,
+  MAX_CUSTOM_SECTIONS,
+  MAX_EVENT_PAYLOAD_KEYS,
   publishAtomicComponent,
   RENDER_CONTEXT_COMPLETIONS,
+  reassignFieldsAfterCustomSectionRemoval,
+  removeEventPayloadField,
+  renameEventPayloadField,
+  renameHighlightTexts,
+  renameSpecEvent,
   retypeSpecField as retype,
   saveAtomicDraft,
   setNumberFormatAffix as setAffix,
@@ -90,9 +109,8 @@ interface DescriptorFieldView {
 type Backdrop = 'dark' | 'light' | 'screen';
 type SaveState = 'clean' | 'dirty' | 'saving' | 'saved' | 'failed' | 'conflict';
 
-const PROPS_SECTIONS: ReadonlySet<string> = new Set(['format', 'structure', 'motion']);
 const AUTOSAVE_DELAY = 1200;
-const REFRESH_DELAY = 300;
+const REFRESH_DELAY = 500;
 const CODE_HEIGHT_KEY = 'base-screen.host.component-editor.code-height';
 const KEY_PATTERN = /^[a-z][A-Za-z0-9]{0,39}$/;
 
@@ -136,6 +154,18 @@ export const componentAtomicEditView: ViewModule = {
     let menuOpen = false;
     let problemsOpen = false;
     let code: CodeEditorHandle | undefined;
+    let sectionManagerOpen = false;
+    let sectionManagerOverlay: HTMLElement | undefined;
+    let sectionManagerRelease: (() => void) | undefined;
+    let editingSectionId: string | undefined;
+
+    /** 内置 6 项 + 当前规格自定义分组（ADR-0120 §4.1），每次调用都按当前 spec 重新算。 */
+    const sectionOptions = (): readonly ComponentSectionOption[] => componentSectionOptions(spec);
+    const sectionTargetOf = (id: string): 'props' | 'style' =>
+      sectionOptions().find((section) => section.id === id)?.target ?? 'props';
+    /** 代码面板当前形态（ADR-0120 §4.2 复制触发代码用得到）：组件的形态打开时定下，页面内不切换。 */
+    const codeMode = (): 'render' | 'isolated' | 'template' =>
+      templateText !== undefined ? 'template' : isolated ? 'isolated' : 'render';
 
     // ———————— 骨架 ————————
     const back = el('button', {
@@ -500,6 +530,7 @@ export const componentAtomicEditView: ViewModule = {
       left.replaceChildren(
         ...(isolated ? [renderIsolatedBlock()] : []),
         renderDataBlock(),
+        renderEventsBlock(),
         renderFormatBlock(),
         renderFieldList(),
       );
@@ -610,6 +641,461 @@ export const componentAtomicEditView: ViewModule = {
         block.append(renderRoles(data), renderRowsSample(data));
       }
       return block;
+    };
+
+    // ———————— 左栏：事件（ADR-0120 §4.2） ————————
+
+    const renderEventsBlock = (): HTMLElement => {
+      const block = panelBlock('事件', 'events');
+      block.dataset.componentEvents = '';
+      const mode = codeMode();
+      block.append(
+        el('p', {
+          class: 'component-hint',
+          text: `组件可以向外派发的事件，进蓝图事件列表；${
+            mode === 'isolated'
+              ? '代码里用 env.emit 触发。'
+              : mode === 'template'
+                ? '无代码组件暂不支持触发，仅供蓝图侧声明。'
+                : '代码里用 emit 触发。'
+          }`,
+        }),
+      );
+      for (const event of spec.events ?? []) {
+        block.append(renderEventRow(event, mode));
+      }
+      block.append(
+        el('button', {
+          class: 'button component-add',
+          text: '+ 新增事件',
+          attrs: { type: 'button', 'data-component-add-event': '' },
+          on: { click: () => addEvent() },
+        }),
+      );
+      return block;
+    };
+
+    const renderEventRow = (
+      event: BaseScreenMaterialSpecEvent,
+      mode: 'render' | 'isolated' | 'template',
+    ): HTMLElement => {
+      const wrapper = el('div', { class: 'component-event', attrs: { 'data-event': event.name } });
+      const nameInput = el('input', {
+        class: 'field component-input component-event__name',
+        attrs: {
+          type: 'text',
+          maxlength: '40',
+          'aria-label': '事件名',
+          value: event.name,
+        },
+        on: {
+          change: (change) => renameEvent(event.name, change.target as HTMLInputElement),
+        },
+      });
+      const label = textInput(event.label, (value) =>
+        updateEvent(event.name, { ...event, label: value }),
+      );
+      label.maxLength = 16;
+      label.setAttribute('aria-label', '事件标签');
+      const head = el('div', { class: 'component-event__head' }, [nameInput, label]);
+      if (mode !== 'template') {
+        head.append(
+          el('button', {
+            class: 'button',
+            text: '复制触发代码',
+            attrs: { type: 'button', title: `复制触发代码：${eventTriggerSnippet(event, mode)}` },
+            on: { click: () => void copyEventTrigger(event, mode) },
+          }),
+        );
+      }
+      head.append(
+        el('button', {
+          class: 'button component-icon-button',
+          text: '×',
+          attrs: { type: 'button', 'aria-label': `删除事件「${event.label}」` },
+          on: { click: () => removeEvent(event.name) },
+        }),
+      );
+      wrapper.append(head);
+      for (const field of eventPayloadFields(event)) {
+        wrapper.append(
+          el('div', { class: 'component-event__payload-row' }, [
+            el('input', {
+              class: 'field component-input component-event__payload-key',
+              attrs: {
+                type: 'text',
+                maxlength: '40',
+                'aria-label': `负载字段名「${field.key}」`,
+                value: field.key,
+              },
+              on: {
+                change: (change) =>
+                  renamePayloadKey(event, field.key, change.target as HTMLInputElement),
+              },
+            }),
+            select(
+              EVENT_PAYLOAD_KIND_OPTIONS.map((kind) => ({ value: kind.id, label: kind.label })),
+              field.type,
+              (value) => {
+                const type = value === 'number' || value === 'boolean' ? value : 'string';
+                updateEvent(event.name, addEventPayloadField(event, field.key, type));
+              },
+            ),
+            el('button', {
+              class: 'button component-icon-button',
+              text: '×',
+              attrs: { type: 'button', 'aria-label': `删除负载字段「${field.key}」` },
+              on: {
+                click: () => updateEvent(event.name, removeEventPayloadField(event, field.key)),
+              },
+            }),
+          ]),
+        );
+      }
+      if (Object.keys(event.payload ?? {}).length < MAX_EVENT_PAYLOAD_KEYS) {
+        wrapper.append(
+          el('button', {
+            class: 'button component-add',
+            text: '+ 负载字段',
+            attrs: { type: 'button' },
+            on: {
+              click: () => {
+                const existing = new Set(Object.keys(event.payload ?? {}));
+                const key = `value${existing.size + 1}`;
+                updateEvent(event.name, addEventPayloadField(event, key, 'string'));
+              },
+            },
+          }),
+        );
+      }
+      return wrapper;
+    };
+
+    const addEvent = (): void => {
+      const existing = new Set(spec.events?.map((event) => event.name) ?? []);
+      const event = createSpecEvent('新事件', existing);
+      spec = { ...spec, events: [...(spec.events ?? []), event] };
+      changed({ left: true, right: false });
+    };
+
+    const removeEvent = (name: string): void => {
+      spec = { ...spec, events: (spec.events ?? []).filter((event) => event.name !== name) };
+      changed({ left: true, right: false });
+    };
+
+    const updateEvent = (name: string, next: BaseScreenMaterialSpecEvent): void => {
+      spec = {
+        ...spec,
+        events: (spec.events ?? []).map((event) => (event.name === name ? next : event)),
+      };
+      changed({ left: true, right: false });
+    };
+
+    /**
+     * 改事件名（ADR-0120 §4.2 的 `{ name, label, payload? }` 里 name 是作者可管理的身份）。
+     * 不重写作者代码里的触发调用——那是源码，不能猜；只提示作者自己同步。
+     */
+    const renameEvent = (from: string, input: HTMLInputElement): void => {
+      const next = input.value.trim();
+      if (next === from) return;
+      const events = spec.events ?? [];
+      if (!EVENT_KEY_PATTERN.test(next)) {
+        input.value = from;
+        showToast('事件名用小写字母开头，只能含字母和数字（最多 40 个字符）。', 'error');
+        return;
+      }
+      if (events.some((event) => event.name === next)) {
+        input.value = from;
+        showToast(`事件名 ${next} 已被其它事件占用。`, 'error');
+        return;
+      }
+      spec = { ...spec, events: renameSpecEvent(events, from, next) };
+      changed({ left: true, right: false });
+      showToast(`事件已改名为 ${next}，记得同步代码里的触发名。`, 'info');
+    };
+
+    /** 改负载键名：只改声明，不改作者代码里构造 payload 的键。 */
+    const renamePayloadKey = (
+      event: BaseScreenMaterialSpecEvent,
+      from: string,
+      input: HTMLInputElement,
+    ): void => {
+      const next = input.value.trim();
+      if (next === from) return;
+      if (!EVENT_KEY_PATTERN.test(next) || (event.payload !== undefined && next in event.payload)) {
+        input.value = from;
+        showToast('负载键用小写字母开头，只能含字母和数字，且不能与已有键重名。', 'error');
+        return;
+      }
+      updateEvent(event.name, renameEventPayloadField(event, from, next));
+    };
+
+    /** 复制触发代码到剪贴板（ADR-0120 §4.2）：L2 模板物料没有代码可触发，调用方已经把按钮藏起来了。 */
+    const copyEventTrigger = async (
+      event: BaseScreenMaterialSpecEvent,
+      mode: 'render' | 'isolated',
+    ): Promise<void> => {
+      const snippet = eventTriggerSnippet(event, mode);
+      await navigator.clipboard.writeText(snippet);
+      showToast(`已复制：${snippet}`, 'success');
+    };
+
+    // ———————— 自定义分组管理弹层（ADR-0120 §4.1） ————————
+
+    const addCustomSectionAction = (
+      label: string,
+      target: 'props' | 'style',
+      advanced = false,
+    ): void => {
+      const existing = new Set(sectionOptions().map((section) => section.id));
+      const section = createCustomSection(label, target, existing, advanced);
+      spec = { ...spec, customSections: [...(spec.customSections ?? []), section] };
+      changed({ left: true, right: false });
+      renderSectionManager();
+    };
+
+    const updateCustomSectionAction = (
+      id: string,
+      label: string,
+      target: 'props' | 'style',
+      advanced: boolean,
+    ): void => {
+      spec = {
+        ...spec,
+        customSections: (spec.customSections ?? []).map((section) =>
+          section.id === id
+            ? { id, label, target, ...(advanced ? { advanced: true as const } : {}) }
+            : section,
+        ),
+      };
+      editingSectionId = undefined;
+      changed({ left: true, right: false });
+      renderSectionManager();
+    };
+
+    const removeCustomSectionAction = async (id: string): Promise<void> => {
+      const section = (spec.customSections ?? []).find((item) => item.id === id);
+      if (section === undefined) return;
+      const memberCount = spec.fields.filter((field) => field.section === id).length;
+      if (memberCount > 0) {
+        const ok = await confirmDialog({
+          title: `删除分组「${section.label}」`,
+          lines: [`正在被 ${memberCount} 个可调项使用；删除后这些字段会移回内置的默认分组。`],
+          confirm: '删除分组',
+          danger: true,
+        });
+        if (!ok) return;
+      }
+      const fields = reassignFieldsAfterCustomSectionRemoval(spec.fields, id, section.target);
+      const customSections = (spec.customSections ?? []).filter((item) => item.id !== id);
+      spec = { ...spec, customSections, fields: sortBySection(fields, customSections) };
+      changed({ left: true, right: false });
+      renderSectionManager();
+    };
+
+    const openSectionManager = (): void => {
+      editingSectionId = undefined;
+      sectionManagerOpen = true;
+      renderSectionManager();
+    };
+
+    const closeSectionManager = (): void => {
+      editingSectionId = undefined;
+      sectionManagerOpen = false;
+      sectionManagerOverlay?.remove();
+      sectionManagerOverlay = undefined;
+      sectionManagerRelease?.();
+      sectionManagerRelease = undefined;
+    };
+
+    /** 弹层内容按当前 spec 重新画一遍：新建/删除分组后即时反映，不是一次性对话框。 */
+    const renderSectionManager = (): void => {
+      if (!sectionManagerOpen) return;
+      sectionManagerOverlay?.remove();
+      sectionManagerRelease?.();
+      const editing = editingSectionId
+        ? (spec.customSections ?? []).find((section) => section.id === editingSectionId)
+        : undefined;
+      let newLabel = editing?.label ?? '';
+      let newTarget: 'props' | 'style' = editing?.target ?? 'props';
+      let newAdvanced = editing?.advanced === true;
+      const list = el('ul', { class: 'component-section-manager__list' });
+      for (const section of sectionOptions()) {
+        const item = el('li', { class: 'component-section-manager__item' }, [
+          el('span', { class: 'component-section-manager__label', text: section.label }),
+          el('span', {
+            class: 'component-section-manager__meta',
+            text: `${section.target === 'props' ? '结构类' : '外观类'}${
+              section.advanced === true ? ' · 高级（默认收起）' : ''
+            }`,
+          }),
+        ]);
+        if (section.custom === true) {
+          item.append(
+            el('button', {
+              class: 'button component-icon-button',
+              text: '编辑',
+              attrs: {
+                type: 'button',
+                'aria-label': `编辑分组「${section.label}」`,
+                title: `编辑分组「${section.label}」`,
+              },
+              on: {
+                click: () => {
+                  editingSectionId = section.id;
+                  renderSectionManager();
+                },
+              },
+            }),
+            el('button', {
+              class: 'button component-icon-button',
+              text: '×',
+              attrs: {
+                type: 'button',
+                'aria-label': `删除分组「${section.label}」`,
+                title: `删除分组「${section.label}」`,
+              },
+              on: { click: () => void removeCustomSectionAction(section.id) },
+            }),
+          );
+        }
+        list.append(item);
+      }
+      const children: HTMLElement[] = [
+        el('h2', { class: 'ds-dialog__title', text: '管理分组' }),
+        el('p', {
+          class: 'ds-desc',
+          text: `内置 6 个分区固定在前；最多可以新建 ${MAX_CUSTOM_SECTIONS} 个自己命名的分组，排在后面。`,
+        }),
+        list,
+      ];
+      if (
+        editingSectionId !== undefined ||
+        (spec.customSections ?? []).length < MAX_CUSTOM_SECTIONS
+      ) {
+        const labelInput = textInput(newLabel, (value) => {
+          newLabel = value;
+        });
+        labelInput.maxLength = 32;
+        labelInput.placeholder = editingSectionId === undefined ? '新分组名称' : '分组名称';
+        labelInput.setAttribute('aria-label', '新分组名称');
+        const submit = (): void => {
+          const label = newLabel.trim();
+          if (label === '') return;
+          if (editingSectionId === undefined) {
+            addCustomSectionAction(label, newTarget, newAdvanced);
+          } else {
+            updateCustomSectionAction(editingSectionId, label, newTarget, newAdvanced);
+          }
+        };
+        labelInput.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter') submit();
+        });
+        const propsChoice = el('button', {
+          class: `component-choice${newTarget === 'props' ? ' component-choice--active' : ''}`,
+          text: '结构类（props）',
+          attrs: {
+            type: 'button',
+            'aria-pressed': newTarget === 'props' ? 'true' : 'false',
+          },
+        });
+        const styleChoice = el('button', {
+          class: `component-choice${newTarget === 'style' ? ' component-choice--active' : ''}`,
+          text: '外观类（style）',
+          attrs: {
+            type: 'button',
+            'aria-pressed': newTarget === 'style' ? 'true' : 'false',
+          },
+        });
+        propsChoice.addEventListener('click', () => {
+          newTarget = 'props';
+          propsChoice.classList.add('component-choice--active');
+          propsChoice.setAttribute('aria-pressed', 'true');
+          styleChoice.classList.remove('component-choice--active');
+          styleChoice.setAttribute('aria-pressed', 'false');
+        });
+        styleChoice.addEventListener('click', () => {
+          newTarget = 'style';
+          styleChoice.classList.add('component-choice--active');
+          styleChoice.setAttribute('aria-pressed', 'true');
+          propsChoice.classList.remove('component-choice--active');
+          propsChoice.setAttribute('aria-pressed', 'false');
+        });
+        children.push(
+          el('div', { class: 'component-section-manager__new' }, [
+            labelInput,
+            el(
+              'div',
+              {
+                class: 'component-choice-list',
+                attrs: { role: 'group', 'aria-label': '新分组落点' },
+              },
+              [propsChoice, styleChoice],
+            ),
+            (() => {
+              const checkbox = el('input', { attrs: { type: 'checkbox' } }) as HTMLInputElement;
+              checkbox.checked = newAdvanced;
+              checkbox.addEventListener('change', () => {
+                newAdvanced = checkbox.checked;
+              });
+              return el('label', { class: 'component-check' }, [
+                checkbox,
+                el('span', { text: '高级分组（检查器里默认收起，仅在展开后可见）' }),
+              ]);
+            })(),
+            el('button', {
+              class: 'button component-add',
+              text: editingSectionId === undefined ? '新建分组' : '保存修改',
+              attrs: { type: 'button' },
+              on: { click: submit },
+            }),
+            ...(editingSectionId === undefined
+              ? []
+              : [
+                  el('button', {
+                    class: 'button',
+                    text: '取消',
+                    attrs: { type: 'button' },
+                    on: {
+                      click: () => {
+                        editingSectionId = undefined;
+                        renderSectionManager();
+                      },
+                    },
+                  }),
+                ]),
+          ]),
+        );
+      }
+      children.push(
+        el('div', { class: 'ds-dialog__actions' }, [
+          el('button', {
+            class: 'button',
+            text: '关闭',
+            attrs: { type: 'button' },
+            on: { click: () => closeSectionManager() },
+          }),
+        ]),
+      );
+      const dialog = el(
+        'div',
+        {
+          class: 'ds-dialog component-section-manager',
+          attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': '管理分组' },
+        },
+        children,
+      );
+      const overlay = el(
+        'div',
+        { class: 'ds-overlay', attrs: { 'data-component-section-manager': '' } },
+        [dialog],
+      );
+      overlay.addEventListener('click', (event) => {
+        if (event.target === overlay) closeSectionManager();
+      });
+      sectionManagerRelease = trapModalFocus(dialog, { onEscape: closeSectionManager });
+      document.body.append(overlay);
+      sectionManagerOverlay = overlay;
     };
 
     const renderRoles = (
@@ -792,13 +1278,24 @@ export const componentAtomicEditView: ViewModule = {
 
     const renderFieldList = (): HTMLElement => {
       const block = panelBlock('可调项', 'fields');
+      block.replaceChildren(
+        el('div', { class: 'component-block__head' }, [
+          el('h3', { class: 'component-block__title', text: '可调项' }),
+          el('button', {
+            class: 'button component-block__manage',
+            text: '管理分组',
+            attrs: { type: 'button', 'data-component-manage-sections': '' },
+            on: { click: () => openSectionManager() },
+          }),
+        ]),
+      );
       block.append(
         el('p', {
           class: 'component-hint',
           text: '每一项都会出现在检查器里；代码里用 props.名字（结构 / 读数格式 / 动效）或 style.名字（其余）读取。',
         }),
       );
-      for (const section of COMPONENT_SECTION_OPTIONS) {
+      for (const section of sectionOptions()) {
         const members = spec.fields
           .map((field, index) => ({ field, index }))
           .filter((item) => item.field.section === section.id);
@@ -903,7 +1400,7 @@ export const componentAtomicEditView: ViewModule = {
       fields: readonly Field[],
       redraw: { left: boolean; right: boolean },
     ): void => {
-      spec = { ...spec, fields: sortBySection(fields) };
+      spec = { ...spec, fields: sortBySection(fields, spec.customSections) };
       changed(redraw);
     };
 
@@ -918,11 +1415,27 @@ export const componentAtomicEditView: ViewModule = {
           default: '',
         },
         kind,
+        spec.customSections,
       );
-      const fields = sortBySection([...spec.fields, field]);
+      const fields = sortBySection([...spec.fields, field], spec.customSections);
       spec = { ...spec, fields };
       selected = fields.findIndex((item) => item.key === field.key);
       changed({ left: true, right: true });
+      insertFieldAccess(field);
+    };
+
+    /** 机制一（ADR-0120 §4.3）：新建字段的同一瞬间，代码里长出对应的访问点。 */
+    const insertFieldAccess = (field: Field): void => {
+      if (code === undefined || templateText !== undefined) return;
+      const insertion = fieldInsertion(
+        isolated ? 'isolated' : 'render',
+        undefined,
+        code.getValue(),
+        code.cursorOffset(),
+        field,
+        spec,
+      );
+      if (insertion !== undefined) code.insertAt(insertion.position, insertion.text);
     };
 
     const removeField = (index: number): void => {
@@ -958,11 +1471,11 @@ export const componentAtomicEditView: ViewModule = {
       const section =
         target !== undefined &&
         target.section !== moved.section &&
-        !(moved.kind === 'color' && PROPS_SECTIONS.has(target.section))
+        !(moved.kind === 'color' && sectionTargetOf(target.section) === 'props')
           ? target.section
           : moved.section;
       fields.splice(to, 0, { ...moved, section });
-      const next = sortBySection(fields);
+      const next = sortBySection(fields, spec.customSections);
       selected = next.findIndex((field) => field.key === moved.key);
       setFields(next, { left: true, right: true });
     };
@@ -989,10 +1502,16 @@ export const componentAtomicEditView: ViewModule = {
           }
           return item;
         });
-        const sorted = sortBySection(fields);
+        const sorted = sortBySection(fields, spec.customSections);
         selected = sorted.findIndex((item) => item.key === next.key);
         spec = { ...spec, fields: sorted };
         changed({ left: true, right: redrawRight });
+        // 机制二（ADR-0120 §4.3）：改名后温和高亮源码里的旧引用。
+        if (previousKey !== next.key && templateText === undefined) {
+          code?.highlightMatches(
+            renameHighlightTexts(isolated ? 'isolated' : 'render', spec, field),
+          );
+        }
       };
       const keyInput = textInput(field.key, (value) => {
         keyNote.textContent = KEY_PATTERN.test(value)
@@ -1001,8 +1520,8 @@ export const componentAtomicEditView: ViewModule = {
         replace({ ...field, key: value });
       });
       const keyNote = el('p', { class: 'component-hint component-hint--warn' });
-      const sections = COMPONENT_SECTION_OPTIONS.filter(
-        (section) => field.kind !== 'color' || !PROPS_SECTIONS.has(section.id),
+      const sections = sectionOptions().filter(
+        (section) => field.kind !== 'color' || section.target !== 'props',
       );
       const earlier = spec.fields
         .slice(0, index)
@@ -1046,7 +1565,7 @@ export const componentAtomicEditView: ViewModule = {
                 const kind =
                   COMPONENT_FIELD_KIND_OPTIONS.find((item) => item.id === value)?.id ?? field.kind;
                 // 类型变了：依赖它的显示条件取值也会失效，一并去掉。
-                const next = retype(field, kind);
+                const next = retype(field, kind, spec.customSections);
                 const fields = spec.fields.map((item, at) =>
                   at === index
                     ? next
@@ -1054,7 +1573,7 @@ export const componentAtomicEditView: ViewModule = {
                       ? withoutWhen(item)
                       : item,
                 );
-                const sorted = sortBySection(fields);
+                const sorted = sortBySection(fields, spec.customSections);
                 selected = sorted.findIndex((item) => item.key === next.key);
                 spec = { ...spec, fields: sorted };
                 changed({ left: true, right: true });
@@ -1833,6 +2352,11 @@ export const componentAtomicEditView: ViewModule = {
           : isolated
             ? ISOLATED_CONTEXT_COMPLETIONS
             : RENDER_CONTEXT_COMPLETIONS,
+        ...(template
+          ? {}
+          : {
+              fieldCompletions: () => fieldCompletionGroups(isolated ? 'isolated' : 'render', spec),
+            }),
         language: template ? 'json' : 'javascript',
         onChange: (value) => {
           if (templateText !== undefined) templateText = value;
@@ -1875,6 +2399,7 @@ export const componentAtomicEditView: ViewModule = {
       document.removeEventListener('click', onDocumentClick);
       code?.destroy();
       for (const overlay of document.querySelectorAll('[data-component-dialog]')) overlay.remove();
+      closeSectionManager();
     };
   },
 };
