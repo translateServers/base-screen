@@ -1,15 +1,18 @@
-import type { ScreenJsonObject, ScreenParseResult } from 'base-screen/contracts';
+import type { ScreenJsonObject, ScreenJsonValue, ScreenParseResult } from 'base-screen/contracts';
+import { screenJsonEquals } from 'base-screen/contracts';
 import {
   BASE_SCREEN_MATERIAL_EVENT,
   type BaseScreenMaterialCatalogEntry,
   type BaseScreenMaterialConstructor,
   type BaseScreenMaterialManifest,
   type BaseScreenMaterialModel,
+  parseBaseScreenMaterialManifest,
 } from 'base-screen/plugin-core';
 import {
   type BaseScreenMaterialDefinition,
   type BaseScreenMaterialSpec,
   type BaseScreenMaterialSpecData,
+  type BaseScreenMaterialSpecField,
   compileBaseScreenMaterialSpec,
   createBaseScreenMaterialEmptyView,
   createBaseScreenMaterialErrorView,
@@ -30,6 +33,12 @@ import {
   readFrameworkMaterialModule,
   verifyCodeBearingAttestation,
 } from './component-workshop';
+import {
+  METRIC_VALUE_CONTAINER_STYLE,
+  METRIC_VALUE_MANIFEST,
+  METRIC_VALUE_NUMBER_STYLE,
+} from './metric-value';
+import metricValueTsxSource from './metric-value-material.tsx?raw';
 import { reactTsxAuthoringAdapter } from './online-authoring-adapter';
 
 /**
@@ -57,6 +66,17 @@ function failure(message: string): ScreenParseResult<never> {
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+/** 与 Vue 端同款清单门禁：包内 Manifest 必须等于按规格重新编译的结果。 */
+function sameCompiledManifest(stored: unknown, compiled: BaseScreenMaterialManifest): boolean {
+  const parsed = parseBaseScreenMaterialManifest(stored);
+  if (!parsed.ok) return false;
+  const comparable = (manifest: BaseScreenMaterialManifest): ScreenJsonValue => {
+    const { libraryVisible: _visible, ...rest } = manifest;
+    return (manifest.libraryVisible === false ? manifest : rest) as unknown as ScreenJsonValue;
+  };
+  return screenJsonEquals(comparable(parsed.value), comparable(compiled));
 }
 
 /**
@@ -171,6 +191,30 @@ export function createReactMountedMaterialElement(options: {
       this.#ensureFrame().replaceChildren(view);
     }
 
+    /**
+     * rows 空态不能 `replaceChildren` 删掉 React root 的容器：root 仍在那个节点上，数据恢复后
+     * `root.render()` 会渲染到已脱离文档的节点，画面再也回不来。这里叠一层空态视图并隐藏容器，
+     * 恢复时撤掉空态，Fiber 与 useEffect 状态都不受影响。
+     */
+    #showRowsEmpty(): void {
+      const frame = this.#ensureFrame();
+      const root = frame.querySelector<HTMLElement>('[data-base-screen-material-root]');
+      if (root !== undefined && root !== null) root.style.display = 'none';
+      if (frame.querySelector('[data-base-screen-material-empty]') === null) {
+        const view = createBaseScreenMaterialEmptyView(document);
+        view.setAttribute('data-base-screen-material-empty', '');
+        frame.append(view);
+      }
+    }
+
+    #clearRowsEmpty(): void {
+      const frame = this.#frame;
+      if (frame === undefined) return;
+      frame.querySelector('[data-base-screen-material-empty]')?.remove();
+      const root = frame.querySelector<HTMLElement>('[data-base-screen-material-root]');
+      if (root !== undefined && root !== null) root.style.display = '';
+    }
+
     #sync(): void {
       const model = this.#model;
       if (model === undefined || !this.isConnected) return;
@@ -182,9 +226,12 @@ export function createReactMountedMaterialElement(options: {
       if (state.status === 'ready') {
         const normalized = normalizeBaseScreenMaterialSpecValue(options.data, state.value);
         if (options.data.kind === 'rows' && normalized.rows.length === 0) {
-          this.#showStateView(createBaseScreenMaterialEmptyView(document));
+          if (this.#root === undefined)
+            this.#showStateView(createBaseScreenMaterialEmptyView(document));
+          else this.#showRowsEmpty();
           return;
         }
+        this.#clearRowsEmpty();
         this.#mountOrUpdate(model, normalized.value, normalized.rows);
         return;
       }
@@ -308,21 +355,25 @@ export async function loadReactFrameworkMaterialEntry(
   if (actualDigest !== read.value.authoringDigest) {
     return failure('框架源码物料的来源摘要与来源文本不一致（包可能被改动过）。');
   }
-  if (pkg.attestation !== undefined) {
-    const verified = await verifyCodeBearingAttestation(pkg.code, pkg.attestation);
-    if (!verified.ok) {
-      return failure(`框架源码物料的发布签名校验未通过，拒绝加载：${verified.message}`);
-    }
+  // F 包写库时一律签名；缺签名/验签失败说明包没走发布链路，失败关闭。
+  const verified = await verifyCodeBearingAttestation(pkg.code, pkg.attestation);
+  if (!verified.ok) {
+    return failure(`框架源码物料的发布签名校验未通过，拒绝加载：${verified.message}`);
   }
   if (read.value.spec.type !== pkg.type) {
     return failure('框架源码物料的规格类型与包的身份不一致。');
   }
-  const factory = await importCompiledComponentFactory(read.value.compiledComponent);
-  if (!factory.ok) return factory;
+  const stored = parseBaseScreenMaterialManifest(pkg.manifest);
+  if (!stored.ok) return stored;
   const manifest = compileBaseScreenMaterialSpec(read.value.spec, {
-    tagName: (pkg.manifest as { readonly tagName?: unknown }).tagName as string,
+    tagName: stored.value.tagName,
   });
   if (!manifest.ok) return manifest;
+  if (!sameCompiledManifest(stored.value, manifest.value)) {
+    return failure('框架源码物料的包内清单与规格编译结果不一致，拒绝加载。');
+  }
+  const factory = await importCompiledComponentFactory(read.value.compiledComponent);
+  if (!factory.ok) return factory;
   const element = createReactMountedMaterialElement({
     manifest: manifest.value,
     data: read.value.spec.data,
@@ -334,8 +385,9 @@ export async function loadReactFrameworkMaterialEntry(
 }
 
 /**
- * 作者侧的编译辅助(供后续 S4 设计页接入):编译 React TSX、做 §3.3 的双编译确定性复核、算摘要、
- * 拼成待保存的在线包文本。本切片暴露这个函数但尚未接入设计页 UI。
+ * 作者侧的包文本构造辅助(测试/工具用):编译 React TSX、做 §3.3 的双编译确定性复核、算摘要、
+ * 拼成待保存的在线包文本。设计页实时预览走 `compileReactFrameworkAuthoringSource`,发布走
+ * `buildAtomicComponentModule`,不经过本函数。
  */
 const COMPILE_CACHE_LIMIT = 64;
 const compileCache = new Map<
@@ -364,7 +416,10 @@ export async function compileReactFrameworkAuthoringSource(
       '编译不确定:两次编译对同一份源码产出了不同结果,请检查组件代码里是否有时间戳/随机数/遍历顺序依赖。',
     );
   }
-  const value = { compiledComponent: first.value, authoringDigest };
+  const value = {
+    compiledComponent: reactTsxAuthoringAdapter.toRenderModule(first.value).compiledComponent,
+    authoringDigest,
+  };
   if (compileOptions.cache !== false) {
     compileCache.set(authoringDigest, value);
     if (compileCache.size > COMPILE_CACHE_LIMIT) {
@@ -434,38 +489,125 @@ export const REACT_FRAMEWORK_STARTER_SOURCE = [
   '}',
 ].join('\n');
 
-/** 静态框架物料示例起点（ADR-0119 §3.5 S5）：以 MetricValue 的读数组件形态为蓝本。 */
-export const REACT_FRAMEWORK_METRIC_SOURCE = [
-  'export default function MetricValueSample({ bsProps, bsStyle }) {',
-  '  return (',
-  '    <div style={{ display: "flex", alignItems: "center", width: "100%", height: "100%" }}>',
-  '      <span',
-  '        style={{',
-  "          color: String(bsStyle?.color ?? '#e6f1ff'),",
-  "          font: '600 40px/1 system-ui, sans-serif',",
-  "          fontVariantNumeric: 'tabular-nums',",
-  '        }}',
-  '      >',
-  "        {`${bsProps?.value ?? '--'}${bsProps?.suffix ?? ''}`}",
-  '      </span>',
-  '    </div>',
-  '  );',
-  '}',
-].join('\n');
+/**
+ * 静态框架物料示例起点（ADR-0119 §3.5 S5）：读取构建期 `metric-value-material.tsx` 原文，
+ * 抽出真实 MetricValue 组件函数体并内联它 import 的样式常量，作者起点随静态资产变化。
+ */
+function staticMetricReactAuthoringSource(raw: string): string | undefined {
+  const matched = /export function MetricValue\([^)]*\): React\.ReactElement \{[\s\S]*?\n\}/.exec(
+    raw,
+  );
+  if (matched === null) return undefined;
+  const declaration = matched[0];
+  if (!declaration.includes('METRIC_VALUE_CONTAINER_STYLE')) return undefined;
+  const bodyStart = declaration.indexOf('{', declaration.indexOf('): React.ReactElement'));
+  const body = declaration.slice(bodyStart + 1, declaration.lastIndexOf('}'));
+  const styles = [
+    `const METRIC_VALUE_CONTAINER_STYLE = ${JSON.stringify(METRIC_VALUE_CONTAINER_STYLE)};`,
+    `const METRIC_VALUE_NUMBER_STYLE = ${JSON.stringify(METRIC_VALUE_NUMBER_STYLE)};`,
+  ].join('\n');
+  const aliases = [
+    `  const unit = String(bsProps?.unit ?? '${String(METRIC_VALUE_MANIFEST.defaultProps?.unit ?? '')}')`,
+    "  const value = typeof bsProps?.value === 'number' ? bsProps.value : null",
+    '  void bsStyle',
+    '  void bsEmit',
+  ].join('\n');
+  return [
+    styles,
+    'export default function MetricValueSample({ bsProps, bsStyle, bsEmit }) {',
+    aliases,
+    body,
+    '}',
+    '',
+  ].join('\n');
+}
 
-const REACT_METRIC_SPEC = (type: string): BaseScreenMaterialSpec => ({
-  type,
-  name: 'MetricValue 示例',
-  category: '在线组件',
-  keywords: ['指标', '读数组件'],
-  defaultSize: { width: 240, height: 80 },
-  fields: [
-    { key: 'value', label: '数值', section: 'structure', kind: 'number', default: 12846.5 },
-    { key: 'suffix', label: '后缀', section: 'structure', kind: 'text', default: ' kW' },
-    { key: 'color', label: '文字色', section: 'text', kind: 'color', default: '#e6f1ff' },
-  ],
-  data: { kind: 'scalar', valueType: 'number', sample: 12846.5 },
-});
+function jsonRecord(value: ScreenJsonValue | undefined): Record<string, ScreenJsonValue> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return {};
+  // ScreenJsonValue 的对象分支带 readonly 索引；这里只读，转成可变视图不修改原值。
+  return value as Record<string, ScreenJsonValue>;
+}
+
+function jsonArray(value: ScreenJsonValue | undefined): readonly ScreenJsonValue[] {
+  return Array.isArray(value) ? value : [];
+}
+
+/** 从静态物料 Manifest 推导规格（ADR-0119 §3.5 S5），不维护第二份硬编码副本。 */
+function staticMetricSpec(type: string): BaseScreenMaterialSpec {
+  const manifest = METRIC_VALUE_MANIFEST;
+  const defaults = manifest.defaultProps ?? {};
+  const schemaProperties =
+    manifest.propsSchema?.kind === 'object' ? (manifest.propsSchema.properties ?? {}) : {};
+  const fields: BaseScreenMaterialSpecField[] = [];
+  for (const panel of manifest.propertyPanel ?? []) {
+    const schema = schemaProperties[panel.prop];
+    const kind =
+      schema?.kind === 'number' ? 'number' : schema?.kind === 'boolean' ? 'boolean' : 'text';
+    const value = defaults[panel.prop];
+    fields.push({
+      key: panel.prop,
+      label: panel.label,
+      section: 'structure',
+      kind,
+      default:
+        typeof value === 'number' || typeof value === 'string' || typeof value === 'boolean'
+          ? value
+          : kind === 'number'
+            ? 0
+            : kind === 'boolean'
+              ? false
+              : '',
+    });
+  }
+  const roles = manifest.dataBinding?.roles ?? [];
+  const defaultData = jsonRecord(manifest.defaultData);
+  const dataFields = jsonArray(defaultData.fields).filter(
+    (field): field is Record<string, ScreenJsonValue> =>
+      typeof field === 'object' && field !== null && !Array.isArray(field),
+  );
+  const dataRows = jsonArray(defaultData.rows).filter(
+    (row): row is Record<string, ScreenJsonValue> =>
+      typeof row === 'object' && row !== null && !Array.isArray(row),
+  );
+  const labelOf = (id: string): string => {
+    const field = dataFields.find((item) => item.id === id);
+    return typeof field?.label === 'string' ? field.label : id;
+  };
+  const sampleRow = jsonRecord(dataRows[0]);
+  for (const role of roles) {
+    const raw = sampleRow[role.id];
+    const kind = role.valueTypes.includes('number') ? 'number' : 'text';
+    fields.push({
+      key: role.id,
+      label: labelOf(role.id),
+      section: 'structure',
+      kind,
+      default:
+        typeof raw === 'number' || typeof raw === 'string' ? raw : kind === 'number' ? 0 : '',
+    });
+  }
+  const data: BaseScreenMaterialSpecData =
+    roles.length === 0
+      ? { kind: 'none' }
+      : {
+          kind: 'rows',
+          roles: roles.map((role) => ({
+            id: role.id,
+            label: labelOf(role.id),
+            valueType: role.valueTypes.includes('number') ? 'number' : 'string',
+          })),
+          sample: dataRows,
+        };
+  return {
+    type,
+    name: manifest.name,
+    category: manifest.category,
+    keywords: [...manifest.keywords],
+    defaultSize: { ...manifest.defaultSize },
+    fields,
+    data,
+  };
+}
 
 /**
  * 新建 React 框架组件（ADR-0119 §3.5）：规格 + 起步源码一起编译好。
@@ -523,8 +665,12 @@ export async function createReactFrameworkMetricDraftSource(
   | { readonly ok: true; readonly value: AtomicComponentSource }
   | { readonly ok: false; readonly message: string }
 > {
-  const spec = REACT_METRIC_SPEC(type);
-  const compiled = await compileReactFrameworkAuthoringSource(REACT_FRAMEWORK_METRIC_SOURCE, {
+  const authoringSource = staticMetricReactAuthoringSource(metricValueTsxSource);
+  if (authoringSource === undefined) {
+    return { ok: false, message: '静态 MetricValue 组件结构已变化，无法派生 F 级起点源码。' };
+  }
+  const spec = staticMetricSpec(type);
+  const compiled = await compileReactFrameworkAuthoringSource(authoringSource, {
     id: type,
   });
   if (!compiled.ok) {
@@ -537,7 +683,7 @@ export async function createReactFrameworkMetricDraftSource(
       renderBody: '',
       framework: {
         kind: 'react-tsx',
-        authoringSource: REACT_FRAMEWORK_METRIC_SOURCE,
+        authoringSource,
         authoringDigest: compiled.value.authoringDigest,
         compiledComponent: compiled.value.compiledComponent,
       },

@@ -1,5 +1,6 @@
 import { compileScript, compileStyle, parse } from '@vue/compiler-sfc';
 import type { ScreenParseResult } from 'base-screen/contracts';
+import { scanBaseScreenDangerousRenderCode } from 'base-screen/plugins';
 import * as ts from 'typescript';
 
 /**
@@ -11,35 +12,19 @@ import * as ts from 'typescript';
  * 输出是一段**零裸导入的 ESM 模块文本**:`export function create(runtime) { ... return Component; }`,
  * `runtime.vue` 由加载器在求值时注入,与宿主持有的是同一个 Vue 实例(保证 `h`/`reactive`/组件身份一致)。
  *
- * 当前版本在主线程做编译(先把编译逻辑做对、测试覆盖到真实挂载生命周期;按 ADR §3.2 挪进专用 Worker
- * 是后续切片,不影响这里产出的编译产物格式)。
+ * 编译函数本身是纯函数、确定性;浏览器里由 `online-authoring-adapter.ts` 放进宿主专属 Worker 执行,
+ * 非 Worker 环境(jsdom/Node 单测)才退回主线程,两条路径产物逐字一致(ADR-0119 §3.2)。
  */
 
 const MAX_SOURCE_BYTES = 64 * 1024;
 /** compileScript 把用户 `<script setup>` 里 `import {...} from 'vue'` 与模板内联产生的渲染
  * helper 导入合并/并列在同一个来源下;收集全部、统一改写成一行解构,其余 import 一律拒绝。 */
 const VUE_IMPORT_PATTERN = /import\s*\{([^}]*)\}\s*from\s*(['"])vue\2\s*;?/g;
-const DANGEROUS_PATTERNS: readonly (readonly [RegExp, string])[] = [
+/** F 级独有的 import/require 门禁；fetch/storage/postMessage/eval 等复用 plugin-sdk 的 L1 规则。 */
+const DANGEROUS_IMPORT_PATTERNS: readonly (readonly [RegExp, string])[] = [
   [/\bimport\s/, '组件代码里有未知来源的 import:只允许从 "vue" 导入。'],
   [/\bimport\s*\(/, '组件代码里有动态 import():F 级组件不能加载其它模块。'],
   [/\brequire\s*\(/, '组件代码里有 require:不允许动态加载其它代码。'],
-  [
-    /\beval\s*\(|\bnew\s+Function\b|\bFunction\s*\(/,
-    '组件代码里有 eval / Function:不允许动态执行代码。',
-  ],
-  [
-    /\b(?:fetch|XMLHttpRequest|WebSocket|EventSource)\b|\bsendBeacon\b/,
-    '组件代码里有网络请求:F 级组件不允许发起网络请求。',
-  ],
-  // 与 L1 的危险 API 扫描对齐（ADR-0119 §3.6）：存储读写与直接向页面发消息同样拒绝。
-  [
-    /\b(?:localStorage|sessionStorage|indexedDB)\b|document\.cookie/,
-    '组件代码里有浏览器存储读写:F 级组件不允许读写页面存储。',
-  ],
-  [
-    /\bpostMessage\s*\(|\bwindow\.(?:parent|top)\b/,
-    '组件代码里有直接向页面发消息的调用:F 级组件不允许。',
-  ],
 ];
 
 function failure(message: string): ScreenParseResult<never> {
@@ -144,9 +129,13 @@ export function compileVueSfcToModule(
   }
   content = content.replace(VUE_IMPORT_PATTERN, '');
 
-  for (const [pattern, message] of DANGEROUS_PATTERNS) {
+  for (const [pattern, message] of DANGEROUS_IMPORT_PATTERNS) {
     if (pattern.test(content)) return failure(message);
   }
+  const dangerousApi = scanBaseScreenDangerousRenderCode(content).find(
+    (item) => item.severity === 'error',
+  );
+  if (dangerousApi !== undefined) return failure(`组件代码里有危险调用:${dangerousApi.message}`);
 
   const exportDefaultIndex = content.indexOf('export default');
   if (exportDefaultIndex < 0) {

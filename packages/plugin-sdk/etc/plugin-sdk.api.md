@@ -989,6 +989,9 @@ export function parseBaseScreenMaterialTemplateExpression(source: string, scope:
 export function resolveBaseScreenMaterialSectionTarget(spec: Pick<BaseScreenMaterialSpec, 'customSections'>, section: string): 'props' | 'style';
 
 // @public
+export function scanBaseScreenDangerousRenderCode(source: string): readonly { readonly message: string; readonly severity: 'error' | 'warning'; }[];
+
+// @public
 export function sha256(message: Uint8Array): Uint8Array;
 
 // @public

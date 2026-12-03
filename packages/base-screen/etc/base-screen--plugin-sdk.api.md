@@ -1556,6 +1556,12 @@ interface PluginDesignReadPort {
 export function resolveBaseScreenMaterialSectionTarget(spec: Pick<BaseScreenMaterialSpec, 'customSections'>, section: string): 'props' | 'style';
 
 // @public
+export function scanBaseScreenDangerousRenderCode(source: string): readonly {
+    readonly message: string;
+    readonly severity: 'error' | 'warning';
+}[];
+
+// @public
 const SCREEN_MATERIAL_ERROR_CODES: readonly ['HOST_RESOURCE_ACCESS_DENIED', 'HOST_RESOURCE_UNAVAILABLE', 'HOST_RESOURCE_TIMEOUT', 'HOST_RESOURCE_FAILED', 'HOST_RESOURCE_INVALID', 'HOST_DATASET_INVALID', 'HOST_DATASET_BINDING_INVALID', 'HOST_DATASET_ADAPTER_FAILED'];
 
 // @public (undocumented)

@@ -246,6 +246,14 @@ export function ComponentLibraryPage(): React.ReactElement {
             </button>
             <button
               type="button"
+              className="button"
+              data-component-new-metric-sample=""
+              onClick={() => navigate('/components/atomic/new?framework=react&sample=metric')}
+            >
+              从 MetricValue 新建
+            </button>
+            <button
+              type="button"
               className="button button--primary"
               data-component-new-framework=""
               onClick={() => navigate('/components/atomic/new?framework=react')}

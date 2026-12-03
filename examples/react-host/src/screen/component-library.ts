@@ -1694,14 +1694,48 @@ export async function publishAtomicComponent(input: {
   const runtime = await loadHostRuntime();
   const applied = await runtime.applyOnlineMaterialPackage(saved.data.package, 'code');
   if (!applied.ok) {
+    // 写库已经成功：这里不能只报错返回，否则后端是新包、catalog 还是旧包，刷新前后不一致。
+    // 回滚到发布前的包（新建则删除包），并把旧包重新装进 catalog。回滚失败必须如实告知。
+    const reason = applied.diagnostics[0]?.message ?? '未知错误';
+    const rolledBack = await rollbackFailedPublish(input, saved.data.package, runtime);
     return {
       ok: false,
-      message: `已保存，但装载进物料库失败：${applied.diagnostics[0]?.message ?? '未知错误'}`,
+      message: rolledBack
+        ? `装载进物料库失败，已回滚到发布前版本：${reason}`
+        : `装载进物料库失败，且回滚未成功，请立即检查物料包：${reason}`,
     };
   }
   // 发布即「草稿 = 已发布」：删掉草稿，组件库据此显示「已发布、无改动」。失败只影响徽标。
   await api.deleteComponentDraft(input.type);
   return { ok: true, value: saved.data.package };
+}
+
+/**
+ * 发布写库成功但热刷新 catalog 失败时的回滚（ADR-0119 §3.5「任一步失败即终止，不产生部分发布」）。
+ * 新建包直接删掉并从 catalog 摘除；更新包用发布前的代码/清单写回（revision 取刚写进去的那个，
+ * 让并发检查继续有效），再重新装载。catalog 若从未提交新包，摘除是空操作。
+ */
+async function rollbackFailedPublish(
+  input: { readonly type: string; readonly pkg: OnlineMaterialPackageShape | undefined },
+  saved: OnlineMaterialPackageShape,
+  runtime: Awaited<ReturnType<typeof loadHostRuntime>>,
+): Promise<boolean> {
+  if (input.pkg === undefined) {
+    const removed = await api.deleteMaterialPackage(saved.id);
+    await runtime.removeOnlineMaterialPackage(input.type);
+    return removed.ok;
+  }
+  const previous = input.pkg;
+  const restored = await api.updateMaterialPackage(previous.id, {
+    type: previous.type,
+    name: previous.name,
+    manifest: previous.manifest as Record<string, unknown>,
+    code: previous.code,
+    revision: saved.revision,
+  });
+  if (!restored.ok) return false;
+  const reapplied = await runtime.applyOnlineMaterialPackage(restored.data.package, 'code');
+  return reapplied.ok;
 }
 
 export async function setAtomicVisibility(
@@ -1916,6 +1950,21 @@ export function renameHighlightTexts(
 }
 
 /**
+ * React 起步源码有两种形参写法：解构 `{ bsProps, bsStyle }` 或直接接住整个 `props`。
+ * 只看「函数签名里有没有出现过 bsProps」会误判：签名解构了 bsProps 时，给 style 字段插码
+ * 会写出未定义的 `bsStyle.key`。这里按目标名字逐个判断，解构里没有该名字时退回函数声明
+ * 里一定可用的 `arguments[0]`（编译产物固定是 `export default function`，不是箭头函数）。
+ */
+function reactFieldAccess(parameter: string, name: 'bsProps' | 'bsStyle', key: string): string {
+  if (parameter.startsWith('{')) {
+    const bound = new RegExp(`(^|[{,])\\s*${name}\\s*([,}]|$)`).test(parameter);
+    return bound ? `${name}.${key}` : `arguments[0]?.${name}?.${key}`;
+  }
+  if (/^[A-Za-z_$][\w$]*$/.test(parameter)) return `${parameter}.${name}.${key}`;
+  return `arguments[0]?.${name}?.${key}`;
+}
+
+/**
  * 机制一（ADR-0120 §4.3）：新增字段时在代码里长出对应的访问点。
  * - L1：在光标处插入一条读取字段的最小语句；
  * - L3：在光标处插入 env.props/key 的读取；
@@ -1947,15 +1996,13 @@ export function fieldInsertion(
     return { position: inside ? cursor : end, text: interpolation };
   }
   if (framework === 'react') {
-    const matched = /export\s+default\s+function\s*\w*\s*\([^)]*\)\s*\{/.exec(source);
+    const matched = /export\s+default\s+function\s*\w*\s*\(([^)]*)\)\s*\{/.exec(source);
     if (matched === null) return undefined;
-    const destructured = /\bbsProps\b|\bbsStyle\b/.test(matched[0]);
-    const expression = destructured
-      ? `${target === 'props' ? 'bsProps' : 'bsStyle'}.${field.key}`
-      : `props.${target === 'props' ? 'bsProps' : 'bsStyle'}.${field.key}`;
+    const name = target === 'props' ? 'bsProps' : 'bsStyle';
+    const parameter = matched[1] ?? '';
     return {
       position: matched.index + matched[0].length,
-      text: `\n  const ${field.key} = ${expression}; // 新字段`,
+      text: `\n  const ${field.key} = ${reactFieldAccess(parameter.trim(), name, field.key)}; // 新字段`,
     };
   }
   return undefined;
@@ -2057,6 +2104,25 @@ export function addEventPayloadField(
   return { ...event, payload: { ...event.payload, [key]: { type, value: '' } } };
 }
 
+/** 改已有负载项的类型时必须保留 `value`：L2 模板绑定把它当表达式，清空即静默丢配置。 */
+export function setEventPayloadType(
+  event: BaseScreenMaterialSpecEvent,
+  key: string,
+  type: 'number' | 'string' | 'boolean',
+): BaseScreenMaterialSpecEvent {
+  const current = event.payload?.[key];
+  if (current === undefined || current.type === type) return event;
+  return { ...event, payload: { ...event.payload, [key]: { ...current, type } } };
+}
+
+/** 新增负载键时取第一个未占用的 `valueN`，不能按数量猜（删除中间键后会碰撞覆盖）。 */
+export function createEventPayloadKey(existing: ReadonlySet<string>): string {
+  for (let index = 1; ; index += 1) {
+    const key = `value${index}`;
+    if (!existing.has(key)) return key;
+  }
+}
+
 export function removeEventPayloadField(
   event: BaseScreenMaterialSpecEvent,
   key: string,
@@ -2068,10 +2134,10 @@ export function removeEventPayloadField(
 }
 
 /**
- * 事件名与负载键的合法形态：与字段 `key` 同规则（小写字母开头，仅字母数字，最多 40 个字符）。
- * 事件名会进蓝图事件列表、也出现在作者代码的 `emit`/`bsEmit` 调用里，所以不允许自由文本。
+ * 事件名与负载键的合法形态：小写字母开头、仅字母数字、最多 32 个字符。上限与 plugin-sdk 的
+ * `material-template.ts` 事件校验一致——UI 不能允许作者写出体检/模板编译会拒绝的名字。
  */
-export const EVENT_KEY_PATTERN = /^[a-z][A-Za-z0-9]{0,39}$/;
+export const EVENT_KEY_PATTERN = /^[a-z][A-Za-z0-9]{0,31}$/;
 
 /** 重命名事件（ADR-0120 §4.2 `{ name, label, payload? }`）：改名不改变声明顺序，也不动 label/payload。 */
 export function renameSpecEvent(
@@ -2091,11 +2157,13 @@ export function renameEventPayloadField(
 ): BaseScreenMaterialSpecEvent {
   const payload = event.payload;
   if (payload === undefined || from === to || !(from in payload) || to in payload) return event;
+  // 用 entries 保序：从原位置改名，不能把该项挪到对象末尾（后面新增同名键会覆盖旧值）。
   const renamed: Record<
     string,
     { readonly type: 'number' | 'string' | 'boolean'; readonly value: string }
-  > = {};
-  for (const [key, field] of Object.entries(payload)) renamed[key === from ? to : key] = field;
+  > = Object.fromEntries(
+    Object.entries(payload).map(([key, field]) => [key === from ? to : key, field]),
+  );
   return { ...event, payload: renamed };
 }
 

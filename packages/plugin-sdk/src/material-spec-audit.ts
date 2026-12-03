@@ -227,7 +227,12 @@ const RENDER_RULES: readonly {
     pattern:
       /\bfetch\s*\(|\bXMLHttpRequest\b|\bWebSocket\b|\bEventSource\b|\bsendBeacon\b|\bimport\s*\(/,
     severity: 'error',
-    message: '渲染代码不自行取数或加载代码：数据经数据源进入 value / rows。',
+    message: '渲染代码不自行发起网络请求或加载代码：数据经数据源进入 value / rows。',
+  },
+  {
+    pattern: /\beval\s*\(|\bnew\s+Function\b|\bFunction\s*\(/,
+    severity: 'error',
+    message: '渲染代码不动态执行代码：eval / Function 会绕过工坊体检。',
   },
   {
     pattern: /\blocalStorage\b|\bsessionStorage\b|\bindexedDB\b|document\.cookie/,
@@ -290,6 +295,20 @@ function auditRenderSource(
 
 function stripComments(source: string): string {
   return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+}
+
+/**
+ * L1 渲染代码与 F 级编译产物共用的危险 API 扫描（ADR-0119 §3.6）：两侧都只保留这一份规则，
+ * 避免编译器、后端各自复制正则后口径漂移。返回 error 级命中即可用于失败关闭。
+ */
+export function scanBaseScreenDangerousRenderCode(
+  source: string,
+): readonly { readonly message: string; readonly severity: 'error' | 'warning' }[] {
+  const code = stripComments(source);
+  return RENDER_RULES.filter((rule) => rule.pattern.test(code)).map((rule) => ({
+    message: rule.message,
+    severity: rule.severity,
+  }));
 }
 
 function fieldPath(spec: BaseScreenMaterialSpec, key: string): readonly (string | number)[] {

@@ -11,7 +11,7 @@ import { compileVueSfcToModule } from './vue-sfc-compiler';
  * 零裸导入的 ESM 模块（导出 `create(runtime)`），不是 L1 渲染函数体。
  */
 export interface OnlineAuthoringSourceAdapter<Compiled = string> {
-  readonly id: 'vue-sfc';
+  readonly id: string;
   readonly fileLabel: string;
   compile(source: string): Promise<ScreenParseResult<Compiled>>;
   toRenderModule(compiled: Compiled): { readonly compiledComponent: string };

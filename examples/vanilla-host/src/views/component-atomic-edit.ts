@@ -29,6 +29,7 @@ import {
   descriptorFieldVisible as conditionHolds,
   createAtomicComponentType,
   createCustomSection,
+  createEventPayloadKey,
   createSpecEvent,
   createDefaultSpecData as defaultData,
   summarizeSpecFieldDefault as defaultSummary,
@@ -61,6 +62,7 @@ import {
   setNumberFormatAffix as setAffix,
   setAtomicVisibility,
   setSpecFieldBound as setBound,
+  setEventPayloadType,
   sortSpecFieldsBySection as sortBySection,
   createUniqueFieldKey as uniqueKey,
   withoutVisibleWhen as withoutWhen,
@@ -738,7 +740,7 @@ export const componentAtomicEditView: ViewModule = {
               field.type,
               (value) => {
                 const type = value === 'number' || value === 'boolean' ? value : 'string';
-                updateEvent(event.name, addEventPayloadField(event, field.key, type));
+                updateEvent(event.name, setEventPayloadType(event, field.key, type));
               },
             ),
             el('button', {
@@ -761,7 +763,7 @@ export const componentAtomicEditView: ViewModule = {
             on: {
               click: () => {
                 const existing = new Set(Object.keys(event.payload ?? {}));
-                const key = `value${existing.size + 1}`;
+                const key = createEventPayloadKey(existing);
                 updateEvent(event.name, addEventPayloadField(event, key, 'string'));
               },
             },
@@ -801,7 +803,7 @@ export const componentAtomicEditView: ViewModule = {
       const events = spec.events ?? [];
       if (!EVENT_KEY_PATTERN.test(next)) {
         input.value = from;
-        showToast('事件名用小写字母开头，只能含字母和数字（最多 40 个字符）。', 'error');
+        showToast('事件名用小写字母开头，只能含字母和数字（最多 32 个字符）。', 'error');
         return;
       }
       if (events.some((event) => event.name === next)) {

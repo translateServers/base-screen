@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import {
+  createEventPayloadKey,
+  EVENT_KEY_PATTERN,
   fieldCompletionGroups,
   fieldInsertion,
+  renameEventPayloadField,
   renameHighlightTexts,
+  setEventPayloadType,
 } from '../../examples/vanilla-host/src/screen/component-library';
 import { buildSpecMaterialModule } from '../../examples/vanilla-host/src/screen/component-workshop';
 import type { BaseScreenMaterialSpec } from '../../packages/plugin-sdk/src/index';
@@ -69,6 +73,25 @@ describe('field insertion (ADR-0120 §4.3 mechanism 1)', () => {
     expect(insertion?.text).toContain('const speed = bsProps.speed;');
     expect(insertion?.position).toBe(reactSource.indexOf(') {') + 3);
   });
+
+  it('never inserts an undestructured React binding', () => {
+    const destructured = 'export default function C({ bsProps }) { return <div />; }';
+    const styleInsertion = fieldInsertion(
+      'framework',
+      'react',
+      destructured,
+      0,
+      SPEC.fields[1]!,
+      SPEC,
+    );
+    expect(styleInsertion?.text).toContain('arguments[0]?.bsStyle?.color');
+    expect(styleInsertion?.text).not.toContain('const color = bsStyle.color');
+
+    const plain = 'export default function C(props) { return <div />; }';
+    expect(fieldInsertion('framework', 'react', plain, 0, SPEC.fields[1]!, SPEC)?.text).toContain(
+      'props.bsStyle.color',
+    );
+  });
 });
 
 describe('rename highlight (ADR-0120 §4.3 mechanism 2)', () => {
@@ -82,6 +105,42 @@ describe('rename highlight (ADR-0120 §4.3 mechanism 2)', () => {
       'props.bsProps.speed',
       'bsProps.speed',
     ]);
+  });
+});
+
+describe('event declaration consistency (ADR-0120 §4.2)', () => {
+  it('accepts only names the template validator also accepts', () => {
+    expect(EVENT_KEY_PATTERN.test('valueClick')).toBe(true);
+    expect(EVENT_KEY_PATTERN.test(`a${'b'.repeat(31)}`)).toBe(true);
+    expect(EVENT_KEY_PATTERN.test(`a${'b'.repeat(32)}`)).toBe(false);
+  });
+
+  it('preserves the template expression when the payload type changes', () => {
+    const event = {
+      name: 'valueClick',
+      label: '数值点击',
+      payload: { value: { type: 'string' as const, value: 'props.speed' } },
+    };
+    expect(setEventPayloadType(event, 'value', 'number').payload?.value).toEqual({
+      type: 'number',
+      value: 'props.speed',
+    });
+  });
+
+  it('never generates a payload key that already exists', () => {
+    expect(createEventPayloadKey(new Set(['value1', 'value3']))).toBe('value2');
+  });
+
+  it('keeps payload fields in place when renaming one', () => {
+    const event = {
+      name: 'valueClick',
+      label: '数值点击',
+      payload: {
+        a: { type: 'number' as const, value: '1' },
+        b: { type: 'string' as const, value: 'two' },
+      },
+    };
+    expect(Object.keys(renameEventPayloadField(event, 'a', 'x').payload ?? {})).toEqual(['x', 'b']);
   });
 });
 

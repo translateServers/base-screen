@@ -253,6 +253,11 @@ function goNewFrameworkAtomic(): void {
   void router.push('/components/atomic/new?framework=vue');
 }
 
+/** S5：从构建期静态 MetricValue.vue 复制源码与规格，创建全新在线物料身份。 */
+function goMetricSampleAtomic(): void {
+  void router.push('/components/atomic/new?framework=vue&sample=metric');
+}
+
 /** 历史 L1/L3 在 Vue 案例只读可预览（ADR-0119 §3.5）。 */
 function isLegacyItem(item: ComponentItem): boolean {
   return item.kind === 'atomic' && isLegacyAtomicSource(item.working);
@@ -290,6 +295,14 @@ function openLabel(item: ComponentItem): string {
           @click="router.push('/components/fragment/new')"
         >
           新建组合
+        </button>
+        <button
+          type="button"
+          class="button"
+          data-component-new-metric-sample=""
+          @click="goMetricSampleAtomic()"
+        >
+          从 MetricValue 新建
         </button>
         <button
           type="button"

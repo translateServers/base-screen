@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { compileReactTsxToModule } from '../../examples/react-host/src/screen/react-tsx-compiler';
 import { compileVueSfcToModule } from '../../examples/vue-host/src/screen/vue-sfc-compiler';
 
@@ -47,5 +47,26 @@ describe('F-level compiler dangerous patterns (ADR-0119 §3.6)', () => {
     });
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.diagnostics[0]?.message).toMatch(/网络请求/);
+  });
+});
+
+describe('cross-session compilation determinism (ADR-0119 §6)', () => {
+  it('produces byte-identical modules after a fresh module session', async () => {
+    const vue = vueSource('const label = "跨会话";');
+    const firstVue = compileVueSfcToModule(vue, { id: 'cross-session' });
+    const firstReact = compileReactTsxToModule(REACT_OK, { id: 'cross-session' });
+
+    vi.resetModules();
+    const freshVue = await import('../../examples/vue-host/src/screen/vue-sfc-compiler');
+    const freshReact = await import('../../examples/react-host/src/screen/react-tsx-compiler');
+    const secondVue = freshVue.compileVueSfcToModule(vue, { id: 'cross-session' });
+    const secondReact = freshReact.compileReactTsxToModule(REACT_OK, { id: 'cross-session' });
+
+    expect(firstVue.ok).toBe(true);
+    expect(secondVue.ok).toBe(true);
+    expect(firstReact.ok).toBe(true);
+    expect(secondReact.ok).toBe(true);
+    if (firstVue.ok && secondVue.ok) expect(firstVue.value).toBe(secondVue.value);
+    if (firstReact.ok && secondReact.ok) expect(firstReact.value).toBe(secondReact.value);
   });
 });

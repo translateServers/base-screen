@@ -7,7 +7,7 @@ import { compileReactTsxToModule } from './react-tsx-compiler';
  * 与 Vue 端同构；只有案例宿主自己在 `framework-materials.ts` 里实例化它。
  */
 export interface OnlineAuthoringSourceAdapter<Compiled = string> {
-  readonly id: 'react-tsx';
+  readonly id: string;
   readonly fileLabel: string;
   compile(source: string): Promise<ScreenParseResult<Compiled>>;
   toRenderModule(compiled: Compiled): { readonly compiledComponent: string };

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as workshop from '../../examples/vue-host/src/screen/component-workshop';
 import {
   compileVueFrameworkMaterialPackage,
   loadVueFrameworkMaterialEntry,
@@ -86,6 +87,12 @@ import { evil } from 'some-other-package'
     expect(result.ok).toBe(false);
   });
 });
+
+// 本文件只验证挂载/样式语义；验签由专门的加载门禁用例覆盖。
+beforeEach(() => {
+  vi.spyOn(workshop, 'verifyCodeBearingAttestation').mockResolvedValue({ ok: true });
+});
+afterEach(() => vi.restoreAllMocks());
 
 describe('mount-once Vue material element lifecycle (ADR-0119 §3.4a)', () => {
   it('mounts once, preserves internal state across externally pushed prop updates, and unmounts cleanly on disconnect', async () => {
