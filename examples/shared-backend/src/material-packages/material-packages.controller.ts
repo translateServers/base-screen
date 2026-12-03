@@ -13,10 +13,32 @@ import { MaterialPackagesService } from './material-packages.service';
 export class MaterialPackagesController {
   constructor(private readonly packages: MaterialPackagesService) {}
 
+  /**
+   * 兼容别名：旧的混合列表已退役，这里等价于 vanilla 案例视图（非框架源码包）。
+   * 新代码必须使用 `case/vanilla|vue|react` 三个独立接口（ADR-0119 跨案例隔离）。
+   */
   @Get()
-  @ApiOperation({ summary: '在线物料包列表（代码与 Manifest 由宿主生成/审核）' })
+  @ApiOperation({ summary: '兼容别名：等价于 case/vanilla；新代码请用三端接口' })
   async list(): Promise<{ packages: readonly MaterialPackageShape[] }> {
-    return { packages: await this.packages.list() };
+    return { packages: await this.packages.listCase('vanilla') };
+  }
+
+  @Get('case/vanilla')
+  @ApiOperation({ summary: 'Vanilla 案例的线上组件（L1/L2/L3，不含任何框架源码包）' })
+  async listVanilla(): Promise<{ packages: readonly MaterialPackageShape[] }> {
+    return { packages: await this.packages.listCase('vanilla') };
+  }
+
+  @Get('case/vue')
+  @ApiOperation({ summary: 'Vue 案例的线上组件（vue-sfc 包 + 框架中立历史包）' })
+  async listVue(): Promise<{ packages: readonly MaterialPackageShape[] }> {
+    return { packages: await this.packages.listCase('vue') };
+  }
+
+  @Get('case/react')
+  @ApiOperation({ summary: 'React 案例的线上组件（react-tsx 包 + 框架中立历史包）' })
+  async listReact(): Promise<{ packages: readonly MaterialPackageShape[] }> {
+    return { packages: await this.packages.listCase('react') };
   }
 
   @Get('public-key')

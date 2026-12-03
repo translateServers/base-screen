@@ -12,8 +12,8 @@ import type { BaseScreenMaterialDataState } from '@base-screen/plugin-core';
 import { BaseScreenMaterialEditorDescriptor } from '@base-screen/plugin-core';
 import type { BaseScreenMaterialEditorFieldInput } from '@base-screen/plugin-core';
 import { BaseScreenMaterialManifest } from '@base-screen/plugin-core';
-import type { BaseScreenMaterialMode } from '@base-screen/plugin-core';
-import type { BaseScreenMaterialModel } from '@base-screen/plugin-core';
+import { BaseScreenMaterialMode } from '@base-screen/plugin-core';
+import { BaseScreenMaterialModel } from '@base-screen/plugin-core';
 import type { BaseScreenMaterialPropSchema } from '@base-screen/plugin-core';
 import { BaseScreenMaterialTabularDataAdapter } from '@base-screen/plugin-core';
 import { BaseScreenPluginFragmentContribution } from '@base-screen/plugin-core';
@@ -191,6 +191,17 @@ export interface BaseScreenMaterialConfigGroup {
 // @public (undocumented)
 export type BaseScreenMaterialConfigGroupId = 'number-format' | 'chart-title' | 'chart-legend';
 
+// @public
+export interface BaseScreenMaterialCustomSection {
+    readonly advanced?: true;
+    // (undocumented)
+    readonly id: string;
+    // (undocumented)
+    readonly label: string;
+    // (undocumented)
+    readonly target: 'props' | 'style';
+}
+
 // @public (undocumented)
 export interface BaseScreenMaterialDefinition {
     // (undocumented)
@@ -245,6 +256,7 @@ export interface BaseScreenMaterialPackage {
 export interface BaseScreenMaterialRenderContext {
     // (undocumented)
     readonly document: Document;
+    emit(name: string, payload?: ScreenJsonObject): void;
     formatNumber(value: unknown): string;
     // (undocumented)
     readonly mode: BaseScreenMaterialMode;
@@ -266,6 +278,7 @@ export type BaseScreenMaterialRenderFunction = (context: BaseScreenMaterialRende
 export interface BaseScreenMaterialSpec {
     // (undocumented)
     readonly category: string;
+    readonly customSections?: readonly BaseScreenMaterialCustomSection[];
     // (undocumented)
     readonly data: BaseScreenMaterialSpecData;
     // (undocumented)
@@ -327,8 +340,7 @@ export interface BaseScreenMaterialSpecField {
     readonly max?: number;
     readonly min?: number;
     readonly options?: readonly string[];
-    // (undocumented)
-    readonly section: BaseScreenMaterialSpecSection;
+    readonly section: string;
     // (undocumented)
     readonly step?: number;
     readonly unit?: string;
@@ -972,6 +984,9 @@ export function parseBaseScreenMaterialSpecEvents(input: unknown, add: (path: re
 
 // @public
 export function parseBaseScreenMaterialTemplateExpression(source: string, scope: BaseScreenMaterialTemplateScope): BaseScreenMaterialTemplateExpressionResult;
+
+// @public
+export function resolveBaseScreenMaterialSectionTarget(spec: Pick<BaseScreenMaterialSpec, 'customSections'>, section: string): 'props' | 'style';
 
 // @public
 export function sha256(message: Uint8Array): Uint8Array;

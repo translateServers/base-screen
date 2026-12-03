@@ -336,13 +336,13 @@ describe('online material package contract (ADR-0090)', () => {
     ).not.toBe(draft.tagName);
   });
 
-  it('keeps the shared online material implementation byte-identical across hosts', () => {
+  it('keeps the shared online material implementation byte-identical across framework hosts', () => {
     for (const file of SHARED_FILES) {
-      const baseline = readFileSync(`examples/vanilla-host/${file}`, 'utf8');
+      const baseline = readFileSync(`examples/vue-host/${file}`, 'utf8');
       for (const host of HOSTS.slice(1)) {
         expect(
           readFileSync(`examples/${host}/${file}`, 'utf8'),
-          `${host}/${file} 必须与 vanilla 逐字一致`,
+          `${host}/${file} 必须与 vue-host 逐字一致`,
         ).toBe(baseline);
       }
     }

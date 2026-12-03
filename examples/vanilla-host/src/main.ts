@@ -6,6 +6,7 @@ import './styles/components.css';
 import './styles/asset-library.css';
 import './styles/online-materials.css';
 import './styles/component-library.css';
+import { configureMaterialPackageCase } from './lib/api';
 import { startRouter } from './router';
 import {
   configureIsolatedMaterials,
@@ -13,6 +14,8 @@ import {
 } from './screen/component-workshop';
 import { registerHostMaterials } from './screen/register';
 
+// 线上组件查询按案例隔离（ADR-0119）：vanilla 只取框架中立的 L1/L2/L3 包。
+configureMaterialPackageCase('vanilla');
 // 1) 注册设计器/查看器/物料（公开入口，幂等）。
 registerHostMaterials();
 // L3 沙箱路由（ADR-0118）：配置了就用网络导航加载沙箱文档，不再继承宿主页面的 CSP。

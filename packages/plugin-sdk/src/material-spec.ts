@@ -56,7 +56,10 @@ export interface BaseScreenMaterialSpecField {
   /** 文档键：小驼峰 ASCII，组件内唯一。 */
   readonly key: string;
   readonly label: string;
-  readonly section: BaseScreenMaterialSpecSection;
+  /**
+   * 分区 id：内置 6 项之一，或规格 `customSections` 中声明的自定义分区 id（ADR-0120 §4.1）。
+   */
+  readonly section: string;
   readonly kind: BaseScreenMaterialSpecFieldKind;
   /** 新插入组件的取值；类型须与 `kind` 一致（颜色、文本是字符串，选项是 `options` 之一）。 */
   readonly default: string | number | boolean;
@@ -132,6 +135,20 @@ export interface BaseScreenMaterialSpec {
   readonly events?: readonly BaseScreenMaterialSpecEvent[];
   /** 状态外观预置会改写的样式字段（ADR-0115 D8），须是样式分区里声明的字段。 */
   readonly statePresetKeys?: readonly string[];
+  /**
+   * 作者自定义分组（ADR-0120 §4.1）：内置 6 项之外、作者命名的检查器分区，最多 4 个。
+   * `id` 与字段 `key` 同款校验（小写字母开头，仅字母数字），不得与内置 6 个 id 冲突。
+   */
+  readonly customSections?: readonly BaseScreenMaterialCustomSection[];
+}
+
+/** 自定义分组声明（ADR-0120 §4.1）：与内置分区同构，但 `id`/`label` 由作者指定。 */
+export interface BaseScreenMaterialCustomSection {
+  readonly id: string;
+  readonly label: string;
+  readonly target: 'props' | 'style';
+  /** 与内置「动效」分区同款特权：仅全量模式可见，默认收起。 */
+  readonly advanced?: true;
 }
 
 export interface BaseScreenMaterialSpecIsolated {
@@ -173,6 +190,7 @@ const SPEC_KEYS = new Set([
   'isolated',
   'events',
   'statePresetKeys',
+  'customSections',
 ]);
 const FIELD_KEYS = new Set([
   'key',
@@ -207,6 +225,8 @@ const NUMBER_FORMAT_PROP_KEYS: ReadonlySet<string> = new Set([
 const KEY_PATTERN = /^[a-z][A-Za-z0-9]{0,39}$/;
 const MAX_FIELDS = 24;
 const MAX_KEYWORDS = 16;
+/** 自定义分组数量上限（ADR-0120 §7 第 1 条，2026-12-02 用户按建议值确认）。 */
+const MAX_CUSTOM_SECTIONS = 4;
 const MAX_ROLES = 6;
 const MAX_SAMPLE_ROWS = 200;
 const MAX_OPTIONS = 12;
@@ -262,23 +282,28 @@ export function parseBaseScreenMaterialSpec(
   if (input.rotate !== undefined && typeof input.rotate !== 'boolean') {
     add(['rotate'], 'rotate 必须是布尔值。');
   }
+  const customSectionIds = parseCustomSections(input.customSections, add);
   const fields = Array.isArray(input.fields) ? input.fields : undefined;
   if (fields === undefined) add(['fields'], 'fields 必须是数组。');
   else if (fields.length > MAX_FIELDS) add(['fields'], `字段最多 ${MAX_FIELDS} 个。`);
-  else parseFields(fields, add);
+  else parseFields(fields, customSectionIds, add);
   if (input.numberFormat !== undefined) {
     parseNumberFormat(input.numberFormat, fields ?? [], add);
   }
   parseData(input.data, add);
   parseBaseScreenMaterialSpecEvents(input.events, add);
   if (input.statePresetKeys !== undefined) {
+    // 样式分区 = 内置 style 分区 + `target: 'style'` 的自定义分区（ADR-0120 §4.1「与内置分区同构」）。
+    // 只认内置分区会让自定义 style 分组里声明的字段无法参与状态预置，与自定义分组的存在意义矛盾。
+    const isStyleSection = (section: string): boolean =>
+      BASE_SCREEN_MATERIAL_SPEC_SECTIONS.find((item) => item.id === section)?.target === 'style' ||
+      customSectionIds.get(section) === 'style';
     const styleKeys = new Set(
       (fields ?? []).flatMap((field) =>
         isRecord(field) &&
         typeof field.key === 'string' &&
         typeof field.section === 'string' &&
-        BASE_SCREEN_MATERIAL_SPEC_SECTIONS.find((section) => section.id === field.section)
-          ?.target === 'style'
+        isStyleSection(field.section)
           ? [field.key]
           : [],
       ),
@@ -321,7 +346,7 @@ export function parseBaseScreenMaterialSpec(
       fields: spec.fields,
       data: spec.data,
       ...(spec.events === undefined ? {} : { events: spec.events }),
-      sectionTarget: (section) => sectionTarget(section as BaseScreenMaterialSpecSection),
+      sectionTarget: (section) => resolveBaseScreenMaterialSectionTarget(spec, section),
     });
     if (!template.ok) diagnostics.push(...template.diagnostics);
   }
@@ -383,7 +408,64 @@ function parseNumberFormat(value: unknown, fields: readonly unknown[], add: AddD
   }
 }
 
-function parseFields(fields: readonly unknown[], add: AddDiagnostic): void {
+/**
+ * 自定义分组（ADR-0120 §4.1）：解析 `customSections`，返回合法 id 的集合供 `parseFields` 做
+ * section 归属校验。数量超限或整体形状不对时不逐项展开（与 `fields` 超限时的处理方式一致）。
+ */
+function parseCustomSections(
+  value: unknown,
+  add: AddDiagnostic,
+): ReadonlyMap<string, 'props' | 'style'> {
+  if (value === undefined) return new Map();
+  if (!Array.isArray(value)) {
+    add(['customSections'], 'customSections 必须是数组。');
+    return new Map();
+  }
+  if (value.length > MAX_CUSTOM_SECTIONS) {
+    add(['customSections'], `自定义分组最多 ${MAX_CUSTOM_SECTIONS} 个。`);
+    return new Map();
+  }
+  const ids = new Map<string, 'props' | 'style'>();
+  value.forEach((section, index) => {
+    const path = ['customSections', index] as const;
+    if (!isRecord(section)) {
+      add(path, '自定义分组必须是对象。');
+      return;
+    }
+    for (const key of Object.keys(section)) {
+      if (key !== 'id' && key !== 'label' && key !== 'target' && key !== 'advanced') {
+        add([...path, key], `未知字段 ${key}。`);
+      }
+    }
+    const id = section.id;
+    if (typeof id !== 'string' || !KEY_PATTERN.test(id)) {
+      add([...path, 'id'], 'id 为小驼峰 ASCII（字母开头，最多 40 个字符）。');
+    } else if (SECTION_IDS.has(id)) {
+      add([...path, 'id'], `${id} 与内置分区 id 冲突。`);
+    } else if (ids.has(id)) {
+      add([...path, 'id'], `分组 id ${id} 重复。`);
+    } else {
+      // target 非法时上面已经记了错误，这里按 props 落点记账即可（整份规格已被拒绝）。
+      ids.set(id, section.target === 'style' ? 'style' : 'props');
+    }
+    if (!isBaseScreenBoundedName(section.label, MAX_LABEL)) {
+      add([...path, 'label'], '标签为 1–32 个字符。');
+    }
+    if (section.target !== 'props' && section.target !== 'style') {
+      add([...path, 'target'], 'target 只能是 props 或 style。');
+    }
+    if (section.advanced !== undefined && section.advanced !== true) {
+      add([...path, 'advanced'], 'advanced 只能是 true。');
+    }
+  });
+  return ids;
+}
+
+function parseFields(
+  fields: readonly unknown[],
+  customSectionIds: ReadonlyMap<string, 'props' | 'style'>,
+  add: AddDiagnostic,
+): void {
   const seen = new Map<string, Record<string, unknown>>();
   const reserved = new Set(Object.keys(BASE_SCREEN_RESERVED_STYLE_SCHEMAS));
   fields.forEach((field, index) => {
@@ -413,10 +495,13 @@ function parseFields(fields: readonly unknown[], add: AddDiagnostic): void {
     }
     if (!isBaseScreenBoundedName(field.label, MAX_LABEL))
       add([...path, 'label'], '标签为 1–32 个字符。');
-    if (typeof field.section !== 'string' || !SECTION_IDS.has(field.section)) {
+    if (
+      typeof field.section !== 'string' ||
+      !(SECTION_IDS.has(field.section) || customSectionIds.has(field.section))
+    ) {
       add(
         [...path, 'section'],
-        '分区只能是 format / structure / text / surface / semantic / motion。',
+        '分区只能是内置 6 项（format / structure / text / surface / semantic / motion）或规格 customSections 中声明的自定义分组。',
       );
     }
     const kind = field.kind;
@@ -631,13 +716,22 @@ export function compileBaseScreenMaterialSpec(
   const defaultStyle: Record<string, ScreenJsonValue> = {};
   const targets = new Map<string, 'props' | 'style'>();
   for (const field of spec.fields) {
-    const target = sectionTarget(field.section);
+    const target = resolveBaseScreenMaterialSectionTarget(spec, field.section);
     targets.set(field.key, target);
     (target === 'props' ? props : style)[field.key] = fieldSchema(field);
     (target === 'props' ? defaultProps : defaultStyle)[field.key] = field.default;
   }
   const appearance: BaseScreenMaterialEditorSectionInput[] = [];
-  for (const section of BASE_SCREEN_MATERIAL_SPEC_SECTIONS) {
+  // 内置 6 项固定顺序在前，作者自定义分组（ADR-0120 §4.1）按声明顺序排在后面——两者都只是
+  // editorDescriptor.appearance 的输入源，plugin-core/engine 本身早已接受任意 id/label 的分区。
+  const sections: readonly {
+    readonly id: string;
+    readonly label: string;
+    readonly target: 'props' | 'style';
+    readonly collapsed?: true;
+    readonly advanced?: true;
+  }[] = [...BASE_SCREEN_MATERIAL_SPEC_SECTIONS, ...(spec.customSections ?? [])];
+  for (const section of sections) {
     // 作者字段在前：「显示读数」这类开关是读数格式的总闸，配置组字段跟在它后面。
     const fields: BaseScreenMaterialEditorFieldInput[] = [
       ...spec.fields
@@ -727,8 +821,18 @@ function formatFields(
   }));
 }
 
-function sectionTarget(section: BaseScreenMaterialSpecSection): 'props' | 'style' {
-  return BASE_SCREEN_MATERIAL_SPEC_SECTIONS.find((item) => item.id === section)?.target ?? 'props';
+/**
+ * 分区 id → props/style 落点（ADR-0120 §4.1）：先查内置 6 项，再查规格自己的 `customSections`。
+ * 导出给 `material-rendered-element.ts`、`material-template-audit.ts`、`material-spec-audit.ts`
+ * 复用，不在各处各写一份硬编码映射。
+ */
+export function resolveBaseScreenMaterialSectionTarget(
+  spec: Pick<BaseScreenMaterialSpec, 'customSections'>,
+  section: string,
+): 'props' | 'style' {
+  const builtin = BASE_SCREEN_MATERIAL_SPEC_SECTIONS.find((item) => item.id === section);
+  if (builtin !== undefined) return builtin.target;
+  return spec.customSections?.find((item) => item.id === section)?.target ?? 'props';
 }
 
 function fieldSchema(field: BaseScreenMaterialSpecField): BaseScreenMaterialPropSchema {

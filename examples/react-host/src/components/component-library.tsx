@@ -4,7 +4,6 @@ import { useNavigate } from 'react-router-dom';
 import { formatDateTime } from '../lib/format';
 import { trapModalFocus } from '../lib/modal-focus';
 import {
-  ATOMIC_COMPONENT_TEMPLATES,
   type AtomicComponentItem,
   type ComponentItem,
   type ComponentLibrarySnapshot,
@@ -15,6 +14,7 @@ import {
   deleteFragment,
   draftAtomicComponentWithAgent,
   draftIsolatedAtomicComponentWithAgent,
+  isLegacyAtomicSource,
   loadComponentLibrary,
   readComponentReturn,
   saveAtomicDraft,
@@ -66,7 +66,6 @@ export function ComponentLibraryPage(): React.ReactElement {
     | undefined
   >();
   const [busy, setBusy] = useState<string | undefined>();
-  const [templatesOpen, setTemplatesOpen] = useState(false);
   const [agentOpen, setAgentOpen] = useState(false);
   const controller = useRef<AbortController | undefined>(undefined);
   const catalog = useRef<Awaited<ReturnType<typeof loadHostRuntime>>['catalog'] | undefined>(
@@ -131,6 +130,7 @@ export function ComponentLibraryPage(): React.ReactElement {
     }
   };
 
+  /** 历史 L1/L3 在 React 案例只读可预览（ADR-0119 §3.5）。 */
   const openItem = (item: ComponentItem): void => {
     navigate(
       item.kind === 'atomic'
@@ -246,19 +246,11 @@ export function ComponentLibraryPage(): React.ReactElement {
             </button>
             <button
               type="button"
-              className="button"
-              data-component-agent-draft=""
-              onClick={() => setAgentOpen(true)}
-            >
-              让智能体起草
-            </button>
-            <button
-              type="button"
               className="button button--primary"
-              data-component-new-atomic=""
-              onClick={() => setTemplatesOpen(true)}
+              data-component-new-framework=""
+              onClick={() => navigate('/components/atomic/new?framework=react')}
             >
-              新建原子组件
+              新建 React 组件
             </button>
           </div>
         </header>
@@ -357,21 +349,12 @@ export function ComponentLibraryPage(): React.ReactElement {
                 setStatusFilter('all');
               }}
               onOpenScreen={(screen) => navigate(`/screens/${encodeURIComponent(screen.id)}/edit`)}
-              onNewFromTemplate={() => setTemplatesOpen(true)}
+              onNewComponent={() => navigate('/components/atomic/new?framework=react')}
             />
           ) : null}
         </div>
       </div>
 
-      {templatesOpen ? (
-        <TemplatePicker
-          onClose={() => setTemplatesOpen(false)}
-          onPick={(template) => {
-            setTemplatesOpen(false);
-            navigate(`/components/atomic/new?template=${encodeURIComponent(template.id)}`);
-          }}
-        />
-      ) : null}
       {agentOpen ? (
         <AgentDraftDialog
           onClose={() => setAgentOpen(false)}
@@ -401,7 +384,7 @@ function LibraryBody({
   onToggle,
   onClearFilters,
   onOpenScreen,
-  onNewFromTemplate,
+  onNewComponent,
 }: {
   readonly items: readonly ComponentItem[];
   readonly empty: boolean;
@@ -420,19 +403,19 @@ function LibraryBody({
   readonly onToggle: (item: AtomicComponentItem) => void;
   readonly onClearFilters: () => void;
   readonly onOpenScreen: (screen: ComponentScreenReferenceShape) => void;
-  readonly onNewFromTemplate: () => void;
+  readonly onNewComponent: () => void;
 }): React.ReactElement {
   if (items.length === 0) {
     return (
       <div className="empty-state component-library__empty" data-component-empty="">
         <p>
           {empty
-            ? '还没有在线组件。从一个模板开始，几分钟就能做出第一个。'
+            ? '还没有在线组件。新建一个 React 组件，几分钟就能做出第一个。'
             : '没有符合条件的组件。'}
         </p>
         {empty ? (
-          <button type="button" className="button button--primary" onClick={onNewFromTemplate}>
-            从模板新建
+          <button type="button" className="button button--primary" onClick={onNewComponent}>
+            新建 React 组件
           </button>
         ) : (
           <button type="button" className="button" onClick={onClearFilters}>
@@ -601,10 +584,11 @@ function Actions({
     );
   }
   const preset = item.kind === 'fragment' && item.preset;
+  const legacy = item.kind === 'atomic' && isLegacyAtomicSource(item.working);
   return (
     <div className="component-card__actions">
       <button type="button" className="button" onClick={() => onOpen(item)}>
-        {preset ? '查看' : '编辑'}
+        {legacy ? '只读预览' : preset ? '查看' : '编辑'}
       </button>
       {item.kind === 'atomic' && item.pkg !== undefined ? (
         <button type="button" className="button" disabled={disabled} onClick={() => onToggle(item)}>
@@ -705,79 +689,6 @@ function LibrarySkeleton(): React.ReactElement {
       ))}
     </div>
   );
-}
-
-function TemplatePicker({
-  onClose,
-  onPick,
-}: {
-  readonly onClose: () => void;
-  readonly onPick: (template: (typeof ATOMIC_COMPONENT_TEMPLATES)[number]) => void;
-}): React.ReactElement {
-  const panel = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const element = panel.current;
-    if (element === null) return;
-    return trapModalFocus(element, {
-      initialFocus: '[data-component-template]',
-      onEscape: onClose,
-    });
-  }, [onClose]);
-  return (
-    <div
-      className="ds-overlay"
-      data-component-templates=""
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      <div
-        ref={panel}
-        className="ds-dialog component-template-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-label="选择模板"
-      >
-        <h2 className="ds-dialog__title">从模板新建原子组件</h2>
-        <p className="ds-desc">模板都已符合组件范式；进入编辑器后可以改可调项、数据与代码。</p>
-        <div className="component-template-grid">
-          {ATOMIC_COMPONENT_TEMPLATES.map((template) => (
-            <button
-              key={template.id}
-              type="button"
-              className="component-template"
-              data-component-template={template.id}
-              onClick={() => onPick(template)}
-            >
-              <TemplateCover template={template} />
-              <strong>{template.name}</strong>
-              <span className="component-template__hint">{template.hint}</span>
-            </button>
-          ))}
-        </div>
-        <div className="ds-dialog__actions">
-          <button type="button" className="button" onClick={onClose}>
-            取消
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function TemplateCover({
-  template,
-}: {
-  readonly template: (typeof ATOMIC_COMPONENT_TEMPLATES)[number];
-}): React.ReactElement {
-  const box = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    const element = box.current;
-    if (element === null) return;
-    void renderCover(element, template.build('host.online.template-preview'));
-    return () => element.replaceChildren();
-  }, [template]);
-  return <span ref={box} className="component-template__cover" />;
 }
 
 function AgentDraftDialog({

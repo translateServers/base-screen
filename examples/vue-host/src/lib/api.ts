@@ -557,6 +557,16 @@ export interface OnlineMaterialSandboxDocumentBody {
   readonly scriptHashes: readonly string[];
 }
 
+/** 三个案例宿主各自的线上组件视图（ADR-0119 跨案例隔离）。 */
+export type MaterialPackageCase = 'vanilla' | 'vue' | 'react';
+
+let materialPackageCase: MaterialPackageCase = 'vanilla';
+
+/** 由各案例在启动时声明自己的视图；三份 api.ts 因此保持逐字一致。 */
+export function configureMaterialPackageCase(value: MaterialPackageCase): void {
+  materialPackageCase = value;
+}
+
 export const api = {
   health: (): Promise<ApiResult<{ status: string }>> => request('/health'),
   listScreens: (): Promise<ApiResult<{ screens: ScreenSummaryShape[] }>> => request('/screens'),
@@ -701,7 +711,10 @@ export const api = {
   listMaterialPackages: (
     signal?: AbortSignal,
   ): Promise<ApiResult<{ packages: OnlineMaterialPackageShape[] }>> =>
-    request('/material-packages', signal === undefined ? {} : { signal }),
+    request(
+      `/material-packages/case/${materialPackageCase}`,
+      signal === undefined ? {} : { signal },
+    ),
   createMaterialPackage: (
     body: OnlineMaterialPackageSaveBody,
   ): Promise<ApiResult<{ package: OnlineMaterialPackageShape }>> =>

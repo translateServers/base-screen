@@ -4,11 +4,12 @@ import type {
   ScreenParseResult,
   ScreenSize,
 } from '@base-screen/contracts';
-import type {
-  BaseScreenMaterialConstructor,
-  BaseScreenMaterialManifest,
-  BaseScreenMaterialMode,
-  BaseScreenMaterialModel,
+import {
+  BASE_SCREEN_MATERIAL_EVENT,
+  type BaseScreenMaterialConstructor,
+  type BaseScreenMaterialManifest,
+  type BaseScreenMaterialMode,
+  type BaseScreenMaterialModel,
 } from '@base-screen/plugin-core';
 import { failure } from './diagnostics.js';
 import {
@@ -23,6 +24,7 @@ import {
   createBaseScreenMaterialSpecDataAdapter,
   normalizeBaseScreenMaterialSpecValue,
   parseBaseScreenMaterialSpec,
+  resolveBaseScreenMaterialSectionTarget,
 } from './material-spec.js';
 import {
   createBaseScreenMaterialEmptyView,
@@ -61,6 +63,13 @@ export interface BaseScreenMaterialRenderContext {
   readonly rows: readonly BaseScreenMaterialSpecRow[];
   /** 按读数格式配置组（前缀 / 单位 / 小数位 / 千分位）格式化；读不出数时为 `--`。 */
   formatNumber(value: unknown): string;
+  /**
+   * 向外声明一次物料事件（ADR-0120 §4.2）：派发冒泡且可穿透 Shadow DOM 的
+   * `base-screen-material-event`，`detail` 为 `{ name, payload }`，与图表 / 表格物料、
+   * 设计器渲染路径用的是同一个事件形状。`name` 取规格 `events` 里声明的名字，
+   * 与 `bsEmit`（F 级框架物料）语义一致。
+   */
+  emit(name: string, payload?: ScreenJsonObject): void;
 }
 
 export type BaseScreenMaterialRenderFunction = (context: BaseScreenMaterialRenderContext) => void;
@@ -109,6 +118,23 @@ export function createBaseScreenRenderedMaterialPresenter(
     }
     const root = ownerDocument.createElement('div');
     root.setAttribute('data-base-screen-material-root', '');
+    /**
+     * 渲染函数是同步执行的，`root` 只有在本函数末尾才被挂进 frame。渲染过程中同步调用的
+     * `emit()` 如果立刻派发，事件会发在一个还没有父节点的游离节点上，`bubbles`/`composed`
+     * 都无从谈起，宿主一律收不到。这里先入队，挂载后按原顺序补发，保证"渲染期触发"与
+     * "交互期触发"对宿主是同一件事。
+     */
+    const queuedEvents: { readonly name: string; readonly payload: ScreenJsonValue }[] = [];
+    let mounted = false;
+    const dispatchEvent = (name: string, payload: ScreenJsonValue): void => {
+      root.dispatchEvent(
+        new CustomEvent(BASE_SCREEN_MATERIAL_EVENT, {
+          bubbles: true,
+          composed: true,
+          detail: { name, payload },
+        }),
+      );
+    };
     try {
       options.render({
         document: ownerDocument,
@@ -120,6 +146,16 @@ export function createBaseScreenRenderedMaterialPresenter(
         value: normalized.value,
         rows: normalized.rows,
         formatNumber: (input) => formatBaseScreenMaterialNumber(input, model.props),
+        // detail 形状与图表 / 表格物料、F 级 `bsEmit` 完全一致；省略负载时补 `null`，
+        // 因为 `BaseScreenMaterialEventDetail.payload` 是必填的 JSON 值而不是可选字段。
+        emit: (name, payload) => {
+          const detailPayload = payload ?? null;
+          if (mounted) {
+            dispatchEvent(name, detailPayload);
+            return;
+          }
+          queuedEvents.push({ name, payload: detailPayload });
+        },
       });
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
@@ -134,6 +170,8 @@ export function createBaseScreenRenderedMaterialPresenter(
       return;
     }
     show(root, true);
+    mounted = true;
+    for (const event of queuedEvents.splice(0)) dispatchEvent(event.name, event.payload);
   };
 
   return {
@@ -293,8 +331,7 @@ function compileSpecTemplate(
     fields: spec.fields,
     data: spec.data,
     ...(spec.events === undefined ? {} : { events: spec.events }),
-    sectionTarget: (section) =>
-      section === 'text' || section === 'surface' || section === 'semantic' ? 'style' : 'props',
+    sectionTarget: (section) => resolveBaseScreenMaterialSectionTarget(spec, section),
   });
 }
 

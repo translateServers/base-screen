@@ -34,6 +34,7 @@ import {
   createBaseScreenSpecMaterialDefinition,
   hasBaseScreenAuthoringErrors,
   parseBaseScreenMaterialSpec,
+  sha256,
 } from 'base-screen/plugins';
 import { api } from '../lib/api';
 import { resolveApiBase } from '../lib/api-base';
@@ -79,6 +80,9 @@ export const SPEC_RENDER_CONTEXT_NAMES = [
   'value',
   'rows',
   'formatNumber',
+  // ADR-0120 §4.2：L1 渲染函数体里直接 `emit(...)` 触发已声明事件；
+  // 与 RENDER_CONTEXT_COMPLETIONS / 事件面板的「复制触发代码」保持一致。
+  'emit',
 ] as const;
 
 /**
@@ -620,6 +624,351 @@ export function readTemplateMaterialModule(
   return parseBaseScreenMaterialSpec(source.spec);
 }
 
+// ——————————————————————————————— 框架源码在线物料（ADR-0119） ———————————————————————————————
+
+/**
+ * 当前仓库内置的两个源适配器种类（ADR-0119 §3.2）。它只是「哪些案例宿主现在注册了适配器」的
+ * 事实记录，不是包格式的封闭枚举：包解析器按 `FRAMEWORK_SOURCE_KIND_PATTERN` 接受任意合法种类。
+ */
+export type FrameworkAuthoringSourceKind = 'vue-sfc' | 'react-tsx';
+
+/**
+ * 包头里声明的来源种类（ADR-0119 §3.4）：解析器对任意 `[a-z][a-z0-9-]*` 开放，不枚举内置值——
+ * 新增一种源适配器只需要适配器自己会拼这段文本，不需要改包解析器。
+ */
+const FRAMEWORK_SOURCE_KIND_PATTERN = /^[a-z][a-z0-9-]{0,31}$/;
+const FRAMEWORK_HEADER_PREFIX = '// base-screen online material (authoring-source: ';
+const FRAMEWORK_HEADER_SUFFIX = ')';
+const AUTHORING_SOURCE_BEGIN = '/*authoring-source:begin*/';
+const AUTHORING_SOURCE_END = '/*authoring-source:end*/';
+const AUTHORING_DIGEST_BEGIN = '/*authoring-digest:begin*/';
+const AUTHORING_DIGEST_END = '/*authoring-digest:end*/';
+const AUTHORING_DIGEST_PATTERN = /^sha256:[0-9a-f]{64}$/;
+const COMPILED_COMPONENT_BEGIN = '/*compiled-component:begin*/';
+const COMPILED_COMPONENT_END = '/*compiled-component:end*/';
+
+/**
+ * 框架源码的摘要（ADR-0119 §3.4）：`sha256(authoringSource)` 的十六进制摘要，带 `sha256:` 前缀。
+ * 只用于编辑器重新打开草稿时核对磁盘产物与来源是否一致，不是版本号、不参与任何兼容性分支判断。
+ */
+export async function computeFrameworkAuthoringDigest(authoringSource: string): Promise<string> {
+  const bytes = new TextEncoder().encode(authoringSource);
+  const subtle = (globalThis.crypto as Crypto | undefined)?.subtle;
+  const digest =
+    subtle === undefined ? sha256(bytes) : new Uint8Array(await subtle.digest('SHA-256', bytes));
+  let hex = '';
+  for (const byte of digest) hex += byte.toString(16).padStart(2, '0');
+  return `sha256:${hex}`;
+}
+
+/**
+ * 源适配器的编译 Worker 池（ADR-0119 §3.2/§3.7）：每个适配器一个 Worker 实例，按需创建，
+ * 空闲 30 秒终止，单次编译 3 秒强制超时并 `terminate()`。池本身是框架无关的，三端共享；
+ * `createWorker` 由各案例宿主注入（Vue/React 各自的 Worker 入口）。
+ *
+ * 不在 Worker 里执行作者代码：Worker 只跑编译器（`@vue/compiler-sfc` / `typescript`），
+ * 编译产物照旧在宿主 realm 的加载阶段求值（与 L1 信任语义一致）。
+ */
+export interface OnlineAuthoringWorker {
+  onmessage: ((event: { readonly data: unknown }) => void) | null;
+  onerror: ((event: unknown) => void) | null;
+  postMessage(message: unknown): void;
+  terminate(): void;
+}
+
+export interface OnlineAuthoringWorkerPool<Request, Result> {
+  /** 并发调用会进 FIFO 队列串行执行；每次编译独立计时、独立超时。 */
+  run(request: Request): Promise<Result>;
+  /** 立即终止当前 Worker，并拒绝仍在排队/进行中的请求（测试/卸载用）。 */
+  dispose(): void;
+}
+
+export const ONLINE_AUTHORING_COMPILE_TIMEOUT_MS = 3000;
+export const ONLINE_AUTHORING_WORKER_IDLE_MS = 30_000;
+
+/** 排队中的一次编译：Worker 只有一路消息通道，并发调用必须串行。 */
+interface QueuedOnlineCompile<Request, Result> {
+  readonly id: number;
+  readonly request: Request;
+  readonly resolve: (result: Result) => void;
+  readonly reject: (error: Error) => void;
+}
+
+export function createOnlineAuthoringWorkerPool<Request, Result>(options: {
+  readonly createWorker: () => OnlineAuthoringWorker;
+  readonly timeoutMs?: number;
+  readonly idleMs?: number;
+}): OnlineAuthoringWorkerPool<Request, Result> {
+  const timeoutMs = options.timeoutMs ?? ONLINE_AUTHORING_COMPILE_TIMEOUT_MS;
+  const idleMs = options.idleMs ?? ONLINE_AUTHORING_WORKER_IDLE_MS;
+  const queue: QueuedOnlineCompile<Request, Result>[] = [];
+  let worker: OnlineAuthoringWorker | undefined;
+  let idleTimer: ReturnType<typeof setTimeout> | undefined;
+  /** 当前在编译的那一条；同一时刻最多一条，否则后来者会覆盖前者的 onmessage。 */
+  let active: QueuedOnlineCompile<Request, Result> | undefined;
+  let activeTimer: ReturnType<typeof setTimeout> | undefined;
+  let nextId = 0;
+
+  const clearIdle = (): void => {
+    if (idleTimer !== undefined) {
+      clearTimeout(idleTimer);
+      idleTimer = undefined;
+    }
+  };
+
+  const dropWorker = (): void => {
+    clearIdle();
+    if (worker !== undefined) {
+      worker.terminate();
+      worker = undefined;
+    }
+  };
+
+  const scheduleIdle = (): void => {
+    clearIdle();
+    idleTimer = setTimeout(() => {
+      idleTimer = undefined;
+      if (active === undefined) dropWorker();
+    }, idleMs);
+    // Node 下不阻止进程退出；浏览器没有 unref，按存在性判断。
+    const handle = idleTimer as unknown as { unref?: () => void };
+    handle.unref?.();
+  };
+
+  const ensureWorker = (): OnlineAuthoringWorker => {
+    if (worker === undefined) worker = options.createWorker();
+    return worker;
+  };
+
+  /** 清掉当前请求的处理器与超时计时器（正常结束时调用，Worker 保留给下一条）。 */
+  const finishActive = (): void => {
+    if (activeTimer !== undefined) {
+      clearTimeout(activeTimer);
+      activeTimer = undefined;
+    }
+    if (worker !== undefined) {
+      worker.onmessage = null;
+      worker.onerror = null;
+    }
+    active = undefined;
+  };
+
+  /** 当前请求失败：丢掉处理器、终止 Worker（状态不可信），再让队列继续。 */
+  const failActive = (error: Error): void => {
+    const failed = active;
+    finishActive();
+    dropWorker();
+    dispatch();
+    // reject 放在最后：调用方 catch 里可能立刻再次 run()，队列已经腾空。
+    failed?.reject(error);
+  };
+
+  const dispatch = (): void => {
+    if (active !== undefined) return;
+    const next = queue.shift();
+    if (next === undefined) {
+      scheduleIdle();
+      return;
+    }
+    clearIdle();
+    const instance = ensureWorker();
+    active = next;
+    activeTimer = setTimeout(() => {
+      activeTimer = undefined;
+      if (active !== next) return;
+      failActive(new Error(`编译超过 ${timeoutMs}ms，已终止编译器 Worker。`));
+    }, timeoutMs);
+    instance.onerror = (event) => {
+      if (active !== next) return;
+      failActive(event instanceof Error ? event : new Error('编译器 Worker 执行失败。'));
+    };
+    instance.onmessage = (event) => {
+      const data = event.data as { readonly id?: unknown; readonly result?: unknown } | null;
+      if (data === null || typeof data !== 'object' || data.id !== next.id) return;
+      if (active !== next) return;
+      finishActive();
+      scheduleIdle();
+      next.resolve(data.result as Result);
+      dispatch();
+    };
+    try {
+      instance.postMessage({ id: next.id, ...next.request });
+    } catch (error) {
+      if (active !== next) return;
+      failActive(error instanceof Error ? error : new Error(String(error)));
+    }
+  };
+
+  return {
+    async run(request: Request): Promise<Result> {
+      return new Promise<Result>((resolve, reject) => {
+        queue.push({ id: ++nextId, request, resolve, reject });
+        dispatch();
+      });
+    },
+    dispose(): void {
+      const pending = queue.splice(0);
+      const current = active;
+      active = undefined;
+      if (activeTimer !== undefined) {
+        clearTimeout(activeTimer);
+        activeTimer = undefined;
+      }
+      dropWorker();
+      const error = new Error('编译器 Worker 已关闭，排队中的编译请求已取消。');
+      current?.reject(error);
+      for (const item of pending) item.reject(error);
+    },
+  };
+}
+
+/**
+ * 规格 + 框架源码 + 编译产物 → 待保存的在线包模块文本（ADR-0119 §3.4，2026-12-01 修正为方向 A）。
+ * compiledComponent 是一段零裸导入的 ESM 模块文本，导出 create(runtime)，求值方式与 L3 的
+ * source 同构，只是求值发生在宿主 realm；读取时不执行任何东西。规格不得带 isolated 或
+ * template：F 级与 L2/L3 互斥（ADR-0119 §3.1）。
+ */
+export function buildFrameworkMaterialModule(
+  spec: BaseScreenMaterialSpec,
+  authoringSourceKind: string,
+  authoringSource: string,
+  authoringDigest: string,
+  compiledComponent: string,
+): string {
+  return (
+    `${FRAMEWORK_HEADER_PREFIX}${authoringSourceKind}${FRAMEWORK_HEADER_SUFFIX}\n` +
+    `export const spec = ${SPEC_BEGIN}${JSON.stringify(spec)}${SPEC_END};\n` +
+    `export const authoringSource = ${AUTHORING_SOURCE_BEGIN}${JSON.stringify(authoringSource)}${AUTHORING_SOURCE_END};\n` +
+    `export const authoringDigest = ${AUTHORING_DIGEST_BEGIN}${JSON.stringify(authoringDigest)}${AUTHORING_DIGEST_END};\n` +
+    `export const compiledComponent = ${COMPILED_COMPONENT_BEGIN}${JSON.stringify(compiledComponent)}${COMPILED_COMPONENT_END};\n`
+  );
+}
+
+/** 不是框架源码模块时返回 undefined；是的话只读头部声明的来源种类，不解析正文。 */
+export function frameworkAuthoringSourceKindOf(code: string): string | undefined {
+  if (!code.startsWith(FRAMEWORK_HEADER_PREFIX)) return undefined;
+  const headerEnd = code.indexOf('\n');
+  if (headerEnd < 0) return undefined;
+  const header = code.slice(0, headerEnd);
+  if (!header.endsWith(FRAMEWORK_HEADER_SUFFIX)) return undefined;
+  const kind = header.slice(
+    FRAMEWORK_HEADER_PREFIX.length,
+    header.length - FRAMEWORK_HEADER_SUFFIX.length,
+  );
+  return FRAMEWORK_SOURCE_KIND_PATTERN.test(kind) ? kind : undefined;
+}
+
+/**
+ * 按标记切段、原样拼装比对（ADR-0119 §3.4）：不是框架源码模块时返回 undefined；是框架源码模块就
+ * 严格校验——重新拼装的文本必须与原文逐字相同（夹带任何额外代码都失败关闭），规格必须满足与 L1
+ * 手写产物同一份校验且不带 isolated/template。全程不执行包里的任何东西。
+ */
+export function readFrameworkMaterialModule(code: string):
+  | ScreenParseResult<{
+      readonly spec: BaseScreenMaterialSpec;
+      readonly authoringSourceKind: string;
+      readonly authoringSource: string;
+      readonly authoringDigest: string;
+      readonly compiledComponent: string;
+    }>
+  | undefined {
+  const authoringSourceKind = frameworkAuthoringSourceKindOf(code);
+  if (authoringSourceKind === undefined) return undefined;
+  const specStart = code.indexOf(SPEC_BEGIN);
+  const specEnd = code.indexOf(SPEC_END);
+  if (specStart < 0 || specEnd < specStart) {
+    return workshopFailure('PLUGIN_CORE_LIFECYCLE_INVALID', '框架源码物料的包里没有可读的规格段。');
+  }
+  let rawSpec: unknown;
+  try {
+    rawSpec = JSON.parse(code.slice(specStart + SPEC_BEGIN.length, specEnd)) as unknown;
+  } catch {
+    return workshopFailure('PLUGIN_CORE_LIFECYCLE_INVALID', '框架源码物料的规格段不是合法 JSON。');
+  }
+  const sourceStart = code.indexOf(AUTHORING_SOURCE_BEGIN, specEnd);
+  const sourceEnd = code.indexOf(AUTHORING_SOURCE_END, sourceStart);
+  const digestStart = code.indexOf(AUTHORING_DIGEST_BEGIN, sourceEnd);
+  const digestEnd = code.indexOf(AUTHORING_DIGEST_END, digestStart);
+  const componentStart = code.indexOf(COMPILED_COMPONENT_BEGIN, digestEnd);
+  const componentEnd = code.lastIndexOf(COMPILED_COMPONENT_END);
+  if (
+    sourceStart < 0 ||
+    sourceEnd < sourceStart ||
+    digestStart < 0 ||
+    digestEnd < digestStart ||
+    componentStart < 0 ||
+    componentEnd < componentStart
+  ) {
+    return workshopFailure(
+      'PLUGIN_CORE_LIFECYCLE_INVALID',
+      '框架源码物料的包缺少来源、摘要或编译产物段。',
+    );
+  }
+  let authoringSource: unknown;
+  let authoringDigest: unknown;
+  let compiledComponent: unknown;
+  try {
+    authoringSource = JSON.parse(
+      code.slice(sourceStart + AUTHORING_SOURCE_BEGIN.length, sourceEnd),
+    ) as unknown;
+    authoringDigest = JSON.parse(
+      code.slice(digestStart + AUTHORING_DIGEST_BEGIN.length, digestEnd),
+    ) as unknown;
+    compiledComponent = JSON.parse(
+      code.slice(componentStart + COMPILED_COMPONENT_BEGIN.length, componentEnd),
+    ) as unknown;
+  } catch {
+    return workshopFailure(
+      'PLUGIN_CORE_LIFECYCLE_INVALID',
+      '框架源码物料的来源、摘要或编译产物不是合法 JSON 字符串。',
+    );
+  }
+  if (typeof authoringSource !== 'string' || authoringSource.trim() === '') {
+    return workshopFailure('PLUGIN_CORE_LIFECYCLE_INVALID', '框架源码物料缺少可读的来源文本。');
+  }
+  if (typeof authoringDigest !== 'string' || !AUTHORING_DIGEST_PATTERN.test(authoringDigest)) {
+    return workshopFailure(
+      'PLUGIN_CORE_LIFECYCLE_INVALID',
+      '框架源码物料的摘要格式不合法（应为 sha256:<64 位十六进制>）。',
+    );
+  }
+  if (typeof compiledComponent !== 'string' || compiledComponent.trim() === '') {
+    return workshopFailure('PLUGIN_CORE_LIFECYCLE_INVALID', '框架源码物料缺少可读的编译产物文本。');
+  }
+  const rebuilt = buildFrameworkMaterialModule(
+    rawSpec as BaseScreenMaterialSpec,
+    authoringSourceKind,
+    authoringSource,
+    authoringDigest,
+    compiledComponent,
+  );
+  if (rebuilt !== code) {
+    return workshopFailure(
+      'PLUGIN_CORE_IDENTITY_CONFLICT',
+      '框架源码物料的包不是规范格式（可能被改动过）：请在工坊里重新发布。',
+    );
+  }
+  const spec = parseBaseScreenMaterialSpec(rawSpec);
+  if (!spec.ok) return spec;
+  if (spec.value.isolated !== undefined || spec.value.template !== undefined) {
+    return workshopFailure(
+      'PLUGIN_CORE_LIFECYCLE_INVALID',
+      '框架源码物料的规格不能带 isolated 或 template（F 级与 L2/L3 互斥，ADR-0119 §3.1）。',
+    );
+  }
+  return {
+    ok: true,
+    value: {
+      spec: spec.value,
+      authoringSourceKind,
+      authoringSource,
+      authoringDigest,
+      compiledComponent,
+    },
+    diagnostics: [],
+  };
+}
+
 /**
  * 宿主受控加载（ADR-0029）：blob `import()` 一个规格模块，校验导出形状。
  * L2 模板模块不 `import()`：渲染函数是 SDK 解释器，每次调用都用一份新解释器（预览、封面都是设计态，
@@ -710,10 +1059,11 @@ interface IsolatedMaterialAttestation {
   readonly signature: string;
   readonly model?: string;
   readonly promptHash?: string;
+  readonly toolchain?: string;
 }
 
 const ATTESTATION_REQUIRED_KEYS = ['alg', 'contentHash', 'reviewer', 'signedAt', 'signature'];
-const ATTESTATION_OPTIONAL_KEYS = ['model', 'promptHash'];
+const ATTESTATION_OPTIONAL_KEYS = ['model', 'promptHash', 'toolchain'];
 
 function readIsolatedMaterialAttestation(input: unknown): IsolatedMaterialAttestation | undefined {
   if (input === null || typeof input !== 'object' || Array.isArray(input)) return undefined;
@@ -729,7 +1079,8 @@ function readIsolatedMaterialAttestation(input: unknown): IsolatedMaterialAttest
     typeof record.signedAt !== 'string' ||
     typeof record.signature !== 'string' ||
     (record.model !== undefined && typeof record.model !== 'string') ||
-    (record.promptHash !== undefined && typeof record.promptHash !== 'string')
+    (record.promptHash !== undefined && typeof record.promptHash !== 'string') ||
+    (record.toolchain !== undefined && typeof record.toolchain !== 'string')
   ) {
     return undefined;
   }
@@ -753,7 +1104,7 @@ function base64ToBytes(base64: string): Uint8Array<ArrayBuffer> {
  * 这是加载时的门禁，不是体检——体检（SDK 的 `auditBaseScreenMaterialSpec`）管的是规格写得好不好，
  * 这里管的是「这份代码到底有没有经过发布」。
  */
-async function verifyIsolatedMaterialAttestation(
+export async function verifyCodeBearingAttestation(
   code: string,
   attestation: unknown,
 ): Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }> {
@@ -774,6 +1125,7 @@ async function verifyIsolatedMaterialAttestation(
     parsed.promptHash ?? '',
     parsed.reviewer,
     parsed.signedAt,
+    ...(parsed.toolchain === undefined ? [] : [parsed.toolchain]),
   ].join('.');
   let valid: boolean;
   try {
@@ -827,7 +1179,7 @@ export async function loadSpecMaterialEntry(
     if (unknown !== undefined) {
       return workshopFailure('PLUGIN_CORE_LIFECYCLE_INVALID', `宿主没有预置库 ${unknown}。`);
     }
-    const verified = await verifyIsolatedMaterialAttestation(code, attestation);
+    const verified = await verifyCodeBearingAttestation(code, attestation);
     if (!verified.ok) {
       return workshopFailure(
         'PLUGIN_CORE_LIFECYCLE_INVALID',
@@ -2939,6 +3291,23 @@ export async function draftTemplateMaterialWithAgent(input: {
   }
 }
 
+/**
+ * 智能体草稿的失败关闭检查（ADR-0119 §3.6 威胁表、§6 验收标准）：F 级框架源码产物只属于宿主作者
+ * 手工新建的组件，模型输出里一旦出现这三个字段就整份拒绝。不做静默丢弃——静默丢弃会让"模型以为
+ * 交了 F 级方案、实际被悄悄降级"变成不可见的认知偏差，而这正是 ADR 要求失败关闭的原因。
+ */
+const AGENT_FORBIDDEN_FRAMEWORK_KEYS = [
+  'authoringSource',
+  'authoringDigest',
+  'compiledComponent',
+] as const;
+
+/** 模型原文里出现 F 级产物字段时返回该字段名，用于拒绝草稿。 */
+function forbiddenFrameworkKeyIn(parsed: unknown): string | undefined {
+  if (!isRecord(parsed)) return undefined;
+  return AGENT_FORBIDDEN_FRAMEWORK_KEYS.find((key) => key in parsed);
+}
+
 /** 模型原文 → 规格候选：容忍 ```json 围栏与 `{ "spec": … }` 外壳；类型一律换成宿主给的。 */
 function readDraftOutput(
   output: string,
@@ -2959,6 +3328,14 @@ function readDraftOutput(
       ok: false,
       rule: 'SPEC',
       error: '输出不是合法 JSON：只输出一个 JSON 对象 { "spec": { … } }。',
+    };
+  }
+  const forbidden = forbiddenFrameworkKeyIn(parsed);
+  if (forbidden !== undefined) {
+    return {
+      ok: false,
+      rule: 'AUTHORING_SOURCE',
+      error: `输出里出现了 ${forbidden}：智能体不能起草框架源码组件，只能起草 L2 模板或 L3 隔离代码。`,
     };
   }
   const spec = isRecord(parsed) && isRecord(parsed.spec) ? parsed.spec : parsed;
@@ -3127,6 +3504,14 @@ function readIsolatedDraftOutput(
       ok: false,
       rule: 'SPEC',
       error: '输出必须是 { "spec": {...}, "source": "..." } 形状的 JSON 对象。',
+    };
+  }
+  const forbidden = forbiddenFrameworkKeyIn(parsed);
+  if (forbidden !== undefined) {
+    return {
+      ok: false,
+      rule: 'AUTHORING_SOURCE',
+      error: `输出里出现了 ${forbidden}：智能体不能起草框架源码组件，只能起草 L2 模板或 L3 隔离代码。`,
     };
   }
   const spec = isRecord(parsed.spec) ? parsed.spec : undefined;

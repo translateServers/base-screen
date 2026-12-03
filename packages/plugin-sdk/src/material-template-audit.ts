@@ -12,6 +12,7 @@ import {
   compileBaseScreenMaterialSpec,
   createBaseScreenMaterialSpecSampleDataset,
   normalizeBaseScreenMaterialSpecValue,
+  resolveBaseScreenMaterialSectionTarget,
 } from './material-spec.js';
 import {
   BASE_SCREEN_MATERIAL_TEMPLATE_COLOR,
@@ -45,8 +46,7 @@ export function auditBaseScreenMaterialTemplate(
     fields: spec.fields,
     data: spec.data,
     ...(spec.events === undefined ? {} : { events: spec.events }),
-    sectionTarget: (section) =>
-      section === 'text' || section === 'surface' || section === 'semantic' ? 'style' : 'props',
+    sectionTarget: (section) => resolveBaseScreenMaterialSectionTarget(spec, section),
   });
   if (!compiled.ok) return [];
   const manifest = compileBaseScreenMaterialSpec(spec, { tagName: 'base-screen-template-audit' });

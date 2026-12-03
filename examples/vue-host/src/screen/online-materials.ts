@@ -9,7 +9,11 @@ import {
 import { createMaterialDefinition } from 'base-screen/plugins';
 import { api } from '../lib/api';
 import type { OnlineMaterialPackageShape } from '../types';
-import { isSpecMaterialModule, loadSpecMaterialEntry } from './component-workshop';
+import {
+  frameworkAuthoringSourceKindOf,
+  isSpecMaterialModule,
+  loadSpecMaterialEntry,
+} from './component-workshop';
 
 /**
  * 在线物料（ADR-0090）——三端逐字共享的宿主侧实现。
@@ -182,13 +186,45 @@ export async function validateOnlineMaterialDraft(
 }
 
 /**
+ * F 级框架源码物料的宿主加载器（ADR-0119 §3.2/§3.4a）。注册表放在这份三端共享文件里，
+ * 由各案例宿主在自己的 `main.ts` 注册能处理的来源种类——`packages/*` 不依赖任何框架，
+ * `host-runtime.ts` 也不必按宿主分叉（三份保持逐字一致是仓库治理测试的要求）。
+ * 没有注册的 kind（vanilla，或跨案例误用）在这里失败关闭并给出可读诊断。
+ */
+export type FrameworkMaterialLoader = (
+  pkg: OnlineMaterialPackageShape,
+) => Promise<ScreenParseResult<BaseScreenMaterialCatalogEntry>>;
+
+const frameworkMaterialLoaders = new Map<string, FrameworkMaterialLoader>();
+
+/** 只允许案例宿主自身在启动时注册；不是给第三方插件使用的扩展点。 */
+export function registerFrameworkMaterialLoader(
+  kind: string,
+  loader: FrameworkMaterialLoader,
+): void {
+  frameworkMaterialLoaders.set(kind, loader);
+}
+
+/**
  * 运行时加载：导入、校验、注册 tagName，返回可直接并入 catalog 的条目。
  * 组件工坊生成的规格模块（ADR-0105）走 `loadSpecMaterialEntry`；旧模板生成的包仍按
- * 「default export 构造器」加载，两种包可以同时存在。
+ * 「default export 构造器」加载，两种包可以同时存在。F 级框架源码包按头部标记分发到
+ * 宿主注册的加载器（ADR-0119），不再在 `host-runtime.ts` 里写宿主分叉。
  */
 export async function loadOnlineMaterialEntry(
   pkg: OnlineMaterialPackageShape,
 ): Promise<ScreenParseResult<BaseScreenMaterialCatalogEntry>> {
+  const frameworkKind = frameworkAuthoringSourceKindOf(pkg.code);
+  if (frameworkKind !== undefined) {
+    const loader = frameworkMaterialLoaders.get(frameworkKind);
+    if (loader === undefined) {
+      return failure(
+        'PLUGIN_CORE_LIFECYCLE_INVALID',
+        `当前案例不支持加载 ${frameworkKind} 来源的框架物料。`,
+      );
+    }
+    return loader(pkg);
+  }
   if (isSpecMaterialModule(pkg.code))
     return loadSpecMaterialEntry(pkg.code, pkg.manifest, pkg.attestation);
   const manifest = parseBaseScreenMaterialManifest(pkg.manifest);

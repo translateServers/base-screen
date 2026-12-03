@@ -12,6 +12,7 @@ import {
   createBaseScreenChartTitleConfig,
   createBaseScreenNumberFormatConfig,
 } from './material-config-groups.js';
+import { BASE_SCREEN_MATERIAL_SPEC_SECTIONS } from './material-spec.js';
 
 /** 一条范式违规：规则号 + 可读说明（含物料类型与字段）。 */
 export interface BaseScreenMaterialEditorFormViolation {
@@ -23,6 +24,10 @@ export interface BaseScreenMaterialEditorFormViolation {
 
 /** 基础密度下一个物料默认可见的字段上限（ADR-0099 R9）。 */
 const VISIBLE_FIELD_BUDGET = 12;
+/** 内置分区 id；R15 的 advanced 限制只作用于内置分区（ADR-0120 §7 第 2 条）。 */
+const BUILTIN_SECTION_IDS: ReadonlySet<string> = new Set(
+  BASE_SCREEN_MATERIAL_SPEC_SECTIONS.map((section) => section.id),
+);
 /** 标签宽度上限：6 个汉字（ASCII 记 1、CJK 记 2）。 */
 const MAX_LABEL_WIDTH = 12;
 const ARRAY_CONTROLS = new Set(['array', 'repeatable-array', 'reorderable-array']);
@@ -38,8 +43,9 @@ const ARRAY_CONTROLS = new Set(['array', 'repeatable-array', 'reorderable-array'
  * - R13：标签 ≤ 6 个汉字，不写「是否」，不带括号或单位，颜色字段以「色」结尾，开关不用否定句；
  * - R14：用到通用配置组的键（小数位、千分位、前缀、单位、标题、图例）必须走配置组：
  *   schema 类型与标签与配置组一致；
- * - R15：「基础 / 全量」三层规则（ADR-0102 §7）：字段不能单独标 `advanced`（整段才能隐藏）；
- *   物料分区里只有「动效」（id `motion`）是仅全量，且动效分区必须标 `advanced`。
+ * - R15：「基础 / 全量」三层规则（ADR-0102 §7；ADR-0120 §7 第 2 条）：字段不能单独标
+ *   `advanced`（整段才能隐藏）；内置分区里只有「动效」（id `motion`）是仅全量且必须标
+ *   `advanced`；作者自定义分组可以标 `advanced`（与动效同款特权）。
  */
 export function auditBaseScreenMaterialEditorForm(
   manifest: BaseScreenMaterialManifest,
@@ -65,8 +71,14 @@ export function auditBaseScreenMaterialEditorForm(
     if (section.id === 'motion' && section.advanced !== true) {
       add('R15', '「动效」分区应标 advanced：动效属于仅全量可见的效果类设置。');
     }
-    if (section.id !== 'motion' && section.advanced === true) {
-      add('R15', `分区「${section.label}」不能标 advanced：物料分区里只有动效仅全量可见。`);
+    // ADR-0120 §7 第 2 条：作者自定义分组可以标 advanced（与动效同款特权）；
+    // 内置分区里仍只有动效允许。自定义分区的 id 不在内置集合里。
+    if (
+      section.id !== 'motion' &&
+      section.advanced === true &&
+      BUILTIN_SECTION_IDS.has(section.id)
+    ) {
+      add('R15', `内置分区「${section.label}」不能标 advanced：内置分区里只有动效仅全量可见。`);
     }
   }
   const zones = [descriptor?.appearance, descriptor?.data, descriptor?.interaction];

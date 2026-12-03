@@ -7,13 +7,16 @@ import {
   auditBaseScreenMaterialSpec,
   BASE_SCREEN_MATERIAL_SPEC_SECTIONS,
   type BaseScreenAuthoringFinding,
+  type BaseScreenMaterialCustomSection,
   type BaseScreenMaterialSpec,
   type BaseScreenMaterialSpecData,
+  type BaseScreenMaterialSpecEvent,
   type BaseScreenMaterialSpecField,
   type BaseScreenMaterialSpecNumberFormat,
   compileBaseScreenMaterialSpec,
   hasBaseScreenAuthoringErrors,
   parseBaseScreenMaterialSpec,
+  resolveBaseScreenMaterialSectionTarget,
 } from 'base-screen/plugins';
 import { api } from '../lib/api';
 import type {
@@ -22,14 +25,18 @@ import type {
   OnlineMaterialPackageShape,
 } from '../types';
 import {
+  buildFrameworkMaterialModule,
   buildSpecMaterialModule,
+  computeFrameworkAuthoringDigest,
   draftIsolatedMaterialWithAgent,
   draftTemplateMaterialWithAgent,
+  frameworkAuthoringSourceKindOf,
   type IsolatedMaterialDraftAgentOutcome,
   type IsolatedTrialResult,
   importSpecMaterialModule,
   isSpecMaterialModule,
   type MaterialDraftAgentOutcome,
+  readFrameworkMaterialModule,
   readIsolatedMaterialModule,
   readSpecMaterialModule,
   scanIsolatedSource,
@@ -53,14 +60,47 @@ const FRAGMENT_ID_PREFIX = 'host-app.fragment';
 
 // ———————————————————————————— 作者用语 ————————————————————————————
 
-/** 检查器分组（规格 `section`）的作者用语与顺序，直接取 SDK 的分区词汇。 */
-export const COMPONENT_SECTION_OPTIONS: readonly {
+export interface ComponentSectionOption {
   readonly id: BaseScreenMaterialSpecField['section'];
   readonly label: string;
-}[] = BASE_SCREEN_MATERIAL_SPEC_SECTIONS.map((section) => ({
-  id: section.id,
-  label: section.label,
-}));
+  readonly target: 'props' | 'style';
+  readonly collapsed?: true;
+  readonly advanced?: true;
+  readonly custom?: true;
+}
+
+/** 内置 6 项分区，不含作者自定义分组：仅用于「这是不是内置分区」之类的判断。 */
+export const BUILTIN_COMPONENT_SECTION_IDS: ReadonlySet<string> = new Set(
+  BASE_SCREEN_MATERIAL_SPEC_SECTIONS.map((section) => section.id),
+);
+
+export const MAX_CUSTOM_SECTIONS = 4;
+
+/**
+ * 检查器分组（规格 `section`）的作者用语与顺序（ADR-0120 §4.1）：内置 6 项固定在前，
+ * 当前规格声明的自定义分组按声明顺序排在后面。每次渲染检查器都要按当前 spec 重新算一遍，
+ * 不能像原来一样是一份静态常量。
+ */
+export function componentSectionOptions(
+  spec: Pick<BaseScreenMaterialSpec, 'customSections'>,
+): readonly ComponentSectionOption[] {
+  return [
+    ...BASE_SCREEN_MATERIAL_SPEC_SECTIONS.map((section) => ({
+      id: section.id,
+      label: section.label,
+      target: section.target,
+      ...(section.collapsed === true ? { collapsed: true as const } : {}),
+      ...(section.advanced === true ? { advanced: true as const } : {}),
+    })),
+    ...(spec.customSections ?? []).map((section) => ({
+      id: section.id,
+      label: section.label,
+      target: section.target,
+      ...(section.advanced === true ? { advanced: true as const } : {}),
+      custom: true as const,
+    })),
+  ];
+}
 
 export const COMPONENT_FIELD_KIND_OPTIONS: readonly {
   readonly id: BaseScreenMaterialSpecField['kind'];
@@ -93,6 +133,18 @@ export interface AtomicComponentSource {
    */
   readonly spec: BaseScreenMaterialSpec;
   readonly renderBody: string;
+  /**
+   * F 级：框架源码（ADR-0119 §3.4，2026-12-01 方向 A）。有它时 `renderBody` 为空串、被忽略——
+   * 与 L1 的 `renderBody`、L3 的 `isolated` 都是互斥关系。`compiledComponent` 已经是其体（宿主框架案例）
+   * 阶段经过 §3.3 双编译确定性复核的产物，这里的通用层代码不重新编译、只拼装。
+   */
+  readonly framework?: {
+    /** 包头声明的来源种类；解析器对任意合法种类开放（ADR-0119 §3.4），案例栈按自己注册的种类筛选。 */
+    readonly kind: string;
+    readonly authoringSource: string;
+    readonly authoringDigest: string;
+    readonly compiledComponent: string;
+  };
 }
 
 /** 是否 L2 模板物料：编辑器据此把代码面板换成模板面板。 */
@@ -106,6 +158,52 @@ export function isTemplateComponentSource(source: AtomicComponentSource): boolea
  */
 export function isIsolatedComponentSource(source: AtomicComponentSource): boolean {
   return source.spec.isolated !== undefined;
+}
+
+/**
+ * 是否 F 级框架源码组件（ADR-0119，2026-12-01 方向 A）：作者层面写的是 `.vue`/`.tsx`，落地产物是挂载一次的
+ * 真实框架组件，不走 L1/L2 的一次性绘制元素。框架专属的编辑器、编译器与挂载元素在各案例自己的
+ * `framework-materials.ts`里（vanilla 案例没有，因为 vanilla 不提供 F 级新建入口，这里只是格式层面的通用支持）。
+ */
+export function isFrameworkComponentSource(source: AtomicComponentSource): boolean {
+  return source.framework !== undefined;
+}
+
+/**
+ * 历史 L1/L3（ADR-0119 §3.5）：Vue/React 案例里这两类组件只读可预览，
+ * 原生实现回 vanilla 案例继续编辑。L2 无代码模板不在此列（仍可编辑）。
+ */
+/**
+ * 当前案例支持的 F 级来源种类（ADR-0119 §3.6 跨案例误用）：由各宿主在 `main.ts` 注册。
+ * 组件库据此把其它框架来源的包/草稿挡在编辑入口之外，并给出可读诊断。
+ */
+const supportedFrameworkKinds = new Set<string>();
+
+export function registerSupportedFrameworkKind(kind: string): void {
+  supportedFrameworkKinds.add(kind);
+}
+
+export function isLegacyAtomicSource(source: AtomicComponentSource | undefined): boolean {
+  return (
+    source !== undefined && source.framework === undefined && !isTemplateComponentSource(source)
+  );
+}
+
+/**
+ * 规格 + 源 → 待保存/待发布的在线包模块文本：F 级走 `buildFrameworkMaterialModule`，其余（L1/L2/L3）仍走现有
+ * `buildSpecMaterialModule`。草稿保存与发布共用这一份，保证存进去的包与加载器的规范格式校验一致。
+ */
+export function buildAtomicComponentModule(source: AtomicComponentSource): string {
+  if (source.framework !== undefined) {
+    return buildFrameworkMaterialModule(
+      source.spec,
+      source.framework.kind,
+      source.framework.authoringSource,
+      source.framework.authoringDigest,
+      source.framework.compiledComponent,
+    );
+  }
+  return buildSpecMaterialModule(source.spec, source.renderBody);
 }
 
 export interface AtomicComponentTemplate {
@@ -958,7 +1056,22 @@ export const RENDER_CONTEXT_COMPLETIONS: readonly {
   { label: 'value', detail: '一个数值或文字（数据为单值时）' },
   { label: 'rows', detail: '表格的行，键为列 id（数据为一张表时）' },
   { label: 'formatNumber', detail: '按读数格式（小数位 / 单位 / 千分位）格式化' },
+  { label: 'emit', detail: "触发规格里声明过的事件：emit('refresh', { id: 1 })" },
   { label: 'document', detail: '用来创建元素：document.createElement(...)' },
+];
+
+/** F 级框架源码组件里可用的 props（代码编辑器的补全与悬停说明，ADR-0119 §3.4a）。 */
+export const FRAMEWORK_CONTEXT_COMPLETIONS: readonly {
+  readonly label: string;
+  readonly detail: string;
+}[] = [
+  { label: 'bsProps', detail: '结构类可调项的当前值' },
+  { label: 'bsStyle', detail: '外观类可调项的当前值' },
+  { label: 'bsSize', detail: '组件尺寸 { width, height }' },
+  { label: 'bsMode', detail: "'design' 编辑中 / 'preview' / 'runtime'" },
+  { label: 'bsValue', detail: '一个数值或文字（数据为单值时）' },
+  { label: 'bsRows', detail: '表格的行，键为列 id（数据为一张表时）' },
+  { label: 'bsEmit', detail: "触发规格里声明过的事件：bsEmit('refresh', { id: 1 })" },
 ];
 
 /** L3 组件代码里 `env` 上可用的东西（代码编辑器的补全与悬停说明）。 */
@@ -1113,8 +1226,31 @@ export async function loadComponentLibrary(
   for (const type of types) {
     const pkg = packageByType.get(type);
     const draft = draftByType.get(type);
-    if (pkg !== undefined && !isSpecMaterialModule(pkg.code)) {
+    const pkgFrameworkKind =
+      pkg === undefined ? undefined : frameworkAuthoringSourceKindOf(pkg.code);
+    const draftFrameworkKind =
+      draft === undefined ? undefined : frameworkAuthoringSourceKindOf(draft.source);
+    const unsupportedKind =
+      (pkgFrameworkKind !== undefined && !supportedFrameworkKinds.has(pkgFrameworkKind)
+        ? pkgFrameworkKind
+        : undefined) ??
+      (draftFrameworkKind !== undefined && !supportedFrameworkKinds.has(draftFrameworkKind)
+        ? draftFrameworkKind
+        : undefined);
+    if (unsupportedKind !== undefined) {
+      // 跨案例误用（ADR-0119 §3.6）：不在本案例编辑，给出可读诊断，不走到任何加载/执行步骤。
+      warnings.push(
+        `「${draft?.name ?? pkg?.name ?? type}」是 ${unsupportedKind} 来源的框架物料，请在对应框架的案例中编辑。`,
+      );
+      continue;
+    }
+    if (
+      pkg !== undefined &&
+      !isSpecMaterialModule(pkg.code) &&
+      frameworkAuthoringSourceKindOf(pkg.code) === undefined
+    ) {
       // 旧模板生成的在线物料（ADR-0090 初版）照常在物料库里工作，只是不能在组件库里编辑。
+      // F 级框架源码包不是 `isSpecMaterialModule` 的规格模块，但同样要列出并可编辑。
       warnings.push(`「${pkg.name}」是旧版在线物料，组件库不提供编辑。`);
       continue;
     }
@@ -1198,7 +1334,22 @@ function presetFragmentItem(definition: BaseScreenFragmentDefinition): FragmentC
   };
 }
 
-function readSource(code: string): AtomicComponentSource | undefined {
+export function readSource(code: string): AtomicComponentSource | undefined {
+  const framework = readFrameworkMaterialModule(code);
+  if (framework !== undefined) {
+    return framework.ok
+      ? {
+          spec: framework.value.spec,
+          renderBody: '',
+          framework: {
+            kind: framework.value.authoringSourceKind,
+            authoringSource: framework.value.authoringSource,
+            authoringDigest: framework.value.authoringDigest,
+            compiledComponent: framework.value.compiledComponent,
+          },
+        }
+      : undefined;
+  }
   const isolated = readIsolatedMaterialModule(code);
   if (isolated !== undefined) {
     return isolated.ok
@@ -1252,6 +1403,28 @@ export function findingTarget(finding: BaseScreenAuthoringFinding): FindingTarge
 export async function auditAtomicComponent(
   source: AtomicComponentSource,
 ): Promise<readonly BaseScreenAuthoringFinding[]> {
+  if (source.framework !== undefined) {
+    // F 级（ADR-0119）：规格体检 + 来源摘要回读校验（§3.4）。编译正确性、双编译与 ABI 校验
+    // 在发布链路里由宿主注册的编译器完成；这里把「来源与摘要不一致」变成可见的体检错误，
+    // 防止草稿里出现「新源码 + 旧产物/旧摘要」的错位对还被当成可发布。
+    const findings = [...auditBaseScreenMaterialSpec(source.spec)];
+    if (source.framework.compiledComponent.trim() === '') {
+      findings.unshift({
+        rule: 'F1',
+        severity: 'error',
+        message: '框架源码物料缺少编译产物，请重新编译后再发布。',
+      });
+    }
+    const actualDigest = await computeFrameworkAuthoringDigest(source.framework.authoringSource);
+    if (actualDigest !== source.framework.authoringDigest) {
+      findings.unshift({
+        rule: 'F1',
+        severity: 'error',
+        message: '来源摘要与来源文本不一致：草稿里可能是新源码配旧产物，请重新编译后再发布。',
+      });
+    }
+    return findings;
+  }
   if (isIsolatedComponentSource(source)) {
     // L3：规格体检 + 代码词法检查（只报告）。代码不在宿主页面加载；沙箱试运行在发布时做，
     // 编辑时由预览本身（同一套隔离运行时）实时呈现。
@@ -1392,7 +1565,7 @@ export async function saveAtomicDraft(input: {
       : '未命名组件';
   const result = await api.saveComponentDraft(input.type, {
     name: name.slice(0, 80),
-    source: buildSpecMaterialModule(input.source.spec, input.source.renderBody),
+    source: buildAtomicComponentModule(input.source),
     revision: input.revision,
   });
   return result.ok
@@ -1409,6 +1582,30 @@ export async function discardAtomicDraft(type: string): Promise<LibraryResult<nu
  * 发布：体检 → 编译 Manifest（新 tagName，ADR-0090 §5）→ 写在线物料包 → 热刷新 catalog → 清草稿。
  * 体检有错误时不写任何东西。
  */
+/**
+ * F 级发布编译器（ADR-0119 §3.5）：发布前重新编译并做 §3.3 双编译复核 + ABI 校验。
+ * 由各案例宿主在 `main.ts` 注册（Vue/React 各自注入自己的适配器），共享层不依赖任何框架。
+ * 发布路径强制不读编译缓存：缓存命中不能证明确定性。
+ */
+export interface FrameworkPublishCompiler {
+  compile(
+    authoringSource: string,
+    id: string,
+  ): Promise<
+    ScreenParseResult<{ readonly compiledComponent: string; readonly authoringDigest: string }>
+  >;
+  validateAbi(compiledComponent: string): Promise<ScreenParseResult<null>>;
+}
+
+const frameworkPublishCompilers = new Map<string, FrameworkPublishCompiler>();
+
+export function registerFrameworkPublishCompiler(
+  kind: string,
+  compiler: FrameworkPublishCompiler,
+): void {
+  frameworkPublishCompilers.set(kind, compiler);
+}
+
 export async function publishAtomicComponent(input: {
   readonly type: string;
   readonly source: AtomicComponentSource;
@@ -1434,7 +1631,46 @@ export async function publishAtomicComponent(input: {
       };
     }
   }
-  const parsed = parseBaseScreenMaterialSpec(input.source.spec);
+  // F 级（ADR-0119 §3.5）发布链路：规格体检 → 源码编译（双编译）→ ABI 一致性 → 写包。
+  // 任一步失败立即终止，不产生「部分发布」；不用预览阶段的缓存产物，避免新源码配旧产物。
+  let publishSource = input.source;
+  if (publishSource.framework !== undefined) {
+    const compiler = frameworkPublishCompilers.get(publishSource.framework.kind);
+    if (compiler === undefined) {
+      return {
+        ok: false,
+        message: `当前案例不支持发布 ${publishSource.framework.kind} 来源的框架组件。`,
+        findings,
+      };
+    }
+    const compiled = await compiler.compile(publishSource.framework.authoringSource, input.type);
+    if (!compiled.ok) {
+      const message = compiled.diagnostics[0]?.message ?? '框架组件编译失败。';
+      return {
+        ok: false,
+        message: `编译失败，已终止发布：${message}`,
+        findings: [...findings, { rule: 'F1', severity: 'error', message }],
+      };
+    }
+    const abi = await compiler.validateAbi(compiled.value.compiledComponent);
+    if (!abi.ok) {
+      const message = abi.diagnostics[0]?.message ?? '编译产物与规格的 ABI 不一致。';
+      return {
+        ok: false,
+        message: `ABI 校验失败，已终止发布：${message}`,
+        findings: [...findings, { rule: 'F1', severity: 'error', message }],
+      };
+    }
+    publishSource = {
+      ...publishSource,
+      framework: {
+        ...publishSource.framework,
+        compiledComponent: compiled.value.compiledComponent,
+        authoringDigest: compiled.value.authoringDigest,
+      },
+    };
+  }
+  const parsed = parseBaseScreenMaterialSpec(publishSource.spec);
   if (!parsed.ok) return { ok: false, message: '组件定义不完整。', findings };
   const visible = input.pkg?.manifest.libraryVisible !== false;
   const manifest = compileBaseScreenMaterialSpec(parsed.value, {
@@ -1448,7 +1684,7 @@ export async function publishAtomicComponent(input: {
     type: input.type,
     name: parsed.value.name.slice(0, 80),
     manifest: manifest.value as unknown as Record<string, unknown>,
-    code: buildSpecMaterialModule(parsed.value, input.source.renderBody),
+    code: buildAtomicComponentModule({ ...publishSource, spec: parsed.value }),
   };
   const saved =
     input.pkg === undefined
@@ -1586,24 +1822,309 @@ export function randomToken(length: number): string {
 
 // ———————————————————————————— 规格编辑小工具（纯函数，三端界面共用） ————————————————————————————
 
-/** 外观类分组：颜色可调项只能落在这里（渲染代码用 `style.*` 读取）。 */
-const PROPS_SECTIONS: ReadonlySet<string> = new Set(['format', 'structure', 'motion']);
+/**
+ * 可调项按检查器分组排序（ADR-0120 §4.1）：内置 6 项固定顺序在前，自定义分组按规格里的
+ * 声明顺序排在后面；同一分组内保持作者顺序。
+ */
+// ———————————————————————————— 变量映射三机制（ADR-0120 §4.3） ————————————————————————————
 
-/** 可调项按检查器分组排序：同一分组内保持作者顺序。 */
+export interface FieldCompletionGroup {
+  readonly prefix: string;
+  readonly fields: readonly {
+    readonly key: string;
+    readonly label: string;
+    readonly defaultValue: string;
+  }[];
+}
+
+export interface FieldInsertion {
+  readonly position: number;
+  readonly text: string;
+}
+
+function targetOf(
+  spec: Pick<BaseScreenMaterialSpec, 'customSections'>,
+  section: string,
+): 'props' | 'style' {
+  return resolveBaseScreenMaterialSectionTarget(spec, section);
+}
+
+function accessOf(
+  mode: 'render' | 'isolated' | 'framework',
+  framework: 'vue' | 'react' | undefined,
+  target: 'props' | 'style',
+  key: string,
+): string {
+  if (mode === 'isolated') return `env.${target}.${key}`;
+  if (mode === 'framework') {
+    const name = target === 'props' ? 'bsProps' : 'bsStyle';
+    // React 标准签名是 props 入参，起步源码同时提供解构；两种写法都提示。
+    return framework === 'react' ? `props.${name}.${key}` : `${name}.${key}`;
+  }
+  return `${target}.${key}`;
+}
+
+/**
+ * 机制三（ADR-0120 §4.3）：当前编辑形态的前缀 + 当前规格字段。
+ * 补全项带 key / 中文标签 / 默认值，写代码的动作本身完成教学。
+ */
+export function fieldCompletionGroups(
+  mode: 'render' | 'isolated' | 'framework',
+  spec: Pick<BaseScreenMaterialSpec, 'fields' | 'customSections'>,
+  framework?: 'vue' | 'react',
+): readonly FieldCompletionGroup[] {
+  const groups: FieldCompletionGroup[] = [];
+  for (const target of ['props', 'style'] as const) {
+    const fields = spec.fields
+      .filter((field) => targetOf(spec, field.section) === target)
+      .map((field) => ({
+        key: field.key,
+        label: field.label,
+        defaultValue: String(field.default),
+      }));
+    if (fields.length === 0) continue;
+    if (mode === 'isolated') {
+      groups.push({ prefix: `env.${target}.`, fields });
+    } else if (mode === 'framework') {
+      const name = target === 'props' ? 'bsProps' : 'bsStyle';
+      groups.push({ prefix: `${name}.`, fields });
+      if (framework === 'react') groups.push({ prefix: `props.${name}.`, fields });
+    } else {
+      groups.push({ prefix: `${target}.`, fields });
+    }
+  }
+  return groups;
+}
+
+/** 机制二（ADR-0120 §4.3）：改名字段后，源码里需要温和提示的旧引用。 */
+export function renameHighlightTexts(
+  mode: 'render' | 'isolated' | 'framework',
+  spec: Pick<BaseScreenMaterialSpec, 'customSections'>,
+  field: Pick<BaseScreenMaterialSpecField, 'key' | 'section'>,
+  framework?: 'vue' | 'react',
+): readonly string[] {
+  const target = targetOf(spec, field.section);
+  const texts = [accessOf(mode, framework, target, field.key)];
+  if (mode === 'framework') {
+    // React 两种写法都提示；Vue 只提示模板里的 bsProps/bsStyle。
+    const short = `${target === 'props' ? 'bsProps' : 'bsStyle'}.${field.key}`;
+    const long = `props.${short}`;
+    if (!texts.includes(short)) texts.push(short);
+    if (framework === 'react' && !texts.includes(long)) texts.push(long);
+  }
+  return texts;
+}
+
+/**
+ * 机制一（ADR-0120 §4.3）：新增字段时在代码里长出对应的访问点。
+ * - L1：在光标处插入一条读取字段的最小语句；
+ * - L3：在光标处插入 env.props/key 的读取；
+ * - F-Vue：插入模板插值（光标在 template 内就插在光标，否则插在 </template> 前）；
+ * - F-React：在组件函数体开头插入 `const key = bsProps.key;`（未解构时用 props.bsProps）。
+ */
+export function fieldInsertion(
+  mode: 'render' | 'isolated' | 'framework',
+  framework: 'vue' | 'react' | undefined,
+  source: string,
+  cursor: number,
+  field: Pick<BaseScreenMaterialSpecField, 'key' | 'section'>,
+  spec: Pick<BaseScreenMaterialSpec, 'customSections'>,
+): FieldInsertion | undefined {
+  const target = targetOf(spec, field.section);
+  const access = accessOf(mode, framework, target, field.key);
+  if (mode === 'render' || mode === 'isolated') {
+    return {
+      position: Math.max(0, Math.min(cursor, source.length)),
+      text: `\nvoid ${access}; // 新字段`,
+    };
+  }
+  if (framework === 'vue') {
+    const start = source.indexOf('<template>');
+    const end = source.lastIndexOf('</template>');
+    if (start < 0 || end < start) return undefined;
+    const inside = cursor > start && cursor < end;
+    const interpolation = `{{ ${target === 'props' ? 'bsProps' : 'bsStyle'}.${field.key} }}`;
+    return { position: inside ? cursor : end, text: interpolation };
+  }
+  if (framework === 'react') {
+    const matched = /export\s+default\s+function\s*\w*\s*\([^)]*\)\s*\{/.exec(source);
+    if (matched === null) return undefined;
+    const destructured = /\bbsProps\b|\bbsStyle\b/.test(matched[0]);
+    const expression = destructured
+      ? `${target === 'props' ? 'bsProps' : 'bsStyle'}.${field.key}`
+      : `props.${target === 'props' ? 'bsProps' : 'bsStyle'}.${field.key}`;
+    return {
+      position: matched.index + matched[0].length,
+      text: `\n  const ${field.key} = ${expression}; // 新字段`,
+    };
+  }
+  return undefined;
+}
+
 export function sortSpecFieldsBySection(
   fields: readonly BaseScreenMaterialSpecField[],
+  customSections: readonly BaseScreenMaterialCustomSection[] = [],
 ): BaseScreenMaterialSpecField[] {
   const order = new Map(
-    BASE_SCREEN_MATERIAL_SPEC_SECTIONS.map((section, index) => [section.id, index]),
+    [...BASE_SCREEN_MATERIAL_SPEC_SECTIONS, ...customSections].map((section, index) => [
+      section.id,
+      index,
+    ]),
   );
   return fields
     .map((field, index) => ({ field, index }))
     .sort(
       (left, right) =>
-        (order.get(left.field.section) ?? 0) - (order.get(right.field.section) ?? 0) ||
-        left.index - right.index,
+        (order.get(left.field.section) ?? Number.MAX_SAFE_INTEGER) -
+          (order.get(right.field.section) ?? Number.MAX_SAFE_INTEGER) || left.index - right.index,
     )
     .map((item) => item.field);
+}
+
+/** 新建一个自定义分组（ADR-0120 §4.1）：id 复用字段 key 同款唯一生成逻辑，不与现有分组冲突。 */
+export function createCustomSection(
+  label: string,
+  target: 'props' | 'style',
+  existingIds: ReadonlySet<string>,
+  advanced = false,
+): BaseScreenMaterialCustomSection {
+  return advanced
+    ? { id: createUniqueFieldKey('section', existingIds), label, target, advanced: true }
+    : { id: createUniqueFieldKey('section', existingIds), label, target };
+}
+
+/**
+ * 删除一个自定义分组后，把挂在它下面的字段批量移回内置默认分组（ADR-0120 §4.1）：
+ * props 落点默认移到「结构」，style 落点默认移到「文字」，不留下指向不存在分组的悬空引用。
+ */
+export function reassignFieldsAfterCustomSectionRemoval(
+  fields: readonly BaseScreenMaterialSpecField[],
+  removedSectionId: string,
+  target: 'props' | 'style',
+): BaseScreenMaterialSpecField[] {
+  const fallback = target === 'props' ? 'structure' : 'text';
+  return fields.map((field) =>
+    field.section === removedSectionId ? { ...field, section: fallback } : field,
+  );
+}
+
+// ———————————————————————————————————— 事件编辑（ADR-0120 §4.2） ————————————————————————————————————
+
+export const EVENT_PAYLOAD_KIND_OPTIONS: readonly {
+  readonly id: 'number' | 'string' | 'boolean';
+  readonly label: string;
+}[] = [
+  { id: 'number', label: '数字' },
+  { id: 'string', label: '文字' },
+  { id: 'boolean', label: '开关' },
+];
+
+export const MAX_EVENT_PAYLOAD_KEYS = 6;
+
+export interface EventPayloadFieldView {
+  readonly key: string;
+  readonly type: 'number' | 'string' | 'boolean';
+}
+
+/**
+ * 事件负载的编辑视图（ADR-0120 §4.2）：规格里 `payload[key].value` 是模板表达式字符串，只有
+ * L2 模板节点绑定事件触发时才会被 `material-template.ts` 读取；本编辑面板面向 L1/F/L3（作者手写
+ * 代码调用 emit 时提供真实求值），不涉及模板绑定，所以这里只暴露 key/type，不暴露/编辑 `value`。
+ */
+export function eventPayloadFields(
+  event: BaseScreenMaterialSpecEvent,
+): readonly EventPayloadFieldView[] {
+  return Object.entries(event.payload ?? {}).map(([key, item]) => ({ key, type: item.type }));
+}
+
+/** 新建一条事件声明，`name` 走字段 key 同款生成逻辑，避免与现有事件重名。 */
+export function createSpecEvent(
+  label: string,
+  existingNames: ReadonlySet<string>,
+): BaseScreenMaterialSpecEvent {
+  return { name: createUniqueFieldKey('event', existingNames), label };
+}
+
+/**
+ * 往一条事件的 payload 里加一个字段。`value` 写空字符串占位（§4.2 的既有发现：这个字段只在
+ * L2 模板绑定时被读取，对本面板面向的 L1/F/L3 没有语义意义，但格式校验要求它是字符串）。
+ */
+export function addEventPayloadField(
+  event: BaseScreenMaterialSpecEvent,
+  key: string,
+  type: 'number' | 'string' | 'boolean',
+): BaseScreenMaterialSpecEvent {
+  return { ...event, payload: { ...event.payload, [key]: { type, value: '' } } };
+}
+
+export function removeEventPayloadField(
+  event: BaseScreenMaterialSpecEvent,
+  key: string,
+): BaseScreenMaterialSpecEvent {
+  const { [key]: _drop, ...rest } = event.payload ?? {};
+  return Object.keys(rest).length === 0
+    ? { name: event.name, label: event.label }
+    : { ...event, payload: rest };
+}
+
+/**
+ * 事件名与负载键的合法形态：与字段 `key` 同规则（小写字母开头，仅字母数字，最多 40 个字符）。
+ * 事件名会进蓝图事件列表、也出现在作者代码的 `emit`/`bsEmit` 调用里，所以不允许自由文本。
+ */
+export const EVENT_KEY_PATTERN = /^[a-z][A-Za-z0-9]{0,39}$/;
+
+/** 重命名事件（ADR-0120 §4.2 `{ name, label, payload? }`）：改名不改变声明顺序，也不动 label/payload。 */
+export function renameSpecEvent(
+  events: readonly BaseScreenMaterialSpecEvent[],
+  from: string,
+  to: string,
+): readonly BaseScreenMaterialSpecEvent[] {
+  if (from === to) return events;
+  return events.map((event) => (event.name === from ? { ...event, name: to } : event));
+}
+
+/** 重命名负载字段：保持原有顺序；调用方负责校验新键合法且不与已有键冲突。 */
+export function renameEventPayloadField(
+  event: BaseScreenMaterialSpecEvent,
+  from: string,
+  to: string,
+): BaseScreenMaterialSpecEvent {
+  const payload = event.payload;
+  if (payload === undefined || from === to || !(from in payload) || to in payload) return event;
+  const renamed: Record<
+    string,
+    { readonly type: 'number' | 'string' | 'boolean'; readonly value: string }
+  > = {};
+  for (const [key, field] of Object.entries(payload)) renamed[key === from ? to : key] = field;
+  return { ...event, payload: renamed };
+}
+
+/**
+ * 按当前编辑形态生成「复制触发代码」的片段（ADR-0120 §4.2）：F 级用 `bsEmit`，L3 用
+ * `env.emit`，其余（L1）用 `emit`——三者 detail 形状一致，各自文档见 ADR-0120 §4.2 运行时小节。
+ */
+export function eventTriggerSnippet(
+  event: BaseScreenMaterialSpecEvent,
+  codeMode: 'render' | 'isolated' | 'framework',
+): string {
+  const payload = eventPayloadFields(event);
+  const sample =
+    payload.length === 0
+      ? ''
+      : `, { ${payload.map((field) => `${field.key}: ${sampleValueLiteral(field.type)}`).join(', ')} }`;
+  const fn = codeMode === 'framework' ? 'bsEmit' : codeMode === 'isolated' ? 'env.emit' : 'emit';
+  return `${fn}('${event.name}'${sample});`;
+}
+
+function sampleValueLiteral(type: 'number' | 'string' | 'boolean'): string {
+  switch (type) {
+    case 'number':
+      return '0';
+    case 'boolean':
+      return 'false';
+    case 'string':
+      return "''";
+  }
 }
 
 /** 设置或去掉读数格式的前缀 / 单位（`undefined` 去掉，`true` 只提供字段，字符串同时是默认值）。 */
@@ -1653,12 +2174,13 @@ export function withoutVisibleWhen(
 export function retypeSpecField(
   field: BaseScreenMaterialSpecField,
   kind: BaseScreenMaterialSpecField['kind'],
+  customSections: readonly BaseScreenMaterialCustomSection[] = [],
 ): BaseScreenMaterialSpecField {
+  const currentTarget = resolveBaseScreenMaterialSectionTarget({ customSections }, field.section);
   const base = {
     key: field.key,
     label: field.label,
-    section:
-      kind === 'color' && PROPS_SECTIONS.has(field.section) ? ('surface' as const) : field.section,
+    section: kind === 'color' && currentTarget === 'props' ? ('surface' as const) : field.section,
     ...(field.help === undefined ? {} : { help: field.help }),
     ...(field.visibleWhen === undefined ? {} : { visibleWhen: field.visibleWhen }),
   };

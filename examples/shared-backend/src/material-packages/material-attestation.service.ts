@@ -29,6 +29,11 @@ export interface MaterialAttestation {
   readonly signature: string;
   readonly model?: string;
   readonly promptHash?: string;
+  /**
+   * 编译器身份（ADR-0119 §3.6）：发布审计记录里的一条事实，不是版本号字段——不参与任何
+   * 兼容性分支，只回答「这份产物是谁编译的」。只对 F 级框架源码包记录；L3 没有编译步骤。
+   */
+  readonly toolchain?: string;
 }
 
 interface StoredKeyPair {
@@ -47,8 +52,17 @@ export function materialAttestationPayload(
   promptHash: string | undefined,
   reviewer: string,
   signedAt: string,
+  toolchain?: string,
 ): string {
-  return [contentHash, model ?? '', promptHash ?? '', reviewer, signedAt].join('.');
+  // 旧签名（没有 toolchain）保持 5 段，历史 L3 签名继续可验；F 级新签名附加第 6 段。
+  return [
+    contentHash,
+    model ?? '',
+    promptHash ?? '',
+    reviewer,
+    signedAt,
+    ...(toolchain === undefined ? [] : [toolchain]),
+  ].join('.');
 }
 
 @Injectable()
@@ -106,6 +120,7 @@ export class MaterialAttestationService {
     readonly reviewer: string;
     readonly model?: string;
     readonly promptHash?: string;
+    readonly toolchain?: string;
   }): MaterialAttestation {
     const { privateKey } = this.ensureKeys();
     const contentHash = this.contentHash(input.code);
@@ -116,6 +131,7 @@ export class MaterialAttestationService {
       input.promptHash,
       input.reviewer,
       signedAt,
+      input.toolchain,
     );
     const signer = createSign('SHA256');
     signer.update(payload, 'utf8');
@@ -131,6 +147,7 @@ export class MaterialAttestationService {
       signature,
       ...(input.model === undefined ? {} : { model: input.model }),
       ...(input.promptHash === undefined ? {} : { promptHash: input.promptHash }),
+      ...(input.toolchain === undefined ? {} : { toolchain: input.toolchain }),
     };
   }
 }
