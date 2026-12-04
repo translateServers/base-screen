@@ -33,6 +33,15 @@ describe('material package case endpoints (ADR-0119)', () => {
     expect(source).toContain('`/material-packages/case/${materialPackageCase}`');
     // 旧的混合列表不能再作为组件库的读取路径。
     expect(source).not.toContain("request('/material-packages', signal");
+
+    // 大屏与组件库数据同样按案例隔离：列表/创建/草稿/组合/引用都带 `?case=`，
+    // 否则 A 端引用了 A 端独有物料的大屏会在 B 端出现并因物料缺失渲染失败。
+    expect(source).toContain('`/screens${toSearch({ case: materialPackageCase })}`');
+    expect(source).toContain('`/component-drafts${toSearch({ case: materialPackageCase })}`');
+    expect(source).toContain('`/component-fragments${toSearch({ case: materialPackageCase })}`');
+    expect(source).toContain(
+      '`/component-library/references${toSearch({ case: materialPackageCase })}`',
+    );
   });
 
   it('configures each host with its own case', () => {

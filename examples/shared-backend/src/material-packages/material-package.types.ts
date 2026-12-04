@@ -17,6 +17,8 @@ export interface MaterialPackageReference {
   readonly name: string;
 }
 
+import type { HostCase } from '../common/host-case';
+
 /**
  * 三个案例宿主各自的线上组件视图（ADR-0119 跨案例隔离）：
  * - `vanilla`：非框架源码包（L1/L2/L3，框架中立）；
@@ -25,7 +27,7 @@ export interface MaterialPackageReference {
  * 永远不返回其他案例的框架包；中立包在三端都可见（ADR-0119 §6：历史 L1/L3 包在 Vue/React
  * 工坊内只读可预览、可插入大屏）。
  */
-export type MaterialPackageCase = 'vanilla' | 'vue' | 'react';
+export type MaterialPackageCase = HostCase;
 
 export const ONLINE_MATERIAL_TYPE_PREFIX = 'host.online.';
 export const MAX_MATERIAL_CODE_BYTES = 200 * 1024;

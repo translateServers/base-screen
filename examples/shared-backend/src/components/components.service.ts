@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { DEFAULT_HOST_CASE, type HostCase } from '../common/host-case';
 import type {
   ComponentDraft as ComponentDraftRecord,
   ComponentFragment as ComponentFragmentRecord,
@@ -38,14 +39,26 @@ export class ComponentsService {
   constructor(private readonly prisma: PrismaService) {}
 
   // ---- 原子组件草稿 ----
+  //
+  // 草稿与组合都按案例归属隔离（ADR-0119）：同一 type / id 允许在三端各有一份，
+  // 因此所有查找都用复合键 `caseName_type` / `caseName_id`，不能只按业务键命中。
 
-  async listDrafts(): Promise<readonly ComponentDraftShape[]> {
-    const rows = await this.prisma.componentDraft.findMany({ orderBy: { updatedAt: 'desc' } });
+  async listDrafts(
+    caseName: HostCase = DEFAULT_HOST_CASE,
+  ): Promise<readonly ComponentDraftShape[]> {
+    const rows = await this.prisma.componentDraft.findMany({
+      where: { caseName },
+      orderBy: { updatedAt: 'desc' },
+    });
     return rows.map(toDraftShape);
   }
 
   /** 新建（revision 0）或按乐观锁更新；草稿与已发布版本互不影响。 */
-  async saveDraft(type: string, dto: SaveComponentDraftDto): Promise<ComponentDraftShape> {
+  async saveDraft(
+    type: string,
+    dto: SaveComponentDraftDto,
+    caseName: HostCase = DEFAULT_HOST_CASE,
+  ): Promise<ComponentDraftShape> {
     assertDraftType(type);
     if (Buffer.byteLength(dto.source, 'utf8') > MAX_COMPONENT_SOURCE_BYTES) {
       throw new BadRequestException({
@@ -60,42 +73,57 @@ export class ComponentsService {
         message: '组件名称不能为空。',
       });
     }
-    const existing = await this.prisma.componentDraft.findUnique({ where: { type } });
+    const existing = await this.prisma.componentDraft.findUnique({
+      where: { caseName_type: { caseName, type } },
+    });
     if (existing === null) {
       if (dto.revision !== 0) throw revisionConflict();
       const row = await this.prisma.componentDraft.create({
-        data: { type, name, source: dto.source },
+        data: { caseName, type, name, source: dto.source },
       });
       return toDraftShape(row);
     }
     if (dto.revision !== existing.revision) throw revisionConflict();
     const row = await this.prisma.componentDraft.update({
-      where: { type },
+      where: { caseName_type: { caseName, type } },
       data: { name, source: dto.source, revision: { increment: 1 } },
     });
     return toDraftShape(row);
   }
 
   /** 幂等：草稿不存在也视为成功（发布后清草稿、放弃草稿共用这一条）。 */
-  async removeDraft(type: string): Promise<{ readonly deleted: true; readonly type: string }> {
+  async removeDraft(
+    type: string,
+    caseName: HostCase = DEFAULT_HOST_CASE,
+  ): Promise<{ readonly deleted: true; readonly type: string }> {
     assertDraftType(type);
-    await this.prisma.componentDraft.deleteMany({ where: { type } });
+    await this.prisma.componentDraft.deleteMany({ where: { caseName, type } });
     return { deleted: true, type };
   }
 
   // ---- 组合 ----
 
-  async listFragments(): Promise<readonly ComponentFragmentShape[]> {
-    const rows = await this.prisma.componentFragment.findMany({ orderBy: { updatedAt: 'desc' } });
+  async listFragments(
+    caseName: HostCase = DEFAULT_HOST_CASE,
+  ): Promise<readonly ComponentFragmentShape[]> {
+    const rows = await this.prisma.componentFragment.findMany({
+      where: { caseName },
+      orderBy: { updatedAt: 'desc' },
+    });
     return rows.flatMap((row) => {
       const shape = toFragmentShape(row);
       return shape === undefined ? [] : [shape];
     });
   }
 
-  async createFragment(dto: CreateComponentFragmentDto): Promise<ComponentFragmentShape> {
+  async createFragment(
+    dto: CreateComponentFragmentDto,
+    caseName: HostCase = DEFAULT_HOST_CASE,
+  ): Promise<ComponentFragmentShape> {
     const meta = readFragmentMeta(dto.definition);
-    const existing = await this.prisma.componentFragment.findUnique({ where: { id: meta.id } });
+    const existing = await this.prisma.componentFragment.findUnique({
+      where: { caseName_id: { caseName, id: meta.id } },
+    });
     if (existing !== null) {
       throw new ConflictException({
         error: 'COMPONENT_FRAGMENT_EXISTS',
@@ -103,7 +131,13 @@ export class ComponentsService {
       });
     }
     const row = await this.prisma.componentFragment.create({
-      data: { id: meta.id, name: meta.name, category: meta.category, definition: meta.json },
+      data: {
+        caseName,
+        id: meta.id,
+        name: meta.name,
+        category: meta.category,
+        definition: meta.json,
+      },
     });
     return requireFragmentShape(row);
   }
@@ -111,6 +145,7 @@ export class ComponentsService {
   async updateFragment(
     id: string,
     dto: UpdateComponentFragmentDto,
+    caseName: HostCase = DEFAULT_HOST_CASE,
   ): Promise<ComponentFragmentShape> {
     const meta = readFragmentMeta(dto.definition);
     if (meta.id !== id) {
@@ -119,11 +154,13 @@ export class ComponentsService {
         message: '组合 id 是物料库条目身份，创建后不可修改。',
       });
     }
-    const existing = await this.prisma.componentFragment.findUnique({ where: { id } });
+    const existing = await this.prisma.componentFragment.findUnique({
+      where: { caseName_id: { caseName, id } },
+    });
     if (existing === null) throw fragmentNotFound();
     if (existing.revision !== dto.revision) throw revisionConflict();
     const row = await this.prisma.componentFragment.update({
-      where: { id },
+      where: { caseName_id: { caseName, id } },
       data: {
         name: meta.name,
         category: meta.category,
@@ -135,10 +172,15 @@ export class ComponentsService {
   }
 
   /** 组合插入即展开，文档里没有引用关系，删除不做引用保护（ADR-0100 §2.1）。 */
-  async removeFragment(id: string): Promise<{ readonly deleted: true; readonly id: string }> {
-    const existing = await this.prisma.componentFragment.findUnique({ where: { id } });
+  async removeFragment(
+    id: string,
+    caseName: HostCase = DEFAULT_HOST_CASE,
+  ): Promise<{ readonly deleted: true; readonly id: string }> {
+    const existing = await this.prisma.componentFragment.findUnique({
+      where: { caseName_id: { caseName, id } },
+    });
     if (existing === null) throw fragmentNotFound();
-    await this.prisma.componentFragment.delete({ where: { id } });
+    await this.prisma.componentFragment.delete({ where: { caseName_id: { caseName, id } } });
     return { deleted: true, id };
   }
 
@@ -148,8 +190,12 @@ export class ComponentsService {
    * 在线物料 type → 引用它的大屏。一次扫描全部大屏文档（组件库列表的引用数），
    * 判据与 MaterialPackagesService 的删除保护一致：文档里出现 `type` 值即算引用。
    */
-  async references(): Promise<Readonly<Record<string, readonly ComponentScreenReference[]>>> {
+  async references(
+    caseName: HostCase = DEFAULT_HOST_CASE,
+  ): Promise<Readonly<Record<string, readonly ComponentScreenReference[]>>> {
+    // 只扫本案例的大屏：跨端大屏引用的是别端的物料，出现在本端引用数里会误导删除决策。
     const screens = await this.prisma.screen.findMany({
+      where: { caseName },
       select: { id: true, name: true, document: true },
     });
     const result: Record<string, ComponentScreenReference[]> = {};

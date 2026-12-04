@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { AssetsService } from '../src/assets/assets.service';
+import { HOST_CASES } from '../src/common/host-case';
 import { PrismaModule } from '../src/prisma/prisma.module';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { ScreensModule } from '../src/screens/screens.module';
@@ -9,12 +10,21 @@ import { SEED_SCREENS } from '../src/screens/starter-document';
 
 interface ScreenRow {
   id: string;
+  caseName: string;
   name: string;
   document: string;
   revision: number;
   createdAt: Date;
   updatedAt: Date;
 }
+
+const SEED_NAMES = [
+  '默认销售大屏',
+  '系统监控大屏',
+  '生产监控大屏',
+  '实时告警演示大屏',
+  '空气质量监测大屏',
+] as const;
 
 const DOCUMENT_INPUT = {
   canvas: { width: 1920, height: 1080, backgroundColor: '#000000' },
@@ -46,6 +56,7 @@ function createPrismaMock() {
 function row(overrides: Partial<ScreenRow> = {}): ScreenRow {
   return {
     id: 'screen-1',
+    caseName: 'vanilla',
     name: '测试大屏',
     document: DOCUMENT_TEXT,
     revision: 3,
@@ -78,24 +89,27 @@ async function createService(
 }
 
 describe('ScreensService', () => {
-  it('seeds five starter screens on an empty database', async () => {
+  it('seeds five starter screens per host case on an empty database', async () => {
     const prisma = createPrismaMock();
     prisma.screen.findMany.mockResolvedValue([]);
-    prisma.screen.createMany.mockResolvedValue({ count: 5 });
+    prisma.screen.createMany.mockResolvedValue({ count: 15 });
     const { service } = await createService(prisma);
 
     await service.ensureSeed();
 
     expect(prisma.screen.createMany).toHaveBeenCalledTimes(1);
     const argument = prisma.screen.createMany.mock.calls[0]?.[0];
-    const seeded = (argument?.data ?? []) as { name: string; document: string }[];
-    expect(seeded.map((item) => item.name)).toEqual([
-      '默认销售大屏',
-      '系统监控大屏',
-      '生产监控大屏',
-      '实时告警演示大屏',
-      '空气质量监测大屏',
-    ]);
+    const seeded = (argument?.data ?? []) as {
+      caseName: string;
+      name: string;
+      document: string;
+    }[];
+    // 三端各播种同一套演示大屏，行数 = 种子数 × 案例数，且每个案例的名称顺序一致。
+    expect(seeded).toHaveLength(SEED_SCREENS.length * HOST_CASES.length);
+    expect(new Set(seeded.map((item) => item.caseName))).toEqual(new Set(HOST_CASES));
+    expect(
+      seeded.filter((item) => item.caseName === 'vanilla').map((item) => item.name),
+    ).toEqual([...SEED_NAMES]);
     const demo = JSON.parse(seeded[0]!.document) as {
       canvas: { width: number; height: number };
       components: Array<{ type: string }>;
@@ -214,27 +228,36 @@ describe('ScreensService', () => {
 
   // 旧实现是「空库才播种」，新增种子在已有开发库里永远不出现。现在按名字补齐：
   // 只插缺失的那几张，已有行（可能被用户改过）一律不碰。
-  it('tops up only the starter screens the database is missing', async () => {
+  it('tops up only the starter screens a case is missing', async () => {
     const prisma = createPrismaMock();
-    prisma.screen.findMany.mockResolvedValue([{ name: '默认销售大屏' }, { name: '系统监控大屏' }]);
-    prisma.screen.createMany.mockResolvedValue({ count: 3 });
+    // vanilla 已有前两张：只补它缺的 3 张，vue / react 各补整 5 张。
+    prisma.screen.findMany.mockResolvedValue([
+      { caseName: 'vanilla', name: '默认销售大屏' },
+      { caseName: 'vanilla', name: '系统监控大屏' },
+    ]);
+    prisma.screen.createMany.mockResolvedValue({ count: 13 });
     const { service } = await createService(prisma);
 
     await service.ensureSeed();
 
     expect(prisma.screen.createMany).toHaveBeenCalledTimes(1);
     const argument = prisma.screen.createMany.mock.calls[0]?.[0];
-    const seeded = (argument?.data ?? []) as { name: string }[];
-    expect(seeded.map((item) => item.name)).toEqual([
-      '生产监控大屏',
-      '实时告警演示大屏',
-      '空气质量监测大屏',
-    ]);
+    const seeded = (argument?.data ?? []) as { caseName: string; name: string }[];
+    expect(seeded).toHaveLength(13);
+    expect(
+      seeded.filter((item) => item.caseName === 'vanilla').map((item) => item.name),
+    ).toEqual(['生产监控大屏', '实时告警演示大屏', '空气质量监测大屏']);
+    expect(seeded.filter((item) => item.caseName === 'vue')).toHaveLength(5);
+    expect(seeded.filter((item) => item.caseName === 'react')).toHaveLength(5);
   });
 
-  it('does not seed when every seed name already exists', async () => {
+  it('does not seed when every seed already exists in every case', async () => {
     const prisma = createPrismaMock();
-    prisma.screen.findMany.mockResolvedValue(SEED_SCREENS.map((screen) => ({ name: screen.name })));
+    prisma.screen.findMany.mockResolvedValue(
+      HOST_CASES.flatMap((caseName) =>
+        SEED_SCREENS.map((screen) => ({ caseName, name: screen.name })),
+      ),
+    );
     const { service } = await createService(prisma);
 
     await service.ensureSeed();
@@ -246,13 +269,20 @@ describe('ScreensService', () => {
   // 否则查看页会因未知 props / styleRules 整块渲染失败。
   it('refreshes seed rows that were never saved when the seed document changed', async () => {
     const prisma = createPrismaMock();
-    const current = SEED_SCREENS.map((screen) => ({
-      id: `id-${screen.name}`,
-      name: screen.name,
-      revision: 1,
-      document: screen.serialize(),
-    }));
-    current[2] = { ...current[2]!, document: '{"stale":true}' };
+    // 三端都已完整播种退化为「不补种」，只让 vanilla 的第三个种子过期来验证刷新只命中它。
+    const current = HOST_CASES.flatMap((caseName) =>
+      SEED_SCREENS.map((screen) => ({
+        id: `id-${caseName}-${screen.name}`,
+        caseName,
+        name: screen.name,
+        revision: 1,
+        document: screen.serialize(),
+      })),
+    );
+    const staleIndex = current.findIndex(
+      (item) => item.caseName === 'vanilla' && item.name === SEED_SCREENS[2]!.name,
+    );
+    current[staleIndex] = { ...current[staleIndex]!, document: '{"stale":true}' };
     prisma.screen.findMany.mockResolvedValue(current);
     const { service } = await createService(prisma);
 
@@ -264,7 +294,7 @@ describe('ScreensService', () => {
       where: { id: string };
       data: Record<string, unknown>;
     };
-    expect(call.where).toEqual({ id: `id-${SEED_SCREENS[2]!.name}` });
+    expect(call.where).toEqual({ id: `id-vanilla-${SEED_SCREENS[2]!.name}` });
     // 只换文档：id 原样保留，revision 不 +1（它仍是「从未保存过」的种子）。
     expect(call.data).toEqual({ document: SEED_SCREENS[2]!.serialize() });
   });

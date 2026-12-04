@@ -1,6 +1,8 @@
-import { Body, Controller, HttpException, Logger, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, HttpException, Logger, Post, Query, Req, Res } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
+import { resolveHostCase } from '../common/host-case';
+import { HostCaseQueryDto } from '../common/host-case.dto';
 import {
   type AgentActInput,
   type AgentActResult,
@@ -142,9 +144,13 @@ export class AgentController {
     summary:
       '让示例智能体生成一屏并落库；未配置模型时退回确定性结构并如实标注，模型调用失败时报错、不落库',
   })
-  async generate(@Body() dto: AgentGenerateDto): Promise<AgentGenerateResult> {
+  async generate(
+    @Body() dto: AgentGenerateDto,
+    @Query() query: HostCaseQueryDto,
+  ): Promise<AgentGenerateResult> {
     return this.agent.generate({
       topic: dto.topic,
+      caseName: resolveHostCase(query.case),
       ...(dto.name === undefined ? {} : { name: dto.name }),
       ...(dto.catalog === undefined ? {} : { catalog: dto.catalog }),
     });

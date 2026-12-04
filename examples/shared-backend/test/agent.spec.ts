@@ -425,13 +425,17 @@ describe('agent candidate and persisted generation', () => {
     async (name) => {
       const { service, controller, screens, created, saved } = setup();
       const candidate = await service.generateCandidate({ topic: '渠道经营' });
-      const result = await controller.generate({
-        topic: '渠道经营',
-        ...(name === undefined ? {} : { name }),
-      });
+      const result = await controller.generate(
+        {
+          topic: '渠道经营',
+          ...(name === undefined ? {} : { name }),
+        },
+        {},
+      );
 
       expect(screens.create).toHaveBeenCalledTimes(1);
-      expect(screens.create).toHaveBeenCalledWith(name?.trim() || candidate.name);
+      // 未带 case 时归一到默认端 vanilla（resolveHostCase）。
+      expect(screens.create).toHaveBeenCalledWith(name?.trim() || candidate.name, 'vanilla');
       expect(screens.update).toHaveBeenCalledTimes(1);
       expect(screens.update).toHaveBeenCalledWith(created.id, candidate.document, created.revision);
       expect(result).toEqual({

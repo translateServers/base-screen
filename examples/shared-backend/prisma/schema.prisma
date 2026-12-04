@@ -16,11 +16,16 @@ datasource db {
 /// 后端只做存取与 revision 乐观锁，不理解文档内部结构。
 model Screen {
   id           String              @id @default(uuid())
+  /// 归属案例宿主（ADR-0119 跨案例隔离）：vanilla | vue | react。三端各自只看自己的大屏，
+  /// 避免在 A 端创建、引用了 A 端独有物料的大屏出现在 B 端导致物料缺失报错。
+  caseName     String              @default("vanilla")
   name         String
   document     String
   revision     Int                 @default(1)
   createdAt    DateTime            @default(now())
   updatedAt    DateTime            @updatedAt
+
+  @@index([caseName])
 }
 
 /// 宿主素材库（ADR-0089）：文件落在 data/assets/，这张表只存元数据与稳定 id。
@@ -70,21 +75,26 @@ model MaterialPackage {
 /// 发布成功后由前端删除草稿，因此「有草稿」即「有未发布的改动」。
 model ComponentDraft {
   id        String   @id @default(uuid())
+  /// 归属案例宿主（ADR-0119 跨案例隔离）：同一 type 允许在三端各有一份草稿。
+  caseName  String   @default("vanilla")
   /// 稳定物料 type，与 MaterialPackage.type 对应（首次发布前也已确定）
-  type      String   @unique
+  type      String
   name      String
   source    String
   revision  Int      @default(1)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@unique([caseName, type])
   @@index([updatedAt])
 }
 
 /// 组件库组合（ADR-0106 §2.6）：分片定义（ADR-0100）的 JSON，插入即展开，文档不记录来源。
 model ComponentFragment {
-  /// 分片 id：跨构建稳定，即物料库条目身份
-  id         String   @id
+  /// 归属案例宿主（ADR-0119 跨案例隔离）：同一 `id` 允许在三端各有一份组合。
+  caseName   String   @default("vanilla")
+  /// 分片 id：跨构建稳定，即物料库条目身份；仅在同一 case 内唯一
+  id         String
   name       String
   category   String
   /// JSON：完整 BaseScreenFragmentDefinition，由前端经 plugin-core 解析器校验
@@ -93,6 +103,7 @@ model ComponentFragment {
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
+  @@id([caseName, id])
   @@index([updatedAt])
 }
 

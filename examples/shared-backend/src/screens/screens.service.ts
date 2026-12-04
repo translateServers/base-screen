@@ -7,6 +7,7 @@ import {
   type OnModuleInit,
 } from '@nestjs/common';
 import { AssetsService } from '../assets/assets.service';
+import { DEFAULT_HOST_CASE, type HostCase, HOST_CASES } from '../common/host-case';
 import type { Screen } from '../generated/prisma-client';
 // 必须是值导入：Nest 的构造器注入依赖 emitDecoratorMetadata 产出 paramtypes，
 // 用 `import type` 会把该引用擦除，导致 DI 解析不到 PrismaService。
@@ -50,17 +51,19 @@ export class ScreensService implements OnModuleInit {
    */
   async ensureSeed(): Promise<void> {
     const existing = await this.prisma.screen.findMany({
-      select: { id: true, name: true, revision: true, document: true },
+      select: { id: true, caseName: true, name: true, revision: true, document: true },
     });
-    const existingNames = new Set(existing.map((row) => row.name));
-    const missing = SEED_SCREENS.filter((screen) => !existingNames.has(screen.name));
+    // 三端各自播种同一套演示大屏：按 (caseName, name) 判重，互不干扰。
+    const existingKeys = new Set(existing.map((row) => `${row.caseName}:${row.name}`));
+    const missing: { name: string; caseName: HostCase; document: string }[] = [];
+    for (const caseName of HOST_CASES) {
+      for (const seed of SEED_SCREENS) {
+        if (existingKeys.has(`${caseName}:${seed.name}`)) continue;
+        missing.push({ name: seed.name, caseName, document: seed.serialize() });
+      }
+    }
     if (missing.length > 0) {
-      await this.prisma.screen.createMany({
-        data: missing.map((screen) => ({
-          name: screen.name,
-          document: screen.serialize(),
-        })),
-      });
+      await this.prisma.screen.createMany({ data: missing });
     }
     const refreshed: string[] = [];
     for (const seed of SEED_SCREENS) {
@@ -70,7 +73,7 @@ export class ScreensService implements OnModuleInit {
       for (const row of untouched) {
         if (row.document === document) continue;
         await this.prisma.screen.update({ where: { id: row.id }, data: { document } });
-        refreshed.push(seed.name);
+        refreshed.push(row.caseName);
       }
     }
     if (refreshed.length > 0) {
@@ -78,8 +81,9 @@ export class ScreensService implements OnModuleInit {
     }
   }
 
-  async list(): Promise<readonly ScreenSummaryShape[]> {
+  async list(caseName: HostCase = DEFAULT_HOST_CASE): Promise<readonly ScreenSummaryShape[]> {
     const rows = await this.prisma.screen.findMany({
+      where: { caseName },
       orderBy: { updatedAt: 'desc' },
       select: { id: true, name: true, revision: true, updatedAt: true },
     });
@@ -91,9 +95,9 @@ export class ScreensService implements OnModuleInit {
     }));
   }
 
-  async create(name: string): Promise<ScreenShape> {
+  async create(name: string, caseName: HostCase = DEFAULT_HOST_CASE): Promise<ScreenShape> {
     const row = await this.prisma.screen.create({
-      data: { name, document: serializeStarterDocument() },
+      data: { name, caseName, document: serializeStarterDocument() },
     });
     return toShape(row);
   }

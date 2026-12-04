@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AssetsService } from '../assets/assets.service';
+import type { HostCase } from '../common/host-case';
 import { DatasetCatalogService } from '../datasets/dataset-catalog.service';
 import type { ScreenShape } from '../screens/screen.types';
 import { ScreensService } from '../screens/screens.service';
@@ -259,10 +260,15 @@ export class AgentService {
     topic: string;
     name?: string;
     catalog?: unknown;
+    caseName?: HostCase;
     signal?: AbortSignal;
   }): Promise<AgentGenerateResult> {
     const candidate = await this.generateCandidate(input);
-    const created = await this.screens.create(input.name?.trim() || candidate.name);
+    // 生成的大屏归属调用方所在案例，否则会在别的端出现一张引用了本端独有物料的大屏。
+    const created = await this.screens.create(
+      input.name?.trim() || candidate.name,
+      input.caseName,
+    );
     const saved = await this.screens.update(created.id, candidate.document, created.revision);
     return {
       screen: saved,
