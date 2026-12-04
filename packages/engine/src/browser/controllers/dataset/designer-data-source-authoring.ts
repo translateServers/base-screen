@@ -168,7 +168,7 @@ export function createDesignerDatasetDraftFromInstance(
  *
  * 写（新 → 旧）：`inline` → `literal`、`variable` → `variable`；`data-source-field` 等
  * 旧形态表达不了的引用返回 `undefined`，调用方必须报 `HOST_DATASET_PARAMETER_INVALID`。
- * 这条限制在 T03b（事务切到 `replace-data-sources` + `dataValue`）后解除。
+ * 这条限制在事务切到 `replace-data-sources` + `dataValue` 后解除。
  */
 export function hostResourceParameterToValueRef(
   parameter: ScreenHostResourceParameter,

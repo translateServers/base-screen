@@ -1,12 +1,12 @@
 /**
- * 样式键词典与描述性文案键（R4）的运行时副本。
+ * 样式键词典与描述性文案键的运行时副本。
  *
  * 源码门禁 `tooling/checks/material-atomicity.mjs` 是这两张表的评审落点；在线作者面
  * 没有源码可扫，体检在运行时读这里。两份由 `tests/tooling/material-style-keys.test.ts` 锁定逐项相等，
  * 改一处必须同步另一处。
  */
 
-/** §2.6 样式键词典：通用语义的样式键，新物料优先复用。 */
+/** 样式键词典：通用语义的样式键，新物料优先复用。 */
 export const BASE_SCREEN_STYLE_KEY_DICTIONARY: ReadonlySet<string> = new Set([
   'fill',
   'backgroundColor',
@@ -43,7 +43,7 @@ export const BASE_SCREEN_STYLE_KEY_DICTIONARY: ReadonlySet<string> = new Set([
   'negativeColor',
 ]);
 
-/** 已评审登记的词典外样式键（R4）：新物料可以复用，不再另行评审。 */
+/** 已评审登记的词典外样式键：新物料可以复用，不再另行评审。 */
 export const BASE_SCREEN_REGISTERED_STYLE_KEYS: ReadonlySet<string> = new Set([
   'accent',
   'background',
@@ -71,8 +71,8 @@ export const BASE_SCREEN_REGISTERED_STYLE_KEYS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * 只描述「这个组件是什么」的文案键（R2）：需要标题、说明时由文档层另放 `base.text`（T4）。
- * 宿主侧还禁止 `label`（R3），在线组件属于宿主侧，因此体检按 R3 口径（含 `label`）判定。
+ * 只描述「这个组件是什么」的文案键：需要标题、说明时由文档层另放 `base.text`。
+ * 宿主侧还禁止 `label`，在线组件属于宿主侧，因此体检按禁用 `label` 的口径判定。
  */
 export const BASE_SCREEN_DESCRIPTIVE_TEXT_KEYS: readonly string[] = [
   'title',

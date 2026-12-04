@@ -20,7 +20,7 @@ export type DesignerDataSourceMode = 'none' | 'static' | 'variable' | 'dataset' 
  * 面板的挂载表面。
  *
  * 同一批段构造器、两个挂载点：检查器里实例级字段只读，工作台里可编辑。授权模型不同 ⇒
- * 渲染结果不同 ⇒ `authoring` 段的内容键必须计入 surface（架构 §5.2.5）。
+ * 渲染结果不同 ⇒ `authoring` 段的内容键必须计入 surface。
  */
 export type DesignerDataSurface = 'inspector' | 'workbench';
 

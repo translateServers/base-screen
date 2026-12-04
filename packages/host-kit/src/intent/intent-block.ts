@@ -13,7 +13,7 @@ import type { IntentBlock, IntentDiagnostic, IntentTable } from './intent-types.
 /**
  * 块的编译：目录里的物料 + 取值 → 一个组件（外加块标题与说明）。
  *
- * 从示例后端的 `agent-compose.ts` 原样迁入（S2，行为等价）。S4 起一个块会被编成
+ * 从示例后端的 `agent-compose.ts` 原样迁入（行为等价）。一个块会被编成
  * 「外壳 + 原子物料」的组合，这里的 `inset` / 标题位置届时一并调整。
  */
 
@@ -91,7 +91,7 @@ export function compileBlock(
   const hasNote = hasTitle && (block.note ?? '').trim() !== '';
   const headerHeight = hasTitle ? (hasNote ? 64 : 36) : 0;
 
-  // 模型用目录里有的物料替代了用户要的东西：不是错误，但必须如实说明（F4，不静默降级）。
+  // 模型用目录里有的物料替代了用户要的东西：不是错误，但必须如实说明（不静默降级）。
   if (block.substituteFor !== undefined) {
     target.sink.warnings.push({
       severity: 'warning',
@@ -328,14 +328,14 @@ function warning(code: string, block: IntentBlock, message: string): IntentDiagn
  *
  * 角色 id 与上下限来自目录（`dataBinding.roles`）。
  *
- * 目录带了角色的 `valueTypes`（S1 ③，三端宿主都会带）时按类型分配，见 `assignByValueTypes`。
+ * 目录带了角色的 `valueTypes`（③，三端宿主都会带）时按类型分配，见 `assignByValueTypes`。
  * 没带时（旧宿主、后端兜底目录、等价测试夹具）沿用按角色 id 猜的旧规则：
  * - `columns`：全部列；
  * - `dimension`：第一个非数值列（没有就退回第一列）；
  * - `value` / `measures` / 其它：所有数值列。
  *
  * 旧规则把 `items` / `stages` / `status` 这类收字符串的角色也当成只收数值，状态宫格（标签 + 状态两列）
- * 永远凑不够列，评测里 4 / 12 条首轮不合法都是它（阶段 2 F2 的遗留，见阶段 3 评测 §6）。
+ * 永远凑不够列，评测里 4 / 12 条首轮不合法都是它（阶段 2 的遗留，见阶段 3 评测）。
  */
 export function assignRoles(
   material: IntentCatalogMaterial,

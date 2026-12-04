@@ -201,7 +201,7 @@ export class BaseScreenTableMaterialElement extends BaseScreenOfficialMaterialEl
     const table = this.ownerDocument.createElement('table');
     table.style.cssText = 'border-collapse: collapse; width: 100%; table-layout: auto;';
     // 不渲染 `<caption>`：表格物料没有标题类 prop（propsSchema 为空），需要标题时
-    // 由文档层另放一个 `base.text` 组合（AGENTS.md 物料原子化约定）。
+    // 由文档层另放一个 `base.text` 组合（物料原子化约定）。
     const head = this.ownerDocument.createElement('thead');
     const headerRow = this.ownerDocument.createElement('tr');
     for (const column of data.columns) {

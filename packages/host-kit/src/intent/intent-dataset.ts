@@ -3,7 +3,7 @@ import type { IntentCatalogMaterial } from './intent-catalog.js';
 import type { IntentReferenceDataset, IntentReferenceParameter } from './intent-compile-types.js';
 
 /**
- * 引用数据集落成文档级数据源实例（S1）。
+ * 引用数据集落成文档级数据源实例。
  *
  * 运行时取数前按定义求值参数（contracts `evaluateScreenDatasetParameters`）：没给的回落
  * `defaultValue`，必填又没有默认值的让整次查询失败（`HOST_DATASET_PARAMETER_INVALID`）。

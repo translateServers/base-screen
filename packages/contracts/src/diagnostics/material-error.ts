@@ -1,5 +1,5 @@
 /**
- * Frozen public, material-facing terminal error codes (DRH-R7).
+ * Frozen public, material-facing terminal error codes.
  * Materials receive exactly these codes and no other host or runtime code; all
  * other failures collapse to `HOST_RESOURCE_FAILED` at the material boundary.
  */

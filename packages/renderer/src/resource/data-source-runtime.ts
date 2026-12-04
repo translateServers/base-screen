@@ -1132,7 +1132,7 @@ export class DataSourceRuntime {
         const bounded = trimPushValueToBytes(value, MAX_DATA_SOURCE_VALUE_BYTES);
         if (bounded !== value) this.#setReady(entry, bounded);
       }
-      // 观察事件按帧聚合（DRH-R8）：只带行数与游标，不带载荷。
+      // 观察事件按帧聚合：只带行数与游标，不带载荷。
       session.frameEvents = 0;
       this.#emit(entry, 'pushed', {
         startedAt: entry.startedAt,

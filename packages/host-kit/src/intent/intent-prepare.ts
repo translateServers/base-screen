@@ -50,7 +50,7 @@ const ITEM_PATH =
 /** 编译期降级但值得修的码：块还在、只是退成了空图。 */
 const COMPILE_REPAIRABLE = new Set([
   'AGENT_BLOCK_BINDING_UNSATISFIED',
-  //：字段闸与参数校验。缺必填参数（`AGENT_DATASET_PARAM_REQUIRED`）不修复——
+  // 字段闸与参数校验。缺必填参数（`AGENT_DATASET_PARAM_REQUIRED`）不修复——
   // 模型无从知道用户要哪个取值，只在提案理由里说明。
   'AGENT_BINDING_FIELD_UNKNOWN',
   'AGENT_BINDING_TYPE_MISMATCH',

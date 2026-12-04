@@ -127,7 +127,7 @@ export class BaseScreenDesignerElement extends ElementBase {
   }
 
   /**
-   * 权威原子配置入口（DRH-R8）：先校验全部运行时依赖（catalog、resource/variable
+   * 权威原子配置入口：先校验全部运行时依赖（catalog、resource/variable
    * 端口、runtime contributions、host adapter）后再做任何字段变更、再创建
    * Renderer（validate before mutate）。校验失败零副作用：既有字段与 session
    * 保持原样。配置后运行时依赖 setter 不再独立初始化。

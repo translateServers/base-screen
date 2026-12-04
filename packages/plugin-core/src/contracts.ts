@@ -246,7 +246,7 @@ export interface BaseScreenPluginDataResourceTypeContribution {
   readonly id: string;
   readonly name: string;
   readonly configSchema: BaseScreenMaterialObjectSchema;
-  /** 显式共享声明（Data Runtime Hardening / DRH-R2）：仅 'resource' 开启同实例
+  /** 显式共享声明（Data Runtime Hardening）：仅 'resource' 开启同实例
    *  in-flight 共享；缺省为组件域，不共享。仅作声明，不含其它运行时语义。 */
   readonly queryScope?: 'resource';
   /**

@@ -112,7 +112,7 @@ export const BOARD_DEFAULT_SURFACE = {
 } as const;
 
 /**
- * 设备/工序五态色——**唯一来源**（PRD §10.1）。
+ * 设备/工序五态色——**唯一来源**。
  *
  * 任何物料（现状 `scroll-board`，后续 `status-grid` / `pipeline`）与降级角标都从这里
  * 取色，不得再写十六进制字面量；否则同一个「故障红」会在三个物料里出现三个近似值，

@@ -10,22 +10,22 @@ import {
   sortBaseScreenAuthoringFindings,
 } from './authoring-finding.js';
 
-/**：建议规模。超出不阻断，但它更像一张页面模板。 */
+/** 建议规模：超出不阻断，但它更像一张页面模板。 */
 const SUGGESTED_NODES = 8;
 const SUGGESTED_DEPTH = 2;
-/** F2：一个节点盖住其余节点包围盒的这个比例以上，视为「底板」。 */
+/** 一个节点盖住其余节点包围盒的这个比例以上，视为「底板」。 */
 const BACKDROP_COVERAGE = 0.9;
 const BACKDROP_MATERIALS: ReadonlySet<string> = new Set(['base.rectangle', 'base.container']);
 
 /**
- * 组合组件体检： 的 F 规则在作者保存组合时的运行时口径。
+ * 组合组件体检：F 规则在作者保存组合时的运行时口径。
  *
  * - `SPEC`：分片形状错误（`parseBaseScreenFragmentDefinition`）；
- * - `F8`：引用的物料不在 catalog（错误）或已下架（警告）；外壳不接受子节点（错误）；
- * - `F2`：没有外壳却用一块矩形 / 容器垫在其余节点下面 → 建议把底板换成容器外壳；
- * - `F4`：多个节点各自带着同一个数据源 → 建议共享文档级数据源（一次查询、多处读取）；
- * - `F6`：节点超过 8 个或嵌套超过 2 层（警告）；
- * - `F9`：节点未命名（警告）：插入后图层面板只显示物料名，作者分不清哪个是标题、哪个是读数。
+ * - 引用的物料不在 catalog（错误）或已下架（警告）；外壳不接受子节点（错误）；
+ * - 没有外壳却用一块矩形 / 容器垫在其余节点下面 → 建议把底板换成容器外壳；
+ * - 多个节点各自带着同一个数据源 → 建议共享文档级数据源（一次查询、多处读取）；
+ * - 节点超过 8 个或嵌套超过 2 层（警告）；
+ * - 节点未命名（警告）：插入后图层面板只显示物料名，作者分不清哪个是标题、哪个是读数。
  */
 export function auditBaseScreenFragment(
   input: unknown,

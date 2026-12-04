@@ -42,7 +42,7 @@ export interface BaseScreenFragmentWireframe {
 }
 
 export interface BaseScreenResolvedFragmentLibraryItem {
-  /** 分片 id（F7：跨构建稳定）。 */
+  /** 分片 id（跨构建稳定）。 */
   readonly id: string;
   /** 物料库卡片键：`fragment:<id>`，收藏、最近使用与卡片筛选都按它区分。 */
   readonly key: string;

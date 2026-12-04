@@ -1,5 +1,5 @@
 /**
- * 数据面板的派生状态（架构 §5.3）。
+ * 数据面板的派生状态。
  *
  * 七态**互斥**，按优先级取先命中者：
  * `unconfigured → unavailable → readonly → loading → failed → empty → ready`。

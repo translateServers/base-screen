@@ -345,7 +345,7 @@ export function createBaseScreenSpecMaterialDefinition(
   const spec = parseBaseScreenMaterialSpec(options.spec);
   if (!spec.ok) return spec;
   if (spec.value.isolated !== undefined) {
-    //：L3 代码只在沙箱里运行，不能当同 realm 渲染函数注册。
+    // L3 代码只在沙箱里运行，不能当同 realm 渲染函数注册。
     return failure(
       'PLUGIN_CORE_LIFECYCLE_INVALID',
       ['spec', 'isolated'],
@@ -354,7 +354,7 @@ export function createBaseScreenSpecMaterialDefinition(
   }
   const hasTemplate = spec.value.template !== undefined;
   if (hasTemplate && options.render !== undefined) {
-    //：L2 物料只有数据；没有「模板 + 补充代码」的混合形态。
+    // L2 物料只有数据；没有「模板 + 补充代码」的混合形态。
     return failure(
       'PLUGIN_CORE_LIFECYCLE_INVALID',
       ['render'],

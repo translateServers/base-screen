@@ -241,7 +241,7 @@ function readonlyInstanceFacts(options: DesignerDataSourcePanelOptions): HTMLEle
  *
  * 派生实例没有实例级策略（旧形态文档合成出来的视图只填 id/name/source/params），此时按
  * 「手动」展示：这是**诚实**的表达（没有自动刷新），比承诺一个无法验证的「只请求一次」
- * 缓存语义更安全。T03b 迁移出真实实例后这段兜底自然消失。
+ * 缓存语义更安全。迁移出真实实例后这段兜底自然消失。
  */
 export function refreshPolicyText(options: DesignerDataSourcePanelOptions): string {
   const policy = options.instance?.updatePolicy;

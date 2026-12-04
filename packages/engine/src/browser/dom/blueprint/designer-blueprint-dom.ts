@@ -298,7 +298,7 @@ function renderEffect(
     } · ${action.componentId}`;
     value.textContent = action.stateId ?? '';
   } else {
-    //：宿主动作由插件声明。已声明显示其清单名，未声明明确标出——
+    // 宿主动作由插件声明。已声明显示其清单名，未声明明确标出——
     // 执行侧同样会失败关闭，作者面提前把同一事实讲清楚。
     const declared = readDeclaredAction(runtimeContributions, action.actionId);
     title.textContent =

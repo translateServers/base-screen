@@ -108,7 +108,7 @@
   box-shadow: inset 0 0 0 1px var(--designer-border-default);
 }
 
-/* 分段项禁用：换色不换透明度（R2 对比度契约）。 */
+/* 分段项禁用：换色不换透明度（对比度契约）。 */
 .designer-segmented .designer-segmented-option:disabled {
   color: var(--designer-text-disabled);
   cursor: not-allowed;

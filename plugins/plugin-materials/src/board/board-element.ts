@@ -73,7 +73,7 @@ export abstract class BoardMaterialElement extends BoardElementBase {
   }
 
   /**
-   * 非 ready 态的统一处理（PRD §7.3 / §8.6）：
+   * 非 ready 态的统一处理：
    *
    * ① 从未成功过 → 交给 `@base-screen/plugin-sdk` 的状态视图（chrome 与兜底文案全仓一份）；
    * ② 已经画过画面 → **永不清屏**：`loading`/`idle` 保持原样（避免 3–5 秒轮询的闪烁），

@@ -9,8 +9,8 @@ import {
 } from './identity.js';
 
 /**
- * 设备状态的两份组合分片。分片只组合物料、不新增渲染逻辑：标题是 `base.text`（F3），
- * 底座由官方 `base.container` 承担，插件只引用本插件与官方物料（F8）。插入后就是普通组件。
+ * 设备状态的两份组合分片。分片只组合物料、不新增渲染逻辑：标题是 `base.text`，
+ * 底座由官方 `base.container` 承担，插件只引用本插件与官方物料。插入后就是普通组件。
  *
  * 2026-11-22 按调研重做（Grafana 电梯状态看板、DataEase 智慧工厂 / 媒体设备模板、ThingsBoard
  * SCADA 演示）。共同结论：设备一多，监控屏靠**汇总**（总数 + 占比 + 各状态计数）表达设备状态，
@@ -116,7 +116,7 @@ export const PLUGIN_BOARD_DEVICE_FRAGMENTS: readonly BaseScreenPluginFragmentCon
 /**
  * 容器与装饰体系的两份组合。
  *
- * 标题文字仍是 `base.text`（F3），放在「标题装饰」里面随它移动——标题装饰只画图元，不长出文案
+ * 标题文字仍是 `base.text`，放在「标题装饰」里面随它移动——标题装饰只画图元，不长出文案
  * 属性。外壳与装饰的强调色不在分片里写死：新插入时按 `themeStyle` 跟随文档主题的主体色。
  */
 export const PLUGIN_BOARD_TITLE_BAR_FRAGMENT_ID = 'base-screen.board.title-bar';

@@ -225,7 +225,7 @@ export function prepareCandidates(
 /**
  * 读一个组件当前的数据状态。
  *
- * 数据源一律经 T01 的读取适配窗口 `readScreenComponentValueRef`（旧 `dataSource` 四形态
+ * 数据源一律经读取适配窗口 `readScreenComponentValueRef`（旧 `dataSource` 四形态
  * 由它推导等价引用），因此这里不再有第二套形态判别；求值与 `path` 下钻交给 core 的
  * `evaluateScreenValueRef`，物料能力门控交给 `screenValueRefAccepted`。
  *

@@ -46,7 +46,7 @@ const STATUS_GRID_EMPTY_LABEL = '无设备数据';
  * 设计态与预览态因此完全一致（不会因为尚未布局而少画几格）。CSS Grid 只负责把
  * 已决定的格数铺满可用区域。
  *
- * 五态分布图例不在本物料里（T1/T4）：它是另一个读数，由 `board.status-legend`
+ * 五态分布图例不在本物料里：它是另一个读数，由 `board.status-legend`
  * 承担，可绑定同一份数据放在灯阵下方。灯阵底栏只保留属于自身读数的 `+N`（容量溢出）。
  *
  * 2026-11-22 按调研结论（Grafana 状态历史 / Polystat、ISA-101、ThingsBoard 高性能模式）重做：

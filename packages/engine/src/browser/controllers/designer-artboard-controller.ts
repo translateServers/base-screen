@@ -680,7 +680,7 @@ export class DesignerArtboardController {
   }
 
   /**
-   * 切换显示方式（D2：锚点与显示方式无关，蓝图连线不变）。页面 → 弹框按默认面板尺寸，
+   * 切换显示方式（锚点与显示方式无关，蓝图连线不变）。页面 → 弹框按默认面板尺寸，
    * 并提示超出面板的组件数；弹框 → 页面去掉弹框专属字段与面板背景（透出主画布背景）。
    */
   #changeDisplay(display: 'page' | 'popup', id?: string): void {

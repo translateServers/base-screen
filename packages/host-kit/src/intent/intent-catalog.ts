@@ -21,7 +21,7 @@ export interface IntentCatalogRole {
   readonly min: number;
   readonly max: number;
   /**
-   * manifest 角色声明的 `valueTypes`（S1 ③）：显式绑定时据此校验字段类型。
+   * manifest 角色声明的 `valueTypes`（③）：显式绑定时据此校验字段类型。
    * 缺省表示宿主没上送（旧宿主），只校验字段存在与数量上下限。
    */
   readonly valueTypes?: readonly ('string' | 'number' | 'boolean' | 'date')[];

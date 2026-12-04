@@ -37,7 +37,7 @@ export function shareScopeOf(source: ScreenDataSourceSource): string {
  * 一次按实例的取数请求。
  *
  * 请求身份是数据源实例（`dataSourceId`），不是组件；`source` 让端口按来源分派，不用把
- * 来源枚举塞进宿主契约（D1）。
+ * 来源枚举塞进宿主契约。
  */
 export interface SourceQueryRequest {
   readonly dataSourceId: string;
@@ -49,7 +49,7 @@ export interface SourceQueryRequest {
  * 三种来源 ↔ 三个端口的唯一分派点。
  *
  * 数据集走「describe → 参数求值 → query → 校验字段」，其余两种直接交给宿主：
- * `host-resource` 用资源端口，`host-catalog`/`url-query` 用来源目录端口（§1.1）。
+ * `host-resource` 用资源端口，`host-catalog`/`url-query` 用来源目录端口。
  */
 export class SourceQueryPort {
   #definitions = new Map<string, ScreenDatasetDefinition>();

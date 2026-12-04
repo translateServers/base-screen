@@ -1,5 +1,5 @@
 /**
- * 折叠分组的**唯一构造入口**（架构 §5.2.2）。
+ * 折叠分组的**唯一构造入口**。
  *
  * 覆盖表（`groupOpenOverrides`）的存在理由：`syncDatasetSections` 用 `replaceWith` 换整段，
  * `<details open>` 的用户选择会随节点一起丢。**重放就在本文件里**——构造时读表写 `open`，

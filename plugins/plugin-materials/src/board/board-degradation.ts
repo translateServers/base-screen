@@ -4,7 +4,7 @@ import { BOARD_DEGRADED_COLOR } from './identity.js';
 /**
  * 数据态降级层：本插件所有物料共用的「失败保留上次画面 + 右上角标」实现。
  *
- * 为什么要一处实现：降级是**数据层的失败语义**（PRD §7.3 / §8.6），不是某个物料的
+ * 为什么要一处实现：降级是**数据层的失败语义**，不是某个物料的
  * 视觉偏好。8 个物料各写一份必然漂移——角标位置、文案、是否清屏会一个物料一个样，
  * 而冒烟只能按 `[data-board-degraded]` 统一断言。
  *
@@ -72,7 +72,7 @@ export function degradationText(code: string): string {
  *   （首屏就是「加载中 / 加载失败」，没有上一帧可保留）。
  * - 已经成功过 + ready → false：这次要换成新画面（由 `commit()` 就位）。
  * - 已经成功过 + idle/loading/error → true：不清屏。`loading` 尤其重要——3–5 秒一次的
- *   轮询如果每次都清屏重画，屏上会持续闪烁（PRD §2.3 硬要求）。
+ *   轮询如果每次都清屏重画，屏上会持续闪烁。
  */
 export function shouldKeepFrame(state: BaseScreenMaterialDataState, hasFrame: boolean): boolean {
   if (!hasFrame) return false;
@@ -94,7 +94,7 @@ export function clearDegradedBadge(host: HTMLElement): void {
 /**
  * 在宿主元素右上角放一个降级角标。
  *
- * 硬约束（PRD §7.3 视觉纪律）：12 px、橙 `#fa8c16`、不遮挡读数、**不改变组件几何**、
+ * 硬约束（视觉纪律）：12 px、橙 `#fa8c16`、不遮挡读数、**不改变组件几何**、
  * 不闪烁。因此：绝对定位 + `pointer-events:none`、单行 ellipsis、**没有任何
  * transition/animation**；宿主元素只补 `position:relative`（建立定位上下文），
  * 绝不写 `width`/`height`。
@@ -108,7 +108,7 @@ export function appendDegradedBadge(
   clearDegradedBadge(host);
   const badge = ownerDocument.createElement('span');
   badge.setAttribute(BOARD_DEGRADED_BADGE_ATTRIBUTE, '');
-  // 角标节点自身也带 `data-board-degraded`（PRD 的断言口径）；宿主元素同步同名属性
+  // 角标节点自身也带 `data-board-degraded`（断言口径）；宿主元素同步同名属性
   // 作为样式钩子。计数断言请用 `[data-board-degraded-badge]`，避免父子各命中一次。
   badge.setAttribute(BOARD_DEGRADED_ATTRIBUTE, '');
   badge.setAttribute('role', 'status');

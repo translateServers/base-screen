@@ -118,7 +118,7 @@ export class BaseScreenViewerElement extends ElementBase {
   });
 
   /**
-   * 权威原子配置入口（DRH-R8）：先校验全部运行时依赖（catalog、resource/variable
+   * 权威原子配置入口：先校验全部运行时依赖（catalog、resource/variable
    * 端口、runtime contributions、blueprint 端口、timeout），任何一项无效都不做
    * 任何字段变更、不创建 Renderer（validate before mutate）。配置后文档更新仍是
    * 显式操作（设置 document）。

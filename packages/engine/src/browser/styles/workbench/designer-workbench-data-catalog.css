@@ -602,7 +602,7 @@
 
 .designer-dataset-field-option:disabled:not([aria-pressed="true"]) {
   cursor: not-allowed;
-  /* 换色不换透明度：opacity 会把文字对比度压到 R2 契约线以下。 */
+  /* 换色不换透明度：opacity 会把文字对比度压到契约下限以下。 */
   border-color: var(--designer-border-subtle);
   background: var(--designer-surface-workspace);
   color: var(--designer-text-disabled);

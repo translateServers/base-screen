@@ -16,7 +16,7 @@ import {
 import type { ScreenCommandResult } from './types.js';
 
 /**
- * 文档级集合的按 id 局部命令（上位设计 Q3）。
+ * 文档级集合的按 id 局部命令。
  *
  * 整体替换命令（`replace-data-sources` / `replace-variables` / `replace-blueprint`）在提案里拆不开：
  * 两组改动各写一份整集合，先采纳的那组会被后采纳的那组覆盖回去。这里的命令只动点名的那几项，
