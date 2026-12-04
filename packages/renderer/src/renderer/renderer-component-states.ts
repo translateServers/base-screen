@@ -8,7 +8,7 @@ import type { BaseScreenMaterialDataState } from '@base-screen/plugin-core';
 import type { RendererState } from './renderer-state.js';
 import type { RenderCandidate } from './renderer-types.js';
 
-/** 组件生效状态改变（ADR-0110 §2.3）：`cause` 区分自动判定与蓝图设置。 */
+/** 组件生效状态改变：`cause` 区分自动判定与蓝图设置。 */
 export interface BaseScreenComponentStateChange {
   readonly componentId: string;
   readonly from: string;

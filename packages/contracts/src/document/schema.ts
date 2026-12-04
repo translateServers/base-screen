@@ -324,7 +324,7 @@ export const dataSourceSchema = z
     readOnly: z.boolean().optional(),
   })
   .superRefine((instance, context) => {
-    // URL 参数在页面生命周期内不变，订阅没有意义（ADR-0104 §2.1）。
+    // URL 参数在页面生命周期内不变，订阅没有意义。
     if (instance.source.kind === 'url-query' && instance.updatePolicy?.mode === 'push') {
       context.addIssue({
         code: 'custom',
@@ -420,7 +420,7 @@ const subCanvasNameSchema = z
     message: 'Sub canvas name must not contain control characters.',
   });
 
-/** 页面从画布（ADR-0109）：尺寸随主画布，背景可选。 */
+/** 页面从画布：尺寸随主画布，背景可选。 */
 export const pageCanvasSchema = z.strictObject({
   id: z.string().regex(new RegExp(COMPONENT_ID_PATTERN)),
   name: subCanvasNameSchema,
@@ -429,7 +429,7 @@ export const pageCanvasSchema = z.strictObject({
   background: canvasBackgroundSchema.optional(),
 });
 
-/** 弹框从画布（ADR-0109；行为沿用 ADR-0108）：尺寸与画布同一上限。 */
+/** 弹框从画布（行为沿用）：尺寸与画布同一上限。 */
 export const popupCanvasSchema = z.strictObject({
   id: z.string().regex(new RegExp(COMPONENT_ID_PATTERN)),
   name: subCanvasNameSchema,

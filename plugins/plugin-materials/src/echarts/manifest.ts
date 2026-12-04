@@ -16,7 +16,7 @@ import {
 export const PLUGIN_ECHARTS_SERIES_PICKER_TAG_NAME = 'base-screen-plugin-echarts-series-picker';
 
 /**
- * 图表的通用配置走配置组（base-screen-docs ADR-0102 §11）：标题、图例与仪表盘的数值格式在
+ * 图表的通用配置走配置组：标题、图例与仪表盘的数值格式在
  * 所有图表里同键、同顺序、同控件。字段不写 control，由解析期按语义推导。
  */
 const CHART_TITLE = createBaseScreenChartTitleConfig();
@@ -241,7 +241,7 @@ export const PLUGIN_ECHARTS_MATERIAL_MANIFESTS: readonly BaseScreenMaterialManif
 ];
 
 /**
- * 图表检查器（ADR-0099 §2.4 外观区顺序）：读数格式（仅仪表盘）→ 结构 → 文字 → 填充与描边。
+ * 图表检查器（外观区顺序）：读数格式（仅仪表盘） → 结构 → 文字 → 填充与描边。
  * 通用图表的系列类型用插件自带的选择器（`custom`），其余字段都按语义推导控件。
  */
 function parseChartEditorDescriptor(

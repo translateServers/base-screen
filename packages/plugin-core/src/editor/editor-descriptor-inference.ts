@@ -25,7 +25,7 @@ const MAX_RANGE_SPAN = 1000;
 const MAX_STEPPER_SPAN = 24;
 
 /**
- * 按字段语义推导检查器控件（base-screen-docs ADR-0102 §4）。
+ * 按字段语义推导检查器控件。
  *
  * 作者只声明字段是什么（schema 类型、范围、单位），控件由这里决定：同一种语义在所有物料里
  * 是同一种控件。描述符字段省略 `control` 时用它补齐；扁平面板转换成描述符时也走它。
@@ -107,7 +107,7 @@ function lastKey(path: readonly BaseScreenMaterialEditorPathSegment[]): string {
   return '';
 }
 
-/** 颜色键的命名约定（ADR-0099 §2.6 样式键词典）：`color` 或 `xxxColor`。 */
+/** 颜色键的命名约定（样式键词典）：`color` 或 `xxxColor`。 */
 function isColorKey(key: string): boolean {
   return /^(?:color|[a-z][A-Za-z0-9]*Color)$/.test(key);
 }

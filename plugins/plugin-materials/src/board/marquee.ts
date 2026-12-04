@@ -20,7 +20,7 @@ import { BOARD_TEXT_VALUE_ADAPTER } from './scalar-adapter.js';
  * 一份文本宽度的两倍：两份 copy 的 padding-right 必须一致。设计态不播放动画，
  * 只显示第一份文本，避免画布上出现半截字。
  *
- * 时间统一用毫秒（ADR-0099 §2.5）：滚动周期是 `periodMs`，与轮播列表的 `intervalMs` 同单位。
+ * 时间统一用毫秒：滚动周期是 `periodMs`，与轮播列表的 `intervalMs` 同单位。
  * `speedPxS > 0` 时优先按速度换算本轮时长，`pauseMs` 是每轮到达接缝后的停顿时长。
  */
 const MARQUEE_PROPS_SCHEMA = {
@@ -88,8 +88,8 @@ export const PLUGIN_BOARD_MARQUEE_MANIFEST: BaseScreenMaterialManifest = {
 };
 
 /**
- * 检查器编排（ADR-0099 §2.4）：结构 → 文字 → 填充 → 动效。单位经 `unit` 声明，不写进 label。
- * 描述符是唯一的表单来源（ADR-0102 D1）；未写 control 的字段按语义推导。
+ * 检查器编排：结构 → 文字 → 填充 → 动效。单位经 `unit` 声明，不写进 label。
+ * 描述符是唯一的表单来源；未写 control 的字段按语义推导。
  */
 function parseMarqueeEditorDescriptor(): BaseScreenMaterialEditorDescriptor {
   const parsed = parseBaseScreenMaterialEditorDescriptor(

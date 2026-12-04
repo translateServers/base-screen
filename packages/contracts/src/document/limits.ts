@@ -1,7 +1,7 @@
 export const MAX_CANONICAL_DOCUMENT_BYTES = 10 * 1024 * 1024;
 export const MAX_ENVELOPE_BYTES = 10 * 1024 * 1024;
 export const MAX_COMPONENTS = 10_000;
-/** 从画布上限与命名长度（ADR-0109）。 */
+/** 从画布上限与命名长度。 */
 export const MAX_SUB_CANVASES = 64;
 export const MAX_SUB_CANVAS_NAME_CODE_POINTS = 64;
 /** 弹框面板圆角上限。 */
@@ -9,7 +9,7 @@ export const MAX_POPUP_BORDER_RADIUS = 200;
 /** 弹框偏移的绝对值上限（同画布尺寸上限）。 */
 export const MAX_POPUP_OFFSET = 100_000;
 export const MAX_VARIABLES = 1_000;
-/** 蓝图节点图上限（ADR-0107 D4）。 */
+/** 蓝图节点图上限。 */
 export const MAX_BLUEPRINT_NODES = 2_000;
 export const MAX_BLUEPRINT_EDGES = 10_000;
 /** 单条执行路径上串联的条件节点数上限。 */
@@ -31,7 +31,7 @@ export const MAX_DATA_SOURCE_NAME_CODE_POINTS = 256;
 export const MAX_VALUE_REF_PATH_SEGMENTS = 8;
 export const MIN_DATA_SOURCE_UPDATE_INTERVAL_SECONDS = 1;
 export const MAX_DATA_SOURCE_UPDATE_INTERVAL_SECONDS = 86_400;
-/** `push` 实例的保留窗口（ADR-0104 §2.5）：行数上限、缺省行数与时长上限。 */
+/** `push` 实例的保留窗口：行数上限、缺省行数与时长上限。 */
 export const MIN_PUSH_RETAIN_ROWS = 1;
 export const MAX_PUSH_RETAIN_ROWS = 10_000;
 export const DEFAULT_PUSH_RETAIN_ROWS = 1_000;
@@ -49,14 +49,14 @@ export const MAX_BACKGROUND_GRADIENT_STOPS = 8;
 export const MAX_BACKGROUND_IMAGE_CODE_POINTS = 2048;
 export const MAX_PROJECT_ID_BYTES = 256;
 export const MAX_REVISION_BYTES = 512;
-/** 组件状态（ADR-0110 §2.2）。 */
+/** 组件状态。 */
 export const MAX_COMPONENT_STATES = 16;
 export const MAX_COMPONENT_STATE_CASES = 32;
 export const MAX_COMPONENT_STATE_NAME_CODE_POINTS = 32;
 export const MAX_COMPONENT_STATE_PATH_SEGMENTS = 8;
 export const MAX_COMPONENT_STATE_PATH_SEGMENT_CODE_POINTS = 64;
 export const MAX_COMPONENT_STATE_VALUE_BYTES = 64 * 1024;
-/** 宿主分级表（ADR-0110 §2.6.2）。 */
+/** 宿主分级表。 */
 export const MAX_LEVEL_SCALES = 16;
 export const MAX_LEVEL_SCALE_LEVELS = 8;
 export const MAX_LEVEL_LABEL_CODE_POINTS = 32;

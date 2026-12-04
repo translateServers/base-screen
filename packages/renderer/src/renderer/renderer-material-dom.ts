@@ -64,7 +64,7 @@ export function applyMaterialOpacity(element: BaseScreenMaterialElement, opacity
 }
 
 /**
- * 推送实例过期标记（ADR-0104 §2.6）：`ready && stale` 时给物料宿主元素打
+ * 推送实例过期标记：`ready && stale` 时给物料宿主元素打
  * `data-base-screen-data-stale="true"`，否则移除。
  *
  * 由渲染器统一写，而不是交给物料基类：插件物料（ECharts、翻牌器等）不继承官方基类，

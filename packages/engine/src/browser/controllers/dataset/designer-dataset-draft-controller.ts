@@ -696,7 +696,7 @@ function sameJsonValue(left: unknown, right: unknown): boolean {
 }
 
 /**
- * 工作台「更新方式」写回文档（ADR-0104）。
+ * 工作台「更新方式」写回文档。
  *
  * 宿主事件（`update-settings`）照发，由调用方负责；这里只管文档：文档级实例走
  * `replace-data-sources` 单条事务（一次改动 = 一个历史步骤）；没有落点时只给提示，不报错。

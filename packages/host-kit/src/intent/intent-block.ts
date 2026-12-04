@@ -13,7 +13,7 @@ import type { IntentBlock, IntentDiagnostic, IntentTable } from './intent-types.
 /**
  * 块的编译：目录里的物料 + 取值 → 一个组件（外加块标题与说明）。
  *
- * 从示例后端的 `agent-compose.ts` 原样迁入（ADR-0113 S2，行为等价）。S4 起一个块会被编成
+ * 从示例后端的 `agent-compose.ts` 原样迁入（S2，行为等价）。S4 起一个块会被编成
  * 「外壳 + 原子物料」的组合，这里的 `inset` / 标题位置届时一并调整。
  */
 
@@ -44,7 +44,7 @@ export interface BlockContext {
   readonly push: PushFn;
   readonly pushText: PushTextFn;
   /**
-   * 打开 / 关闭一个组合外壳：之后落的组件都以它为父级（ADR-0113 §2.4）。
+   * 打开 / 关闭一个组合外壳：之后落的组件都以它为父级。
    * 目录里没有可用外壳时 `beginShell` 什么也不做，组件平铺。
    */
   readonly beginShell: (name: string, box: Box) => void;
@@ -244,7 +244,7 @@ function resolveBlockPayload(
       return {};
     }
     return {
-      // 模型给的表格是示例数据，不是真实数据：带上标记，设计器显示徽标、发布前拦截（ADR-0112 §2.3）。
+      // 模型给的表格是示例数据，不是真实数据：带上标记，设计器显示徽标、发布前拦截。
       dataValue: { kind: 'inline', value: toDataSet(table), sample: true },
       dataBinding: { fields: binding },
     };
@@ -328,7 +328,7 @@ function warning(code: string, block: IntentBlock, message: string): IntentDiagn
  *
  * 角色 id 与上下限来自目录（`dataBinding.roles`）。
  *
- * 目录带了角色的 `valueTypes`（ADR-0114 S1 ③，三端宿主都会带）时按类型分配，见 `assignByValueTypes`。
+ * 目录带了角色的 `valueTypes`（S1 ③，三端宿主都会带）时按类型分配，见 `assignByValueTypes`。
  * 没带时（旧宿主、后端兜底目录、等价测试夹具）沿用按角色 id 猜的旧规则：
  * - `columns`：全部列；
  * - `dimension`：第一个非数值列（没有就退回第一列）；

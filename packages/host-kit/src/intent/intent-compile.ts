@@ -67,7 +67,7 @@ export interface CompileScreenIntentInput {
    */
   readonly stream?: IntentStreamFrame;
   /**
-   * 宿主已授权的蓝图能力（ADR-0115 D7，`SCREEN_BLUEPRINT_CAPABILITY_IDS` 的子集）：给了就按它检查联动，
+   * 宿主已授权的蓝图能力（`SCREEN_BLUEPRINT_CAPABILITY_IDS` 的子集）：给了就按它检查联动，
    * 缺能力的联动不编译并记 `AGENT_INTERACTION_CAPABILITY_MISSING`。缺省不检查。
    */
   readonly capabilities?: readonly string[];
@@ -147,10 +147,10 @@ export function compileScreenIntent(input: CompileScreenIntentInput): IntentComp
   }
 
   const components: CompiledComponent[] = [];
-  // 来源表（ADR-0112 §2.1）：组件 id → IR 路径。修复回环靠它把文档诊断翻译回模型能看懂的位置。
+  // 来源表：组件 id → IR 路径。修复回环靠它把文档诊断翻译回模型能看懂的位置。
   const sources: Record<string, string> = {};
   // `scope` 决定 id 与层级（按「属于 IR 的哪一处 + 在该处的第几个」），`origin` 才是写进来源表的路径：
-  // 丢弃坏项后下标会前移，id 仍按位置分段（流式帧之间不漂移，ADR-0112 §2.5），来源表指回模型原文。
+  // 丢弃坏项后下标会前移，id 仍按位置分段（流式帧之间不漂移），来源表指回模型原文。
   let scope = '';
   let origin = '';
   const at = (path: string, from: string = path): void => {
@@ -165,7 +165,7 @@ export function compileScreenIntent(input: CompileScreenIntentInput): IntentComp
   const textMaterial = pickTextMaterial(catalog);
   const surfaceMaterial = pickSurfaceMaterial(catalog);
   const shellMaterial = pickShellMaterial(catalog);
-  // 当前打开的外壳：其后落的组件以它为父级（组合，ADR-0113 §2.4）。
+  // 当前打开的外壳：其后落的组件以它为父级（组合）。
   let shellId: string | null = null;
   // 需要外壳却没有可用外壳：平铺，并在产物里如实说明。
   let flattened = false;
@@ -610,7 +610,7 @@ function parseHexColor(color: string): [number, number, number] | null {
 const FONT_FLOOR_PX = resolveScreenFontFloorPx(WIDTH);
 
 /**
- * 字号兜底到可读下限（ADR-0112 §2.2）：物料默认字号是「随手拖一个」的尺度（表格 13px），
+ * 字号兜底到可读下限：物料默认字号是「随手拖一个」的尺度（表格 13px），
  * 编进 1920 宽的大屏就低于下限。模型不写样式，修复回环也修不了它，只能由编译器抬上来。
  */
 function legibleStyle(style: Record<string, ScreenJsonValue>): Record<string, ScreenJsonValue> {

@@ -14,7 +14,7 @@ import { isRecord } from './material-validation-utils.js';
 const MAX_THEME_STYLE_KEYS = 32;
 
 /**
- * 校验 `themeStyle`：样式键 → 主题色位（ADR-0101）。
+ * 校验 `themeStyle`：样式键 → 主题色位。
  *
  * 键必须是 `styleSchema` 里声明的字符串样式键（颜色只能落在字符串键上），值必须是文档主题的
  * 固定色位之一。缺省即不跟随主题。
@@ -64,7 +64,7 @@ export function validateMaterialThemeStyle(
 const MAX_STATE_PRESET_KEYS = 16;
 
 /**
- * 校验 `statePresetKeys`（ADR-0110 §2.6.3）：不重复的样式键，必须是 `styleSchema` 里的
+ * 校验 `statePresetKeys`：不重复的样式键，必须是 `styleSchema` 里的
  * 字符串键或布尔键。缺省即由设计器推断。
  */
 export function validateMaterialStatePresetKeys(

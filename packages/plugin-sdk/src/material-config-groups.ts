@@ -5,7 +5,7 @@ import type {
 } from '@base-screen/plugin-core';
 
 /**
- * 通用配置组（base-screen-docs ADR-0102 §11）：同一类配置在所有物料里是同一组字段、同一顺序、
+ * 通用配置组：同一类配置在所有物料里是同一组字段、同一顺序、
  * 同一个文档键。物料只选择用哪些组、哪些可选项，把组返回的 schema / 默认值 / 字段并进自己的清单。
  *
  * 字段不写 `control`：由解析期按语义推导（小数位 → 步进器、开关 → 开关、文字 → 文本框），
@@ -28,7 +28,7 @@ export interface BaseScreenNumberFormatConfigOptions {
   readonly maxDecimals?: number;
   /** 提供「显示千分位」开关；值是默认值。 */
   readonly thousandsSeparator?: boolean;
-  /** 提供「前缀」（货币符号等）；给字符串即同时作为默认值（ADR-0105 P3）。 */
+  /** 提供「前缀」（货币符号等）；给字符串即同时作为默认值（P3）。 */
   readonly prefix?: boolean | string;
   /** 提供「单位」（读数后缀）；给字符串即同时作为默认值，例如同比读数默认 `%`。 */
   readonly unit?: boolean | string;

@@ -31,7 +31,7 @@ import {
 } from './material-template-expression.js';
 
 /**
- * L2 模板的可读性与示例渲染体检（base-screen-docs ADR-0116 §2.4，TPL7–TPL10）。
+ * L2 模板的可读性与示例渲染体检（TPL7–TPL10）。
  *
  * 不碰 DOM：用规格的示例数据与默认参数把模板「空跑」一遍——求值全部表达式（TPL9）、
  * 记下每段文字的字号与颜色、底板颜色（TPL7 / TPL8）以及节点几何（TPL10）。

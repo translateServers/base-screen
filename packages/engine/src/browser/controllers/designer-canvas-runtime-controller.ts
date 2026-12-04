@@ -38,7 +38,7 @@ export interface DesignerCanvasRuntimeControllerCallbacks {
   readonly emitBlueprintHostEvent: (event: ScreenBlueprintHostEvent) => void;
   readonly emitDiagnostics: (diagnostics: readonly ScreenDiagnostic[]) => void;
   /**
-   * 设计态从画布预览（ADR-0108 §2.7、ADR-0109 §2.5）：每次分派后把从画布动作与当前变量交给预览层——
+   * 设计态从画布预览：每次分派后把从画布动作与当前变量交给预览层——
    * 弹框在预览层打开，页面切到对应画板；缺省时这些动作在设计态被忽略。
    */
   readonly applyCanvasEffects?: (
@@ -118,7 +118,7 @@ export class DesignerCanvasRuntimeController {
     return document === undefined ? {} : this.collectRuntimeVariables(document);
   }
 
-  /** 画布按某状态预览组件（ADR-0110）：`default` 即恢复实时判定。设计态不发状态改变事件。 */
+  /** 画布按某状态预览组件：`default` 即恢复实时判定。设计态不发状态改变事件。 */
   previewComponentState(componentId: string, stateId: string): void {
     this.callbacks
       .getRenderer()

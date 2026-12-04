@@ -95,7 +95,7 @@ export interface DesignerElementState {
   materialLibraryState: BaseScreenMaterialLibraryState | undefined;
   materialLibraryGrouping: BaseScreenMaterialLibraryGrouping | undefined;
   materialLibraryItems: readonly BaseScreenMaterialLibraryItem[] | undefined;
-  /** 宿主声明的组合分片（ADR-0100）；与插件 fragment 贡献一起在物料库里试运行后展示。 */
+  /** 宿主声明的组合分片；与插件 fragment 贡献一起在物料库里试运行后展示。 */
   materialLibraryFragments: readonly BaseScreenFragmentDefinition[] | undefined;
   resolvedMaterialLibraryItems: readonly BaseScreenResolvedMaterialLibraryItem[];
   runtimeContributions: BaseScreenRuntimeContributionIndex | undefined;
@@ -105,7 +105,7 @@ export interface DesignerElementState {
   pluginCommandPort: PluginCommandPort | undefined;
   resourcePort: ScreenHostResourcePort | undefined;
   hostCatalogPort: ScreenHostCatalogPort | undefined;
-  /** 检查器「正在编辑哪个状态」的会话记忆（ADR-0110）。 */
+  /** 检查器「正在编辑哪个状态」的会话记忆。 */
   componentStateEditing: DesignerComponentStateEditing;
   datasetPort: ScreenHostDatasetPort | undefined;
   designerHostAdapter: ScreenDesignerHostAdapter | undefined;
@@ -117,7 +117,7 @@ export interface DesignerElementState {
   previewHandler: ((document: ScreenDocument) => boolean) | undefined;
   backButton: boolean;
   hostResourceSelectionButton: boolean;
-  /** 是否提供「存为组合」操作（ADR-0100 第二阶段）；宿主监听保存请求事件时开启。 */
+  /** 是否提供「存为组合」操作（第二阶段）；宿主监听保存请求事件时开启。 */
   fragmentSaveAction: boolean;
   renderer: BaseScreenRenderer | undefined;
   /** 曾以骨架形态先挂载：完整初始化时把面板内容与画布渲染拆到后续帧。 */
@@ -174,13 +174,13 @@ export interface DesignerElementState {
   /** 指代歧义的点选会话：候选进画布多选，用户点选后把选择交回平台。 */
   intentChoiceController: DesignerIntentChoiceController;
   targetDisplayController: DesignerTargetDisplayController;
-  /** 主画布 / 从画布画板切换（ADR-0109 画布标签条）。 */
+  /** 主画布 / 从画布画板切换（画布标签条）。 */
   artboardController: DesignerArtboardController;
-  /** 设计态弹框预览（ADR-0108 §2.7）：状态栏「事件」开着时呈现蓝图打开的弹框。 */
+  /** 设计态弹框预览：状态栏「事件」开着时呈现蓝图打开的弹框。 */
   popupPreviewController: DesignerPopupPreviewController;
-  /** 设计态切页（ADR-0109 §2.5）：「事件」开着时蓝图打开页面即切到该页画板。 */
+  /** 设计态切页：「事件」开着时蓝图打开页面即切到该页画板。 */
   pagePreviewController: DesignerPagePreviewController;
-  /** 参照底图（ADR-0109 §2.5）：编辑页面时半透明垫主画布，编辑主画布时垫最近的页面。 */
+  /** 参照底图：编辑页面时半透明垫主画布，编辑主画布时垫最近的页面。 */
   referenceLayerController: DesignerReferenceLayerController;
   presentationLockController: DesignerPresentationLockController;
   scrollContinuityController: DesignerScrollContinuityController;

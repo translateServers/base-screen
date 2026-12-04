@@ -62,7 +62,7 @@ export interface DataSourceRuntimeEntry {
   requestSlotId: string | undefined;
   /** 最近一次失败的宿主诊断（已归一化前的原始诊断）。 */
   rawError: ScreenDiagnostic | undefined;
-  /** 推送实例的连接状态（ADR-0104 §2.6）；非推送实例或未订阅时为 undefined。只在运行时存在。 */
+  /** 推送实例的连接状态；非推送实例或未订阅时为 undefined。只在运行时存在。 */
   connection: ScreenSourceConnectionStatus | undefined;
 }
 
@@ -111,7 +111,7 @@ export interface DataSourceRuntimeClock {
 }
 
 export interface DataSourceRuntimePushOptions {
-  /** 设计态不订阅（ADR-0104 §2.4.10）：false 时 push 实例按一次性拉取处理。 */
+  /** 设计态不订阅：false 时 push 实例按一次性拉取处理。 */
   readonly enabled: boolean;
   /** 来源的推送能力声明；undefined 表示该来源只支持拉取。 */
   readonly delivery: (source: ScreenDataSourceSource) => ScreenSourceDelivery['push'] | undefined;
@@ -174,7 +174,7 @@ export interface DataSourceRuntimeOptions {
     | ((source: ScreenDataSourceSource, params: ScreenJsonObject) => ScreenDiagnostic | undefined)
     | undefined;
   readonly timeoutMs?: number;
-  /** 推送（ADR-0104）；缺省视为未启用，push 实例按一次性拉取处理。 */
+  /** 推送；缺省视为未启用，push 实例按一次性拉取处理。 */
   readonly push?: DataSourceRuntimePushOptions;
   readonly clock?: DataSourceRuntimeClock;
 }
@@ -323,7 +323,7 @@ export class DataSourceRuntime {
     for (const id of ids) {
       const entry = this.#entries.get(id)!;
       if (entry.requestKey === undefined) continue;
-      // 推送实例：退订后重新订阅拿新快照，不额外 resolve；当前值保留到新快照落地（ADR-0104 §2.4.7）。
+      // 推送实例：退订后重新订阅拿新快照，不额外 resolve；当前值保留到新快照落地。
       if (entry.pushPolicy !== undefined) {
         if (entry.push === undefined && entry.dataState.status === 'loading') continue;
         this.#cancel(entry);
@@ -619,7 +619,7 @@ export class DataSourceRuntime {
 
   /**
    * 推送实例的补拉（回退轮询 / `invalidate`）失败：已有值时保留它并标过期，不清成 error
-   * （ADR-0104 §2.6）。后端整体不可用时，suspended 期间的每次回退轮询都会失败——若按普通
+   *。后端整体不可用时，suspended 期间的每次回退轮询都会失败——若按普通
    * 拉取处理，第一次回退就会把画面清空，正好违背「离线保留旧值并提示过期」。
    * 订阅仍在；下一个推送事件清除这里置的静默标记，过期与否回到按连接状态推导。
    */
@@ -697,7 +697,7 @@ export class DataSourceRuntime {
   }
 
   // ---------------------------------------------------------------------------
-  // 推送（ADR-0104）
+  // 推送
   // ---------------------------------------------------------------------------
 
   /** 生效的 push 策略：设计态、未启用推送或 `url-query` 来源时为 undefined（按拉取处理）。 */
@@ -755,7 +755,7 @@ export class DataSourceRuntime {
         this.options.onChanged(entry.dataSourceId);
         return;
       }
-      // 门控降级（ADR-0104 §2.3）：有回退间隔就按间隔轮询，并报一条 warning。
+      // 门控降级：有回退间隔就按间隔轮询，并报一条 warning。
       push.onWarning?.({
         severity: 'warning',
         code: 'HOST_RESOURCE_UNAVAILABLE',
@@ -895,7 +895,7 @@ export class DataSourceRuntime {
     entry.connection = next;
     this.#emit(entry, 'connection', { startedAt: entry.startedAt, connection: next });
     if (next === 'failed') {
-      // 不可恢复：停订阅、进 error，不保留旧值（ADR-0104 §2.6）。
+      // 不可恢复：停订阅、进 error，不保留旧值。
       this.#stopPush(entry);
       this.#fail(entry, diagnostic ?? unavailable('Host data source connection failed.'));
       this.options.onChanged(entry.dataSourceId);
@@ -1078,7 +1078,7 @@ export class DataSourceRuntime {
     }
   }
 
-  /** 过期（ADR-0104 §2.6）：连接短暂断开或长期无连接、重同步中、超过静默超时。 */
+  /** 过期：连接短暂断开或长期无连接、重同步中、超过静默超时。 */
   #isStale(entry: InternalEntry): boolean {
     const session = entry.push;
     if (session === undefined || session.mode !== 'subscribed') return false;
@@ -1114,7 +1114,7 @@ export class DataSourceRuntime {
     this.#markChanged(entry);
   }
 
-  /** 按帧合并通知（ADR-0104 §2.4.6）：每个实例每帧最多一次 `onChanged`。 */
+  /** 按帧合并通知：每个实例每帧最多一次 `onChanged`。 */
   #markChanged(entry: InternalEntry): void {
     const session = entry.push;
     if (session === undefined) {

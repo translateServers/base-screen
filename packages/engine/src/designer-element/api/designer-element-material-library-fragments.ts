@@ -17,7 +17,7 @@ import {
 import { insertComponentFragmentWithPlacement } from './designer-element-insert-component-fragment.js';
 
 /**
- * 物料库中的组合分片（ADR-0100 第一阶段 1b）。
+ * 物料库中的组合分片（第一阶段 1b）。
  *
  * 来源有两路：宿主 `materialLibraryFragments` 与插件 `fragment` 贡献（经 runtimeContributions）。
  * 解析结果按「catalog / 宿主分片 / 贡献索引」三个引用记忆化——三者任一换了引用才重新试运行，

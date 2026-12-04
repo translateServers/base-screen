@@ -655,7 +655,7 @@ function updateAuthoringSetting(
     value = Math.min(3600, Math.max(1, Math.round(parsed)));
     context.state.authoring = { ...context.state.authoring, refreshInterval: value };
   } else if (setting === 'pushFallbackInterval') {
-    // 0 表示不回退；其余按契约范围 1..86400 秒收敛（ADR-0104 §2.1）。
+    // 0 表示不回退；其余按契约范围 1..86400 秒收敛。
     const parsed = Number(target.value);
     if (!Number.isFinite(parsed)) return;
     const rounded = Math.round(parsed);

@@ -19,7 +19,7 @@ export type RenderCandidate = {
   readonly dataSource: ResolvedDataSource | undefined;
   /** 数据纪元（见 `readComponentData`）：挂载守卫据此判定数据输入是否变化。 */
   readonly dataEpoch: unknown;
-  /** 各非默认状态合并、解析主题引用并通过 styleSchema 校验后的完整样式（ADR-0110）。 */
+  /** 各非默认状态合并、解析主题引用并通过 styleSchema 校验后的完整样式。 */
   readonly stateStyles: ReadonlyMap<string, ScreenJsonObject>;
 };
 

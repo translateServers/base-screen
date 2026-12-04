@@ -298,7 +298,7 @@ export function applyReparentComponentsCommand(
     document,
     {
       ...document,
-      // 画布归属只写在根组件上（ADR-0109）：挂到某个父组件下时随之摘掉 `canvasId` / `belowSubCanvas`。
+      // 画布归属只写在根组件上：挂到某个父组件下时随之摘掉 `canvasId` / `belowSubCanvas`。
       components: document.components.map((component) => {
         if (!changedSet.has(component.id)) return component;
         if (parentId === null) return { ...component, parentId };
@@ -311,7 +311,7 @@ export function applyReparentComponentsCommand(
 }
 
 /**
- * 跨画布移动根组件（ADR-0109 §2.2）。目标画布 `null` = 主画布；子组件随根组件，传子组件 id 失败关闭。
+ * 跨画布移动根组件。目标画布 `null` = 主画布；子组件随根组件，传子组件 id 失败关闭。
  * 移入弹框时把位置夹进面板（尺寸大于面板时贴左上角），坐标系差异由作者面另行提示。
  */
 export function applyMoveComponentsCommand(

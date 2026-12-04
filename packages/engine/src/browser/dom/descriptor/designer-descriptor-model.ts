@@ -31,7 +31,7 @@ export interface DesignerDescriptorContext {
   readonly manifest: NonNullable<ReturnType<BaseScreenMaterialCatalog['get']>>['manifest'];
   readonly datasetFields: readonly DesignerDescriptorDatasetFields[];
   readonly inspectorControls: BaseScreenPluginInspectorControlCatalog | undefined;
-  /** 文档主题（ADR-0098）：样式颜色字段的「主题色」色卡与 `theme:<slot>` 引用的显示都按它解析。 */
+  /** 文档主题：样式颜色字段的「主题色」色卡与 `theme:<slot>` 引用的显示都按它解析。 */
   readonly theme?: ScreenDocument['theme'];
 }
 
@@ -67,7 +67,7 @@ export function evaluateDescriptorCondition(
   field: BaseScreenMaterialEditorField,
   context: DesignerDescriptorContext,
 ): boolean {
-  // 条件可以读另一侧（ADR-0105 P1）：style 字段依赖 props 开关时写 `target: 'props'`。
+  // 条件可以读另一侧（P1）：style 字段依赖 props 开关时写 `target: 'props'`。
   const value =
     condition.target === 'props'
       ? readPath(context.component.props, condition.path)

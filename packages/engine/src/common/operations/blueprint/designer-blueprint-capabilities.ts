@@ -11,7 +11,7 @@ export function hasDesignerBlueprintCapability(
   }
 }
 
-/** 作者面用的宿主动作选项：由插件声明（ADR-0076），Engine 只做词表与可用性投影。 */
+/** 作者面用的宿主动作选项：由插件声明，Engine 只做词表与可用性投影。 */
 export interface DesignerBlueprintHostActionOption {
   readonly actionId: string;
   readonly name: string;

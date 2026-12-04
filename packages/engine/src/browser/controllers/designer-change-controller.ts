@@ -64,7 +64,7 @@ export class DesignerChangeController {
   #comparing = false;
   /** 草案层挂的是整份候选（画布级变化或子集挂载失败时），还是只挂受影响组件。 */
   #ghostFull = false;
-  /** 流式落稿中（ADR-0112 §2.5）：草案逐块填充，完成前不可采纳。 */
+  /** 流式落稿中：草案逐块填充，完成前不可采纳。 */
   #streaming = false;
   #confirmAll = false;
   #feedback: DesignerChangeFeedback | undefined;
@@ -161,7 +161,7 @@ export class DesignerChangeController {
     return this.#proposal !== undefined && this.#streaming;
   }
 
-  /** 以「生成中」挂出骨架草案（ADR-0112 §2.5）；与 submit 同样不替换已有草案。 */
+  /** 以「生成中」挂出骨架草案；与 submit 同样不替换已有草案。 */
   beginStream(proposal: DesignerChangeProposal, input: DesignerChangeProposalInput): boolean {
     if (!this.submit(proposal, input)) return false;
     this.#streaming = true;
@@ -185,7 +185,7 @@ export class DesignerChangeController {
     return true;
   }
 
-  /** 结束生成：草案变为可采纳，单元照常拆分（ADR-0111 D1）。 */
+  /** 结束生成：草案变为可采纳，单元照常拆分。 */
   finishStream(id: string): boolean {
     if (!this.streaming || this.#proposal?.id !== id) return false;
     this.#streaming = false;
@@ -412,7 +412,7 @@ export class DesignerChangeController {
   private mountGhost(proposal: DesignerChangeProposal): boolean {
     const handlers = this.#ghostHandlers;
     if (handlers === undefined) return false;
-    // 草案层不透明（ADR-0111 §2.2）。画布级变化（背景、尺寸）只能整份预览：子集草案不画
+    // 草案层不透明。画布级变化（背景、尺寸）只能整份预览：子集草案不画
     // 画布背景，铺在旧画布上看不出新背景。其余情况只挂受影响组件，未受影响的组件照常可见。
     const current = this.#getDocument?.();
     const canvasChanged =
@@ -452,7 +452,7 @@ export class DesignerChangeController {
       this.clearDraft({ kind: 'remaining-invalid', remainingCount });
       return;
     }
-    // 入参与当前提案同步收窄：分组提示的下标跟着剩余命令重排（ADR-0115 D5）。
+    // 入参与当前提案同步收窄：分组提示的下标跟着剩余命令重排。
     const next = remainingChangeProposalInput(
       { ...input, commands: proposal.commands },
       removedIndexes,
@@ -537,7 +537,7 @@ export class DesignerChangeController {
       }
     }
     if (ghost !== undefined) {
-      // 「查看旧版」时草案层与全部标记一起撤掉，画布只显示原文档（ADR-0111 §2.3）。
+      // 「查看旧版」时草案层与全部标记一起撤掉，画布只显示原文档。
       const marks =
         proposal !== undefined && !this.#comparing ? this.changeMarks(proposal) : undefined;
       ghost.hidden = marks === undefined;
@@ -587,7 +587,7 @@ function ghostSubset(proposal: DesignerChangeProposal): ScreenDocument {
 }
 
 /**
- * 草案期间的会话标记（ADR-0111 §2.2）。
+ * 草案期间的会话标记。
  *
  * 隐藏范围取 `affectedComponentIds` 而不是组件 diff：只改数据源时，读它的组件在 diff 里没有行，
  * 但草案层会按新值重画它们，旧组件不隐藏就又叠画了。新增组件在内容层本来就没有，不用隐藏。

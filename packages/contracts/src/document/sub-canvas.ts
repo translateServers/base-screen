@@ -1,6 +1,6 @@
 import type { ScreenDocument, ScreenPopupAnchor } from '../types/document.js';
 
-/** 弹框面板的九个锚点（ADR-0108 §2.6），按「上中下 × 左中右」排列，作者面据此画九宫格。 */
+/** 弹框面板的九个锚点，按「上中下 × 左中右」排列，作者面据此画九宫格。 */
 export const SCREEN_POPUP_ANCHORS = [
   'top-left',
   'top',
@@ -39,7 +39,7 @@ export function resolveScreenPopupPosition(
 }
 
 /**
- * 起始页（ADR-0109 §2.3）：`startCanvasId` 指向的页面，缺省取第一个页面；文档没有页面时为 `null`。
+ * 起始页：`startCanvasId` 指向的页面，缺省取第一个页面；文档没有页面时为 `null`。
  * 查看器与设计器预览共用这一个口径。
  */
 export function resolveScreenStartPageId(

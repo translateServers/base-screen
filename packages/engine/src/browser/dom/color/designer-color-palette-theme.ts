@@ -1,7 +1,7 @@
 import type { ColorPaletteState, DesignerColorThemeSlot } from './designer-color-palette-types.js';
 
 /**
- * 调色板与主题色位的关联（ADR-0098）：字段值是 `theme:<slot>` 时调色板按解析出的颜色展示，
+ * 调色板与主题色位的关联：字段值是 `theme:<slot>` 时调色板按解析出的颜色展示，
  * 只要作者没有把颜色改成别的值，读回的仍是引用；改动颜色即变回具体色值。
  *
  * 判定不依赖事件顺序：`data-color-palette-theme-solid` 记下引用对应的纯色，读值时与当前纯色比较。

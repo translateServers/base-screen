@@ -95,7 +95,7 @@ export function renderStatusBar(element: DesignerElementHost): void {
   }
   const components = root.querySelector<HTMLElement>('[data-status-components]');
   if (components !== null && document !== undefined) {
-    // 只计当前画板的组件（ADR-0108）：画板外组件在视图里只是被隐藏锁定。
+    // 只计当前画板的组件：画板外组件在视图里只是被隐藏锁定。
     const count =
       (document.subCanvases?.length ?? 0) > 0
         ? listDesignerArtboardComponentIds(document).size
@@ -265,7 +265,7 @@ export function reportProject(
   const elementState = getDesignerElementState(element);
 
   if (!result.ok) elementState.runtime.emitDiagnostics(element, result.diagnostics);
-  // 发布被示例数据拦截：除了通知，再给逐项列表，点一项定位（ADR-0112 §2.3）。
+  // 发布被示例数据拦截：除了通知，再给逐项列表，点一项定位。
   if (
     !result.ok &&
     result.diagnostics.some((item) => item.code === 'PUBLISH_SAMPLE_DATA_PRESENT')

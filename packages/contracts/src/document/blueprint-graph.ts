@@ -14,7 +14,7 @@ import { SCREEN_BLUEPRINT_CAPABILITIES } from './blueprint-capabilities.js';
 import { MAX_BLUEPRINT_RULE_STEPS } from './limits.js';
 
 /**
- * 蓝图节点图的锚点词汇与派生规则（ADR-0107 §2.2、§2.3）。
+ * 蓝图节点图的锚点词汇与派生规则。
  *
  * 锚点 id 是封闭词汇：固定词按节点种类取值；组件事件与宿主出口带 `event:` / `action:` 前缀，
  * 后缀分别沿用事件名（`VARIABLE_NAME_PATTERN`）与宿主动作 id（`COMPONENT_ID_PATTERN`）的词法。
@@ -29,12 +29,12 @@ export const SCREEN_BLUEPRINT_ACTION_PORT_PREFIX = 'action:';
 /** 组件显隐动作的三个输入锚点，锚点 id 即显隐操作。 */
 export const SCREEN_BLUEPRINT_VISIBILITY_PORTS = ['show', 'hide', 'toggle'] as const;
 
-/** 组件状态锚点（ADR-0110 §2.4）：只在组件声明了状态时可用（由 `references.ts` 判定）。 */
+/** 组件状态锚点：只在组件声明了状态时可用（由 `references.ts` 判定）。 */
 export const SCREEN_BLUEPRINT_COMPONENT_STATE_INPUT_PORTS = ['set-state', 'reset-state'] as const;
 export const SCREEN_BLUEPRINT_COMPONENT_STATE_OUTPUT_PORT = 'state-changed';
 
 /**
- * 从画布节点的输入（打开 / 关闭 / 切换）与输出（已打开 / 已关闭）锚点（ADR-0109 §2.4）。
+ * 从画布节点的输入（打开 / 关闭 / 切换）与输出（已打开 / 已关闭）锚点。
  * 与显示方式无关：页面上的文案是「进入 / 返回 / 已进入 / 已离开」，锚点 id 不变。
  */
 export const SCREEN_BLUEPRINT_SUB_CANVAS_INPUT_PORTS = ['open', 'close', 'toggle'] as const;
@@ -292,7 +292,7 @@ export class ScreenBlueprintRuleLimitError extends Error {
 const derivedRuleCache = new WeakMap<ScreenBlueprint, readonly ScreenBlueprintRule[]>();
 
 /**
- * 节点图 → 派生规则的唯一权威（ADR-0107 §2.3）。
+ * 节点图 → 派生规则的唯一权威。
  *
  * 每个启用节点的每个有连线的触发锚点编为一条规则；规则按 `nodes` 顺序、节点内按锚点首次出现顺序排列。
  * 步骤按深度优先展开：同一锚点的连线按 `edges` 中的顺序；条件节点展开为带 `yes` / `no` 分支的条件步骤；

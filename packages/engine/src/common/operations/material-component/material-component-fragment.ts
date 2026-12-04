@@ -34,13 +34,13 @@ import {
 /**
  * 组合分片（component fragment）的事务构建。
  *
- * 分片的形状解析只有一份，在 `@base-screen/plugin-core`（ADR-0100）：插入意图与分片定义共用。
+ * 分片的形状解析只有一份，在 `@base-screen/plugin-core`：插入意图与分片定义共用。
  * 这里负责把已解析的分片按 catalog 展开成一个可撤销事务。
  *
  * `insertComponent` 一次只能按 manifest 默认值建一个节点，因此「底座 + 标题 + 读数 + 分隔线
  * 组合成的一张卡片」没有合规入口：宿主要么自己把每个物料的全部默认值重新展开一遍再发
  * `add-component`，要么依赖私有拖放 MIME。这里补的是那半条路——基座只做一次展开，分片的
- * 存储与检索仍归宿主或插件（ADR-0087 / ADR-0100）。
+ * 存储与检索仍归宿主或插件。
  */
 
 type DiagnosticPath = ScreenDiagnostic['path'];
@@ -341,7 +341,7 @@ function projectFragmentManifest(
   }
   if (style !== undefined) {
     // 先按主题取默认值，再叠分片显式写的样式：分片写了的键以分片为准，
-    // 没写的键跟随主题（ADR-0101）。
+    // 没写的键跟随主题。
     const validated = validateBaseScreenMaterialStyle(
       { ...resolveBaseScreenMaterialDefaultStyle(manifest, document.theme), ...style },
       manifest.styleSchema,

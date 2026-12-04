@@ -76,7 +76,7 @@ export function createPropertyTransaction(
   if (geometryAction === 'flipX' || geometryAction === 'flipY') {
     const context = getDesignerInspectorContext(document, interaction, catalog);
     if (context.kind !== 'single-material' || context.manifest === undefined) return undefined;
-    // 与公共区同一口径：物料申报优先，否则回落到引擎级保留 schema（ADR-0099 §2.3）。
+    // 与公共区同一口径：物料申报优先，否则回落到引擎级保留 schema。
     const schema =
       context.manifest.styleSchema.properties[geometryAction] ??
       BASE_SCREEN_RESERVED_STYLE_SCHEMAS[geometryAction];
@@ -123,7 +123,7 @@ export function createPropertyTransaction(
   const style = target.dataset.style;
   const manifest = context.manifest;
   // 引擎级保留键不需要物料申报：检查器自建的行为/滤镜分区与物料外观区走同一条提交门禁。
-  // 物料键是否开放编辑只看外观字段表（ADR-0102 D1），与它来自描述符还是扁平面板无关。
+  // 物料键是否开放编辑只看外观字段表，与它来自描述符还是扁平面板无关。
   const reservedStyle = style === undefined ? undefined : BASE_SCREEN_RESERVED_STYLE_SCHEMAS[style];
   const styleSchema =
     (style === undefined ? undefined : manifest?.styleSchema.properties[style]) ?? reservedStyle;
@@ -174,7 +174,7 @@ export function createPropertyTransaction(
 }
 
 /**
- * 多选批量编辑事务分派（ADR-0053）：`data-multi-property` 控件（批量几何宽/高/旋转、
+ * 多选批量编辑事务分派：`data-multi-property` 控件（批量几何宽/高/旋转、
  * 批量样式 `style:<field>`）的独立事务通道；单选事务通道（createPropertyTransaction）
  * 零改动。值显示焦点组件，编辑后应用到全部选中组件（跳过锁定成员）。
  */

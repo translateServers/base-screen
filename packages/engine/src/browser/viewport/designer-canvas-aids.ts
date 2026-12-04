@@ -1,5 +1,5 @@
 // Two-phase snapping (research/canvas-snap-guides-2026-11-22.md, same as tldraw / Excalidraw /
-// Penpot): (1) Moveable owns point-snap competition and tie breaking per axis (ADR-0020); the
+// Penpot): (1) Moveable owns point-snap competition and tie breaking per axis ; the
 // alignment index only narrows its input. Selection drags also try equal spacing, which wins an
 // axis only when strictly nearer than the point snap. (2) Guides and equal-spacing marks are
 // recomputed from the final geometry. This adapter owns the session hold and preview projection.

@@ -19,11 +19,11 @@ import {
 } from '../runtime/designer-element-state.js';
 
 /**
- * 初始化后更新物料目录的唯一入口（ADR-0090）。
+ * 初始化后更新物料目录的唯一入口。
  *
  * 全有或全无：先校验 catalog、物料库分组/条目、当前文档与 Blueprint，再交换目录并重渲染；
  * 任一步失败保持 catalog、分组、文档、DOM、历史与数据源状态不变。给出 `materialLibraryGrouping`
- * 时分组随 catalog 一起交换（ADR-0105 P2）。
+ * 时分组随 catalog 一起交换（P2）。
  */
 export function refreshCatalog(
   element: DesignerElementHost,

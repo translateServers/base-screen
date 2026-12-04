@@ -417,7 +417,7 @@ class PluginManager implements BaseScreenPluginManager {
       request.actionId,
     );
     if (entry === undefined) {
-      // ADR-0076：未声明的 actionId 失败关闭，不再落到宿主任意解释。
+      //：未声明的 actionId 失败关闭，不再落到宿主任意解释。
       return failure(
         'PLUGIN_CORE_CONTRIBUTION_UNKNOWN',
         ['actionId'],

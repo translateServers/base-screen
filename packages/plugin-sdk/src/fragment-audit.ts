@@ -10,7 +10,7 @@ import {
   sortBaseScreenAuthoringFindings,
 } from './authoring-finding.js';
 
-/** ADR-0100 F6：建议规模。超出不阻断，但它更像一张页面模板。 */
+/**：建议规模。超出不阻断，但它更像一张页面模板。 */
 const SUGGESTED_NODES = 8;
 const SUGGESTED_DEPTH = 2;
 /** F2：一个节点盖住其余节点包围盒的这个比例以上，视为「底板」。 */
@@ -18,7 +18,7 @@ const BACKDROP_COVERAGE = 0.9;
 const BACKDROP_MATERIALS: ReadonlySet<string> = new Set(['base.rectangle', 'base.container']);
 
 /**
- * 组合组件体检（base-screen-docs ADR-0105 §2.6）：ADR-0100 的 F 规则在作者保存组合时的运行时口径。
+ * 组合组件体检： 的 F 规则在作者保存组合时的运行时口径。
  *
  * - `SPEC`：分片形状错误（`parseBaseScreenFragmentDefinition`）；
  * - `F8`：引用的物料不在 catalog（错误）或已下架（警告）；外壳不接受子节点（错误）；

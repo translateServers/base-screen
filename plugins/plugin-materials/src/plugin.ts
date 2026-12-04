@@ -160,7 +160,7 @@ function materialContributions(): BaseScreenPluginContribution[] {
 }
 
 /**
- * 组合分片（ADR-0100）：只组合本插件与官方物料的纯数据贡献，不需要能力授权；
+ * 组合分片：只组合本插件与官方物料的纯数据贡献，不需要能力授权；
  * Engine 在物料库里按 catalog 试运行后展示，插入即展开为普通组件。
  */
 function fragmentContributions(): BaseScreenPluginContribution[] {

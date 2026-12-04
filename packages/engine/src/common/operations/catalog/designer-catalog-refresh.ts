@@ -17,7 +17,7 @@ export interface BaseScreenMaterialCatalogRefreshResult {
 }
 
 /**
- * `refreshCatalog` 的可选项（base-screen-docs ADR-0105 §4 范式改进 P2）。
+ * `refreshCatalog` 的可选项（范式改进 P2）。
  *
  * 宿主配置了物料库分组时，分组必须覆盖每个可见物料、且不能引用不存在或已下架的类型——
  * 新增 / 下架在线物料时，旧分组对新 catalog 必然不成立，而先改分组又会对旧 catalog 不成立。

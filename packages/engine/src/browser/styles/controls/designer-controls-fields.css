@@ -8,7 +8,7 @@
   font: var(--designer-font-small);
 }
 
-/* 检查器表单控件视觉规范见 base-screen-docs ADR-0102；browser-harness 的
+/* 检查器表单控件视觉规范；browser-harness 的
    assert-inspector-form-consistency 按计算样式校验同类控件一致。
 
    字段行只有一档行高：30px，与 --designer-control-height 对齐。
@@ -31,7 +31,7 @@
   min-height: var(--designer-control-height);
 }
 
-/* 滑杆读数是一个普通数字框：高度、内距、字体与数字输入同一档（ADR-0102 §3.2/§3.4），
+/* 滑杆读数是一个普通数字框：高度、内距、字体与数字输入同一档，
    以前这里是 28px + 12px 等宽，紧挨着 30px 的数字框一眼能看出矮一截。 */
 .inspector-pane .designer-field-range-value {
   height: var(--designer-control-height);
@@ -91,7 +91,7 @@
   gap: var(--designer-space-2);
 }
 
-/* 盒状控件一律占满控件列（ADR-0102 §3.2）。带单位的数字、步进器、分段以前按内容取宽，
+/* 盒状控件一律占满控件列。带单位的数字、步进器、分段以前按内容取宽，
    同一栏里出现 61 / 67 / 175px 三种数字框宽度。 */
 .designer-field-control > .designer-input,
 .designer-field-control > .designer-select-control,
@@ -130,7 +130,7 @@
   display: none;
 }
 
-/* 画布背景图片行（ADR-0089）：URL 输入占满剩余宽度，宿主选择按钮固定右侧；
+/* 画布背景图片行：URL 输入占满剩余宽度，宿主选择按钮固定右侧；
    行的外边距承接 field 间距，避免行高超过输入框导致按钮与输入垂直错位。 */
 .designer-canvas-background-row {
   display: flex;
@@ -307,7 +307,7 @@
   line-height: 1;
 }
 
-/* 每格读成「方向 + 数字」：数字紧跟方向字、左对齐，与其他数字框同一字体（ADR-0102 §3.4）。
+/* 每格读成「方向 + 数字」：数字紧跟方向字、左对齐，与其他数字框同一字体。
    输入要退掉控件基座（.designer-control 的底、描边环与圆角），外壳只留一层描边，
    否则四格里会出现四个小胶囊。 */
 .designer-spacing-cell .designer-spacing-input {
@@ -377,7 +377,7 @@
   height: 18px;
 }
 
-/* 可选数值的「恢复自动」（ADR-0102 §8）：标签列尾的复位按钮。18px 命中区让四个汉字的标签
+/* 可选数值的「恢复自动」：标签列尾的复位按钮。18px 命中区让四个汉字的标签
    （52px）+ 按钮仍放得进 74px 标签列；只在已设置时出现，所以不常驻占位。 */
 .designer-field-label-text.designer-field-label-with-action {
   display: flex;

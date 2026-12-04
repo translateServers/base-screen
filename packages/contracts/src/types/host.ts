@@ -182,7 +182,7 @@ export interface ScreenHostResourceResolveOptions {
 }
 
 /**
- * 订阅选项（ADR-0104 §2.2）。退订的唯一通道是 `signal`：基座 abort 即退订，宿主须释放连接
+ * 订阅选项。退订的唯一通道是 `signal`：基座 abort 即退订，宿主须释放连接
  * 或引用计数；abort 之后基座会丢弃 sink 上的任何事件，不依赖宿主及时停推。
  */
 export interface ScreenHostSubscribeOptions {
@@ -408,7 +408,7 @@ export function validateScreenDesignerHostAdapter(
       methods.every(
         (method) => typeof (portValue as Record<string, unknown>)[method] === 'function',
       );
-    // 可选的 `subscribe`（ADR-0104）：出现时必须是函数，缺省表示该端口只支持拉取。
+    // 可选的 `subscribe`：出现时必须是函数，缺省表示该端口只支持拉取。
     const hasValidSubscribe =
       (port !== 'resources' && port !== 'hostCatalog') ||
       portValue === null ||

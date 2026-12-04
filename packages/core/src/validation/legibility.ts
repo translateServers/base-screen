@@ -4,7 +4,7 @@ import type { ScreenTargetDisplayProfile } from '@base-screen/contracts';
  * 可读性下限的判定依据：字高（cap height）不小于观距的 1/200；字号（em）约等于字高的 1.5 倍。
  *
  * 放在 core 而不是 engine：示例后端与 MCP 工具面只能加载 contracts 与 core，生成产物的硬校验
- * （ADR-0112 §2.2）与设计器的目标屏面板必须用同一份换算。
+ * 与设计器的目标屏面板必须用同一份换算。
  */
 const LEGIBLE_CAP_TO_DISTANCE = 1 / 200;
 const FONT_SIZE_TO_CAP = 1.5;

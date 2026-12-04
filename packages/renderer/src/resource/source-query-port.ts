@@ -79,7 +79,7 @@ export class SourceQueryPort {
   }
 
   /**
-   * 该来源当前能否订阅推送（ADR-0104 §2.3）：端口实现了可选的 `subscribe`。
+   * 该来源当前能否订阅推送：端口实现了可选的 `subscribe`。
    * 数据集端口第一阶段没有订阅；`url-query` 由契约禁止 push。
    */
   acceptsPush(source: ScreenDataSourceSource): boolean {

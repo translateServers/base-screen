@@ -85,7 +85,7 @@ export function appendDescriptorSection(
 /**
  * 分区内连续 ≥ 3 个颜色字段合成一组色板（色卡 + 一个编辑器，见 `designer-color-group-dom`），
  * 其余字段逐行渲染。只认相邻关系：被字号、开关这类字段打断就不跨段拼板。
- * 描述符是唯一渲染路径（ADR-0102 D1），扁平面板转换来的「样式」分区同样走这里。
+ * 描述符是唯一渲染路径，扁平面板转换来的「样式」分区同样走这里。
  */
 function appendDescriptorFields(
   parent: HTMLElement,
@@ -219,7 +219,7 @@ function appendDescriptorField(
 }
 
 /**
- * 数值字段的复位目标（ADR-0102 §8）：值偏离物料默认值时可复位。物料声明了默认值 → 写回默认值
+ * 数值字段的复位目标：值偏离物料默认值时可复位。物料声明了默认值 → 写回默认值
  * （「恢复默认」）；没有默认值的可选键 → 删除该键（`''`，「恢复自动」）。必填又没有默认值的键、
  * 步进器（两端有界、总有一个值）不提供复位。返回 `undefined` 表示不显示复位按钮。
  */
@@ -247,7 +247,7 @@ function numericResetValue(
   return schema.required.includes(key) ? undefined : '';
 }
 
-/** 布尔字段：与页面配置同一个开关字段行（ADR-0102 §5），整行可点、开关贴右。 */
+/** 布尔字段：与页面配置同一个开关字段行，整行可点、开关贴右。 */
 function appendDescriptorSwitchField(
   parent: HTMLElement,
   field: BaseScreenMaterialEditorField,

@@ -6,7 +6,7 @@ import type {
 } from '../types/document.js';
 
 /**
- * 文档级主题色位（ADR-0098）。槽位固定且语义化：预设库、换肤策略与取色 UI 归宿主，
+ * 文档级主题色位。槽位固定且语义化：预设库、换肤策略与取色 UI 归宿主，
  * 基座只拥有「色位身份 + 确定性解析」。组件 style 里的颜色值可以写 `theme:<slot>`
  * 引用，渲染器在投影模型时解析成色板具体颜色；引用解析不到即失败关闭。
  */
@@ -19,7 +19,7 @@ export const SCREEN_THEME_BASE_SLOTS: readonly ScreenThemeBaseSlot[] = [
   'accentSecondary',
 ];
 
-/** 状态色位（ADR-0110 §2.6.4）：色板里可省略，省略时取下面的内置默认色。 */
+/** 状态色位：色板里可省略，省略时取下面的内置默认色。 */
 export const SCREEN_THEME_STATUS_SLOTS: readonly ScreenThemeStatusSlot[] = [
   'danger',
   'warning',

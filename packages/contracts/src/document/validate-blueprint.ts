@@ -30,7 +30,7 @@ import { isJsonObject } from './strict-object.js';
 import { addZodIssues, type DocumentDiagnosticPath } from './validate-support.js';
 
 /**
- * 蓝图节点图的形状与图结构校验（ADR-0107 §2.1–§2.3）。
+ * 蓝图节点图的形状与图结构校验。
  *
  * 只依赖蓝图本身：节点 / 连线 id 唯一、实体与单例唯一、锚点属于节点种类、连线附加字段、
  * 重复连线、条件子图无环与深度、布局引用、表达式与派生规则上限。`componentId` / `variableId`

@@ -29,7 +29,7 @@ import { createBoardColumnsAdapter } from './tabular-columns-adapter.js';
  * 视口高度不随数据条数变化，滚动只改 track 的 transform，因此不会因为数据更新而
  * 改变组件几何（样式稳定性：不得抖动）。
  *
- * 等级色列（ADR-0099）：
+ * 等级色列：
  * - 「哪一列是等级」是字段映射，经数据区的 `field-selector` 选择，
  *   值仍存为 `statusColumn`（列 id）。
  *   它没有改成独立的数据绑定角色：表格数据契约（`parseBaseScreenTableData`）严格只有
@@ -161,14 +161,14 @@ export const PLUGIN_BOARD_SCROLL_BOARD_MANIFEST: BaseScreenMaterialManifest = {
 };
 
 /**
- * 检查器编排（ADR-0099 §2.3/§2.4）：外观区按「结构 → 文字 → 填充与描边 → 语义色 → 动效」排列，
- * 等级列是字段映射，放数据区用 `field-selector`。描述符是唯一的表单来源（ADR-0102 D1）：
+ * 检查器编排：外观区按「结构 → 文字 → 填充与描边 → 语义色 → 动效」排列，
+ * 等级列是字段映射，放数据区用 `field-selector`。描述符是唯一的表单来源：
  * 多选批量与条件样式同样从它识别可编辑字段。
  */
 function parseScrollBoardEditorDescriptor(): BaseScreenMaterialEditorDescriptor {
   const parsed = parseBaseScreenMaterialEditorDescriptor(
     {
-      // 事件负载（ADR-0115 D3）。
+      // 事件负载。
       events: [
         {
           name: 'rowClick',
@@ -746,7 +746,7 @@ function columnAlign(
 }
 
 /**
- * 从 style 读出告警等级色（语义色组，ADR-0099 §2.6）：`criticalColor` 等扁平键优先，
+ * 从 style 读出告警等级色（语义色组）：`criticalColor` 等扁平键优先，
  * 缺省回落到共用等级色板 `BOARD_ALARM_LEVEL_COLORS`。
  */
 function alarmLevelPalette(

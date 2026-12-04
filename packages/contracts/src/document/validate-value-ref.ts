@@ -121,7 +121,7 @@ function validateInlineRef(
     );
     return false;
   }
-  // 示例数据标记只有一种写法：缺省是普通常量，出现就必须是 `true`（ADR-0112 §2.3）。
+  // 示例数据标记只有一种写法：缺省是普通常量，出现就必须是 `true`。
   if ('sample' in ref && ref.sample !== true) {
     collector.add(
       FIRST_DIAGNOSTIC,

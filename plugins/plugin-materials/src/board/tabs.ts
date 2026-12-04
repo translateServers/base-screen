@@ -24,8 +24,8 @@ import { createBoardColumnsAdapter } from './tabular-columns-adapter.js';
 /**
  * 标签页：一排可点选的标签，点击切换选中项并抛出 `tabChange { index, label, value }`。
  *
- * 只做「选中哪一项」这一件事（ADR-0099 T1）：标签切换后显示什么由文档层决定——
- * 蓝图里按 `value` 分支打开对应页面（ADR-0109 主从画布），或写变量驱动其他组件。
+ * 只做「选中哪一项」这一件事（T1）：标签切换后显示什么由文档层决定——
+ * 蓝图里按 `value` 分支打开对应页面（主从画布），或写变量驱动其他组件。
  * 因此它不内建内容区，也没有标题。
  *
  * 标签来自数据（第 1 列是标签文字，第 2 列是值，缺省取标签文字），不是 props：
@@ -92,7 +92,7 @@ export const PLUGIN_BOARD_TABS_MANIFEST: BaseScreenMaterialManifest = {
     borderRadius: 4,
     fontSize: 16,
   },
-  // 新插入时选中色跟随文档主题主体色（ADR-0101）。
+  // 新插入时选中色跟随文档主题主体色。
   themeStyle: { accentColor: 'primary' },
   styleSchema: TABS_STYLE_SCHEMA,
   stylePanel: [],
@@ -107,11 +107,11 @@ export const PLUGIN_BOARD_TABS_MANIFEST: BaseScreenMaterialManifest = {
   designCapabilities: { resize: true, rotate: false, children: false },
 };
 
-/** 检查器编排（ADR-0099 §2.4）：结构 → 文字 → 填充与描边。 */
+/** 检查器编排：结构 → 文字 → 填充与描边。 */
 function parseTabsEditorDescriptor(): BaseScreenMaterialEditorDescriptor {
   const parsed = parseBaseScreenMaterialEditorDescriptor(
     {
-      // 事件负载（ADR-0115 D3）：`value` 是选中标签的取值，可直接写进数据集参数。
+      // 事件负载：`value` 是选中标签的取值，可直接写进数据集参数。
       events: [
         {
           name: 'tabChange',

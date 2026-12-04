@@ -96,7 +96,7 @@ export type DesignerDatasetWorkbenchStep =
 
 export type DesignerDatasetEditorMode = 'visual' | 'code';
 
-/** `push`：实时推送（ADR-0104），只在来源声明了推送能力时可选。 */
+/** `push`：实时推送，只在来源声明了推送能力时可选。 */
 export type DesignerDatasetRefreshStrategy = 'once' | 'manual' | 'auto' | 'push';
 
 export type DesignerDatasetAuthoringAction =
@@ -131,7 +131,7 @@ export interface DesignerDatasetAuthoringView {
 }
 
 /**
- * 当前实例来源的推送能力（ADR-0104 §2.3）。`undefined` 表示来源只支持拉取，
+ * 当前实例来源的推送能力。`undefined` 表示来源只支持拉取，
  * 「实时推送」选项不出现（实例已是 push 时仍如实显示，便于改回）。
  */
 export interface DesignerDataSourcePushDelivery {

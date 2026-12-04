@@ -80,7 +80,7 @@ const MAX_BUFFERED_EVENTS = 1_000;
 const EVENT_ID_CURSOR = /^(.+):(\d+)$/;
 
 /**
- * 基于浏览器原生 `EventSource` 的订阅 helper（ADR-0104 §2.9）。重连交给浏览器内建机制，
+ * 基于浏览器原生 `EventSource` 的订阅 helper。重连交给浏览器内建机制，
  * 这里不自写重试；只负责把 SSE 消息映射为推送事件、维护连接状态、按契约衔接快照与增量。
  *
  * 连接状态：打开 ⇒ `open`；出错但仍在重连 ⇒ `reconnecting`，持续超过 `suspendAfterMs`

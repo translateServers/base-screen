@@ -34,7 +34,7 @@ export function initializeDesignerElementSurfaceBindings(
         state.menuController.closeContextMenu();
         return false;
       },
-      // 右键「移到…」「置于从画布下方」（ADR-0109）：菜单已收起，按当前选区执行。
+      // 右键「移到…」「置于从画布下方」：菜单已收起，按当前选区执行。
       (target) =>
         state.artboardController.onContextMenuClick(
           target as Element,
@@ -64,7 +64,7 @@ export function initializeDesignerElementSurfaceBindings(
         return true;
       }
       const targetElement = target as Element;
-      // 画布标签条（ADR-0109）：右键标签给该画布的操作菜单，空白处给新建菜单。
+      // 画布标签条：右键标签给该画布的操作菜单，空白处给新建菜单。
       if (targetElement.closest('[data-canvas-tabs]')) {
         event.preventDefault();
         state.menuController.closeContextMenu();

@@ -22,14 +22,14 @@ import {
 import { isDisplayString, isFiniteNumber } from '../material/material-validation-utils.js';
 
 /**
- * 组合分片（component fragment）的唯一解析器（ADR-0087 / ADR-0100）。
+ * 组合分片（component fragment）的唯一解析器。
  *
  * 分片是作者期构造：插入即展开为普通组件，文档中不记录来源。这里只负责**形状**的失败关闭解析——
  * 未知键一律拒绝，不剥离、不补默认、不转换类型；`props`/`style` 的取值是否合法取决于 catalog 里的
  * manifest schema，由 Engine 在展开事务时校验。
  *
  * 三个消费方共用同一份规则：Engine 的 `insertComponentFragment` 插入意图、插件清单的 `fragment`
- * 贡献、宿主物料库条目（ADR-0100 第一阶段）。分片用**相对 anchor 的偏移**而不是绝对坐标：
+ * 贡献、宿主物料库条目（第一阶段）。分片用**相对 anchor 的偏移**而不是绝对坐标：
  * 文档坐标是画布绝对、父子关系不引入局部坐标系，所以只有把组合的包围盒对齐到落点，
  * 同一份分片才能跨画布尺寸复用。
  */
@@ -114,7 +114,7 @@ export interface BaseScreenFragmentNode extends BaseScreenFragmentEntry {
   /** 给出即整体替换 manifest 推导的初始数据源；显式 `null` 表示无数据源。与 `dataValue` 互斥。 */
   readonly dataSource?: ScreenComponentDataSource | null;
   /**
-   * 取值引用（ADR-0100 F4）。`data-source-field` 的 `dataSourceId` 写分片内数据源的 `key`，插入时与组件 id
+   * 取值引用。`data-source-field` 的 `dataSourceId` 写分片内数据源的 `key`，插入时与组件 id
    * 一样重映射；分片不携带变量，因此不接受 `variable`。给出即该节点不再带 legacy `dataSource`。
    */
   readonly dataValue?: ScreenValueRef | null;
@@ -123,7 +123,7 @@ export interface BaseScreenFragmentNode extends BaseScreenFragmentEntry {
 }
 
 /**
- * 分片自带的文档级数据源（ADR-0100 F4）：插入时生成实例，`key` 重映射为文档内唯一 id。
+ * 分片自带的文档级数据源：插入时生成实例，`key` 重映射为文档内唯一 id。
  * 参数里的 `data-source-field` 只能引用**更早声明**的分片数据源 key——声明顺序即求值顺序，天然无环。
  */
 export interface BaseScreenFragmentDataSource extends Omit<ScreenDataSource, 'id' | 'readOnly'> {
@@ -131,7 +131,7 @@ export interface BaseScreenFragmentDataSource extends Omit<ScreenDataSource, 'id
 }
 
 /**
- * 分片内蓝图节点图（ADR-0100 F5、ADR-0107）：形状即文档 `blueprint` 的 `nodes` / `edges`，
+ * 分片内蓝图节点图：形状即文档 `blueprint` 的 `nodes` / `edges`，
  * 节点与连线 id 是分片内 key，组件节点的 `componentId` 写外壳 / 节点的 `key`；插入时一并重映射，
  * 宿主与实例就绪节点并入文档已有的单例。分片不携带变量：不得有变量节点，表达式不得引用变量。
  */
@@ -143,7 +143,7 @@ export interface BaseScreenFragmentBlueprint {
 /**
  * 可复用的分片定义：物料库条目的展示信息 + 与插入意图同构的组合（不含落点）。
  *
- * `id` 跨构建稳定、不带版本字段（ADR-0100 F7）；`cover` 与物料 manifest 的封面同语义，
+ * `id` 跨构建稳定、不带版本字段；`cover` 与物料 manifest 的封面同语义，
  * 省略时由 Engine 按节点几何绘制示意线框。
  */
 export interface BaseScreenFragmentDefinition {

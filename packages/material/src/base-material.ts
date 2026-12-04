@@ -46,7 +46,7 @@ export abstract class BaseScreenOfficialMaterialElement extends ElementBase {
    * 按 content-box 解析的话 1px 边框会让实际盒子比声明尺寸大 2px（渲染盒不变式）。
    * 渐变边框无法与圆角用 `border-image` 共存，改用宿主自己的叠加层 + mask 挖空；
    * 叠加层只动自身 `display`，不碰宿主的 `display`（渲染器会强制它）。
-   * 不透明度是保留样式，由 Renderer 几何帧统一写到宿主元素，这里不再重复写（ADR-0099 §2.3）。
+   * 不透明度是保留样式，由 Renderer 几何帧统一写到宿主元素，这里不再重复写。
    */
   protected drawBoxSurface(style: Readonly<Record<string, unknown>>): void {
     this.style.boxSizing = 'border-box';
@@ -135,7 +135,7 @@ export abstract class BaseScreenOfficialMaterialElement extends ElementBase {
 }
 
 /**
- * 统一调色板（ADR-0050/0051）color 字段值是否为规范化 CSS 渐变字符串。
+ * 统一调色板（0051）color 字段值是否为规范化 CSS 渐变字符串。
  * 渐变渲染消费由物料渲染端负责：文本（background-clip: text）、形状/容器（background-image）。
  */
 export function isGradientColorValue(value: string): boolean {
@@ -144,7 +144,7 @@ export function isGradientColorValue(value: string): boolean {
 
 /**
  * 把颜色字段应用到背景：渐变字符串渲染为 background-image（背景色清除），
- * 普通色值保持 background-color（ADR-0055 R2/R3）。
+ * 普通色值保持 background-color。
  */
 export function applyBackgroundColorOrGradient(
   element: { readonly style: CSSStyleDeclaration },
@@ -183,7 +183,7 @@ function boxShadowStyle(style: Readonly<Record<string, unknown>>): string {
   const blur = readNumberStyle(style.shadowBlur) ?? 0;
   const offsetX = readNumberStyle(style.shadowOffsetX) ?? 0;
   const offsetY = readNumberStyle(style.shadowOffsetY) ?? 0;
-  // 阴影不支持渐变（box-shadow 不接受 <image>）：渐变值跳过阴影（ADR-0055 R4）。
+  // 阴影不支持渐变（box-shadow 不接受 <image>）：渐变值跳过阴影。
   if (color === '' || !(blur > 0) || isGradientColorValue(color)) return '';
   return `${offsetX}px ${offsetY}px ${blur}px ${color}`;
 }

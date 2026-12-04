@@ -2,7 +2,7 @@ import type { ScreenJsonValue } from '@base-screen/contracts';
 import type { IntentBlock, IntentDiagnostic, IntentKpi } from './intent-types.js';
 
 /**
- * 编译器的共享类型（ADR-0113 §2.1）。
+ * 编译器的共享类型。
  *
  * 编译产物是一份「文档草稿」：形状与契约的 `ScreenDocument` 对齐，但不在这里声明为契约类型——
  * 契约解析（`parseScreenDocument`）才是唯一裁判，产物交给引擎提交时由它失败关闭地校验。
@@ -23,7 +23,7 @@ export interface CompiledComponent {
   dataSource: null;
   dataValue: Record<string, unknown> | null;
   dataBinding?: Record<string, unknown>;
-  /** 组件状态（ADR-0115 D2 阈值状态）。 */
+  /** 组件状态（阈值状态）。 */
   states?: Record<string, unknown>;
 }
 
@@ -34,7 +34,7 @@ export interface CompiledScreenDocument {
     readonly backgroundColor: string;
   };
   readonly components: readonly CompiledComponent[];
-  /** 编译器由联动推出的变量（ADR-0115 D1）；没有联动时为空。 */
+  /** 编译器由联动推出的变量；没有联动时为空。 */
   readonly variables: readonly Record<string, unknown>[];
   readonly dataSources?: readonly Record<string, unknown>[];
   readonly blueprint: {
@@ -76,13 +76,13 @@ export interface IntentReferenceDataset {
    */
   readonly parameters?: readonly IntentReferenceParameter[];
   /**
-   * 画像样本里各字段出现过的取值（去重，每个字段至多 24 个；ADR-0115 D6）。联动采纳前的模拟据此判断
+   * 画像样本里各字段出现过的取值（去重，每个字段至多 24 个）。联动采纳前的模拟据此判断
    * 「点了之后参数会不会变」，只留在宿主里，不进提示词。缺省表示没有样本。
    */
   readonly values?: Readonly<Record<string, readonly (string | number | boolean)[]>>;
   /**
-   * 宿主为字段声明的分级表（ADR-0115 D2「分级表来源」，形状同 ADR-0110 `ScreenLevelScale`，
-   * `path` 是字段 id 路径）。数据集字段的分级声明不在契约里（ADR-0110 D6 推迟），由宿主自己给；
+   * 宿主为字段声明的分级表（「分级表来源」，形状同 `ScreenLevelScale`，
+   * `path` 是字段 id 路径）。数据集字段的分级声明不在契约里（推迟），由宿主自己给；
    * 缺省表示没有，指标写 `{ source: 'level-scale' }` 时不编译并说明。
    */
   readonly levelScales?: readonly {
@@ -102,7 +102,7 @@ export interface IntentReferences {
 }
 
 /**
- * 版面骨架（ADR-0112 §2.5 / ADR-0113 §2.3）：整屏几何只由它决定——区域序列，以及每个区域里
+ * 版面骨架：整屏几何只由它决定——区域序列，以及每个区域里
  * 有几格、每块占几列、是不是数据型。流式落稿时模型先给骨架，编译器据此一次算定全部位置；
  * 之后到达的内容只往格子里填。
  */
@@ -151,7 +151,7 @@ export interface IntentStreamFrame {
   readonly blocks: Readonly<Record<string, IntentBlock>>;
 }
 
-/** 编译出的一条联动 / 状态（ADR-0115 D5）：提案理由与评测据此如实说明「生成了哪些行为」。 */
+/** 编译出的一条联动 / 状态：提案理由与评测据此如实说明「生成了哪些行为」。 */
 export interface IntentBehaviorSummary {
   /**
    * `filter` / `show` / `set-state` 是联动（谁驱动谁）；`state` 是挂在指标上的阈值或分级状态
@@ -180,10 +180,10 @@ export interface IntentCompileResult {
   readonly warnings: readonly IntentDiagnostic[];
   /**
    * 组件 id → IR 路径（模型原文里的位置：`title` / `kpis[1]` / `blocks[2]`；编译器自有内容为空串）。
-   * 修复回环靠它把文档诊断翻译回模型能看懂的位置（ADR-0112 §2.1）。
+   * 修复回环靠它把文档诊断翻译回模型能看懂的位置。
    */
   readonly sources: Readonly<Record<string, string>>;
-  /** 编译进文档的联动与状态（ADR-0115）；没有时为空数组。 */
+  /** 编译进文档的联动与状态；没有时为空数组。 */
   readonly behaviors: readonly IntentBehaviorSummary[];
 }
 

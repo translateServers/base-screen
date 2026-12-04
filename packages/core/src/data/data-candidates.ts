@@ -3,7 +3,7 @@ import type { ScreenDatasetProfile, ScreenFieldProfile } from './dataset-profile
 import type { ScreenDataBindingRole } from './value-ref.js';
 
 /**
- * 事实类型与候选枚举（ADR-0114 §2.3）：字段画像 × 物料绑定角色 → 合法的（事实, 物料, 角色绑定）。
+ * 事实类型与候选枚举：字段画像 × 物料绑定角色 → 合法的（事实, 物料, 角色绑定）。
  *
  * 先枚举再挑选：模型只在这里给出的合法候选里挑，不自由写绑定。
  * 本阶段只做不需要行间计算的事实——数据集端口不做聚合，Base Screen 也不替宿主算口径：
@@ -140,7 +140,7 @@ function factPlans(profile: ScreenDatasetProfile): [ScreenDataFact, FieldPlan][]
   const singleRow =
     profile.rows.sampled === 1 && (profile.rows.total === undefined || profile.rows.total <= 1);
 
-  // Value：只给单行结果——文本物料只读第一行（ADR-0114 §8.1 ②）。
+  // Value：只给单行结果——文本物料只读第一行（②）。
   if (singleRow) {
     for (const measure of measures) plans.push(['value', { measures: [measure], minMeasures: 1 }]);
   }

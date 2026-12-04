@@ -6,10 +6,10 @@ import { parseScreenIntent } from './intent-parse.js';
 import type { IntentDiagnostic, ScreenIntent } from './intent-types.js';
 
 /**
- * 从模型原文到可提交文档的一站式准备（ADR-0113 §2.7）。
+ * 从模型原文到可提交文档的一站式准备。
  *
  * 宿主前端做整条链：解析 → 编译（含布局求解）→ 把「值得请模型修的诊断」按模型原文路径整理出来。
- * 后端只管模型调用与重试；修复回环由宿主驱动，最多 2 轮（ADR-0112 §2.1）。
+ * 后端只管模型调用与重试；修复回环由宿主驱动，最多 2 轮。
  */
 
 export interface IntentRepairIssue {
@@ -25,7 +25,7 @@ export interface PrepareIntentInput {
   readonly catalog: IntentCatalog;
   readonly references?: IntentReferences;
   readonly mode: 'llm' | 'deterministic';
-  /** 宿主已授权的蓝图能力（ADR-0115 D7）；缺省不检查。 */
+  /** 宿主已授权的蓝图能力；缺省不检查。 */
   readonly capabilities?: readonly string[];
 }
 
@@ -50,7 +50,7 @@ const ITEM_PATH =
 /** 编译期降级但值得修的码：块还在、只是退成了空图。 */
 const COMPILE_REPAIRABLE = new Set([
   'AGENT_BLOCK_BINDING_UNSATISFIED',
-  // ADR-0114 D5：字段闸与参数校验。缺必填参数（`AGENT_DATASET_PARAM_REQUIRED`）不修复——
+  //：字段闸与参数校验。缺必填参数（`AGENT_DATASET_PARAM_REQUIRED`）不修复——
   // 模型无从知道用户要哪个取值，只在提案理由里说明。
   'AGENT_BINDING_FIELD_UNKNOWN',
   'AGENT_BINDING_TYPE_MISMATCH',

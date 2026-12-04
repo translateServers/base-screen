@@ -1,7 +1,7 @@
 import type { ScreenTargetDisplayProfile } from '@base-screen/contracts';
 import { computeMinimumLegibleFontPx } from '@base-screen/core';
 
-// 换算已下沉 core（ADR-0112 §2.2）：生成产物的硬校验与目标屏面板共用同一份口径。
+// 换算已下沉 core：生成产物的硬校验与目标屏面板共用同一份口径。
 export { computeMinimumLegibleFontPx };
 
 export type DesignerDisplayOverlayKind = 'safe-area' | 'seam' | 'distance';

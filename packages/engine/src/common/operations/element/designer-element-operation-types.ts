@@ -38,7 +38,7 @@ export interface DesignerElementOperationsHost {
   readonly hasClipboard: () => boolean;
   readonly canGroup: () => boolean;
   readonly canUngroup: () => boolean;
-  /** 宿主开启了「存为组合」（ADR-0100）。 */
+  /** 宿主开启了「存为组合」。 */
   readonly isFragmentSaveAvailable: () => boolean;
   readonly canSaveFragment: () => boolean;
   readonly requestFragmentSave: () => void;

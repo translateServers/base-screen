@@ -29,7 +29,7 @@ export interface DesignerChangeProposalInput {
   readonly commands: readonly ScreenDocumentCommand[];
   readonly origin?: DesignerChangeProposalOrigin;
   /**
-   * 可选的单元分组提示（ADR-0115 D5）：宿主知道哪些命令属于同一件事（例如「版面」与「联动」），
+   * 可选的单元分组提示：宿主知道哪些命令属于同一件事（例如「版面」与「联动」），
    * 引擎按自己的组件并集分组只看得到组件。给了就按它拆单元，但仍失败关闭：分组必须恰好覆盖全部
    * 命令、互不重叠，且每组都能在当前文档上单独成立，否则忽略提示、退回默认拆分。整屏替换不拆。
    */
@@ -84,7 +84,7 @@ export interface DesignerChangeUnit {
   readonly commandIndexes: readonly number[];
   readonly diff: readonly DesignerChangeDiffRow[];
   readonly presentation?: DesignerChangeUnitPresentation;
-  /** 宿主分组提示带来的可读说明（ADR-0115 D5）。 */
+  /** 宿主分组提示带来的可读说明。 */
   readonly notes?: readonly string[];
 }
 
@@ -93,7 +93,7 @@ export interface DesignerChangeUnit {
  *
  * `whole-screen-replacement`：整屏替换（删除全部未锁定组件并新增一组组件）。识别到它时整份提案
  * 只有这一个单元，只能整体采纳或放弃——单独采纳其中的「删除」会把文档拆成只剩锁定组件，
- * 而画布上仍是完整草案（ADR-0111 §2.1）。
+ * 而画布上仍是完整草案。
  */
 export interface DesignerChangeUnitPresentation {
   readonly kind: 'whole-screen-replacement';
@@ -171,7 +171,7 @@ export function prepareDesignerChangeProposal(
   };
 }
 
-/** 提案层自己的拒绝原因（ADR-0111 §2.4）：文档根路径、error 级；命令非法时透传事务诊断。 */
+/** 提案层自己的拒绝原因：文档根路径、error 级；命令非法时透传事务诊断。 */
 export function changeDiagnostic(
   code: Extract<ScreenDiagnostic['code'], `CHANGE_${string}`>,
   message: string,
@@ -222,7 +222,7 @@ export function commandsForUnits(
 
 /**
  * 按单元拆分提案命令；任何单元无法独立成立时退回单一单元（整批采纳）。
- * 整屏替换不拆：整份提案就是一个单元（ADR-0111 §2.1）。
+ * 整屏替换不拆：整份提案就是一个单元。
  */
 function buildUnits(
   document: ScreenDocument,

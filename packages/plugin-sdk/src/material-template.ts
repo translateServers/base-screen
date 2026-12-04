@@ -6,13 +6,13 @@ import {
 } from './material-template-expression.js';
 
 /**
- * L2 物料模板（base-screen-docs ADR-0116）：不含任意代码的渲染描述。
+ * L2 物料模板：不含任意代码的渲染描述。
  *
  * 一个模板是一张 SVG 画面：声明 `viewBox` 与适配方式，节点按树形嵌套，属性要么是字面量，要么是
  * 绑定表达式（`material-template-expression.ts`）。解释器（`material-template-render.ts`）只用
  * `createElementNS` 构造白名单内的元素与属性，不生成、也不解析任何 SVG / HTML 字符串。
  *
- * 写法约束（让体检能静态算出可读性，ADR-0116 §2.4）：
+ * 写法约束（让体检能静态算出可读性）：
  * - 颜色（fill / stroke / 渐变色标）只能是字面量颜色、`style.<颜色字段>`，或用 `pick(...)` / 三元在
  *   它们之间选择——不能由数据算出颜色字符串；语义色由样式字段承担，字段值可以写主题引用（`theme:danger`），
  *   由渲染器解析；
@@ -23,7 +23,7 @@ import {
 
 export type BaseScreenMaterialTemplateFit = 'contain' | 'cover' | 'stretch';
 
-/** 模板节点：形状由 `kind` 决定，字段集合见 ADR-0116 §2.2；解析期严格校验。 */
+/** 模板节点：形状由 `kind` 决定，字段集合；解析期严格校验。 */
 export interface BaseScreenMaterialTemplateNode {
   readonly kind: string;
   readonly id: string;
@@ -50,7 +50,7 @@ export interface BaseScreenMaterialTemplate {
   readonly animations?: readonly BaseScreenMaterialTemplateAnimation[];
 }
 
-/** 规格里声明的一个事件（ADR-0116 §2.6）：`payload` 每项写类型与取值表达式。 */
+/** 规格里声明的一个事件：`payload` 每项写类型与取值表达式。 */
 export interface BaseScreenMaterialSpecEvent {
   readonly name: string;
   readonly label: string;
@@ -71,7 +71,7 @@ export const BASE_SCREEN_MATERIAL_TEMPLATE_LIMITS = {
   maxDuration: 20_000,
 } as const;
 
-/** 节点种类（ADR-0116 §2.2）：结构、基础、参数化高层图元。 */
+/** 节点种类：结构、基础、参数化高层图元。 */
 export const BASE_SCREEN_MATERIAL_TEMPLATE_NODE_KINDS = [
   'g',
   'repeat',
@@ -1160,7 +1160,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** 规格事件的形状校验（ADR-0116 §2.6），路径相对规格根。 */
+/** 规格事件的形状校验，路径相对规格根。 */
 export function parseBaseScreenMaterialSpecEvents(
   input: unknown,
   add: (path: readonly (string | number)[], message: string) => void,

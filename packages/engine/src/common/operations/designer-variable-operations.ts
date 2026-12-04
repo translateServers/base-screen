@@ -56,7 +56,7 @@ export type DesignerVariableReference =
     };
 
 /**
- * 文档内对变量名的全部引用集合（ADR-0054 R4）：
+ * 文档内对变量名的全部引用集合：
  * - 组件 `host-resource` 数据源参数中 `kind: 'variable'` 的 `name`；
  * - Blueprint 变量事件、表达式与动作中的稳定 `variableId`；
  * - Blueprint 条件与动作表达式中 `kind: 'variable'` 的 `name`（递归）。
@@ -182,14 +182,14 @@ export function collectVariableReferences(
 }
 
 /**
- * 变量名是否已被文档其他位置引用（删除/重命名前调用，ADR-0054 R4）。
+ * 变量名是否已被文档其他位置引用（删除/重命名前调用）。
  */
 export function isVariableReferenced(document: ScreenDocument, variableId: string): boolean {
   return referencedVariableIds(document).has(variableId);
 }
 
 /**
- * 变量名是否与既有变量重名（ADR-0054 R2/R6）：`exceptIndex` 用于重命名场景
+ * 变量名是否与既有变量重名：`exceptIndex` 用于重命名场景
  * （被编辑的变量自身不算冲突）。
  */
 export function isVariableNameTaken(

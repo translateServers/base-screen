@@ -15,7 +15,7 @@ export interface DesignerCommandPaletteEntry {
   readonly disabled?: boolean;
   readonly materialType?: string;
   readonly materialItemId?: string;
-  /** 组合分片（ADR-0100）：点击后由物料库面板按分片 id 整片插入。 */
+  /** 组合分片：点击后由物料库面板按分片 id 整片插入。 */
   readonly materialFragmentId?: string;
   readonly componentId?: string;
   readonly operationId?: keyof typeof DESIGNER_OPERATION_TEXT;

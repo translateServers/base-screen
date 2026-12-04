@@ -141,7 +141,7 @@ function appendComponentControls(
   stateContext?: DesignerComponentStateContext,
 ): void {
   const { component, manifest } = context;
-  // 组件状态（ADR-0110）：单个物料组件才有。编辑非默认状态时外观区读「基础 ⊕ 覆盖」的视图组件，
+  // 组件状态：单个物料组件才有。编辑非默认状态时外观区读「基础 ⊕ 覆盖」的视图组件，
   // 位置尺寸与状态开关不随状态变化，整段只读。
   const stateful = context.kind === 'single-material' && manifest !== undefined;
   const editingStateId =
@@ -204,7 +204,7 @@ function appendComponentControls(
     '1',
   );
   if (manifest !== undefined) appendFlipActions(geometryGrid, component, manifest);
-  // 层级是几何的一部分，基础可见（ADR-0102 §7：「仅全量」只能整段标，不藏单个字段）。
+  // 层级是几何的一部分，基础可见（「仅全量」只能整段标，不藏单个字段）。
   appendInput(
     geometryGrid,
     DESIGNER_UI_TEXT.propertiesPanel.zIndex,
@@ -255,7 +255,7 @@ function appendComponentControls(
   appendUniversalStyleSections(properties, view);
   appendDesignerQuickStyle(properties, manifest, { components: [view] });
 
-  // 外观区只有一条渲染路径（ADR-0102 D1）：扁平面板先转换成描述符分区再渲染。
+  // 外观区只有一条渲染路径：扁平面板先转换成描述符分区再渲染。
   renderDesignerDescriptorZone(
     properties,
     designerMaterialAppearance(manifest, DESIGNER_UI_TEXT.propertiesPanel),
@@ -373,7 +373,7 @@ function appendCommonOpacityControl(
   component: ScreenComponentNode,
   manifest: BaseScreenMaterialManifest,
 ): void {
-  // 不透明度是引擎级保留键（ADR-0099 §2.3）：Renderer 几何帧对所有物料统一写入，
+  // 不透明度是引擎级保留键：Renderer 几何帧对所有物料统一写入，
   // 因此公共区也无条件提供入口。物料申报的 schema 只用于收窄取值，不决定是否显示；
   // 提交侧同样回落到保留 schema（designer-property-transactions）。
   const schema =
@@ -417,7 +417,7 @@ function appendFlipActions(
   component: ScreenComponentNode,
   manifest: BaseScreenMaterialManifest,
 ): void {
-  // 翻转是引擎级保留键（ADR-0099 §2.3）：Renderer 几何帧对所有物料统一写入 transform，
+  // 翻转是引擎级保留键：Renderer 几何帧对所有物料统一写入 transform，
   // 因此公共区无条件提供入口；物料申报的 schema 只用于收窄取值，不决定是否显示。
   const schemaOf = (key: 'flipX' | 'flipY') =>
     manifest.styleSchema.properties[key] ?? BASE_SCREEN_RESERVED_STYLE_SCHEMAS[key];

@@ -85,7 +85,7 @@ export const BASE_SCREEN_CHART_MATERIAL_MANIFEST: BaseScreenMaterialManifest =
       designCapabilities: { resize: true, rotate: true, children: false },
     },
     {
-      // 事件负载（ADR-0115 D3）：`x` 是被点数据点的维度取值。
+      // 事件负载：`x` 是被点数据点的维度取值。
       events: [
         {
           name: 'pointClick',

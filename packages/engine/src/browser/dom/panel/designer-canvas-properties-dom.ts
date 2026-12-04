@@ -47,7 +47,7 @@ export function appendCanvasControls(
   subCanvas?: ScreenSubCanvas,
   startPageId?: string | null,
 ): void {
-  // 编辑从画布时（ADR-0109），「画布」各段作用于该从画布：先给从画布专属设置；页面尺寸恒随主画布，
+  // 编辑从画布时，「画布」各段作用于该从画布：先给从画布专属设置；页面尺寸恒随主画布，
   // 不给尺寸行；背景图与主题只属于主画布，整段不出现。
   if (subCanvas !== undefined) appendSubCanvasSection(parent, subCanvas, startPageId ?? null);
   // 首屏只展开「画布」：尺寸、不透明度、缩放方式、两个开关是高频设置；
@@ -124,7 +124,7 @@ export function appendCanvasControls(
 }
 
 /**
- * 从画布设置（ADR-0109）：名称、显示方式；页面给自定义背景与起始页，弹框给遮罩、圆角、位置、
+ * 从画布设置：名称、显示方式；页面给自定义背景与起始页，弹框给遮罩、圆角、位置、
  * 关闭方式；最后是复制与删除。由画板控制器经 `data-sub-canvas-*` / `data-popup-*` 提交到完整文档。
  */
 function appendSubCanvasSection(
@@ -213,7 +213,7 @@ function appendSubCanvasSection(
   section.appendChild(actions.field);
 }
 
-/** 弹框专属设置：遮罩、圆角、位置、点遮罩关闭与 Esc 关闭（ADR-0108 §2.3–§2.6 沿用）。 */
+/** 弹框专属设置：遮罩、圆角、位置、点遮罩关闭与 Esc 关闭（沿用）。 */
 function appendPopupFields(section: HTMLElement, popup: ScreenPopupCanvas): void {
   const text = DESIGNER_UI_TEXT.artboard;
   const ownerDocument = section.ownerDocument;
@@ -265,7 +265,7 @@ function appendPopupFields(section: HTMLElement, popup: ScreenPopupCanvas): void
 }
 
 /**
- * 弹框位置（ADR-0108 §2.6）：九宫格锚点 + X / Y 偏移。锚点用 3×3 图钉按钮（同对齐控件的按下态），
+ * 弹框位置：九宫格锚点 + X / Y 偏移。锚点用 3×3 图钉按钮（同对齐控件的按下态），
  * 偏移沿用画布几何输入的「符号内嵌在右缘」写法。
  */
 function appendPopupPlacementFields(section: HTMLElement, popup: ScreenPopupCanvas): void {
@@ -318,7 +318,7 @@ function appendPopupPlacementFields(section: HTMLElement, popup: ScreenPopupCanv
 }
 
 /**
- * 文档级主题色板（ADR-0098）与状态色位（ADR-0110 §2.6.4），默认折叠。
+ * 文档级主题色板与状态色位，默认折叠。
  * 与组件外观区同一套色板组（色卡 + 一个编辑器，见 `designer-color-group-dom`）：基础色位一组、
  * 状态色位一组。标记挂调色板根节点（色标增删会重建控件列表），提交走 update-theme 整副色板。
  */
@@ -565,7 +565,7 @@ function appendCanvasSwitchField(
   checked: boolean,
 ): void {
   const ownerDocument = parent.ownerDocument;
-  // 开关行：与组件检查器的布尔字段同一个原语（ADR-0102 §5）。
+  // 开关行：与组件检查器的布尔字段同一个原语。
   const { field, input } = createDesignerSwitchField(ownerDocument, {
     label: labelText,
     checked,
@@ -627,7 +627,7 @@ function appendCanvasBackgroundImageControls(
   control.appendChild(input);
   appendDesignerFieldMessage(field, input, 'canvas-backgroundImage');
   if (pickerVisible) {
-    // 背景图片：宿主选择按钮（ADR-0089）默认隐藏，仅宿主配置后渲染；
+    // 背景图片：宿主选择按钮默认隐藏，仅宿主配置后渲染；
     // 点击派发统一资源选择请求事件，宿主自开素材选择器。
     const pickerButton = createDesignerButton(ownerDocument, {
       className: 'designer-canvas-image-picker',

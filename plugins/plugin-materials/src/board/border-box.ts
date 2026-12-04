@@ -26,13 +26,13 @@ import { readNumber, styleColor } from './json-values.js';
  * 插件自己贡献的 `base-screen-board-border-picker`，用来验证"插件既能贡献物料、
  * 也能为物料贡献已授权的属性面板控件"这条组合路径。
  *
- * props / style 分界（ADR-0099 §2.2）：边框形态与角标尺寸是结构（props）；线宽、颜色是纯视觉量，
+ * props / style 分界：边框形态与角标尺寸是结构（props）；线宽、颜色是纯视觉量，
  * 应能被告警条件样式改写（style）。线宽因此是 style 的 `strokeWidth`。
  *
  * 没有文字色：本物料不渲染文字，边框与角标都用 `borderColor` 显式着色
- * （ADR-0099 第六批移除了无效的 `color`）。
+ * （第六批移除了无效的 `color`）。
  *
- * 2026-11-22（ADR-0101）：
+ * 2026-11-22：
  * - **可以当卡片外壳**（`children: true`）：标题、读数作为子组件放进来，整张卡一起拖动；
  *   组合分片也能用它做外壳。它不是组壳（`groupMaterialType`），几何不随子项派生。
  * - **双色**：`accentColor` 给角标与发光，`borderColor` 给边线——大屏边框「四角亮、边线暗」的

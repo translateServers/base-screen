@@ -43,7 +43,7 @@ export function findPluginCommandByShortcut(
 }
 
 /**
- * chrome 触发保持 ADR-0070 的 `args: null`；面板触发才带自己给出的 args。
+ * chrome 触发保持 的 `args: null`；面板触发才带自己给出的 args。
  */
 export function executePluginCommand(
   element: DesignerElementHost,

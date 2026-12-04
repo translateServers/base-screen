@@ -23,12 +23,12 @@ export interface DesignerColorPalette {
   readonly controls: readonly HTMLInputElement[];
 }
 
-/** 可选的主题色位（ADR-0098 / ADR-0110 §2.6.4）：`color` 是按当前色板解析出的颜色。 */
+/** 可选的主题色位：`color` 是按当前色板解析出的颜色。 */
 export interface DesignerColorThemeSlot {
   readonly slot: string;
   readonly label: string;
   readonly color: string;
-  /** 与页面配置同名分组：`theme` = 主题色（六个基础色位），`status` = 状态色（ADR-0110 §2.6.4）。 */
+  /** 与页面配置同名分组：`theme` = 主题色（六个基础色位），`status` = 状态色。 */
   readonly group: 'theme' | 'status';
 }
 

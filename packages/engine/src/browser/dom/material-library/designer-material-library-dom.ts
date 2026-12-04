@@ -18,7 +18,7 @@ import { type DesignerIconName, designerIcon } from '../../dom/designer-icons.js
 import { createDesignerButton, createDesignerIconButton } from '../designer-ui-primitives.js';
 import { createDesignerBadge } from '../panel/designer-chrome-primitives.js';
 
-// 物料目录中未显式声明 libraryVisible 的条目默认可见（ADR-0021 语义）。
+// 物料目录中未显式声明 libraryVisible 的条目默认可见（语义）。
 type MaterialLibraryRenderable =
   | BaseScreenMaterialCatalogEntry
   | BaseScreenResolvedMaterialLibraryItem;
@@ -46,7 +46,7 @@ export function materialLibraryCategories(
   ].sort((left, right) => MATERIAL_CATEGORY_COLLATOR.compare(left, right));
 }
 
-// 目录状态到有界宿主动作的映射（ADR-0031）：面板只发事件，不做联网。
+// 目录状态到有界宿主动作的映射：面板只发事件，不做联网。
 export function materialLibraryActions(
   status: BaseScreenMaterialLibraryState['status'],
 ): readonly BaseScreenMaterialLibraryAction[] {
@@ -139,7 +139,7 @@ export type MaterialLibraryCard =
   | { readonly kind: 'fragment'; readonly item: BaseScreenResolvedFragmentLibraryItem };
 
 /**
- * 物料与组合分片混排（ADR-0100 决议 3）：
+ * 物料与组合分片混排（决议 3）：
  * - 无宿主分组时按 category 混排——分片紧跟同 category 的最后一张物料卡，没有同类物料时排到末尾；
  * - 有宿主分组时按分组树先序输出「本组物料 → 本组分片」，未被任何分组引用的分片排到末尾，
  *   保证插件新增的分片在「全部」视图里总能被看到，而不是因宿主分组没跟上就消失。
@@ -351,7 +351,7 @@ function materialCardControl(card: HTMLElement): HTMLButtonElement | null {
   );
 }
 
-// 分片卡片（ADR-0100 决议 2/3）：与物料卡同构（缩略图 + 名称 + 悬浮收藏），角标「组合」区分；
+// 分片卡片（决议 2/3）：与物料卡同构（缩略图 + 名称 + 悬浮收藏），角标「组合」区分；
 // 未给封面时按试运行几何画示意线框，给了封面则封面叠在线框之上（失败时线框兜底）。
 function createFragmentCard(
   ownerDocument: Document,
@@ -446,12 +446,12 @@ function normalizeLibraryItem(
   };
 }
 
-// 宿主封面（ADR-0040）：校验后的 URL 以属性赋值写入 img.src，不 fetch、不预取、不代理；
+// 宿主封面：校验后的 URL 以属性赋值写入 img.src，不 fetch、不预取、不代理；
 // load 后由 CSS 以 opacity 过渡显现，error 时移除图片、恢复确定性占位图标。
 // 加载标记同时写到图片自身与缩略图容器：前者驱动封面显现，后者驱动占位图标淡出
 // （后代选择器，与 DOM 顺序无关）。
 //
-// 自适应适配（ADR-0041）：load 后按「容器 vs 图片自然尺寸」做一次性决策。小图（放大 >1.5×）与
+// 自适应适配：load 后按「容器 vs 图片自然尺寸」做一次性决策。小图（放大 >1.5×）与
 // 异形图（宽高比偏差 >0.35）改 contain，避免模糊铺满或只剩局部；照片类保持 cover。决策通过缩略图
 // 容器的 data-material-cover-fit="contain" 标记 + CSS 后代选择器生效，不写内联样式；cover 是缺省。
 const COVER_MAX_UPSCALE = 1.5;

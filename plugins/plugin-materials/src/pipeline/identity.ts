@@ -5,7 +5,7 @@ import type {
 } from '@base-screen/plugin-core';
 
 /**
- * 统一物料插件里的两类运行期贡献（原独立 pipeline 插件，ADR-0076）。
+ * 统一物料插件里的两类运行期贡献（原独立 pipeline 插件）。
  *
  * 一个数据处理器被 `processorId` 引用，一个蓝图动作被 `host-action.actionId` 引用；
  * 两者都只参与文档的运行时语义，不渲染任何界面元素。

@@ -40,7 +40,7 @@ export interface BaseScreenViewerConfiguration {
   readonly projectId?: string;
   readonly documentRevision?: string;
   /**
-   * 起始页（ADR-0109 §2.3）：宿主按路由等指定；不存在或不是页面时回落到文档的 `startCanvasId`
+   * 起始页：宿主按路由等指定；不存在或不是页面时回落到文档的 `startCanvasId`
    * / 第一个页面。只在装载时生效，之后用 `openCanvas()` 切页。
    */
   readonly initialPageId?: string;

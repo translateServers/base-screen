@@ -321,7 +321,7 @@ function authoringRefreshControls(options: DesignerDataSourcePanelOptions): HTML
   const strategyLabel = ownerDocument.createElement('span');
   strategyLabel.className = 'designer-dataset-authoring-setting-label';
   strategyLabel.textContent = DESIGNER_UI_TEXT.dataSource.refreshStrategyLabel;
-  // 「实时推送」只在来源声明了推送能力时出现（ADR-0104 §2.3）；实例已是 push 时如实显示，
+  // 「实时推送」只在来源声明了推送能力时出现；实例已是 push 时如实显示，
   // 否则下拉会把它错报成别的策略，作者也没法改回来。
   const pushOffered =
     options.pushDelivery !== undefined || options.authoring.refreshStrategy === 'push';

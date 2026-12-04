@@ -18,7 +18,7 @@ import {
 } from '@base-screen/contracts';
 
 /**
- * 蓝图节点图的作者期操作（ADR-0107 §2.1、§2.6）。
+ * 蓝图节点图的作者期操作。
  *
  * 全部是纯函数：输入当前蓝图（必要时连同文档），输出新蓝图或 `null`（拒绝）。结构合法性的最终裁决仍是
  * contracts 的文档解析；这里提前拒绝作者面能识别的非法操作（锚点不属于节点、重复连线、条件成环），
@@ -244,7 +244,7 @@ export interface DesignerBlueprintConnectionContext {
   readonly isEventAvailable: (componentId: string, eventName: string) => boolean;
   /** 宿主动作锚点是否已声明；宿主事件锚点总可连（事件名由作者决定）。 */
   readonly isHostActionAvailable: (actionId: string) => boolean;
-  /** 组件声明的状态 id（ADR-0110）：没有状态时不能连状态锚点；`set-state` 默认取第一个。 */
+  /** 组件声明的状态 id：没有状态时不能连状态锚点；`set-state` 默认取第一个。 */
   readonly componentStateIds?: (componentId: string) => readonly string[];
 }
 
@@ -506,7 +506,7 @@ export type DesignerBlueprintEdgePatch =
   | { readonly type: 'role'; readonly role: ScreenBlueprintSemanticRole }
   /** 改目标锚点（如显示 → 隐藏）；附加字段按新锚点的要求保留、补齐或去掉。 */
   | { readonly type: 'target-port'; readonly port: string; readonly stateId?: string }
-  /** 「设置状态」的目标状态（ADR-0110 §2.4）。 */
+  /** 「设置状态」的目标状态。 */
   | { readonly type: 'state'; readonly stateId: string };
 
 export function updateDesignerBlueprintEdge(
@@ -586,7 +586,7 @@ export function updateDesignerBlueprintEdge(
 }
 
 /**
- * 调整同源连线的执行顺序（深度优先按 `edges` 顺序，ADR-0107 §2.3）：与同一输出锚点的上一条 / 下一条
+ * 调整同源连线的执行顺序（深度优先按 `edges` 顺序）：与同一输出锚点的上一条 / 下一条
  * 连线交换位置。已在端点时返回 `null`。
  */
 export function reorderDesignerBlueprintEdge(
@@ -777,7 +777,7 @@ export function blueprintNodeKindOf(
 }
 
 /**
- * 把分片节点图并入文档蓝图（ADR-0100 F5、ADR-0107）：组件节点的 `componentId`（分片 key）改写为新组件 id，
+ * 把分片节点图并入文档蓝图：组件节点的 `componentId`（分片 key）改写为新组件 id，
  * 节点 / 连线 id 在文档内去重；宿主与实例就绪并入文档已有单例；与已有连线重复的连线跳过。
  */
 export function mergeDesignerBlueprintFragment(
@@ -855,7 +855,7 @@ export function extractDesignerBlueprintFragment(
   const inside = (node: ScreenBlueprintNode | undefined): boolean =>
     node !== undefined &&
     node.kind !== 'variable' &&
-    // 主 / 从画布是文档级画板（ADR-0109），分片带不走：连到画布节点的连线计为舍弃。
+    // 主 / 从画布是文档级画板，分片带不走：连到画布节点的连线计为舍弃。
     node.kind !== 'sub-canvas' &&
     node.kind !== 'main-canvas' &&
     (node.kind !== 'component' || componentKeys.has(node.componentId));

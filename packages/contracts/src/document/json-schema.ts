@@ -32,7 +32,7 @@ export function generateScreenDocumentJsonSchema(): ScreenJsonObject {
     },
   ];
   // 数据源实例的刷新策略交叉约束：auto 必须带 intervalSeconds，其余模式禁止带；
-  // fallbackIntervalSeconds 与 retain 只属于 push；url-query 来源禁止 push（ADR-0104）。
+  // fallbackIntervalSeconds 与 retain 只属于 push；url-query 来源禁止 push。
   const dataSourceItem = getObject(getObject(properties.dataSources).items);
   dataSourceItem.allOf = [
     {

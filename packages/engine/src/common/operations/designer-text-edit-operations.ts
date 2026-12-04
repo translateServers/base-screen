@@ -1,13 +1,13 @@
 import type { ScreenDocument, ScreenParseResult } from '@base-screen/contracts';
 import type { ScreenDocumentCommand } from '@base-screen/core';
 
-// 官方文本物料类型白名单（ADR-0052）：画布内文本直接编辑只对声明为文本语义的物料开放。
+// 官方文本物料类型白名单：画布内文本直接编辑只对声明为文本语义的物料开放。
 // engine 不依赖 @base-screen/material：类型字符串是官方物料公共契约数据，与
 // BASE_SCREEN_TEXT_MATERIAL_MANIFEST.type 保持一致。其他物料声明文本编辑能力时扩展此表。
 const TEXT_EDITABLE_MATERIAL_TYPES: readonly string[] = ['base.text'];
 
 /**
- * 组件是否支持画布内文本直接编辑（fail-closed，ADR-0052 R1）：
+ * 组件是否支持画布内文本直接编辑（fail-closed）：
  * 组件为白名单内的文本物料，且 dataSource 为 static 字符串。
  * host-resource 数据驱动文本、null、非字符串值与非文本物料一律不可编辑（数据归宿主）。
  */

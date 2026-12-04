@@ -24,7 +24,7 @@ const MAX_PACKAGE_MATERIALS = 512;
  * 宿主托管物料包：把一组已由宿主加载并审核的可信物料组合为一个包。
  * 创建期完成全部 manifest / 静态 manifest / 适配器校验与包内身份冲突检查，
  * 不触碰浏览器全局；`define()` 显式注册包内所有 Custom Element 并返回
- * Catalog 条目，供宿主一次性构建不可变目录（ADR-0029 R1/R2）。
+ * Catalog 条目，供宿主一次性构建不可变目录。
  */
 export function createMaterialPackage(
   options: CreateMaterialPackageOptions,

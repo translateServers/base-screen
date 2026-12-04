@@ -17,7 +17,7 @@ import type { IntentReferenceDataset } from './intent-compile-types.js';
 import type { IntentDiagnostic } from './intent-types.js';
 
 /**
- * 从数据出发生成的数据上下文（ADR-0114 D1 / D2 / D3）：宿主前端按本轮引用的数据集
+ * 从数据出发生成的数据上下文：宿主前端按本轮引用的数据集
  * describe → 用默认参数取一份样本 → `core` 画像 → 枚举候选，把结果交给提示词与编译器。
  *
  * - 取数只经宿主的数据集端口，Base Screen 不直连数据源（上位设计 §2）；
@@ -56,13 +56,13 @@ export interface PrepareIntentDataContextInput {
   readonly port: ScreenHostDatasetPort;
   readonly catalog: IntentCatalog;
   readonly signal: ScreenAbortSignal;
-  /** 单个数据集 describe + 取样的超时，缺省 3000ms（ADR-0114 D6）。 */
+  /** 单个数据集 describe + 取样的超时，缺省 3000ms。 */
   readonly timeoutMs?: number;
   /** 每个数据集最多保留的候选数，缺省 12。 */
   readonly maxCandidatesPerDataset?: number;
 }
 
-/** 引用数据集的上限：超出的不画像（提示词膨胀，ADR-0114 §6）。 */
+/** 引用数据集的上限：超出的不画像（提示词膨胀）。 */
 export const INTENT_MAX_REFERENCED_DATASETS = 4;
 
 const ALL_VALUE_TYPES = ['string', 'number', 'boolean', 'date'] as const;
@@ -216,7 +216,7 @@ function candidateMaterials(catalog: IntentCatalog): ScreenCandidateMaterial[] {
     }));
 }
 
-/** 每个字段至多留多少个样本取值（联动模拟用，ADR-0115 D6）。 */
+/** 每个字段至多留多少个样本取值（联动模拟用）。 */
 const MAX_SAMPLE_VALUES = 24;
 
 /** 样本里各字段出现过的标量取值，去重、保持首次出现的顺序。 */
@@ -276,7 +276,7 @@ function toReference(
 }
 
 /**
- * 随数据集引用上送给后端写提示词的摘要（ADR-0114 S4）：只有画像统计与候选，没有原始行（D2）。
+ * 随数据集引用上送给后端写提示词的摘要（S4）：只有画像统计与候选，没有原始行（D2）。
  * 宿主把它挂在对应的数据集引用上（`profile` / `candidates`），修复请求沿用同一份引用。
  */
 export interface IntentDatasetPromptSummary {

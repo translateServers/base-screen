@@ -24,7 +24,7 @@ import {
 } from '../runtime/designer-element-state.js';
 
 /**
- * 请求宿主打开自己的素材选择器（ADR-0089）。
+ * 请求宿主打开自己的素材选择器。
  *
  * 只发 request 事件，不读取素材目录、不建立网络请求；宿主用同一个 requestId 调
  * `commitHostResourceSelection` 回填。组件目标只接受没有 `dataValue` 的历史/静态组件：

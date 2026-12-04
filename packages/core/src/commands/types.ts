@@ -23,7 +23,7 @@ import type {
 
 /**
  * `update-canvas` patch：可选字段 `backgroundImage`/`backgroundImageFit` 允许 `null`，
- * 表示删除该字段（ADR-0043；canvas 字段均不可空，null 无歧义）。
+ * 表示删除该字段（canvas 字段均不可空，null 无歧义）。
  */
 export type ScreenCanvasPatch = {
   readonly width?: number;
@@ -55,7 +55,7 @@ export type ScreenDocumentCommand =
     }
   | { readonly type: 'replace-variables'; readonly variables: readonly ScreenVariableEntry[] }
   /**
-   * 整体替换从画布集合（ADR-0109）；空数组删除字段。`startCanvasId`：缺省保持原值，`null` 删除。
+   * 整体替换从画布集合；空数组删除字段。`startCanvasId`：缺省保持原值，`null` 删除。
    * 组件归属、起始页与蓝图引用由文档校验把关。
    */
   | {
@@ -64,7 +64,7 @@ export type ScreenDocumentCommand =
       readonly startCanvasId?: string | null;
     }
   /**
-   * 把根组件移到另一块画布（`null` = 主画布，ADR-0109）：写 / 删 `canvasId`、移出主画布时去掉
+   * 把根组件移到另一块画布（`null` = 主画布）：写 / 删 `canvasId`、移出主画布时去掉
    * `belowSubCanvas`、移入弹框时把位置夹进面板范围。子组件随根组件移动，不能单独移动。
    */
   | {
@@ -79,7 +79,7 @@ export type ScreenDocumentCommand =
     }
   | { readonly type: 'update-theme'; readonly patch: ScreenThemePatch }
   /**
-   * 按 id 的文档级集合局部命令（ADR-0115 D4）：只动点名的项，其余原样保留，
+   * 按 id 的文档级集合局部命令：只动点名的项，其余原样保留，
    * 一份提案里的多组改动因此可以各自独立采纳。新增遇到已有 id、删除 / 更新遇到不存在的 id 都失败。
    */
   | { readonly type: 'add-data-sources'; readonly dataSources: readonly ScreenDataSource[] }
@@ -115,7 +115,7 @@ export interface ScreenComponentPatch {
   readonly status?: ScreenComponentStatus;
   readonly props?: ScreenJsonObject;
   readonly style?: ScreenJsonObject;
-  /** 组件状态整体替换（ADR-0110）；`null` = 去掉全部状态。 */
+  /** 组件状态整体替换；`null` = 去掉全部状态。 */
   readonly states?: ScreenComponentStates | null;
   readonly dataSource?: ScreenComponentDataSource | null;
   /** 取值引用；`null` = 不取值。 */

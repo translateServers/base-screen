@@ -15,7 +15,7 @@ import type {
 } from '../../dom/dataset/designer-dataset-types.js';
 
 /**
- * 工作台「更新方式」写回文档（ADR-0104 切片 5 补完）。
+ * 工作台「更新方式」写回文档（切片 5 补完）。
  *
  * 写入对象只有一种：组件经 `dataValue` 引用的**文档级实例**（`document.dataSources` 里真实存在、
  * 且没有被宿主标 `readOnly`）。旧形态内联数据源（`component.dataSource`）的派生实例不在

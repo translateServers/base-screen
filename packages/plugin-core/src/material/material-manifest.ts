@@ -84,7 +84,7 @@ export function parseBaseScreenMaterialManifest(
   validateMaterialStatePresetKeys(manifest.statePresetKeys, styleSchema, collector);
   validatePropertyPanel(manifest.propertyPanel, propsSchema, collector);
   validateStylePanel(manifest.stylePanel, styleSchema, collector);
-  // 解析结果用规范化后的描述符（字段都带 control，ADR-0102 D2）：作者可以省略 control。
+  // 解析结果用规范化后的描述符（字段都带 control）：作者可以省略 control。
   let editorDescriptor: BaseScreenMaterialEditorDescriptor | undefined;
   if (manifest.editorDescriptor !== undefined) {
     const descriptor = parseBaseScreenMaterialEditorDescriptor(

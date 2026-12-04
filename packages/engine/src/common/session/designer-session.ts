@@ -45,7 +45,7 @@ export interface DesignerSessionCallbacks {
   readonly onDirtyChange: (dirty: boolean, revision: string | undefined) => void;
   readonly onConflict: () => void;
   readonly onReady: (project: ScreenProjectEnvelope) => void;
-  /** 当前画板变化（ADR-0109）：切换、或当前从画布随撤销 / 删除消失而退回主画布。 */
+  /** 当前画板变化：切换、或当前从画布随撤销 / 删除消失而退回主画布。 */
   readonly onArtboardChange?: (artboard: DesignerArtboardId) => void;
 }
 
@@ -191,7 +191,7 @@ export class DesignerSession {
       return failure('Designer must be connected with a catalog and document.');
     }
     const view = this.#view ?? projectDesignerArtboard(this.#document, this.#artboard);
-    // 宿主按完整文档编写的事务可能整个指向别的画板（ADR-0109）：这类事务直接作用于完整文档。
+    // 宿主按完整文档编写的事务可能整个指向别的画板：这类事务直接作用于完整文档。
     // 混合了当前画板与画板外组件的事务（如「全部显示」）只作用于当前画板。
     const scope = artboardScope(transaction, view.outside, this.#artboard);
     if (scope === 'outside') return this.executeFullTransaction(transaction);

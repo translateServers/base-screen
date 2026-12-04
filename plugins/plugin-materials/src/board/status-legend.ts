@@ -29,7 +29,7 @@ import { readBoolean, readNumber, styleColor } from './json-values.js';
 /**
  * 状态分布：设备五态的汇总读数——总数、占比条、各状态计数（运行 n / 待机 n / 故障 n …）。
  *
- * 它原本内建在状态灯阵的底栏里（`showLegend`）。按 ADR-0099 的原子判定拆出来：
+ * 它原本内建在状态灯阵的底栏里（`showLegend`）。按 的原子判定拆出来：
  * - T1 单一读数：它读的是「各状态各有几台」，灯阵读的是「每台是什么状态」；
  * - T3 拆开不失效：单独放上画布仍然有意义（一张汇总卡），不像图表的坐标轴；
  * - T4 可组合：多个灯阵、或灯阵 + 工序链可以共用一份分布，放在哪、多宽由文档层决定。
@@ -82,7 +82,7 @@ export const STATUS_LEGEND_ORDER: readonly BoardStatusKey[] = [
 
 export type StatusLegendCounts = Readonly<Record<BoardStatusKey, number>>;
 
-/** 总数下方的说明：属于读数本身，由物料固定给出，不开放成 prop（ADR-0099 §2.5）。 */
+/** 总数下方的说明：属于读数本身，由物料固定给出，不开放成 prop。 */
 const STATUS_LEGEND_TOTAL_LABEL = '总数';
 
 export const PLUGIN_BOARD_STATUS_LEGEND_MANIFEST: BaseScreenMaterialManifest = {
@@ -127,7 +127,7 @@ export const PLUGIN_BOARD_STATUS_LEGEND_MANIFEST: BaseScreenMaterialManifest = {
   designCapabilities: { resize: true, rotate: true, children: false },
 };
 
-/** 检查器编排（ADR-0099 §2.4）：读数格式 → 文字 → 填充 → 语义色（默认折叠）。 */
+/** 检查器编排：读数格式 → 文字 → 填充 → 语义色（默认折叠）。 */
 function parseStatusLegendEditorDescriptor(): BaseScreenMaterialEditorDescriptor {
   const parsed = parseBaseScreenMaterialEditorDescriptor(
     {

@@ -71,7 +71,7 @@ const STATE_EQUALS_FIELDS: Readonly<Record<string, ReadonlySet<string>>> = {
   literal: new Set(['kind', 'value']),
   variable: new Set(['kind', 'variableId']),
 };
-/** 「默认」是隐式状态，不能被声明（ADR-0110 D1）。 */
+/** 「默认」是隐式状态，不能被声明。 */
 const RESERVED_STATE_ID = 'default';
 
 export function validateComponent(
@@ -428,7 +428,7 @@ function validateComponentName(
 }
 
 /**
- * 组件状态的语义校验（ADR-0110 §2.2）：形状已由 zod 保证。状态 id 唯一且不是 `default`，
+ * 组件状态的语义校验：形状已由 zod 保证。状态 id 唯一且不是 `default`，
  * 名称长度与字符，判定条件指向本组件声明的状态，比较值大小。变量 / 数据源引用由 `references.ts` 判定。
  */
 function validateComponentStates(

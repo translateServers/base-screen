@@ -7,7 +7,7 @@ import type {
 import type { ScreenJsonObject, ScreenJsonValue } from '../types/json.js';
 
 /**
- * 组件状态的纯求值（ADR-0110 §2.2、§2.3）。renderer 与设计器预览共用，不做 I/O。
+ * 组件状态的纯求值。renderer 与设计器预览共用，不做 I/O。
  *
  * 取值规则：
  * - 读不到来源（组件数据未就绪、变量 / 数据源尚无结果）或路径不存在 → `unavailable`，调用方保持上一个结果；

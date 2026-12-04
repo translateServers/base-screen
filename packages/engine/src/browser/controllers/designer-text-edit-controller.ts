@@ -18,12 +18,12 @@ export interface DesignerTextEditCallbacks {
   readonly getZoom: () => number;
   readonly executeCommand: (command: ScreenDocumentCommand) => ScreenParseResult<ScreenDocument>;
   readonly report: (result: ScreenParseResult<ScreenDocument>) => void;
-  /** 编辑会话启停通知（供手势抑制等消费，ADR-0052 R2）。 */
+  /** 编辑会话启停通知（供手势抑制等消费）。 */
   readonly onEditingChange: (editing: boolean) => void;
 }
 
 /**
- * 画布内文本编辑会话（ADR-0052）：双击进入 → contenteditable overlay 全选编辑；
+ * 画布内文本编辑会话：双击进入 → contenteditable overlay 全选编辑；
  * Enter 提交 / Shift+Enter 换行 / Esc 取消 / 失焦提交。提交复用 `update-components`
  * patch dataSource（恰一条历史），Escape 零副作用。
  */

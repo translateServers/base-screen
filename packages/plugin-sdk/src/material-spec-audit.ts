@@ -39,11 +39,11 @@ function labelWidth(label: string): number {
   for (const character of label) width += (character.codePointAt(0) ?? 0) > 0x2e80 ? 2 : 1;
   return width;
 }
-/** 模板诊断的消息以规则号开头（`TPL4：…`，ADR-0116 §2.4）。 */
+/** 模板诊断的消息以规则号开头（`TPL4：…`）。 */
 const TEMPLATE_RULE = /^(TPL\d+)：/;
 
 /**
- * 原子组件体检（base-screen-docs ADR-0105 §2.5）：把 ADR-0099 / ADR-0102 的门禁搬到运行时，
+ * 原子组件体检：把 / 的门禁搬到运行时，
  * 在线作者发布前就能看到与仓库物料同一口径的结论。
  *
  * - `SPEC`：规格形状错误（来自 `parseBaseScreenMaterialSpec`，含保留键 R6、配置组键 R14）；
@@ -51,12 +51,12 @@ const TEMPLATE_RULE = /^(TPL\d+)：/;
  * - `R4`：词典外样式键 → 警告，优先复用词典键；
  * - `R7`：以 Column / Field 结尾的键 → 用数据角色；
  * - `R8`：空态 / 加载态文案键 → 由 SDK 状态视图提供；
- * - `P2`：颜色落在 props 分区（读数格式 / 结构 / 动效）→ 颜色是视觉量，放 style 分区（ADR-0099 §2.2）；
+ * - `P2`：颜色落在 props 分区（读数格式 / 结构 / 动效） → 颜色是视觉量，放 style 分区；
  * - 编译后 Manifest 的表单审计（R9 警告，R11–R15 错误）；
  * - `D1`：多行组件没有示例行（预览与新插入组件只能显示空态）；
  * - `S1`：默认尺寸超过一整屏；
  * - `RENDER`：渲染代码自行取数、读写浏览器存储、改宿主元素、用 innerHTML 拼数据、开定时器。
- * - `TPL1`–`TPL10`：L2 模板（ADR-0116 §2.4）：白名单、引用、上限、结构、颜色字号写法、底板、
+ * - `TPL1`–`TPL10`：L2 模板：白名单、引用、上限、结构、颜色字号写法、底板、
  *   字号下限、对比度、示例渲染、越界。
  */
 export function auditBaseScreenMaterialSpec(
@@ -90,7 +90,7 @@ export function auditBaseScreenMaterialSpec(
         path,
       });
     }
-    // ADR-0120 §4.1：自定义分组 label 与字段标签同款文案检查（≤6 个汉字、不写「是否」、
+    //：自定义分组 label 与字段标签同款文案检查（≤6 个汉字、不写「是否」、
     // 不带括号或单位）。用 R13 的判据，归在 T4 名下（ADR 对该条目的称呼）。
     if (labelWidth(section.label) > 12) {
       findings.push({
@@ -154,7 +154,7 @@ export function auditBaseScreenMaterialSpec(
       findings.push({
         rule: 'TPL1',
         severity: 'error',
-        message: '规格带 template 时不能再写渲染代码：L2 物料只有数据（ADR-0116 D1）。',
+        message: '规格带 template 时不能再写渲染代码：L2 物料只有数据。',
         path: ['template'],
       });
     }
@@ -240,7 +240,7 @@ const RENDER_RULES: readonly {
     message: '渲染代码不读写浏览器存储：组件状态只来自 props / style / 数据。',
   },
   {
-    // ADR-0119 §3.6：F 级编译产物的扫描与 L1 共用同一套危险 API 检测（postMessage 等）。
+    //：F 级编译产物的扫描与 L1 共用同一套危险 API 检测（postMessage 等）。
     pattern: /\bpostMessage\s*\(|\bwindow\.(?:parent|top)\b/,
     severity: 'error',
     message: '渲染代码不直接向页面发消息：事件用 emit 派发，数据经数据源进入。',
@@ -298,7 +298,7 @@ function stripComments(source: string): string {
 }
 
 /**
- * L1 渲染代码与 F 级编译产物共用的危险 API 扫描（ADR-0119 §3.6）：两侧都只保留这一份规则，
+ * L1 渲染代码与 F 级编译产物共用的危险 API 扫描：两侧都只保留这一份规则，
  * 避免编译器、后端各自复制正则后口径漂移。返回 error 级命中即可用于失败关闭。
  */
 export function scanBaseScreenDangerousRenderCode(

@@ -129,7 +129,7 @@ function validateItemField(
 }
 
 /**
- * 字段控件：显式声明时必须是已知控件；省略时按语义推导（ADR-0102 D2），推不出来（数据参数、
+ * 字段控件：显式声明时必须是已知控件；省略时按语义推导，推不出来（数据参数、
  * 路径不解析）要求显式声明。返回 `undefined` 表示已记诊断、调用方停止校验该字段。
  */
 export function resolveFieldControl(

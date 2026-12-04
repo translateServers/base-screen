@@ -68,7 +68,7 @@
   white-space: nowrap;
 }
 
-/* 示例数据（ADR-0112 §2.3）：计数即「下一处」入口；选中示例数据时多一个「保留为常量」。 */
+/* 示例数据：计数即「下一处」入口；选中示例数据时多一个「保留为常量」。 */
 .status-sample {
   display: inline-flex;
   align-items: center;

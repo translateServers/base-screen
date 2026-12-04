@@ -18,7 +18,7 @@ import {
 } from './material-template-expression.js';
 
 /**
- * L2 模板解释器（base-screen-docs ADR-0116 §2.2 / §2.5）。
+ * L2 模板解释器。
  *
  * - 只用 `createElementNS` 构造白名单内的元素与属性；文字走 `textContent`；不生成、也不解析字符串；
  * - 渐变与裁剪的 id 按实例加命名空间（同一页多个实例、同一 Shadow root 里也不串）；

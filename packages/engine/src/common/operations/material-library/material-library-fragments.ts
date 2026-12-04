@@ -1,4 +1,4 @@
-// 物料库分片条目（ADR-0100）：宿主 `materialLibraryFragments` 的失败关闭解析，以及
+// 物料库分片条目：宿主 `materialLibraryFragments` 的失败关闭解析，以及
 // 「宿主分片 + 插件 fragment 贡献」对当前 catalog 的一致性试运行。
 //
 // 形状错误是宿主/插件的编程错误，解析期失败关闭；试运行失败只与 catalog 有关（物料缺失、

@@ -106,7 +106,7 @@ export function createDesignerLayerView(
   const byId = new Map(document.components.map((component) => [component.id, component]));
   const order = new Map(document.components.map((component, index) => [component.id, index]));
   const children = new Map<string | null, string[]>();
-  // 只列当前画板的组件（ADR-0109）：别的画板的组件在视图里只是被隐藏锁定。
+  // 只列当前画板的组件：别的画板的组件在视图里只是被隐藏锁定。
   const onArtboard =
     (document.subCanvases?.length ?? 0) > 0
       ? listDesignerArtboardComponentIds(document)

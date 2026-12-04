@@ -31,7 +31,7 @@ import { type DesignerIconName, designerIcon } from '../designer-icons.js';
 import { escapeAttribute, escapeHtml } from './designer-blueprint-dom-helpers.js';
 
 /**
- * 引擎默认蓝图画布（ADR-0107 §2.6，视觉与手势见设计说明 `blueprint-node-graph.md`）。
+ * 引擎默认蓝图画布（视觉与手势见设计说明 `blueprint-node-graph.md`）。
  *
  * 只经画布协议与工作台通信：收 `state` 事件渲染，发 `command` 事件请求修改；文档、历史与校验都不在这里。
  * 拖动、框选、平移、缩放是本地交互态，松手后一次性以 `commit-layout` 提交位置。
@@ -403,7 +403,7 @@ class DefaultBlueprintCanvas {
             return `<div class="bp-anchor" data-dir="${row.direction}" data-available="${String(row.available)}" title="${escapeAttribute(tip)}"><span class="bp-port${row.connected ? ' is-used' : ''}" data-bp-node="${escapeAttribute(node.id)}" data-bp-port="${escapeAttribute(row.id)}" data-bp-dir="${row.direction}" data-available="${String(row.available)}"${category === undefined ? '' : ` data-category="${category}"`}></span><span class="bp-anchor-label">${escapeHtml(row.label)}</span></div>`;
           })
           .join('');
-        // 从画布按显示方式称呼（页面 / 弹框），图标也随之区分；锚点 id 不变（ADR-0109 D2）。
+        // 从画布按显示方式称呼（页面 / 弹框），图标也随之区分；锚点 id 不变。
         const kindName =
           node.kind === 'sub-canvas' && node.canvasDisplay !== undefined
             ? TEXT.subCanvasKinds[node.canvasDisplay]
