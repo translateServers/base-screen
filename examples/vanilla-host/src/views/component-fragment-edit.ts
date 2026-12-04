@@ -35,7 +35,7 @@ import { TOOL_MATERIAL_TYPES } from '../screen/register';
 const logger = createLogger('component-fragment-edit');
 
 /**
- * 组合编辑器（ADR-0106 §2.4 / brief P3）：主区内嵌一个独立的 `<base-screen-designer>` 作为组合画布，
+ * 组合编辑器：主区内嵌一个独立的 `<base-screen-designer>` 作为组合画布，
  * 只装这一个组合的展开结果；作者在里面摆放、改属性、调层级，交互与大屏画布完全相同。
  *
  * 只用既有公共 API：打开时 `insertComponentFragment` 展开，保存时对全部根组件

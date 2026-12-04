@@ -12,7 +12,7 @@ import {
 import type { BaseScreenMaterialSpec } from '../../packages/plugin-sdk/src/index';
 
 /**
- * F 级框架源码在线物料的包格式（ADR-0119 §3.4,2026-12-01 修正为方向 A / S1)：产物不是渲染函数体,
+ * F 级框架源码在线物料的包格式（2026-12-01)：产物不是渲染函数体,
  * 而是一段零裸导入的 ESM 模块文本（compiledComponent），导出 create(runtime)。这里只测试格式契约
  * 本身——真正的 Vue 编译器接入与挂载一次的运行时元素在 vue-sfc-compiler.ts / framework-materials.ts
  * 里（host-specific,不进共享文件),有自己的生命周期正确性测试。
@@ -61,7 +61,7 @@ async function buildModule(
   };
 }
 
-describe('framework source material package format (ADR-0119)', () => {
+describe('framework source material package format', () => {
   it('round-trips spec, authoring source, digest and compiled component without executing anything', async () => {
     const { code, digest } = await buildModule();
     const read = readFrameworkMaterialModule(code);

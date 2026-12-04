@@ -397,7 +397,7 @@ describe('DesignerPanelController material search and keyboard reachability', ()
   });
 });
 
-describe('DesignerPanelController material search debounce (ADR-0042)', () => {
+describe('DesignerPanelController material search debounce', () => {
   function createController(): DesignerPanelController {
     return new DesignerPanelController({
       emitDiagnostics: () => undefined,

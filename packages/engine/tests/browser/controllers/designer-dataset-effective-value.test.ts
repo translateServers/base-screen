@@ -11,7 +11,7 @@ import {
 } from '../../../src/browser/controllers/dataset/designer-dataset-effective-value.js';
 
 /**
- * effective value / instance：面板渲染的唯一输入（架构 §5.2.5）。
+ * effective value / instance：面板渲染的唯一输入。
  *
  * 这两个函数一旦口径错，症状都不是"某个像素歪了"，而是：未应用时配置界面消失、已应用的引用
  * 被草稿覆盖、或者跳转指向一个不存在的实例。三类都不会让 typecheck 红。
@@ -132,7 +132,7 @@ describe('id 不变量：派生 id 绑组件，声明的实例 id 绑实例', ()
 
   it('旧形态：换数据集**不会**换派生 id —— 这正是「更换数据集必须新建实例」的原因', () => {
     // 派生实例的 id 由 owner（组件）派生，不看 datasetId。所以原地改 datasetId 之后引用 id 不变，
-    // 所有引用同一组件的视图都会跟着变——规格 §5.2.1 第 4 条因此要求「换数据集 = 新建实例 +
+    // 所有引用同一组件的视图都会跟着变——规格第 4 条因此要求「换数据集 = 新建实例 +
     // 改引用」，而不是原地改。这条断言把这个"为什么"钉在测试里。
     const orders = readDesignerEffectiveValueRef(legacyDataset('orders'), { valueRef: null });
     const tenants = readDesignerEffectiveValueRef(legacyDataset('tenants'), { valueRef: null });

@@ -12,8 +12,8 @@ import {
 } from '../src/index.js';
 
 /**
- * 绑定表达式（ADR-0116 §2.3）：非图灵完备、引用只能命中白名单根、资源有上限。
- * 后半部分是模糊测试（ADR-0116 §7「表达式求值器本身是攻击面」）：固定种子的伪随机输入，
+ * 绑定表达式：非图灵完备、引用只能命中白名单根、资源有上限。
+ * 后半部分是模糊测试（「表达式求值器本身是攻击面」）：固定种子的伪随机输入，
  * 不新增依赖；失败时按种子与输入原样复现。
  */
 const SCALAR_SCOPE: BaseScreenMaterialTemplateScope = {
@@ -382,7 +382,7 @@ function fuzz(
   return { parsed, evaluated };
 }
 
-describe('template expression fuzzing (ADR-0116 §7)', () => {
+describe('template expression fuzzing', () => {
   const SEEDS = [1, 7, 42, 2026, 0xbeef];
 
   it('covers every closed-set function in the generator', () => {

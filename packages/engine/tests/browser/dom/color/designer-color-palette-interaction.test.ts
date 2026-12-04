@@ -363,7 +363,7 @@ describe('per-mode draft retention', () => {
   });
 });
 
-describe('theme slot references (ADR-0098)', () => {
+describe('theme slot references', () => {
   const slots = [
     { slot: 'primary', label: '主体色', color: '#38bdf8', group: 'theme' as const },
     { slot: 'danger', label: '危险', color: '#f5222d', group: 'status' as const },

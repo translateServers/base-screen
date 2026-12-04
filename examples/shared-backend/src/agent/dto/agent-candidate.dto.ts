@@ -25,7 +25,7 @@ export class AgentCandidateDto extends PickType(AgentGenerateDto, [
 
   @ApiPropertyOptional({
     description:
-      '前端校验或引擎拒绝后的一次修复（ADR-0112 §2.1.6）：上一轮的 repairContext.output 与按 IR 路径整理的诊断',
+      '前端校验或引擎拒绝后的一次修复：上一轮的 repairContext.output 与按 IR 路径整理的诊断',
   })
   @IsOptional()
   @IsObject()

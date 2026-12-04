@@ -11,7 +11,7 @@ import {
 } from '../../packages/plugin-sdk/src/index';
 
 /**
- * ADR-0119 §3.4 digest 回读校验：加载时来源摘要必须与来源文本一致；
+ * digest 回读校验：加载时来源摘要必须与来源文本一致；
  * 只改摘要、不改正文的包也要被拒绝（规范重建通过，但 digest 校验失败）。
  */
 const SPEC: BaseScreenMaterialSpec = {
@@ -25,7 +25,7 @@ const SPEC: BaseScreenMaterialSpec = {
 };
 const SOURCE = '<script setup>const x = 1</script><template><div>{{ x }}</div></template>';
 
-describe('framework authoring digest read-back (ADR-0119 §3.4)', () => {
+describe('framework authoring digest read-back', () => {
   it('rejects a package whose digest no longer matches the authoring source', async () => {
     const built = await compileVueFrameworkMaterialPackage(SPEC, SOURCE, { id: SPEC.type });
     expect(built.ok).toBe(true);

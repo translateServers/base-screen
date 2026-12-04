@@ -111,10 +111,10 @@ export interface AgentCandidateResult {
   /** 非阻断降级（裁行、丢块、丢参数），屏仍产出；宿主据此在提案理由里如实说明。 */
   readonly warnings?: readonly AgentWarning[];
   readonly failure?: string;
-  /** 修复回环实际用掉的修复轮数（ADR-0112 §2.1）；首轮即通过时省略。 */
+  /** 修复回环实际用掉的修复轮数；首轮即通过时省略。 */
   readonly repairRounds?: number;
   /**
-   * 修复上下文（ADR-0112 §2.1.6）：模型最后一轮的原文，与「组件 id → IR 路径」来源表。
+   * 修复上下文：模型最后一轮的原文与「组件 id → IR 路径」来源表。
    * 前端审计或引擎拒绝时，把诊断按来源表翻成 IR 路径，连同原文回传请求一次修复。
    */
   readonly repairContext?: {
@@ -128,7 +128,7 @@ export interface AgentGenerateResult extends Omit<AgentCandidateResult, 'name' |
 }
 
 /**
- * 整屏生成的结果（ADR-0113 §2.1）：后端只做「模型 ⇄ 意图层 IR」，把模型原文原样交给宿主前端，
+ * 整屏生成的结果：后端只做「模型 ⇄ 意图层 IR」，把模型原文原样交给宿主前端，
  * 由前端用 host-kit 解析、编译、审计；修复回环也由前端驱动，再带着 `repair` 回来要一次修复。
  */
 /** 本轮引用并解析出的一个数据集：列类型供角色分配，参数定义供编译器写默认值、判缺参。 */
@@ -159,7 +159,7 @@ export interface AgentIntentResult {
 }
 
 /**
- * 局部修改的结果（ADR-0113 §2.5）：对宿主持有的 IR 的操作列表，不是新 IR。
+ * 局部修改的结果：对宿主持有的 IR 的操作列表，不是新 IR。
  * 操作原样交给宿主的 host-kit 应用、重编译、做差；后端只把形状。
  */
 export interface AgentScreenEditResult {
@@ -184,7 +184,7 @@ export type AgentStreamEvent =
   | { readonly type: 'item'; readonly path: string; readonly value: unknown };
 
 /**
- * 组件工坊起草的结果（ADR-0116 D7）：只有模型原文。解析、体检与修复回环在宿主前端做；
+ * 组件工坊起草的结果：只有模型原文。解析、体检与修复回环在宿主前端做；
  * 结果只进工坊草稿，发布仍由人做。
  */
 export interface AgentMaterialDraftResult {
@@ -216,7 +216,7 @@ export interface AgentActInput {
   readonly session?: unknown;
   /** 前端断开即中止上游模型请求。 */
   readonly signal?: AbortSignal;
-  /** 流式落稿（ADR-0113 §2.8）：整屏生成时，推进度态、骨架与逐项内容；编译在宿主前端做。 */
+  /** 流式落稿：整屏生成时，推进度态、骨架与逐项内容；编译在宿主前端做。 */
   readonly onEvent?: (event: AgentStreamEvent) => void;
 }
 
@@ -326,7 +326,7 @@ export class AgentService {
             id: field.id,
             type: field.valueType === 'number' ? 'number' : 'string',
           }));
-          // 参数定义原样带上：运行时缺参数回落默认值，必填又没默认值时整次查询失败（ADR-0114 §8.1）。
+          // 参数定义原样带上：运行时缺参数回落默认值，必填又没默认值时整次查询失败。
           const parameters = (definition.parameters ?? []).map((parameter) => ({
             name: parameter.name,
             required: parameter.required,
@@ -338,7 +338,7 @@ export class AgentService {
               : { allowedValues: [...parameter.allowedValues] }),
           }));
           datasets.push({ datasetId, name: definition.name, columns, parameters });
-          // 宿主前端算好的画像与候选（ADR-0114 S4）：只读、校验形状后写进提示词，不在这里重算。
+          // 宿主前端算好的画像与候选：只读、校验形状后写进提示词，不在这里重算。
           const summary = readDataSummary(item);
           if (summary !== undefined) summaries.set(datasetId, summary);
         } catch {
@@ -377,7 +377,7 @@ export class AgentService {
     catalog?: unknown;
     references?: readonly Record<string, unknown>[];
     signal?: AbortSignal;
-    /** 前端校验或引擎拒绝后的一次修复（ADR-0112 §2.1.6）。 */
+    /** 前端校验或引擎拒绝后的一次修复。 */
     repair?: unknown;
   }): Promise<AgentCandidateResult> {
     const topic = input.topic.trim();
@@ -410,12 +410,12 @@ export class AgentService {
         ...(input.signal === undefined ? {} : { signal: input.signal }),
       });
       if (outcome.kind === 'transport') {
-        // 模型调用失败（超时、HTTP 错误、断连）如实报失败，不退回确定性布局冒充产出（ADR-0112 §2.1.5）：
-        // 确定性兜底只留给「没配置模型」。重试已在客户端做过一次（§2.6）。
+        // 模型调用失败（超时、HTTP 错误、断连）如实报失败，不退回确定性布局冒充产出：
+        // 确定性兜底只留给「没配置模型」。重试已在客户端做过一次。
         throw transportFailure(outcome.failure);
       } else if (outcome.kind === 'exhausted') {
         // 修不好且没有可交的块（或整份 / 文档级出错）：不交候选，也不再退回确定性布局冒充产出
-        // （ADR-0112 §2.1.5）。把最后一轮诊断如实交给宿主。
+        // 把最后一轮诊断如实交给宿主。
         throw new UnprocessableEntityException({
           error: outcome.issues[0]?.code ?? 'AGENT_SPEC_INVALID',
           message: '模型输出经修复仍未通过校验，本次没有生成候选。',
@@ -472,7 +472,7 @@ export class AgentService {
       ...(warnings.length === 0 ? {} : { warnings }),
       ...(failure === undefined ? {} : { failure }),
       ...(repairRounds === 0 ? {} : { repairRounds }),
-      // 只有模型产物才带修复上下文：前端审计或引擎拒绝时凭它请求一次修复（§2.1.6）。
+      // 只有模型产物才带修复上下文：前端审计或引擎拒绝时凭它请求一次修复。
       ...(lastOutput === undefined
         ? {}
         : { repairContext: { output: lastOutput, sources: composed.value.sources } }),
@@ -480,12 +480,12 @@ export class AgentService {
   }
 
   /**
-   * 生成 → 校验 → 修复回环（ADR-0112 §2.1）。
+   * 生成 → 校验 → 修复回环。
    *
    * 每轮：调用模型 → 宽容解析 IR → 收集诊断。没有诊断就交出；有诊断就把上一轮原文与诊断清单
    * 作为后续对话发回去修，最多修 2 轮；同一组诊断连续两轮不变就提前停。修不完时只有块级问题
    * （坏块已在解析时去掉、其余块可用）就交出其余块并告警；整份不可用或没有任何可用块则交给
-   * 调用方报失败。传输层失败（超时、HTTP 错误）不进回环：重试由客户端负责（§2.6）。
+   * 调用方报失败。传输层失败（超时、HTTP 错误）不进回环：重试由客户端负责。
    */
   private async generateWithRepair(input: {
     readonly settings: AgentLlmSettings;
@@ -621,12 +621,12 @@ export class AgentService {
   }
 
   /**
-   * 整屏生成（设计器路径，ADR-0113 §2.1）：只做「模型 ⇄ IR」。
+   * 整屏生成（设计器路径）：只做「模型 ⇄ IR」。
    *
    * 把模型原文原样交给宿主前端；解析、编译、审计与修复回环都在宿主做（host-kit）。
    * 前端带 `repair`（上一轮原文 + 按模型路径整理的诊断）回来时，把它们作为后续对话发给模型，
    * 返回修复后的整份原文。首次生成可以流式：先推进度态，骨架写完推 `skeleton`，之后每写完一项推 `item`。
-   * 模型调用失败（超时、HTTP 错误、断连）如实报错，不退回确定性布局（ADR-0112 §2.1.5）。
+   * 模型调用失败（超时、HTTP 错误、断连）如实报错，不退回确定性布局。
    */
   async generateIntent(input: {
     topic: string;
@@ -707,7 +707,7 @@ export class AgentService {
   }
 
   /**
-   * 让智能体起草一个 L2 模板物料（ADR-0116 D7 / S6）：只做「模型 ⇄ 规格」。
+   * 让智能体起草一个 L2 模板物料：只做「模型 ⇄ 规格」。
    *
    * 没配置模型就如实说做不了（不退回模板「猜」一个组件）；模型调用失败如实报错。
    * 用流式请求读：一份带模板的规格常要写一分多钟，按「两段输出之间」计空闲超时才不会被误杀。
@@ -762,7 +762,7 @@ export class AgentService {
   }
 
   /**
-   * 让智能体起草 L3 隔离代码物料（ADR-0117 D12）：只做「模型 ⇄ 规格+代码」。解析、体检、代码词法
+   * 让智能体起草 L3 隔离代码物料：只做「模型 ⇄ 规格 + 代码」。解析、体检、代码词法
    * 检查、沙箱试运行与修复回环都在宿主前端；没配置模型就如实说做不了。
    */
   async draftIsolatedMaterial(input: {
@@ -871,7 +871,7 @@ export class AgentService {
   }
 
   /**
-   * 局部修改（ADR-0113 §2.5）：宿主带着会话摘要来，模型输出对 IR 的操作列表。
+   * 局部修改：宿主带着会话摘要来，模型输出对 IR 的操作列表。
    * 没配置模型就如实说做不了（不退回任何「猜」）；模型调用失败如实报错。
    */
   async editScreen(input: {
@@ -1201,7 +1201,7 @@ export function parseCatalogSpec(
   // 从 3 条放宽到 1 条：少一条 KPI 不值得把整屏作废，排版会按实际数量分栏。
   if (kpis.length < 1) return null;
 
-  // `blocks` 是唯一的块形态（ADR-0111 §2.6）：缺它，或同时出现自有 `panels` 键，都是非法 spec。
+  // `blocks` 是唯一的块形态：缺它，或同时出现自有 `panels` 键，都是非法 spec。
   if (!Array.isArray(record.blocks) || Object.prototype.hasOwnProperty.call(record, 'panels')) {
     return null;
   }
@@ -1241,7 +1241,7 @@ const KPI_DELTA_UNITS = new Set(['percent', 'point', 'absolute']);
 const KPI_DIRECTIONS = new Set(['up-good', 'down-good', 'neutral']);
 
 /**
- * 指标逐条校验（ADR-0112 §2.4）：数值必须是有限数字，单位与格式化交给编译器。
+ * 指标逐条校验：数值必须是有限数字，单位与格式化交给编译器。
  * 不合格的一条丢掉并记修复诊断；增减量写错只丢增减量，不丢指标本身。
  */
 function readKpis(

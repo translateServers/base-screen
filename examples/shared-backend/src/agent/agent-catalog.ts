@@ -38,7 +38,7 @@ export interface AgentCatalogRole {
   readonly valueTypes?: readonly ('string' | 'number' | 'boolean' | 'date')[];
 }
 
-/** 物料事件（ADR-0115 D3）：名称、可读名与负载顶层字段的形态；只用来写提示词，编译仍在宿主前端。 */
+/** 物料事件：名称、可读名与负载顶层字段的形态；只用来写提示词，编译仍在宿主前端。 */
 export interface AgentCatalogEvent {
   readonly name: string;
   readonly label?: string;

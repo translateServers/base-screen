@@ -11,7 +11,7 @@ import {
 } from '../../packages/plugin-sdk/src/index';
 
 /**
- * ADR-0119 §3.4a：rows 非空 → 空 → 非空时，框架组件的挂载点必须一直活着。
+ * rows 非空 → 空 → 非空时，框架组件的挂载点必须一直活着。
  * 旧实现用 replaceChildren 画空态，把 app/root 的容器从 shadow root 里摘掉，数据回来后
  * 再 Object.assign / root.render 就画到游离节点上了。
  */
@@ -64,7 +64,7 @@ function rowsText(element: HTMLElement): string | undefined {
   return mounted?.textContent ?? undefined;
 }
 
-describe('F-level rows empty state keeps the framework mount point (ADR-0119 §3.4a)', () => {
+describe('F-level rows empty state keeps the framework mount point', () => {
   it('Vue restores the same mounted component after rows become empty again', async () => {
     const manifest = compileBaseScreenMaterialSpec(ROWS_SPEC, {
       tagName: 'host-online-rows-empty-vue',

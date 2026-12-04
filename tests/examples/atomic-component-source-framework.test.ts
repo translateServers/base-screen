@@ -12,7 +12,7 @@ import { computeFrameworkAuthoringDigest } from '../../examples/vanilla-host/src
 import type { BaseScreenMaterialSpec } from '../../packages/plugin-sdk/src/index';
 
 /**
- * S4a（ADR-0119 §3.4a 底座）：AtomicComponentSource 新增的 F 级（框架源码）变体 —— 类型、
+ * （底座）：AtomicComponentSource 新增的 F 级（框架源码）变体 —— 类型、
  * 格式往返（build ⇄ read）与现有 L1/L2/L3 变体互不干扰。这是草稿保存/发布链路改走
  * buildAtomicComponentModule 之前的地基验证,UI 接入（S4b/S4c）尚未开始。
  */
@@ -43,7 +43,7 @@ async function frameworkSource(): Promise<AtomicComponentSource> {
   };
 }
 
-describe('AtomicComponentSource framework variant (ADR-0119 §3.4a, S4a)', () => {
+describe('AtomicComponentSource framework variant', () => {
   it('is recognized by isFrameworkComponentSource and not by the L2/L3 predicates', async () => {
     const source = await frameworkSource();
     expect(isFrameworkComponentSource(source)).toBe(true);

@@ -14,7 +14,7 @@ import type { DataSource as DataSourceRecord } from '../generated/prisma-client'
 import { PrismaService } from '../prisma/prisma.service';
 
 /**
- * 自建数据源在**契约侧**（`/api/datasets`）的读视图（PRD §5 / §8.4 / A2–A4 / A24）。
+ * 自建数据源在**契约侧**（`/api/datasets`）的读视图。
  *
  * 三条铁律：
  * 1. **只有 `ready` 且有字段**的才进目录，否则 `describe`/`query` 一律 404

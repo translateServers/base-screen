@@ -8,7 +8,7 @@ import {
 } from '../screen/component-library';
 
 /**
- * 让智能体起草（ADR-0116 D7 / ADR-0117 D12）：一句话 → 后端起草 → 宿主体检与最多 2 轮修复 →
+ * 让智能体起草：一句话 → 后端起草 → 宿主体检与最多 2 轮修复 →
  * 存成草稿并打开编辑器。智能体只写规格与受限模板 / 沙箱代码，不能发布；修不好如实列出体检结论。
  */
 export default defineComponent({

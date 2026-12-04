@@ -139,7 +139,7 @@ describe('agent full chain (e2e, real HTTP + SQLite, stubbed model endpoint)', (
     return response.body;
   }
 
-  /** 模型调用失败时不落库、不交候选：返回错误码与状态（ADR-0112 §2.1.5）。 */
+  /** 模型调用失败时不落库、不交候选：返回错误码与状态。 */
   async function generateExpectingFailure(topic: string, status: number) {
     const before = await request(server()).get('/api/screens').expect(200);
     const response = await request(server())
@@ -199,7 +199,7 @@ describe('agent full chain (e2e, real HTTP + SQLite, stubbed model endpoint)', (
   });
 
   describe('模型失败时的降级（mode 如实标注，且仍产出合法文档）', () => {
-    it('模型输出不是 JSON：修复一轮仍不变就停，422 且不落库（ADR-0112 §2.1）', async () => {
+    it('模型输出不是 JSON：修复一轮仍不变就停，422 且不落库', async () => {
       stub.setResponder(() => chatText('这不是 JSON'));
       const before = await request(server()).get('/api/screens').expect(200);
       const response = await request(server())
@@ -237,7 +237,7 @@ describe('agent full chain (e2e, real HTTP + SQLite, stubbed model endpoint)', (
       const body = await generateExpectingFailure('上游报错', 502);
 
       expect(body.error).toBe('AGENT_HTTP_500');
-      // 5xx 可恢复：退避后重试一次，仍失败才放弃（ADR-0112 §2.6）。
+      // 5xx 可恢复：退避后重试一次，仍失败才放弃。
       expect(stub.calls).toHaveLength(2);
     });
 
@@ -270,7 +270,7 @@ describe('agent full chain (e2e, real HTTP + SQLite, stubbed model endpoint)', (
     });
 
     it('兜底不伪造数字：KPI 数值为占位，标题保留完整主题（不按字符截断）', async () => {
-      // 确定性兜底只剩「没配置模型」这一条路（ADR-0112 §2.1.5）。
+      // 确定性兜底只剩「没配置模型」这一条路。
       const saved = process.env.AGENT_LLM_BASE_URL;
       delete process.env.AGENT_LLM_BASE_URL;
       const topic = '集团财务月度经营分析';

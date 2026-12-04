@@ -7,7 +7,7 @@ import {
 import { chatText, type LlmStub, startLlmStub } from './support/llm-stub';
 
 /**
- * 模型客户端的重试、空闲超时与取消（ADR-0112 §2.6）：直接打本地桩，走真实 fetch。
+ * 模型客户端的重试、空闲超时与取消：直接打本地桩，走真实 fetch。
  */
 describe('agent client retry, idle timeout and cancellation', () => {
   let stub: LlmStub;

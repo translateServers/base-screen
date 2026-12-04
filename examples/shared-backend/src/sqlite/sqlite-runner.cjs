@@ -3,7 +3,7 @@
 /**
  * SQLite 只读执行器（fork 子进程）——**全仓唯一 import `node:sqlite` 的文件**。
  *
- * 为什么是独立进程而不是同进程执行（架构 §0.2 实验 3 的实测结论）：
+ * 为什么是独立进程而不是同进程执行（实验 3 的实测结论）：
  * 1. `node:sqlite` **没有 `interrupt()`**，`timeout` 选项只是 busy-timeout，不是查询超时；
  * 2. 跑飞的查询（`WITH RECURSIVE` 无限自增）不是"慢"，而是持续分配临时 B 树，最终把
  *    整个后端进程打挂——`worker_threads.terminate()` 也救不了卡在 native `sqlite3_step`
@@ -515,7 +515,7 @@ function describeFile(request) {
       return {
         name: String(column.name),
         declaredType,
-        // 二进制列不可勾选（PRD §8.3）：勾进去 query 会被「结果含二进制列」拒绝
+        // 二进制列不可勾选：勾进去 query 会被「结果含二进制列」拒绝
         supported: declaredType.trim().toUpperCase().indexOf('BLOB') < 0,
       };
     });

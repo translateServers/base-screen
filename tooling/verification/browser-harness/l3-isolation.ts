@@ -29,9 +29,9 @@ import { l3SdkSource } from './sandbox/l3-sdk-sources.ts';
 import { HARNESS_TEMPLATE_MATERIAL_SPECS } from './template-materials.ts';
 
 /**
- * L3 隔离技术验证测量页（research/l3-code-material-sandbox-2026-11-28.md §8 下一步）。
+ * L3 隔离技术验证测量页（下一步）。
  *
- * 参数：`iso=realm|instance|package|sdk`（sdk = ADR-0117 S1 的 plugin-sdk 实现）、`bad=loop|throw|spam`（sdk 恶意包）、`n` 组件数、`lib=canvas|echarts`、`transport=offscreen|bitmap`、
+ * 参数：`iso=realm|instance|package|sdk`（sdk = 的 plugin-sdk 实现）、`bad=loop|throw|spam`（sdk 恶意包）、`n` 组件数、`lib=canvas|echarts`、`transport=offscreen|bitmap`、
  * `clock=iframe|host`、`surface=viewer|designer`、`shield=1|0`（设计态 iframe 关指针）、`probe=1`、
  * `hold` 秒（留给外部采样进程内存）、`updates` 次数。结果写到 `window.__l3Bench.result` 与 `<pre data-result>`。
  */
@@ -40,11 +40,11 @@ const params = new URL(location.href).searchParams;
 const isolation = (params.get('iso') ?? 'realm') as L3Isolation | 'sdk';
 const bad = params.get('bad') ?? '';
 /**
- * 宿主页面自己带 `<meta>` CSP（ADR-0117 §9.8：srcdoc 沙箱会继承它）。`1`：常见加固，`frame-src` 落到
+ * 宿主页面自己带 `<meta>` CSP（srcdoc 沙箱会继承它）。`1`：常见加固，`frame-src` 落到
  * `default-src 'self'`（同源沙箱路由被放行）；`noframe`：另加 `frame-src 'none'`（沙箱路由被挡）。
  */
 const hostCsp = params.get('hostcsp') ?? '';
-/** 沙箱路由（ADR-0118）：`url` 走真实 shared-backend 的 `/api/material-sandbox/`；`broken` 只返回地址、不上传（GET 404）。 */
+/** 沙箱路由：`url` 走真实 shared-backend 的 `/api/material-sandbox/`；`broken` 只返回地址、不上传（GET 404）。 */
 const sandboxMode = params.get('sandbox') ?? '';
 const SANDBOX_PREFIX = '/api/material-sandbox/';
 

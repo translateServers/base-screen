@@ -40,7 +40,7 @@ export class ScreensService implements OnModuleInit {
    * - 用户改过的种子（同名且 revision > 1）原样保留，不会被新文档覆盖；
    * - 代价是被手动删掉的种子会随下次重启回来（示例库可以接受，README 已写明）。
    *
-   * 刷新：物料与文档契约的 B 类改名（ADR-0099 / ADR-0102 / ADR-0110）不写迁移，只改写种子源码。
+   * 刷新：物料与文档契约的 B 类改名不写迁移，只改写种子源码。
    * 只补缺失行时，老库里的种子永远停在播种当天的形态，查看页会报
    * 「Material props do not satisfy the declared schema」或「大屏文档迁移失败」。
    * 所以同名且 revision 仍为 1 的行（`update` 每次保存都会 +1，revision 1 即从未保存过）

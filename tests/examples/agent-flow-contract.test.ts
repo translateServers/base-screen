@@ -101,7 +101,7 @@ describe('agent flow contract: compiled output is canonical', () => {
     expect(chart?.dataValue?.kind).toBe('inline');
   });
 
-  it('编译器自有的版面通过生成产物的硬校验（ADR-0112 §2.2）', () => {
+  it('编译器自有的版面通过生成产物的硬校验', () => {
     const { document } = composeOk(SPEC);
     const parsed = parseScreenDocument(document);
     expect(parsed.ok).toBe(true);

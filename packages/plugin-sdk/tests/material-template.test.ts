@@ -9,7 +9,7 @@ import {
 import { GAUGE_SPEC, LINE_SPEC } from './__fixtures__/template-specs.js';
 
 /**
- * L2 模板物料（ADR-0116）的体检与定义：每条反例只犯一种错，检验 TPL 规则报得出来；
+ * L2 模板物料的体检与定义：每条反例只犯一种错，检验 TPL 规则报得出来；
  * 合法样本零错误、编译出事件与状态预置键；模板与渲染函数互斥。
  */
 const template = GAUGE_SPEC.template as NonNullable<BaseScreenMaterialSpec['template']>;
@@ -36,7 +36,7 @@ function rules(spec: unknown, renderSource?: string): string[] {
     .map((finding) => `${finding.severity}:${finding.rule}`);
 }
 
-describe('L2 template audit (ADR-0116 §2.4)', () => {
+describe('L2 template audit', () => {
   it('passes the reference specs without errors', () => {
     for (const spec of [GAUGE_SPEC, LINE_SPEC]) {
       const findings = auditBaseScreenMaterialSpec(spec);

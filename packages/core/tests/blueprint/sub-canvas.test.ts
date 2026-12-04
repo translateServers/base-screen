@@ -82,7 +82,7 @@ function canvasDocument(): ScreenDocument {
   });
 }
 
-describe('blueprint sub canvases (ADR-0109)', () => {
+describe('blueprint sub canvases', () => {
   it('emits canvas effects in depth-first order and traces them', () => {
     const compiled = compileScreenBlueprint(canvasDocument());
     expect(compiled.ok).toBe(true);

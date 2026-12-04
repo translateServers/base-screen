@@ -1,4 +1,4 @@
-// 推送数据源专项（ADR-0104 切片 6）：独立页 `push.html`，宿主端口由页面实现、事件由本脚本投递。
+// 推送数据源专项（切片 6）：独立页 `push.html`，宿主端口由页面实现、事件由本脚本投递。
 // 由 run-browser-harness.mjs 编排调用；每一步都只等「可观测的结果」，不靠固定延时判定成功。
 //
 // 覆盖面（与 renderer 单测互补：这里验证的是真实浏览器里的 rAF 合帧、Shadow DOM 标记与
@@ -166,7 +166,7 @@ async function assertSubscriptionIdentity(page) {
   ) {
     fail('SUBSCRIPTION_IDENTITY_FAILED', { counts, viewer });
   }
-  // 设计态不订阅（ADR-0104 §2.4）：画布上只是一次拉取的结果。
+  // 设计态不订阅：画布上只是一次拉取的结果。
   if (designer.subscriptions.length !== 0) {
     fail('DESIGNER_SUBSCRIBED', designer);
   }

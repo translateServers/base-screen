@@ -28,10 +28,10 @@ import {
 } from './dto/datasource.dto';
 
 /**
- * 数据源管理接口（PRD §9.1 #1–#10）。
+ * 数据源管理接口。
  *
  * **路由声明顺序是有意义的**：Nest 按声明顺序匹配，`database-files` 必须排在
- * `:datasetId` 之前，否则会被当成一个 datasetId 吞掉（架构 §3.4 明确要求）。
+ * `:datasetId` 之前，否则会被当成一个 datasetId 吞掉（明确要求）。
  * 同理 `test` / `preview` 要排在 `:datasetId/test` 之前。
  *
  * 所有业务错误走 `{error, message}`；`POST /test` 与 `POST /preview` 的"连接失败"
@@ -66,7 +66,7 @@ export class DatasourcesController {
   }
 
   @Post('test')
-  // POST 默认 201，但「测试没通过」不是"创建了什么"：PRD §9.1 #6 要求 200 + ok:false
+  // POST 默认 201，但「测试没通过」不是"创建了什么"：要求 200 + ok:false
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: '测试草稿配置（不落库；连接失败也 200）' })
   test(@Body() dto: DraftDatasourceDto): Promise<DatasourceTestShape> {

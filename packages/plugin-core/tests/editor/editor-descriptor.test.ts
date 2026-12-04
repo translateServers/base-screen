@@ -557,7 +557,7 @@ describe('parseBaseScreenMaterialEditorDescriptor', () => {
     expect(conditions.ok).toBe(false);
   });
 
-  // ADR-0105 P1：style 字段可以依赖 props 开关，条件显式写出读哪一侧。
+  // style 字段可以依赖 props 开关，条件显式写出读哪一侧。
   it('accepts a cross-target condition and rejects an unknown target', () => {
     const input = descriptor();
     firstField(input, 1).when = [{ target: 'style', path: ['color'], operator: 'exists' }];

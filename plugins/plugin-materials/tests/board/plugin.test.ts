@@ -88,7 +88,7 @@ function appearanceFields(manifest: BaseScreenMaterialManifest) {
 }
 
 describe('plugin-board-materials manifests', () => {
-  it('conforms to the inspector form paradigm (ADR-0102 R9/R11–R14)', () => {
+  it('conforms to the inspector form paradigm', () => {
     expect(MANIFESTS.flatMap((manifest) => auditBaseScreenMaterialEditorForm(manifest))).toEqual(
       [],
     );
@@ -149,7 +149,7 @@ describe('plugin-board-materials manifests', () => {
     ).toBe(true);
   });
 
-  // ADR-0101：装饰边框可以当卡片外壳，双色（角标强调色 + 边线色），角标色新插入时跟随主题。
+  // 装饰边框可以当卡片外壳，双色（角标强调色 + 边线色），角标色新插入时跟随主题。
   it('lets the border box hold children and keeps the accent colour optional', () => {
     const manifest = PLUGIN_BOARD_BORDER_BOX_MANIFEST;
     expect(manifest.designCapabilities.children).toBe(true);
@@ -237,13 +237,13 @@ describe('plugin-board-materials manifests', () => {
           .map((field) => String(field.path[0]))
           .filter((key) => forbidden.includes(key)),
       ).toEqual([]);
-      // 描述符是唯一的表单来源（ADR-0102 D1）。
+      // 描述符是唯一的表单来源。
       expect(manifest.propertyPanel, manifest.type).toEqual([]);
       expect(manifest.stylePanel, manifest.type).toEqual([]);
     }
   });
 
-  // scroll-board 的等级色列（ADR-0099）：「哪一列」是字段映射，经数据区 field-selector 选择；
+  // scroll-board 的等级色列：「哪一列」是字段映射，经数据区 field-selector 选择；
   // 「等级 → 颜色」是语义色，属于 style，缺省回落到共用等级色板。
   it('picks the scroll level column with a field selector and keeps level colors in style', () => {
     const manifest = PLUGIN_BOARD_SCROLL_BOARD_MANIFEST;
@@ -273,7 +273,7 @@ describe('plugin-board-materials manifests', () => {
       unknownColor: BOARD_ALARM_LEVEL_COLORS.unknown,
     });
 
-    // 单位经 unit 声明而不写进 label（ADR-0099 §2.5）。
+    // 单位经 unit 声明而不写进 label。
     const appearance = manifest.editorDescriptor?.appearance?.flatMap((section) => section.fields);
     expect(appearance?.find((field) => field.id === 'intervalMs')).toMatchObject({
       control: 'unit-number',
@@ -408,7 +408,7 @@ describe('plugin-materials runtime', () => {
     expect(PLUGIN_BOARD_STATUS_GRID_MANIFEST.defaultProps.sortAbnormalFirst).toBe(true);
   });
 
-  // ADR-0099：五态分布图例是独立原子，灯阵不再内建图例。
+  // 五态分布图例是独立原子，灯阵不再内建图例。
   it('splits the status legend out of the status grid', () => {
     const grid = PLUGIN_BOARD_STATUS_GRID_MANIFEST;
     expect(grid.propsSchema.properties).not.toHaveProperty('showLegend');
@@ -623,7 +623,7 @@ describe('board tabular adapters', () => {
   });
 });
 
-describe('plugin-materials component fragments (ADR-0100)', () => {
+describe('plugin-materials component fragments', () => {
   it('declares the fragments in library order', () => {
     const runtime = createPluginMaterialsRuntime();
     const fragments = runtime.manifest.contributions.filter((item) => item.kind === 'fragment');
@@ -635,7 +635,7 @@ describe('plugin-materials component fragments (ADR-0100)', () => {
     ]);
   });
 
-  // ADR-0101：标题文字放在标题装饰里面（父子），装饰边框做外壳；外观色不写死，跟随主题。
+  // 标题文字放在标题装饰里面（父子），装饰边框做外壳；外观色不写死，跟随主题。
   it('nests the title text inside the title decor and leaves the accent to the theme', () => {
     expect(PLUGIN_BOARD_TITLE_BAR_FRAGMENT.shell?.materialType).toBe(PLUGIN_BOARD_TITLE_DECOR_TYPE);
     expect(PLUGIN_BOARD_TITLE_BAR_FRAGMENT.nodes.map((node) => node.materialType)).toEqual([

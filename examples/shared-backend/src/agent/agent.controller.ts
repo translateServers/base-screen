@@ -33,7 +33,7 @@ export class AgentController {
   }
 
   /**
-   * 同 `act`，结果用 SSE 推送（ADR-0112 §2.5 / ADR-0113 §2.8）。整屏生成时先推 `status`
+   * 同 `act`，结果用 SSE 推送。整屏生成时先推 `status`
    * （`thinking`：模型推理中，不展示推理内容；`writing`：开始写正文），骨架写齐推 `skeleton`
    * （标题、副标题、风格、版面骨架），之后每写完一个指标或块推一条 `item`（位置路径 + 值），
    * 最后推 `result`（与 `act` 的响应体相同，带模型原文）；失败推 `error`（状态码与错误体）。
@@ -101,7 +101,7 @@ export class AgentController {
   }
 
   /**
-   * 组件工坊「让智能体起草」（ADR-0116 D7）：返回模型原文（一份 L2 模板物料规格）。
+   * 组件工坊「让智能体起草」：返回模型原文（一份 L2 模板物料规格）。
    * 解析与体检在宿主前端做；带 `repair` 时把上一轮原文与体检结论交给模型修复。不写任何东西。
    */
   @Post('material')
@@ -120,7 +120,7 @@ export class AgentController {
   }
 
   /**
-   * 组件工坊「代码组件（隔离）」的「让智能体起草」（ADR-0117 D12）：返回模型原文（一份 L3 规格 + 代码）。
+   * 组件工坊「代码组件（隔离）」的「让智能体起草」：返回模型原文（一份 L3 规格 + 代码）。
    * 解析、体检、代码词法检查与沙箱试运行都在宿主前端做；带 `repair` 时把上一轮原文交给模型修复。
    */
   @Post('material-isolated')
@@ -189,7 +189,7 @@ function streamError(error: unknown, logger: Logger): Record<string, unknown> {
 }
 
 /**
- * 前端断开即中止上游模型请求（ADR-0112 §2.6）：宿主取消时会 abort 自己的 fetch，连接随之关闭。
+ * 前端断开即中止上游模型请求：宿主取消时会 abort 自己的 fetch，连接随之关闭。
  * 看响应的 `close` 而不是请求的：Node 16 起请求体读完就会触发请求的 `close`，那不是断开。
  */
 function clientSignal(request: Request | undefined): AbortSignal {

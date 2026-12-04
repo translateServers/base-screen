@@ -156,7 +156,7 @@ describe('BaseScreenDesignerElement.submitChangeProposal diagnostics', () => {
   });
 });
 
-describe('BaseScreenDesignerElement streaming proposals (ADR-0112 §2.5)', () => {
+describe('BaseScreenDesignerElement streaming proposals', () => {
   function streamingDesigner(): BaseScreenDesignerElement {
     const designer = configuredDesigner(true);
     getDesignerElementState(designer).changeController.setGhostHandlers({

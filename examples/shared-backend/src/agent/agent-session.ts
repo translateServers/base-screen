@@ -2,7 +2,7 @@ import { type AgentCatalog, catalogHasEvents, renderCatalogPrompt } from './agen
 import { type AgentPromptReferences, renderDataPrompt } from './agent-spec';
 
 /**
- * 多轮迭代的后端一侧（ADR-0113 §2.5）：宿主把「会话里持有的 IR」压成一份摘要带上来，
+ * 多轮迭代的后端一侧：宿主把「会话里持有的 IR」压成一份摘要带上来，
  * 模型据此输出**对 IR 的操作列表**，不是新 IR；后端只做形状把关，把操作原样交回宿主，
  * 由宿主的 host-kit 应用到 IR、重编译、做差（后端是 CJS，引不了 ESM 的 host-kit，也不需要）。
  */
@@ -20,13 +20,13 @@ export interface AgentSessionItem {
   readonly title: string;
   /** 指标当前值的展示文本（模型改数字要参照它）。 */
   readonly value?: string;
-  /** 联动用的句柄（ADR-0115）。 */
+  /** 联动用的句柄。 */
   readonly key?: string;
   /** 指标已声明的状态名（「设状态」联动按它指向）。 */
   readonly states?: readonly string[];
 }
 
-/** 当前的一条联动（ADR-0115 D9）：`unlink` 的 target 取它的 `target`。 */
+/** 当前的一条联动：`unlink` 的 target 取它的 `target`。 */
 export interface AgentSessionInteraction {
   readonly target: string;
   readonly kind: 'filter' | 'show' | 'state';
@@ -285,9 +285,9 @@ export function readEditOps(raw: string): AgentEditOps | null {
     if (needsTarget && (typeof op.target !== 'string' || !TARGET.test(op.target))) return null;
     if (op.op === 'change' && asRecord(op.set) === null) return null;
     if (op.op === 'swap' && (typeof op.type !== 'string' || op.type.trim() === '')) return null;
-    // 换数据绑定（ADR-0114 D9）：只把形状，候选是否存在、字段是否合法交给宿主的 host-kit。
+    // 换数据绑定：只把形状，候选是否存在、字段是否合法交给宿主的 host-kit。
     if (op.op === 'rebind' && asRecord(op.bind) === null) return null;
-    // 联动（ADR-0115 D9）：形状把关；来源、事件、字段是否成立由宿主编译器判。
+    // 联动：形状把关；来源、事件、字段是否成立由宿主编译器判。
     if (op.op === 'link' && asRecord(op.interaction) === null) return null;
     if (
       op.op === 'unlink' &&

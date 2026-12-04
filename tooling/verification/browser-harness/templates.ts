@@ -25,7 +25,7 @@ import {
 import { HARNESS_TEMPLATE_MATERIAL_SPECS } from './template-materials.ts';
 
 /**
- * ADR-0116 D9 对照页：左边手写物料（有对应的才放），右边 L2 模板物料。
+ * 对照页：左边手写物料（有对应的才放），右边 L2 模板物料。
  * 「换一组读数」重新注入文档，观察模板的读数过渡；查看器下动画播放、事件可点。
  */
 

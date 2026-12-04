@@ -3,7 +3,7 @@ import { ONLINE_MATERIAL_TYPE_PATTERN } from '../../material-packages/dto/materi
 
 /** 草稿 type 与在线物料同一命名空间：首次发布时直接成为 MaterialPackage.type。 */
 export const COMPONENT_DRAFT_TYPE_PATTERN = ONLINE_MATERIAL_TYPE_PATTERN;
-/** 与 plugin-core 的分片 id 同一词法（ADR-0100 F7）。 */
+/** 与 plugin-core 的分片 id 同一词法。 */
 export const COMPONENT_FRAGMENT_ID_PATTERN = /^[A-Za-z][A-Za-z0-9._:-]{0,127}$/;
 
 export class SaveComponentDraftDto {

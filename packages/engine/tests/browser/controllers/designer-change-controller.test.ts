@@ -241,7 +241,7 @@ describe('designer change controller', () => {
   });
 });
 
-describe('designer change marks (ADR-0111 §2.2)', () => {
+describe('designer change marks', () => {
   function screen(components: readonly ScreenComponentNode[]): ScreenDocument {
     return {
       canvas: { width: 960, height: 540, backgroundColor: '#ffffff' },

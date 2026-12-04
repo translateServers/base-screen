@@ -147,7 +147,7 @@ describe('surface 守卫（QA 注入点：删掉 sectionContentKey 里的 surfac
 });
 
 describe('sectionContentKey', () => {
-  it('authoring 键随推送能力与实例策略变化（ADR-0104）', () => {
+  it('authoring 键随推送能力与实例策略变化', () => {
     const base = sectionContentKey('authoring', model());
     expect(sectionContentKey('authoring', model({ pushDelivery: { append: true } }))).not.toBe(
       base,

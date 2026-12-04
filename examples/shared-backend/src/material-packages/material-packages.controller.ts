@@ -15,7 +15,7 @@ export class MaterialPackagesController {
 
   /**
    * 兼容别名：旧的混合列表已退役，这里等价于 vanilla 案例视图（非框架源码包）。
-   * 新代码必须使用 `case/vanilla|vue|react` 三个独立接口（ADR-0119 跨案例隔离）。
+   * 新代码必须使用 `case/vanilla|vue|react` 三个独立接口（跨案例隔离）。
    */
   @Get()
   @ApiOperation({ summary: '兼容别名：等价于 case/vanilla；新代码请用三端接口' })
@@ -43,7 +43,7 @@ export class MaterialPackagesController {
 
   @Get('public-key')
   @ApiOperation({
-    summary: 'L3 隔离代码物料发布签名的公钥（ECDSA P-256 JWK，ADR-0117 D11，可安全公开）',
+    summary: 'L3 隔离代码物料发布签名的公钥（ECDSA P-256 JWK，可安全公开）',
   })
   publicKey(): { readonly jwk: Record<string, unknown> } {
     return { jwk: this.packages.publicKeyJwk() };

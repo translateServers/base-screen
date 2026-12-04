@@ -81,7 +81,7 @@ function present(
   return { presenter, frame };
 }
 
-describe('rendered material presenter (ADR-0105 §2.3)', () => {
+describe('rendered material presenter', () => {
   it('renders ready data into a fresh full-box root with formatting helpers', () => {
     const contexts: BaseScreenMaterialRenderContext[] = [];
     const { presenter, frame } = present(SCALAR, (context) => {

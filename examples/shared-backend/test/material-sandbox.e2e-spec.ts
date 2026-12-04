@@ -16,7 +16,7 @@ const SCRIPT_HASH = (() => {
   return `'sha256-${digest}'`;
 })();
 
-describe('L3 sandbox route (e2e, ADR-0118)', () => {
+describe('L3 sandbox route (e2e)', () => {
   let app: INestApplication;
 
   beforeAll(async () => {
@@ -108,7 +108,7 @@ describe('L3 sandbox route (e2e, ADR-0118)', () => {
       .send({ html: HTML, scriptHashes: [SCRIPT_HASH] })
       .expect(204);
 
-    // 同一份内容再 PUT 一次：按 ADR-0118 D1 应当幂等，不因为"已经存在"报错。
+    // 同一份内容再 PUT 一次：应当幂等，不因为"已经存在"报错。
     await request(server)
       .put(`/api/material-sandbox/${DOC_HASH}`)
       .send({ html: HTML, scriptHashes: [SCRIPT_HASH] })

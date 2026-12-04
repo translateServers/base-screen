@@ -411,7 +411,7 @@ describe('whole-screen replacement presentation', () => {
   const newTitle = textComponent({ id: 'new-title', name: '新标题' });
   const newKpi = textComponent({ id: 'new-kpi', name: '新指标' });
 
-  it('keeps a full replacement as one indivisible unit (ADR-0111 §2.1)', () => {
+  it('keeps a full replacement as one indivisible unit', () => {
     const commands = [
       { type: 'update-canvas', patch: { backgroundColor: '#0b1020' } },
       { type: 'remove-components', componentIds: ['old-title', 'old-kpi'] },
@@ -508,7 +508,7 @@ describe('whole-screen replacement presentation', () => {
   });
 });
 
-describe('host grouping hints (ADR-0115 D5)', () => {
+describe('host grouping hints', () => {
   const source: ScreenDataSource = {
     id: 'alarms',
     name: 'alarms',

@@ -28,19 +28,19 @@ import './styles/asset-library.css';
 import './styles/online-materials.css';
 import './styles/component-library.css';
 
-// 线上组件查询按案例隔离（ADR-0119）：React 案例只取 react-tsx 包。
+// 线上组件查询按案例隔离：React 案例只取 react-tsx 包。
 configureMaterialPackageCase('react');
 // 1) 注册设计器/查看器/物料（公开入口，幂等）。
 registerHostMaterials();
-// L3 沙箱路由（ADR-0118）：配置了就用网络导航加载沙箱文档，不再继承宿主页面的 CSP。
+// L3 沙箱路由：配置了就用网络导航加载沙箱文档，不再继承宿主页面的 CSP。
 configureIsolatedMaterials({ sandbox: createApiMaterialSandboxHost() });
-// F 级运行时加载（ADR-0119 §3.4a）：React 宿主只注册 react-tsx 来源；vue-sfc 与未注册来源
+// F 级运行时加载：React 宿主只注册 react-tsx 来源；vue-sfc 与未注册来源
 // 在共享加载入口失败关闭。host-runtime 保持三端逐字一致。
 registerFrameworkMaterialLoader('react-tsx', loadReactFrameworkMaterialEntry);
-// 组件库卡片封面与编辑器预览共用同一条 compilePreview() 路径（ADR-0119 §3.5）。
+// 组件库卡片封面与编辑器预览共用同一条 compilePreview() 路径。
 registerFrameworkPreviewCompiler('react-tsx', compileReactFrameworkCoverPreview);
 registerSupportedFrameworkKind('react-tsx');
-// 发布链路（ADR-0119 §3.5）：重新双编译 + ABI 校验，失败即终止，不读预览缓存。
+// 发布链路：重新双编译 + ABI 校验，失败即终止，不读预览缓存。
 registerFrameworkPublishCompiler('react-tsx', {
   compile: (authoringSource, id) =>
     compileReactFrameworkAuthoringSource(authoringSource, { id }, { cache: false }),

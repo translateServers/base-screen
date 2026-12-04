@@ -1,7 +1,7 @@
 import type { BaseScreenMaterialSpec } from '../../../packages/plugin-sdk/src/index.ts';
 
 /**
- * ADR-0116 D9：用 L2 模板改写的 6 种物料（只存在于验证工程）。
+ * 用 L2 模板改写的 6 种物料（只存在于验证工程）。
  *
  * 每个规格都只有数据、没有渲染代码；用来检验图元、表达式与动画的最小集是否够用，
  * 并与手写物料并排对照（templates.html）。

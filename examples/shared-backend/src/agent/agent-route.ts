@@ -68,7 +68,7 @@ export interface AgentScreenDigest {
 
 export type AgentRouteDecision =
   | { readonly action: 'generate_screen'; readonly routedBy: AgentRoutedBy }
-  /** 局部修改会话里持有的整屏 IR（ADR-0113 §2.5）：宿主带来了可操作的目标清单。 */
+  /** 局部修改会话里持有的整屏 IR：宿主带来了可操作的目标清单。 */
   | { readonly action: 'edit_screen'; readonly routedBy: AgentRoutedBy }
   | { readonly action: 'edit_components'; readonly routedBy: AgentRoutedBy }
   | {

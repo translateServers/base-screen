@@ -147,7 +147,7 @@ describe('fragment plugin contribution', () => {
   });
 });
 
-describe('fragment data sources, value references and relations (ADR-0100 phase 2)', () => {
+describe('fragment data sources, value references and relations', () => {
   const salesSource = {
     key: 'sales',
     name: '销售',

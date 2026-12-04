@@ -113,7 +113,7 @@ export async function assertLeftPanelMaterials(designer, page) {
   const search = designer.locator('[data-material-search]');
   await search.fill('语义');
   const clear = designer.locator('[data-material-search-clear]');
-  // ADR-0042：搜索渲染经 120ms 防抖，等待 clear 按钮随过滤渲染出现。
+  // 搜索渲染经 120ms 防抖，等待 clear 按钮随过滤渲染出现。
   await clear.waitFor({ state: 'visible', timeout: 5000 });
   await clear.click();
   const cleared = await designer.evaluate((element) => {
@@ -1249,7 +1249,7 @@ const PANEL_WIDTH_EXPECTATIONS = {
 };
 
 export async function assertPanelLayout(designer, page) {
-  // ADR-0037：真实鼠标拖宽后折叠必须收敛到 48px 图标轨，展开恢复拖拽宽度；折叠态箭头 180°
+  // 真实鼠标拖宽后折叠必须收敛到 48px 图标轨，展开恢复拖拽宽度；折叠态箭头 180°
   // 旋转、折叠按钮不被压扁（此前按钮被压缩到约 2px）；折叠态拖拽有展开阈值（48+24，参考
   // VSCode）：阈值内保持折叠，越过阈值才展开。完成后把左右面板拖回默认宽度恢复现场。
   const layoutBox = await designer.locator('.designer').boundingBox();
@@ -1530,7 +1530,7 @@ export async function assertPanelLayout(designer, page) {
 }
 
 // ---- 源模块：assert-host-left-panel-groups.mjs ----
-// ADR-0062 宿主左侧分组：严格描述生成 Tab/tabpanel，命名 slot 投影宿主 light DOM；
+// 宿主左侧分组：严格描述生成 Tab/tabpanel，命名 slot 投影宿主 light DOM；
 // 键盘切换、公开选择方法、动态移除回退和外部工作台几何均保持稳定。
 async function assertHostLeftPanelGroups(designer) {
   const result = await designer.evaluate(async (element) => {
@@ -1679,7 +1679,7 @@ async function assertHostLeftPanelGroups(designer) {
 export { assertHostLeftPanelGroups };
 
 // ---- 源模块：verify-browser-blueprint-host-left-panel-groups.mjs ----
-// ADR-0062/0063：模式感知宿主 rail tab 在 Canvas/Blueprint 间共享同一 tabpanel/slot，
+// 模式感知宿主 rail tab 在 Canvas/Blueprint 间共享同一 tabpanel/slot，
 // 两侧独立保留选择，键盘导航、动态回退和工作台几何保持稳定。
 export async function assertBlueprintHostLeftPanelGroups(designer) {
   const result = await designer.evaluate(async (element) => {
@@ -1866,7 +1866,7 @@ export async function assertBlueprintHostLeftPanelGroups(designer) {
 }
 
 // ---- 源模块：assert-host-public-tokens.mjs ----
-// ADR-0095：宿主公共令牌层必须与引擎同源。把生成物注入宿主 document，按深/浅两个主题逐项比对。
+// 宿主公共令牌层必须与引擎同源。把生成物注入宿主 document，按深/浅两个主题逐项比对。
 // 只断言「名字存在」不够——值漂了、浅色块漏了某个令牌，肉眼要切主题才看得见。
 const HOST_TOKENS_CSS = readFileSync(
   new URL('../../../../packages/engine/src/browser/styles/host/host-tokens.css', import.meta.url),

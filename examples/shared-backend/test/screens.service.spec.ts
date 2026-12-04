@@ -265,7 +265,7 @@ describe('ScreensService', () => {
     expect(prisma.screen.createMany).not.toHaveBeenCalled();
   });
 
-  // B 类改名（ADR-0099 / ADR-0102 / ADR-0110）只改写种子源码；老库里从未保存过的种子要跟上，
+  // B 类改名只改写种子源码；老库里从未保存过的种子要跟上，
   // 否则查看页会因未知 props / styleRules 整块渲染失败。
   it('refreshes seed rows that were never saved when the seed document changed', async () => {
     const prisma = createPrismaMock();

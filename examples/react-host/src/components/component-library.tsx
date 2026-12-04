@@ -28,9 +28,9 @@ import { AppShell } from './app-shell';
 import { showToast } from './toast';
 
 /**
- * 组件库（ADR-0106 §2.2 / brief P1）：案例项目的一级页面，与大屏、数据源、素材同级。
+ * 组件库：案例项目的一级页面与大屏、数据源、素材同级。
  *
- * 原子组件与组合同库混排（ADR-0100 决议 3），按类型 / 状态筛选；删除被引用的原子组件由后端阻断，
+ * 原子组件与组合同库混排，按类型 / 状态筛选；删除被引用的原子组件由后端阻断，
  * 页面列出引用它的大屏并建议下架。编辑在两个全页编辑器里进行，这一页只做浏览与管理。
  */
 type KindFilter = 'all' | 'atomic' | 'fragment';
@@ -130,7 +130,7 @@ export function ComponentLibraryPage(): React.ReactElement {
     }
   };
 
-  /** 历史 L1/L3 在 React 案例只读可预览（ADR-0119 §3.5）。 */
+  /** 历史 L1/L3 在 React 案例只读可预览。 */
   const openItem = (item: ComponentItem): void => {
     navigate(
       item.kind === 'atomic'

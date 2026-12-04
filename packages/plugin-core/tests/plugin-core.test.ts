@@ -805,7 +805,7 @@ describe('plugin manifests and catalogs', () => {
     }
   });
 
-  it('accepts a push delivery declaration and rejects malformed ones (ADR-0104)', () => {
+  it('accepts a push delivery declaration and rejects malformed ones', () => {
     const manifestWith = (delivery: unknown) =>
       parseBaseScreenPluginManifest(
         pluginManifest({
@@ -846,7 +846,7 @@ describe('plugin manifests and catalogs', () => {
     }
   });
 
-  it('accepts host level scales on a resource type and rejects malformed ones (ADR-0110)', () => {
+  it('accepts host level scales on a resource type and rejects malformed ones', () => {
     const manifestWith = (levelScales: unknown) =>
       parseBaseScreenPluginManifest(
         pluginManifest({

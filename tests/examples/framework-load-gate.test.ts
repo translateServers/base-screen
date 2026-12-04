@@ -18,7 +18,7 @@ import {
 } from '../../packages/plugin-sdk/src/index';
 
 /**
- * ADR-0119 §3.4/§3.5 加载门禁：F 包必须走过发布签名；存储的 Manifest 必须与包内规格重编译的
+ * 加载门禁：F 包必须走过发布签名；存储的 Manifest 必须与包内规格重编译的
  * 结果一致。两道门禁都在 import() 编译产物之前执行，坏包不会被求值。
  */
 
@@ -43,7 +43,7 @@ function manifestOf(input: BaseScreenMaterialSpec, tagName: string) {
   return manifest.value;
 }
 
-describe('framework material load gate (ADR-0119 §3.4/§3.5)', () => {
+describe('framework material load gate', () => {
   afterEach(() => vi.restoreAllMocks());
 
   it('refuses a Vue package without a valid publish attestation', async () => {

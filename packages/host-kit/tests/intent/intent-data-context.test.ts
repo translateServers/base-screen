@@ -12,7 +12,7 @@ import {
 import { COMPILE_CATALOG } from './fixtures.js';
 
 /**
- * ADR-0114 S4（宿主侧）：引用数据集 → describe → 默认参数取样 → 画像 → 候选。
+ * （宿主侧）：引用数据集 → describe → 默认参数取样 → 画像 → 候选。
  * 端口用内存假实现，覆盖：已汇总的数据、缺必填参数不取样、取样失败退为只有 describe 的画像。
  */
 
@@ -150,7 +150,7 @@ describe('prepareIntentDataContext', () => {
         { id: 'oee', type: 'number', label: 'OEE', unit: '%' },
       ],
       parameters: [{ name: 'line', required: true, valueType: 'string', defaultValue: 'LINE-A' }],
-      // 样本取值只留在宿主里，给联动的采纳前模拟用（ADR-0115 D6）。
+      // 样本取值只留在宿主里，给联动的采纳前模拟用。
       values: { crew: ['甲班', '乙班'], oee: [86.5, 82.1] },
       rows: { sampled: 2, total: 2 },
     });

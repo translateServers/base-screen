@@ -64,7 +64,7 @@ function packageNameToDir(name) {
 }
 
 /**
- * 解析并校验 CLI 参数（§3.3/§3.4）。返回 { values, packages } 或 { error, exitCode }。
+ * 解析并校验 CLI 参数。返回 { values, packages } 或 { error, exitCode }。
  */
 export function parseScopeArgs(argv) {
   let values;

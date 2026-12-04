@@ -11,7 +11,7 @@ import type { BaseScreenMaterialSpec } from '../../packages/plugin-sdk/src/index
 import { compileBaseScreenMaterialSpec } from '../../packages/plugin-sdk/src/index';
 
 /**
- * F 级框架源码物料的运行时生命周期正确性 —— React 版（ADR-0119 §3.4a / §4 S2 验收门槛，
+ * F 级框架源码物料的运行时生命周期正确性 —— React 版（验收门槛，
  * 2026-12-01 方向 A)。与 vue-host 的同名测试（framework-material-vue-lifecycle.test.ts）同构，
  * 证明 createRoot + 对同一个 root 反复 render 的更新机制同样不会导致 useState 被重置、
  * useEffect 重复触发，且 root.unmount() 真正触发清理函数。
@@ -50,7 +50,7 @@ const SPEC: BaseScreenMaterialSpec = {
   data: { kind: 'none' },
 };
 
-describe('react tsx compiler (ADR-0119 §3.2)', () => {
+describe('react tsx compiler', () => {
   it('compiles a real TSX component to a zero-bare-import module', () => {
     const compiled = compileReactTsxToModule(TSX_SOURCE, { id: 'lifecycle-test' });
     expect(compiled.ok).toBe(true);
@@ -99,7 +99,7 @@ export default function (props) { return <div>{props.bsProps && props.bsProps.la
   });
 });
 
-describe('mount-once React material element lifecycle (ADR-0119 §3.4a)', () => {
+describe('mount-once React material element lifecycle', () => {
   // 验签由加载门禁用例覆盖，这里只验证挂载/更新/卸载语义。
   beforeEach(() => {
     vi.spyOn(workshop, 'verifyCodeBearingAttestation').mockResolvedValue({ ok: true });
@@ -211,7 +211,7 @@ describe('mount-once React material element lifecycle (ADR-0119 §3.4a)', () => 
   });
 });
 
-describe('react danger scan parity (ADR-0119 §3.6)', () => {
+describe('react danger scan parity', () => {
   it('rejects browser storage and direct page messaging', () => {
     const storage = compileReactTsxToModule(
       'export default function C() { localStorage.setItem("x", "1"); return <div />; }',

@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 
 /**
- * 宿主与插件共享 peer 依赖时，消费者 node_modules 里只允许一份该依赖（ADR-0097）。
+ * 宿主与插件共享 peer 依赖时，消费者 node_modules 里只允许一份该依赖。
  * 统计顶层副本与 pnpm 虚拟存储副本，并校验版本落在宿主声明的范围内。
  */
 export function assertSingleCopy(consumer, name, expectedRange) {

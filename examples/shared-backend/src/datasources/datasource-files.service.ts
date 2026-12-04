@@ -5,7 +5,7 @@ import { datasourceFailureToHttp } from './datasource-errors';
 import { listDatabaseFiles, resolveDatabaseFile } from './datasource-path';
 
 /**
- * 受管目录的文件枚举与表结构读取（架构 §3.4 #2/#3、PRD A16–A18）。
+ * 受管目录的文件枚举与表结构读取。
  *
  * 路径校验完全交给 `datasource-path.ts`（basename 白名单 + realpath 父目录比较 +
  * 宿主库黑名单）：本服务只负责把「校验失败」翻成 HTTP 错误，把「路径不存在」翻成

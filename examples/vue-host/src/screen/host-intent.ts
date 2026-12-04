@@ -77,19 +77,19 @@ export interface HostIntentOptions {
    */
   readonly catalog?: () => BaseScreenMaterialCatalog | undefined;
   /**
-   * 设计器用的同一个数据集端口（ADR-0114 S4）：引用了数据集时，先经它 describe 并按默认参数取一份样本，
+   * 设计器用的同一个数据集端口：引用了数据集时，先经它 describe 并按默认参数取一份样本，
    * 在前端画像、枚举候选，摘要随引用上送写进提示词。不传则沿用阶段 2 的行为（只有列名与类型）。
    */
   readonly datasetPort?: ScreenHostDatasetPort;
   /**
-   * 宿主已授权的蓝图能力（ADR-0115 D7）：联动只编译授权了的，缺能力的不编译并在理由里说明。
+   * 宿主已授权的蓝图能力：联动只编译授权了的，缺能力的不编译并在理由里说明。
    * 用函数读：运行时能力表随插件装配变化。不传则不检查。
    */
   readonly capabilities?: () => readonly string[] | undefined;
 }
 
 /**
- * 运行时已授权的蓝图能力（ADR-0115 D7）：联动编译据此跳过宿主没开放的能力。
+ * 运行时已授权的蓝图能力：联动编译据此跳过宿主没开放的能力。
  * 只要能力判定函数，不依赖运行时的完整类型。
  */
 export function readGrantedCapabilities(runtime: {
@@ -112,7 +112,7 @@ export function readGrantedCapabilities(runtime: {
  * 这里只把候选 document 编译成命令，并拒绝取消、文档已变化或已有待决草案的提交。
  */
 export function createHostIntentHandler(options: HostIntentOptions): DesignerIntentHandler {
-  // 会话（ADR-0113 §2.5）：最近几次整屏生成 / 局部修改留下的 IR。提案没被采纳之前，宿主不知道用户会
+  // 会话：最近几次整屏生成 / 局部修改留下的 IR。提案没被采纳之前，宿主不知道用户会
   // 采纳还是拒绝，所以每次提交都留一份，下一次请求时按活文档挑出对得上的那份；刷新页面即失效，
   // 不写进文档元数据（设计器重载后没有会话，「把第二块换成环形图」会走别的动作而不是瞎改）。
   const held: IntentSession[] = [];
@@ -140,7 +140,7 @@ export function createHostIntentHandler(options: HostIntentOptions): DesignerInt
     const onChange = () => {
       documentChanged = true;
     };
-    // 整屏生成的流式草案（ADR-0112 §2.5）：它是本次请求自己挂的草案，不算「已有待决草案」。
+    // 整屏生成的流式草案：它是本次请求自己挂的草案，不算「已有待决草案」。
     let draft: StreamDraft | undefined;
     options.designer.addEventListener('base-screen-change', onChange);
     try {
@@ -284,9 +284,9 @@ export function createHostIntentHandler(options: HostIntentOptions): DesignerInt
         },
       );
       draft = streamDraft;
-      // 流式帧在这里本地编译（ADR-0113 §2.8）：后端推骨架与逐项内容，host-kit 装配并编出每一帧。
+      // 流式帧在这里本地编译：后端推骨架与逐项内容，host-kit 装配并编出每一帧。
       // 素材与数据集引用要等最终结果才知道，所以含它们的块在流里先留占位，最终结果到了再补。
-      // 从数据出发（ADR-0114 S4）：引用了数据集就先取样画像、枚举候选；摘要挂在数据集引用上，
+      // 从数据出发：引用了数据集就先取样画像、枚举候选；摘要挂在数据集引用上，
       // 首轮与修复轮都随引用上送。取样失败只少了画像，不挡生成。
       // 没有数据集引用时不进 await：请求照旧同步发出（取消 / 过期判断依赖这个顺序）。
       const dataContext =
@@ -419,10 +419,10 @@ export function createHostIntentHandler(options: HostIntentOptions): DesignerInt
         };
       }
 
-      // generate_screen（ADR-0113 §2.7）：后端只给模型原文，解析、编译、审计与修复回环都在这里——
+      // generate_screen：后端只给模型原文，解析、编译、审计与修复回环都在这里——
       // 原文 → host-kit 解析并编译 → canonical 文档校验 → 版面审计 → 提交提案；任何一步有值得请模型修的
       // 诊断（解析丢掉的项、版面放不下、审计不过、引擎拒绝），就带着「上一轮原文 + 按模型路径整理的诊断」
-      // 回去要一次修复，最多 2 轮，同一组诊断连续两轮不变就提前停（ADR-0112 §2.1）。
+      // 回去要一次修复，最多 2 轮，同一组诊断连续两轮不变就提前停。
       if (catalog === undefined) {
         draft?.discard();
         return { ok: false, diagnostics: [], reason: '读不到设计器的物料目录，未生成变更。' };
@@ -499,7 +499,7 @@ export function createHostIntentHandler(options: HostIntentOptions): DesignerInt
 
 type IntentFailureOutcome = Extract<DesignerIntentOutcome, { readonly ok: false }>;
 
-/** 宿主侧的流式落稿草案（ADR-0112 §2.5），见 `createStreamDraft`。 */
+/** 宿主侧的流式落稿草案，见 `createStreamDraft`。 */
 interface StreamDraft {
   /** 草案 id；骨架还没挂出时为 undefined。 */
   readonly id: string | undefined;
@@ -614,7 +614,7 @@ function createStreamDraft(
 }
 
 /**
- * 流式两帧之间的差量命令（ADR-0112 §2.5）。
+ * 流式两帧之间的差量命令。
  *
  * 上一帧有、这一帧没有的组件（占位框）移除；新出现的组件新增；数据源按新一帧整份替换。
  * 两帧都有的组件必须一字不差，画布、变量、蓝图也不能变——否则就不是「只往格子里填内容」，
@@ -622,7 +622,7 @@ function createStreamDraft(
  *
  * 收尾那一次（`final`，最终候选接最后一帧）放宽一处：共有组件的几何（位置、尺寸、旋转、层级、
  * 父级、类型）仍须一字不差，但取值、绑定、状态、显隐、props / style 可以变——流式帧编译时还没有
- * 本轮的数据集画像与行为，绑了数据的指标卡先画成「—」、联动与阈值状态最终稿才有（ADR-0115 评测 G1）。
+ * 本轮的数据集画像与行为，绑了数据的指标卡先画成「—」、联动与阈值状态最终稿才有（评测 G1）。
  * 这些差别编成 `update-components`，变量与蓝图整体换上；几何不动，草案不闪。
  */
 export function compileStreamDelta(
@@ -748,7 +748,7 @@ function layerBase(current: ScreenDocument): number {
   return current.components.reduce((max, component) => Math.max(max, component.zIndex), 0);
 }
 
-/** 修复轮数上限（ADR-0112 §2.1）：总共最多 3 次模型调用。 */
+/** 修复轮数上限：总共最多 3 次模型调用。 */
 const MAX_REPAIR_ROUNDS = 2;
 
 /** 同时留着的会话份数：当前提案被采纳 / 被拒绝 / 上一份被采纳后再改，三种情形都够用。 */
@@ -944,7 +944,7 @@ async function attemptWholeScreen(
     );
   }
 
-  // 采纳前的样例验证（ADR-0114 D6）：候选里有数据集实例、宿主接了数据集端口时，提案挂出之前取一次数。
+  // 采纳前的样例验证：候选里有数据集实例、宿主接了数据集端口时，提案挂出之前取一次数。
   // 空结果 / 字段不在结果里 / 字段全空进修复回环；查询本身失败不怪模型，只在理由里说「未验证」。
   const dataCheck =
     options.datasetPort === undefined || !hasDatasetSources(parsed.value)
@@ -1051,7 +1051,7 @@ function describeDataCheck(
     | undefined,
 ): string {
   if (check === undefined) return '';
-  // 按当前条件查不到数据不算错（ADR-0114 §8.7）：照常交出，说清楚采纳后会怎样。
+  // 按当前条件查不到数据不算错：照常交出，说清楚采纳后会怎样。
   const empty =
     check.empty.length === 0
       ? ''
@@ -1080,7 +1080,7 @@ const EDIT_FAILURE_TEXT: Readonly<Record<string, string>> = {
 };
 
 /**
- * 局部修改（ADR-0113 §2.5）：后端回对会话 IR 的操作列表，宿主应用到 IR、重编译、与上一次产物做差，
+ * 局部修改：后端回对会话 IR 的操作列表，宿主应用到 IR、重编译与上一次产物做差，
  * 只把变化的组件编成提案——没动的组件 id 与几何不动，用户手改过的组件原样保留并在理由里说明。
  * 任何一步失败都如实回原因，不退回整屏重做。
  */
@@ -1115,7 +1115,7 @@ function submitScreenEdit(
     ...(current.dataSources === undefined
       ? {}
       : { dataSources: current.dataSources as unknown as readonly Record<string, unknown>[] }),
-    // 联动变化时只换智能体生成的那部分变量与连线（ADR-0115 D9）。
+    // 联动变化时只换智能体生成的那部分变量与连线。
     variables: current.variables,
     blueprint: current.blueprint,
   });
@@ -1147,7 +1147,7 @@ function submitScreenEdit(
     rationale: `${data.summary === '' ? '局部修改' : data.summary}。由模型生成；${counts.length === 0 ? '组件不变' : counts.join('，')}，其余组件保持原样${kept === '' ? '' : `。${kept}`}。${JSON.stringify(refreshed.compiled.behaviors) === JSON.stringify(edited.session.compiled.behaviors) ? '' : describeBehaviors(edited.session.compiled.behaviors)}${describeEditWarnings(edited.warnings)}候选未写入文档。`,
     scope: '局部修改',
     commands: edited.commands as unknown as DesignerChangeProposalInput['commands'],
-    // 版面与联动都变了时分两组，评审面上各自采纳（ADR-0115 D5）。
+    // 版面与联动都变了时分两组，评审面上各自采纳。
     ...(edited.groups === undefined ? {} : { groups: edited.groups }),
     origin: { author: '智能体' },
   });
@@ -1402,7 +1402,7 @@ function compileWholeScreenCommands(
     .map((component) => component.id);
   if (removable.length > 0) commands.push({ type: 'remove-components', componentIds: removable });
 
-  // 变量要先于数据源：筛选联动的数据源参数引用变量（ADR-0115），逐条校验时变量必须已经在。
+  // 变量要先于数据源：筛选联动的数据源参数引用变量，逐条校验时变量必须已经在。
   // 先换成「旧 ∪ 新」（旧数据源此刻可能还引用旧变量），数据源与组件都换好后再收拢到新的。
   const variablesChanged = JSON.stringify(current.variables) !== JSON.stringify(next.variables);
   const incomingIds = new Set(next.variables.map((variable) => variable.id));
@@ -1496,7 +1496,7 @@ function remapValueRef(
 
 /** 锁定组件被跳过时如实写进理由：用户在变更卡上要能看见「为什么还留着几个旧组件」。 */
 /**
- * 提案理由里的「将接入的数据」（ADR-0114 D6）：采纳后会新建哪些数据集实例、用什么参数。
+ * 提案理由里的「将接入的数据」：采纳后会新建哪些数据集实例、用什么参数。
  * 生成的实例不写刷新策略，采纳前用户就能看清这屏会去取哪些数。
  */
 function describeIncomingData(document: unknown, dataContext?: IntentDataContext): string {
@@ -1512,7 +1512,7 @@ function describeIncomingData(document: unknown, dataContext?: IntentDataContext
     const params = isRecord(source.params)
       ? Object.entries(source.params)
           .map(([name, value]) => {
-            // 联动推出的参数引用变量（ADR-0115）：写「随联动」，不是一个固定值。
+            // 联动推出的参数引用变量：写「随联动」，不是一个固定值。
             if (isRecord(value) && value.kind === 'variable') {
               const variable = variables.find((item) => item.id === value.variableId);
               return `${name}=随联动（初始 ${String(variable?.initialValue ?? '')}）`;
@@ -1615,7 +1615,7 @@ const INTENT_WARNING_TEXT: Readonly<Record<string, string>> = {
   INTENT_REGION_VALUE_DEFAULTED: '有版面取值不认识，已用默认值',
   INTENT_REGION_INVALID: '有区域结构不完整，已去掉',
   INTENT_SHELL_UNAVAILABLE: '目录里没有可容纳子组件的物料，卡片与模块已平铺，不能整体移动',
-  // ADR-0115 行为
+  // 行为
   INTENT_KEY_INVALID: '有模块的联动句柄不合格，已忽略',
   INTENT_INTERACTION_INVALID: '有联动结构不完整，已去掉',
   INTENT_STATE_INVALID: '有指标的阈值状态不合格，已去掉',
@@ -1708,7 +1708,7 @@ function describeIntentWarnings(
 }
 
 /**
- * 理由里的「生成的行为」（ADR-0115 D5）：整屏替换是一个采纳单元，评审面看不到联动与状态，
+ * 理由里的「生成的行为」：整屏替换是一个采纳单元，评审面看不到联动与状态，
  * 所以逐条写进理由——谁驱动谁、按什么参数、阈值是多少。
  */
 function describeBehaviors(behaviors: readonly IntentBehaviorSummary[]): string {
@@ -1723,7 +1723,7 @@ function describeBehaviors(behaviors: readonly IntentBehaviorSummary[]): string 
 }
 
 /**
- * 修复过的联动问题（ADR-0115 D6）：模型修复时可能直接删掉那条联动，最终产物里就没有告警了。
+ * 修复过的联动问题：模型修复时可能直接删掉那条联动，最终产物里就没有告警了。
  * 首轮被拦下的原因写进理由，用户才知道自己要的联动为什么没出现。
  */
 function describeRepairedBehaviors(

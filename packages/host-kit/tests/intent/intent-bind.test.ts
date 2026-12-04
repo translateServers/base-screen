@@ -14,7 +14,7 @@ import {
 import { COMPILE_CATALOG, flatOutput } from './fixtures.js';
 
 /**
- * ADR-0114 S3：显式绑定、参数、候选引用与绑定数据的指标卡。
+ * 显式绑定、参数、候选引用与绑定数据的指标卡。
  * 目录在 `COMPILE_CATALOG` 上补了角色的 `valueTypes`，文本物料带上唯一的 `value` 角色（与真实目录一致）。
  */
 
@@ -285,7 +285,7 @@ describe('compile', () => {
   });
 });
 
-describe('rebind (ADR-0114 D9)', () => {
+describe('rebind', () => {
   const base = () => {
     const parsed = parseScreenIntent(
       flatOutput([
@@ -438,7 +438,7 @@ describe('rebind through a session', () => {
     );
     if (!edited.ok) throw new Error(JSON.stringify(edited.diagnostics));
 
-    // 只追加新实例，活文档里已有的实例不重写（ADR-0115 D4）。
+    // 只追加新实例，活文档里已有的实例不重写。
     const replaced = edited.commands.find((command) => command.type === 'add-data-sources');
     expect(replaced).toEqual({
       type: 'add-data-sources',
@@ -463,7 +463,7 @@ describe('rebind through a session', () => {
   });
 });
 
-describe('role assignment by declared value types (stage 3 eval §6)', () => {
+describe('role assignment by declared value types', () => {
   const STATUS_GRID = {
     type: 'board.status-grid',
     name: '状态宫格',

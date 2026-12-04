@@ -42,7 +42,7 @@ import metricValueTsxSource from './metric-value-material.tsx?raw';
 import { reactTsxAuthoringAdapter } from './online-authoring-adapter';
 
 /**
- * F 级(框架源码)物料的挂载一次/响应式更新/正确卸载元素工厂——React 版(ADR-0119 §3.4a,
+ * F 级(框架源码)物料的挂载一次/响应式更新/正确卸载元素工厂——React 版(
  * 2026-12-01 方向 A,S2)。与 Vue 版(examples/vue-host/src/screen/framework-materials.ts)同构,
  * 只是更新机制换成 React 自己的协调方式:不需要像 Vue 那样搭一个响应式 props 容器,只需要对同一个
  * root 反复调用 `root.render(React.createElement(Component, newProps))`——React 在同一个 root、
@@ -104,7 +104,7 @@ const FRAME_STYLE =
   ':host{contain:content}.frame{position:relative;box-sizing:border-box;width:100%;height:100%;overflow:hidden}.frame>*{box-sizing:border-box;width:100%;height:100%}';
 
 /**
- * 挂载一次、协调更新、正确卸载的 Custom Element 工厂(ADR-0119 §3.4a,React 版)。
+ * 挂载一次、协调更新、正确卸载的 Custom Element 工厂(React 版)。
  *
  * - 首次有 model 且已连接:`ReactDOM.createRoot(mountPoint)`,只创建一次 root。
  * - 每次 `set model`(含首次):`root.render(React.createElement(Component, props))`——同一个
@@ -128,7 +128,7 @@ export function createReactMountedMaterialElement(options: {
     #root: ReactDOM.Root | undefined;
     #component: unknown;
     /**
-     * F 级的事件出口(ADR-0120 §4.2):与 L1 的 `emit`、Vue 端的 `bsEmit` 同一套 DOM 事件名与
+     * F 级的事件出口:与 L1 的 `emit`、Vue 端的 `bsEmit` 同一套 DOM 事件名与
      * detail 形状。字段初始化一次即固定引用,作为 props 传入时不会因为每次重渲染而换成新函数,
      * 也就不会让消费它的 `useEffect` 依赖意外失效。
      */
@@ -308,7 +308,7 @@ export function createReactMountedMaterialElement(options: {
 
 /**
  * 规格 + 已编译的 React 组件工厂 → 物料定义(与 `createBaseScreenSpecMaterialDefinition` 平级,
- * 但走 §3.4a 的挂载一次元素,不走 L1/L2 的一次性绘制元素)。
+ * 但走挂载一次元素,不走 L1/L2 的一次性绘制元素)。
  */
 export function createReactFrameworkMaterialDefinition(options: {
   readonly spec: BaseScreenMaterialSpec;
@@ -331,7 +331,7 @@ export function createReactFrameworkMaterialDefinition(options: {
 }
 
 /**
- * 宿主受控加载(ADR-0029 的同款纪律):按包的头部标记确认是 `react-tsx` 来源,读取编译产物文本,
+ * 宿主受控加载(同款纪律):按包的头部标记确认是 `react-tsx` 来源,读取编译产物文本,
  * 单独 `import()` 一次拿到 `create(runtime)`,用它构造挂载一次的元素并定义。
  * 跨案例误用(声明为 `vue-sfc` 的包)在这里被拒绝,不会走到任何执行步骤。
  */
@@ -350,7 +350,7 @@ export async function loadReactFrameworkMaterialEntry(
     return failure('框架源码物料的包格式无法识别。');
   }
   if (!read.ok) return read;
-  // digest 回读校验（ADR-0119 §3.4）。
+  // digest 回读校验。
   const actualDigest = await computeFrameworkAuthoringDigest(read.value.authoringSource);
   if (actualDigest !== read.value.authoringDigest) {
     return failure('框架源码物料的来源摘要与来源文本不一致（包可能被改动过）。');
@@ -385,7 +385,7 @@ export async function loadReactFrameworkMaterialEntry(
 }
 
 /**
- * 作者侧的包文本构造辅助(测试/工具用):编译 React TSX、做 §3.3 的双编译确定性复核、算摘要、
+ * 作者侧的包文本构造辅助(测试/工具用):编译 React TSX、做双编译确定性复核、算摘要、
  * 拼成待保存的在线包文本。设计页实时预览走 `compileReactFrameworkAuthoringSource`,发布走
  * `buildAtomicComponentModule`,不经过本函数。
  */
@@ -431,7 +431,7 @@ export async function compileReactFrameworkAuthoringSource(
   return { ok: true, value, diagnostics: [] };
 }
 
-/** 产物 ABI 校验（ADR-0119 §3.5）：create(runtime) 必须返回 React 组件函数。 */
+/** 产物 ABI 校验：create(runtime) 必须返回 React 组件函数。 */
 export async function validateReactFrameworkComponentAbi(
   compiledComponent: string,
 ): Promise<ScreenParseResult<null>> {
@@ -453,7 +453,7 @@ export async function compileReactFrameworkMaterialPackage(
   authoringSource: string,
   options: { readonly id: string },
 ): Promise<ScreenParseResult<{ readonly code: string; readonly authoringDigest: string }>> {
-  // 发布路径强制双编译，不读缓存（ADR-0119 §3.7）。
+  // 发布路径强制双编译，不读缓存。
   const compiled = await compileReactFrameworkAuthoringSource(authoringSource, options, {
     cache: false,
   });
@@ -473,7 +473,7 @@ export async function compileReactFrameworkMaterialPackage(
   };
 }
 
-/** 新建 React 框架组件的起步源码（ADR-0119 §3.5）：默认导出函数 + bsProps/bsStyle/bsEmit。 */
+/** 新建 React 框架组件的起步源码：默认导出函数 + bsProps/bsStyle/bsEmit。 */
 export const REACT_FRAMEWORK_STARTER_SOURCE = [
   'export default function ReactOnlineComponent({ bsProps, bsStyle, bsEmit }) {',
   '  return (',
@@ -490,7 +490,7 @@ export const REACT_FRAMEWORK_STARTER_SOURCE = [
 ].join('\n');
 
 /**
- * 静态框架物料示例起点（ADR-0119 §3.5 S5）：读取构建期 `metric-value-material.tsx` 原文，
+ * 静态框架物料示例起点：读取构建期 `metric-value-material.tsx` 原文，
  * 抽出真实 MetricValue 组件函数体并内联它 import 的样式常量，作者起点随静态资产变化。
  */
 function staticMetricReactAuthoringSource(raw: string): string | undefined {
@@ -532,7 +532,7 @@ function jsonArray(value: ScreenJsonValue | undefined): readonly ScreenJsonValue
   return Array.isArray(value) ? value : [];
 }
 
-/** 从静态物料 Manifest 推导规格（ADR-0119 §3.5 S5），不维护第二份硬编码副本。 */
+/** 从静态物料 Manifest 推导规格，不维护第二份硬编码副本。 */
 function staticMetricSpec(type: string): BaseScreenMaterialSpec {
   const manifest = METRIC_VALUE_MANIFEST;
   const defaults = manifest.defaultProps ?? {};
@@ -610,7 +610,7 @@ function staticMetricSpec(type: string): BaseScreenMaterialSpec {
 }
 
 /**
- * 新建 React 框架组件（ADR-0119 §3.5）：规格 + 起步源码一起编译好。
+ * 新建 React 框架组件：规格 + 起步源码一起编译好。
  * 与 Vue 端同构；起步源码是固定的已知良好文本，正常不应编译失败。
  */
 export async function createReactFrameworkDraftSource(
@@ -658,7 +658,7 @@ export async function createReactFrameworkDraftSource(
   };
 }
 
-/** 从 MetricValue 静态物料示例开始（ADR-0119 §3.5 S5）。 */
+/** 从 MetricValue 静态物料示例开始。 */
 export async function createReactFrameworkMetricDraftSource(
   type: string,
 ): Promise<
@@ -744,7 +744,7 @@ export async function createReactFrameworkPreviewElement(
   return pending;
 }
 
-/** 编辑器一次性拿到预览所需的一切（ADR-0119 §3.5）：双编译、digest、预览元素注册。 */
+/** 编辑器一次性拿到预览所需的一切：双编译、digest、预览元素注册。 */
 export async function compileReactFrameworkPreview(
   spec: BaseScreenMaterialSpec,
   authoringSource: string,

@@ -15,9 +15,7 @@ const DEFAULT_ROOT = fileURLToPath(new URL('../../', import.meta.url));
  * 宿主示例由 R3 把守（连 `label` 一起禁），大屏组件插件另有
  * `plugins/plugin-materials/tests/board/plugin.test.ts` 的清单断言。
  *
- * R4–R9 落实 ADR-0099（原子物料范式与属性面板编排，见 base-screen-docs 仓库
- * `decisions/ADR-0099-material-atomicity-and-inspector-paradigm.md`）。
- * R10 落实 ADR-0100（组合分片正式化）的 F2/F3/F8：分片引用的物料必须在交付面有声明，
+ * 分片引用的物料必须在交付面有声明，
  * 插件分片只能引用本插件或官方（`base.*`）物料，文案节点必须是 `base.text`。
  */
 
@@ -68,7 +66,7 @@ const PARADIGM_GLOBS = ['packages/material/src', 'plugins', 'examples'];
 const RESERVED_STYLE_SOURCE = 'packages/plugin-core/src/material/material-schema.ts';
 const RESERVED_STYLE_EXPORT = 'export const BASE_SCREEN_RESERVED_STYLE_SCHEMAS';
 
-/** ADR-0099 §2.6 样式键词典。改动须与 ADR 同步。 */
+/** 样式键词典。改动须同步。 */
 export const STYLE_KEY_DICTIONARY = new Set([
   'fill',
   'backgroundColor',
@@ -100,13 +98,13 @@ export const STYLE_KEY_DICTIONARY = new Set([
   'faultColor',
   'offlineColor',
   'unknownColor',
-  // 趋势语义色（ADR-0105 P4）：读数朝好 / 坏方向变化，由组件的「越高越好」决定哪一侧算改善。
+  // 趋势语义色：读数朝好 / 坏方向变化，由组件的「越高越好」决定哪一侧算改善。
   'positiveColor',
   'negativeColor',
 ]);
 
 /**
- * R4 已登记的词典外 style 键（ADR-0099 §6 决议 2：R4 只约束新增键）。
+ * R4 已登记的词典外 style 键（只约束新增键）。
  *
  * 新物料可以复用这里的键；要新增词典外的键，必须在评审中说明为何不能复用词典键，
  * 并把它登记到这里——登记本身就是评审留痕。键名须带物料语义前缀（如 `trackColor`）。
@@ -142,7 +140,7 @@ const UNIT_IN_LABEL = /[（(]\s*(?:px|ms|s|秒|毫秒|分钟|%|°|度)\s*[)）]/
 
 /**
  * R7：字段映射类 prop 名。映射应走 `dataBinding.roles`，或在检查器里用 `field-selector`
- * 选择（ADR-0099 §2.3）；只能经 text/json 控件手填时违规。
+ * 选择；只能经 text/json 控件手填时违规。
  */
 const FIELD_MAPPING_PROP = /(?:Column|Field)$/;
 
@@ -153,7 +151,7 @@ const STATE_TEXT_PROP = /^(?:empty|loading|error|idle)(?:Text|Label|Message)$/;
 const VISIBLE_FIELD_BUDGET = 12;
 
 /**
- * ADR-0099 §3 迁移清单中尚未偿还的存量违规（2026-11-22 已全部偿还）。
+ * 迁移清单中尚未偿还的存量违规（2026-11-22 已全部偿还）。
  *
  * 只能缩短：违规修复后条目必须同批删除，否则门禁报「已偿还」失败；新违规不得加进来。
  * `key` 为 `host:<prop>` 时表示渲染路径写宿主元素样式（R6 第二条）。
@@ -276,7 +274,7 @@ function collectForbiddenPropKeys(source, forbidden) {
  * `editorDescriptor` 字段（`{ target, projection?, path, label, control, advanced? }`）。
  *
  * 只认不含嵌套大括号的对象字面量。扁平条目必须带 `control`；描述符字段的 `control` 可省略
- * （ADR-0102 D2，按语义推导），以 `target` + `path` 识别。`itemFields` 内层条目因此按自身
+ * （按语义推导），以 `target` + `path` 识别。`itemFields` 内层条目因此按自身
  * 被识别，外层数组容器不会被误当成字段。`interaction` 字段按 `projection` 归入 props/style，
  * `data` 字段不计入（由 Engine 的数据区渲染）。
  *
@@ -545,7 +543,7 @@ function checkDeclaredContract(root, failures) {
   }
 }
 
-/** R4–R9：ADR-0099 范式规则。返回可被债务清单抵消的违规与警告。 */
+/** R4–R9：范式规则。返回可被债务清单抵消的违规与警告。 */
 function checkParadigm(root) {
   const reserved = readReservedStyleKeys(root);
   const violations = [];
@@ -594,7 +592,7 @@ function checkParadigm(root) {
           !STYLE_KEY_DICTIONARY.has(key) &&
           !REGISTERED_STYLE_KEYS.has(key)
         ) {
-          const message = `style 键 ${key} 不在 §2.6 词典内也未登记；复用词典键，或评审后登记`;
+          const message = `style 键 ${key} 不在词典内也未登记；复用词典键，或评审后登记`;
           report('R4', rel, line, key, message);
         }
         if (label !== undefined && UNIT_IN_LABEL.test(label)) {
@@ -632,14 +630,14 @@ function checkParadigm(root) {
 
       if (visible.size > VISIBLE_FIELD_BUDGET) {
         const budget = `${visible.size} 个（> ${VISIBLE_FIELD_BUDGET}）`;
-        warnings.push(`${rel} [R9] 默认可见字段 ${budget}，是拆分信号（ADR-0099 §2.5）`);
+        warnings.push(`${rel} [R9] 默认可见字段 ${budget}，是拆分信号`);
       }
     }
   }
   return { violations, warnings };
 }
 
-/** R10：ADR-0100 分片规则。需要整个交付面的类型声明，因此先通读一遍再逐个分片检查。 */
+/** 分片规则。需要整个交付面的类型声明，因此先通读一遍再逐个分片检查。 */
 function checkFragments(root, report) {
   const sources = new Map();
   for (const glob of PARADIGM_GLOBS) {
@@ -702,7 +700,7 @@ function checkFragments(root, report) {
 }
 
 /**
- * 运行全部规则。`debt` 抵消 ADR-0099 §3 的存量违规；已偿还却仍在清单里的条目同样失败，
+ * 运行全部规则。`debt` 抵消存量违规；已偿还却仍在清单里的条目同样失败，
  * 保证清单只减不增。
  */
 export function checkMaterialAtomicity({ root = DEFAULT_ROOT, debt = PARADIGM_DEBT } = {}) {
@@ -733,10 +731,10 @@ function main() {
   if (failures.length > 0) {
     throw new Error(
       `MATERIAL_ATOMICITY_CHECK_FAILED:\n  ${failures.join('\n  ')}\n` +
-        '依据：AGENTS.md「物料原子化」、ADR-0099 与 plugins/plugin-materials 的 title 断言。',
+        '依据：AGENTS.md「物料原子化」与 plugins/plugin-materials 的 title 断言。',
     );
   }
-  console.log(`material atomicity check passed (${PARADIGM_DEBT.length} ADR-0099 debt items).`);
+  console.log(`material atomicity check passed (${PARADIGM_DEBT.length} debt items).`);
 }
 
 const invokedPath = process.argv[1];

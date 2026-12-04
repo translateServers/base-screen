@@ -8,7 +8,7 @@ import { BASE_SCREEN_MATERIAL_EVENT } from '../../../../packages/plugin-core/src
 import { type L3BootstrapConfig, l3Bootstrap, l3Probe } from './l3-runtime.ts';
 
 /**
- * L3 代码物料隔离技术验证的宿主侧（研究报告 §8 方案 A / B 与同 realm 对照）。
+ * L3 代码物料隔离技术验证的宿主侧（研究报告方案 A / B 与同 realm 对照）。
  *
  * 外层永远是一个普通的物料 Custom Element：renderer 照常 `new entry.constructor()`、写像素尺寸、
  * 赋 `model`，不知道里面是不是 iframe——这正是要验证的「Engine / renderer 不改」。

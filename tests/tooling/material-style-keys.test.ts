@@ -12,7 +12,7 @@ import {
 } from '../../tooling/checks/material-atomicity.mjs';
 
 /**
- * 样式键词典与描述性文案键有两份：源码门禁（评审落点）与 plugin-sdk（在线作者面体检，ADR-0105）。
+ * 样式键词典与描述性文案键有两份：源码门禁（评审落点）与 plugin-sdk（在线作者面体检）。
  * 两份必须逐项相等，否则同一个物料在仓库里与在组件工坊里得到不同的结论。
  */
 describe('material style keys stay in sync between the gate and the SDK', () => {

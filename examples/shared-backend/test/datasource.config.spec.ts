@@ -283,7 +283,7 @@ describe('readStoredConfig', () => {
   });
 });
 
-describe('maskConfig（PRD §6 / A13）', () => {
+describe('maskConfig', () => {
   it('masks REST header values with a fixed 8 dots and reports hasValue', () => {
     const masked = maskConfig({
       v: 1,
@@ -315,7 +315,7 @@ describe('maskConfig（PRD §6 / A13）', () => {
   });
 });
 
-describe('configSummary（PRD §8.1）', () => {
+describe('configSummary', () => {
   it('summarises each type without leaking query strings or paths', () => {
     const sqliteTable = readConfig('sqlite', SQLITE_TABLE_CONFIG);
     const sqliteSql = readConfig('sqlite', {

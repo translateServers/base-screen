@@ -115,7 +115,7 @@ function document(overrides: Partial<ScreenDocument> = {}): ScreenDocument {
   };
 }
 
-describe('designer component states (ADR-0110)', () => {
+describe('designer component states', () => {
   it('redirects a style edit of the edited state into its override', () => {
     const transaction = redirectDesignerStyleTransaction(document(), 'temp', 'crit', {
       commands: [

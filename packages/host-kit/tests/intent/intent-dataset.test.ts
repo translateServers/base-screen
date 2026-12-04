@@ -8,7 +8,7 @@ import {
 import { COMPILE_CATALOG, flatOutput, intentOf } from './fixtures.js';
 
 /**
- * ADR-0114 S1：引用数据集的参数与实例共享。
+ * 引用数据集的参数与实例共享。
  *
  * 运行时缺参数会回落 `defaultValue`；必填又没有默认值时整次查询失败。所以编译器显式写默认值，
  * 缺必填参数的块不编出实例，同一数据集 + 同一组参数只建一个实例。

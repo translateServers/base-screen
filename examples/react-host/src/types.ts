@@ -103,7 +103,7 @@ export interface TabularDataset {
   readonly totalRowCount?: number;
 }
 
-/** 宿主素材库元数据（ADR-0089）：文档只存 `host_image` 身份，不存 contentPath。 */
+/** 宿主素材库元数据：文档只存 `host_image` 身份，不存 contentPath。 */
 export interface HostAssetShape {
   readonly id: string;
   readonly name: string;
@@ -122,21 +122,21 @@ export interface HostAssetShape {
   readonly createdAt: string;
 }
 
-/** 在线物料包（ADR-0090）：宿主审核并导入的 ESM 代码 + Manifest。 */
+/** 在线物料包：宿主审核并导入的 ESM 代码 + Manifest。 */
 export interface OnlineMaterialPackageShape {
   readonly id: string;
   readonly type: string;
   readonly name: string;
   readonly code: string;
   readonly manifest: Record<string, unknown>;
-  /** L3 隔离代码物料的发布签名（ADR-0117 D11）；非 L3 物料为 undefined。 */
+  /** L3 隔离代码物料的发布签名；非 L3 物料为 undefined。 */
   readonly attestation?: Record<string, unknown>;
   readonly revision: number;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
 
-/** 组件库（ADR-0106）：原子组件草稿。`source` 是规格模块源码，发布后草稿被删除。 */
+/** 组件库：原子组件草稿。`source` 是规格模块源码，发布后草稿被删除。 */
 export interface ComponentDraftShape {
   readonly id: string;
   readonly type: string;
@@ -147,7 +147,7 @@ export interface ComponentDraftShape {
   readonly updatedAt: string;
 }
 
-/** 组件库（ADR-0106）：组合。`definition` 是完整分片定义（ADR-0100），前端解析后使用。 */
+/** 组件库：组合。`definition` 是完整分片定义，前端解析后使用。 */
 export interface ComponentFragmentShape {
   readonly id: string;
   readonly name: string;

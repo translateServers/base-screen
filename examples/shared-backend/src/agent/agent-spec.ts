@@ -9,7 +9,7 @@ import { catalogHasEvents, renderCatalogPrompt } from './agent-catalog';
 import { factLabel, type PromptDataSummary } from './agent-data-context';
 import { STYLE_PRESET_IDS, STYLE_PRESETS } from './agent-style';
 /**
- * 指标（ADR-0112 §2.4）：模型只给结构化数值，格式化与配色归编译器。
+ * 指标：模型只给结构化数值，格式化与配色归编译器。
  *
  * `value` 为 null 表示没有数据（确定性兜底的占位），编译器画「—」而不是 0。
  */
@@ -47,7 +47,7 @@ export interface AgentBlockTable {
  * 目录驱动的图块：`type` 必须是宿主目录里真实存在的物料。
  *
  * 不替模型决定「用什么组件」——模型从目录里挑，编译器只负责把它变成合法文档。
- * 这是唯一的块形态（ADR-0111 §2.6）：模型输出其他结构一律按非法 spec 处理。
+ * 这是唯一的块形态：模型输出其他结构一律按非法 spec 处理。
  */
 export interface AgentBlock {
   readonly type: string;
@@ -98,7 +98,7 @@ export interface AgentPromptReferences {
       readonly name: string;
       readonly allowed: readonly string[];
     }[];
-    /** 宿主画像与候选（ADR-0114 S4）。 */
+    /** 宿主画像与候选。 */
     readonly summary?: PromptDataSummary;
   }[];
 }
@@ -121,7 +121,7 @@ function referenceRule(references: AgentPromptReferences): string {
 }
 
 /**
- * 意图写法的数据段（ADR-0114 D4 / D5）：画像、候选表与写法规则。只进整屏意图提示词，
+ * 意图写法的数据段：画像、候选表与写法规则。只进整屏意图提示词，
  * 平铺写法（`/agent/generate`）不认候选与绑定，不给它看。
  */
 export function renderDataPrompt(references: AgentPromptReferences | undefined): string {
@@ -243,7 +243,7 @@ ${renderCatalogPrompt(catalog)}${renderReferencesPrompt(references)}
 }
 
 /**
- * 行为段（ADR-0115 D1 / D2）：只在目录里有带事件的物料时出现。联动只有两种模板，变量由宿主推出，
+ * 行为段：只在目录里有带事件的物料时出现。联动只有两种模板，变量由宿主推出，
  * 模型不写变量、不写蓝图；阈值状态只写在绑了数据集字段的指标上。
  */
 function renderBehaviorPrompt(
@@ -279,7 +279,7 @@ ${filterRule}
 }
 
 /**
- * 设计器整屏生成用的系统提示词（ADR-0113 §2.2）：意图层的区域写法。
+ * 设计器整屏生成用的系统提示词：意图层的区域写法。
  *
  * 与 `buildCatalogSystemPrompt`（平铺写法，持久化创建 `/agent/generate` 仍在用）的差别：
  * 模型描述的是「区域序列」——指标带 `band`、栅格 `grid`、主区 + 侧栏 `split`——而不是固定的

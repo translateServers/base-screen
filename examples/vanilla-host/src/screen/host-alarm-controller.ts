@@ -71,7 +71,7 @@ const LEVEL_PRIORITY: Readonly<Record<HostAlarmLevel, number>> = {
 };
 
 /**
- * 宿主告警源的最小参考实现（ADR-0110 §2.6）。
+ * 宿主告警源的最小参考实现。
  *
  * 告警系统 → SSE → 本地快照（revision 幂等、乱序丢弃、重连重同步）→ 按 key 汇总成「最高等级 + 条数」。
  * 宿主只给分级，不给样式：资源端口把汇总作为推送数据源（`alarm` 资源类型）交给大屏，

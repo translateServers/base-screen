@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { applyMaterialDataMarker } from '../../src/renderer/renderer-material-dom.js';
 
 /**
- * ADR-0104 §2.6：过期标记由渲染器写到物料宿主元素上，任何物料（含不继承官方基类的
+ * 过期标记由渲染器写到物料宿主元素上，任何物料（含不继承官方基类的
  * 插件物料）都会被标记，查看器的默认角标因此对所有组件生效。
  */
 function fakeElement(): BaseScreenMaterialElement {

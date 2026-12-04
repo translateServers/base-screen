@@ -5,7 +5,7 @@ import {
 } from '../../src/index.js';
 
 /**
- * `themeStyle`（ADR-0101）：新建组件时哪些样式键跟随文档主题色板。
+ * `themeStyle`：新建组件时哪些样式键跟随文档主题色板。
  */
 function manifest(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
@@ -97,7 +97,7 @@ describe('material theme style', () => {
     expect(resolveBaseScreenMaterialDefaultStyle({ defaultStyle }, { palette })).toBe(defaultStyle);
   });
 
-  it('accepts state preset keys on string and boolean style keys (ADR-0110)', () => {
+  it('accepts state preset keys on string and boolean style keys', () => {
     const withGlow = (statePresetKeys: unknown) =>
       parseBaseScreenMaterialManifest(
         manifest({

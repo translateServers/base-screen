@@ -24,7 +24,7 @@ import ErrorBanner from './ErrorBanner.vue';
 import SkeletonGrid from './SkeletonGrid.vue';
 
 /**
- * 数据源管理页（PRD §10.2 / A25–A27、A33）。
+ * 数据源管理页。
  *
  * 与 React / Vanilla 同构：同一组 data 属性、同一份模型文案、同样"看 body.ok 判业务成败"。
  * 删除保护的引用清单来自 409 响应（权威），不用列表里的 refCount 猜。

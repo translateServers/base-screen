@@ -109,7 +109,7 @@ describe('DesignerPanelController property drafts', () => {
     expect(transactions).toHaveLength(1);
   });
 
-  // 翻转是引擎级保留键（ADR-0099 §2.3）：物料未申报 flipX/flipY 时同样可用。
+  // 翻转是引擎级保留键：物料未申报 flipX/flipY 时同样可用。
   const declaredFlip = { flipX: { kind: 'boolean' }, flipY: { kind: 'boolean' } };
   it.each([
     ['declared', declaredFlip],

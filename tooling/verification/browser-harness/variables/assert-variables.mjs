@@ -5,7 +5,7 @@ import { screenshotDirectory } from '../shared/constants.mjs';
 // ---- 源模块：assert-authoring-variables.mjs ----
 export async function assertAuthoringVariables(page, designer) {
   const modifier = process.platform === 'darwin' ? 'Meta' : 'Control';
-  // 变量管理（ADR-0054）：左侧「变量」Tab 列表展示；新建静态变量生效且一条撤销恢复；
+  // 变量管理：左侧「变量」Tab 列表展示；新建静态变量生效且一条撤销恢复；
   // 被文档引用的变量（region，被 semantic-chart-demo 参数引用）删除被拒绝。
   await page.evaluate(() => {
     window.baseScreenHarness.designer.shadowRoot
@@ -890,7 +890,7 @@ export async function assertVariableListThemeQuality(page) {
 }
 
 // ---- 源模块：assert-variable-blueprint-source.mjs ----
-// 节点图（ADR-0107）：在演示图表的 seriesClick 锚点上连一条「写入 region」的连线，
+// 节点图：在演示图表的 seriesClick 锚点上连一条「写入 region」的连线，
 // 经检查器把写入值改成事件字段 seriesName，再在画布模式触发事件，确认运行时写入只
 // 改变量运行值、不回写文档。
 export async function assertVariableBlueprintSource(designer, page) {

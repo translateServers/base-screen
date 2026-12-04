@@ -21,12 +21,12 @@ import {
 } from './component-workshop';
 
 /**
- * 组件预览（ADR-0106 §2.3）：组件库封面与原子组件编辑器的中栏共用。
+ * 组件预览：组件库封面与原子组件编辑器的中栏共用。
  *
  * 用 SDK 的渲染骨架（`createBaseScreenRenderedMaterialPresenter`）呈现，与大屏画布上的表现一致；
  * 不注册 Custom Element，改代码不产生新标签。
  *
- * L3 隔离代码组件（ADR-0117）例外：代码只能在沙箱里跑，预览就是一个真正的隔离物料元素
+ * L3 隔离代码组件例外：代码只能在沙箱里跑，预览就是一个真正的隔离物料元素
  * （同一份规格 + 代码注册一次标签），与画布上同一条路径。
  */
 export type PreviewDataMode = 'ready' | 'loading' | 'empty' | 'error';
@@ -43,7 +43,7 @@ export interface CompiledPreview {
     readonly audit: () => readonly BaseScreenIsolatedMaterialAuditRecord[];
   };
   /**
-   * F 级（ADR-0119 框架源码，目前只有 vue-host 会设置）：预览用的挂载一次 Custom Element 标签。
+   * F 级（框架源码，目前只有 vue-host 会设置）：预览用的挂载一次 Custom Element 标签。
    * 走与 L3 相同的 `.model` 赋值路径——框架案例自己实现的挂载一次元素工厂和 L3 的沙箱元素
    * 对外暴露的 model setter 形式一致，这里不需要为 F 级单独开一条渲染路径。
    */
@@ -60,7 +60,7 @@ export type CompilePreviewResult =
 const renderCache = new Map<string, Promise<BaseScreenMaterialRenderFunction | string>>();
 
 /**
- * 框架源码预览编译器(ADR-0119 §3.5):只有实现了对应框架的案例(目前只有 vue-host)
+ * 框架源码预览编译器:只有实现了对应框架的案例(目前只有 vue-host)
  * 才能真正编译+挂载,所以不在这份三端共享的文件里硬编码哪个框架的导入(那会让 react-host/
  * vanilla-host 没有那个模块而编译失败)。改用运行时注册表:各案例在自己的 main.ts 里注册自己能处理的
  * authoringSource kind;没人注册过的 kind(在其他案例里看第一方框架源码的封面/预览时)返回一行说明,不报错。

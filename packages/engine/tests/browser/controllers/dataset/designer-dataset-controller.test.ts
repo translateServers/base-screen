@@ -317,7 +317,7 @@ describe('DesignerDatasetController', () => {
     ]);
   });
 
-  it('switches the refresh strategy to push and clamps push fallback / retain settings (ADR-0104)', async () => {
+  it('switches the refresh strategy to push and clamps push fallback / retain settings', async () => {
     const actions: Array<{ action: string; detail?: Readonly<Record<string, unknown>> }> = [];
     const controller = createController({
       descriptor,
@@ -365,7 +365,7 @@ describe('DesignerDatasetController', () => {
     ]);
   });
 
-  it('writes update policy changes back to the referenced document instance (ADR-0104)', () => {
+  it('writes update policy changes back to the referenced document instance', () => {
     let currentDocument: ScreenDocument = {
       ...baseDocument,
       components: [

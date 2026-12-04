@@ -77,7 +77,7 @@ function createSession() {
   return { session, rendered, artboards };
 }
 
-describe('designer artboards (ADR-0109)', () => {
+describe('designer artboards', () => {
   it('projects a popup as the canvas and hides and locks components of other artboards', () => {
     const view = projectDesignerArtboard(screen(), 'detail');
     expect(view.document.canvas).toEqual({

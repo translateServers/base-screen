@@ -9,7 +9,7 @@ import {
 import { SqliteExecutorService } from './sqlite-executor.service';
 
 /**
- * 演示库 `workshop.db` 的启动时幂等种子（架构 §8）。
+ * 演示库 `workshop.db` 的启动时幂等种子。
  *
  * 为什么放在 `onModuleInit` 而不是「迁移之后跑个脚本」：`pnpm dev` / `pnpm start` /
  * 三端冒烟的 `node dist/main.js` / e2e 四条入口都要能拿到演示库，任何"手工一步"都会

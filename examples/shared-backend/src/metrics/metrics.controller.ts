@@ -26,7 +26,7 @@ export class MetricsController {
   }
 
   /**
-   * 推送演示（ADR-0104）：订阅即发 `snapshot`（最近 `points` 个采样点），之后每 2 秒一个 `point`，
+   * 推送演示：订阅即发 `snapshot`（最近 `points` 个采样点），之后每 2 秒一个 `point`，
    * 每 15 秒一个 `heartbeat`。每条数据事件带 `id: <epoch>:<revision>`，序号来自服务端统一时钟，
    * 重连后单调不回退；进程重启换 epoch。参数非法时在建立流之前就返回 400（与 `series` 同码）。
    */
@@ -45,7 +45,7 @@ export class MetricsController {
       const tick = setInterval(() => {
         const head = this.metrics.streamIndex() + window - 1;
         if (head - sent > window) {
-          // 事件循环被阻塞、落后超过一个窗口：补不齐就发新快照，不做部分补洞（ADR-0104 §2.2）。
+          // 事件循环被阻塞、落后超过一个窗口：补不齐就发新快照，不做部分补洞。
           const fresh = this.metrics.streamWindow(metric, window);
           subscriber.next({
             type: 'snapshot',

@@ -203,7 +203,7 @@ export async function assertAgentProposalReview(baseUrl, browser) {
       id: 'all',
       presentation: { kind: 'whole-screen-replacement', addedCount: 1 },
     });
-    // 整屏替换不画逐组件轮廓（ADR-0111 §2.2）：被移除的组件只在提案区清单里列出。
+    // 整屏替换不画逐组件轮廓：被移除的组件只在提案区清单里列出。
     expect(
       await page.evaluate(
         () =>

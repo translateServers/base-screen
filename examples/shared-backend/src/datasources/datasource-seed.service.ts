@@ -14,7 +14,7 @@ import { type CreateExampleInput, DatasourcesService } from './datasources.servi
  * 目的：数据源管理页第一次打开就**不是空表**——9 行（4 内置 + 2 基础示例 + 3 真实空气质量），
  * 筛选与观感都可验收。
  *
- * 基础示例的取舍（架构 §13 P6）：
+ * 基础示例的取舍：
  * - `示例 · 压力接口`（REST）**必须是 `draft`**：`onModuleInit` 早于 `listen`，后端还没起监听，
  *   自测自己的 HTTP 端口必然失败；强行播种 `ready` 就是伪造状态。用户点一次「测试连接」
  *   就转正——这也正好演示"测试是必经步骤"。

@@ -29,7 +29,7 @@ import {
 const MAX_DISPLAY_LENGTH = 256;
 
 /**
- * 组件库存储（ADR-0106）：原子组件草稿、组合与引用统计。
+ * 组件库存储：原子组件草稿、组合与引用统计。
  *
  * 只存取 JSON 与源码，不执行、不解析规格——规格编译、体检与分片解析在宿主前端经 plugin-sdk /
  * plugin-core 完成（与 MaterialPackage 的分工一致）。已发布的原子组件仍归 MaterialPackage。
@@ -40,7 +40,7 @@ export class ComponentsService {
 
   // ---- 原子组件草稿 ----
   //
-  // 草稿与组合都按案例归属隔离（ADR-0119）：同一 type / id 允许在三端各有一份，
+  // 草稿与组合都按案例归属隔离：同一 type / id 允许在三端各有一份，
   // 因此所有查找都用复合键 `caseName_type` / `caseName_id`，不能只按业务键命中。
 
   async listDrafts(
@@ -171,7 +171,7 @@ export class ComponentsService {
     return requireFragmentShape(row);
   }
 
-  /** 组合插入即展开，文档里没有引用关系，删除不做引用保护（ADR-0100 §2.1）。 */
+  /** 组合插入即展开，文档里没有引用关系，删除不做引用保护。 */
   async removeFragment(
     id: string,
     caseName: HostCase = DEFAULT_HOST_CASE,

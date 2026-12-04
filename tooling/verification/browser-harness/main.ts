@@ -105,7 +105,7 @@ import {
   HarnessSemanticChartMaterialElement,
 } from './semantic-chart-material.ts';
 
-// 宿主受控动态加载（ADR-0029）：外部物料包经宿主发起的 import() 进入页面，
+// 宿主受控动态加载：外部物料包经宿主发起的 import() 进入页面，
 // 由宿主审核模块来源并负责失败处理；Base Screen 只消费加载后的可信模块。
 const hostedModule = await import('./hosted-material-package.ts');
 const hostedMaterialPackage = hostedModule.hostedMaterialPackage;
@@ -114,7 +114,7 @@ const hostedDatasetRankingManifest = hostedModule.hostedDatasetRankingManifest;
 
 const harnessSearch = new URLSearchParams(window.location.search);
 /**
- * `?designer` 默认是「范式组件展示」：画布与物料库只放交付面的范式物料（ADR-0099/0102：
+ * `?designer` 默认是「范式组件展示」：画布与物料库只放交付面的范式物料（
  * `packages/material` 与 `plugins`），不出现 harness 自带的演示/验证夹具物料。
  * 浏览器断言依赖的验证文档（桥接按钮、语义图表、排行卡、蓝图与变量样例）改由
  * `?designer&verify` 打开；专项案例、物料分组压力页、组件工坊仍用验证文档。
@@ -259,7 +259,7 @@ const designerAuthoringPlugin: BaseScreenPluginRuntime = {
           ],
         };
       }
-      // chrome 触发时 args 为 null（ADR-0070），面板触发时带 step；位移不同可分辨来源。
+      // chrome 触发时 args 为 null，面板触发时带 step；位移不同可分辨来源。
       const step =
         typeof commandArgs === 'object' &&
         commandArgs !== null &&
@@ -591,7 +591,7 @@ const materialLibraryGrouping = {
         'board.title-decor',
         'board.tabs',
       ],
-      // plugin-materials 贡献的组合分片（ADR-0100）：排在本组物料之后。
+      // plugin-materials 贡献的组合分片：排在本组物料之后。
       fragmentIds: [
         PLUGIN_BOARD_DEVICE_OVERVIEW_FRAGMENT_ID,
         PLUGIN_BOARD_DEVICE_STATUS_FRAGMENT_ID,
@@ -662,7 +662,7 @@ const materialLibraryStressGrouping = {
         'board.title-decor',
         'board.tabs',
       ],
-      // plugin-materials 贡献的组合分片（ADR-0100）：排在本组物料之后。
+      // plugin-materials 贡献的组合分片：排在本组物料之后。
       fragmentIds: [
         PLUGIN_BOARD_DEVICE_OVERVIEW_FRAGMENT_ID,
         PLUGIN_BOARD_DEVICE_STATUS_FRAGMENT_ID,
@@ -710,7 +710,7 @@ const activeMaterialLibraryGrouping = harnessSearch.has('material-group-stress')
     ? showcaseMaterialLibraryGrouping
     : materialLibraryGrouping;
 
-// --- 宿主托管物料包（ADR-0029 演示）---
+// --- 宿主托管物料包（演示）---
 // 宿主加载并审核独立物料模块后，显式 define() 并一次性构建只含该包的 catalog。
 const hostedDefinitions = hostedMaterialPackage.define();
 if (!hostedDefinitions.ok) {
@@ -751,7 +751,7 @@ const draftCatalog = createBaseScreenMaterialCatalog(draftEntries);
 const combinedDraftCatalog = createBaseScreenMaterialCatalog([...hostedEntries, ...draftEntries]);
 
 /**
- * 范式组件展示：1920×1080 画布上摆出项目自带的原子物料（ADR-0099/0102），按物料 manifest 的
+ * 范式组件展示：1920×1080 画布上摆出项目自带的原子物料，按物料 manifest 的
  * 默认属性、默认样式与默认数据生成，和从物料库拖进来的结果一致。左上角原有演示组件保持原位
  * （蓝图、变量与断言都按 id 引用它们），展示组件铺在右上、中部与下方。
  */
@@ -811,7 +811,7 @@ interface HarnessComponentOptions {
   readonly value?: ScreenJsonValue;
   readonly style?: ScreenJsonObject;
   readonly props?: ScreenJsonObject;
-  /** 所在从画布（ADR-0109）；省略即主画布。 */
+  /** 所在从画布；省略即主画布。 */
   readonly canvasId?: string;
 }
 
@@ -864,7 +864,7 @@ const showcaseComponents: ScreenComponentNode[] = SHOWCASE_SLOTS.map((slot, inde
 });
 
 /**
- * 标签页切换画布示例（`?tabs-demo`，ADR-0109）：主画布放标题与「标签页」，三个页面各放一组组件。
+ * 标签页切换画布示例（`?tabs-demo`）：主画布放标题与「标签页」，三个页面各放一组组件。
  * 蓝图把标签页的 `tabChange` 按 `value` 分三路判断，命中的一路打开对应页面；切页由运行时完成
  * （关闭弹框 → 旧页 closed → 新页 opened → page-changed）。标签值就是页面 id，便于对照。
  */
@@ -1074,7 +1074,7 @@ const screenDocument = {
       },
     },
     {
-      // 组件状态演示（ADR-0110）：宿主指标 >100 时切到「预警」状态（变红加粗），回落自动恢复默认。
+      // 组件状态演示：宿主指标 >100 时切到「预警」状态（变红加粗），回落自动恢复默认。
       id: 'metric-warning',
       type: 'base.text',
       name: '指标预警',
@@ -1226,7 +1226,7 @@ const screenDocument = {
         payload: { kind: 'literal' as const, value: { source: 'harness' } },
       },
       {
-        // ADR-0076：引用插件声明的宿主动作。已声明即走宿主动作端口，未声明会被 manager
+        // 引用插件声明的宿主动作。已声明即走宿主动作端口，未声明会被 manager
         // 失败关闭；这条连线同时是端到端断言的入口（点标题 → 动作执行）。
         kind: 'flow' as const,
         id: 'plugin-action-demo',
@@ -1655,7 +1655,7 @@ designer.resourcePort = resourcePort;
 designer.hostCatalogPort = hostCatalog;
 designer.datasetPort = datasetPort;
 designer.runtimeContributions = pluginManager.snapshot.contributions;
-// ADR-0076：宿主把蓝图宿主动作接到 manager 的插件动作路由。designerHostAdapter 是**聚合**
+// 宿主把蓝图宿主动作接到 manager 的插件动作路由。designerHostAdapter 是**聚合**
 // 端口，赋值时会用它自己的字段重写各单项端口，因此这里把宿主已有的端口对象原样透传，
 // 否则会把上面刚设好的 resourcePort/hostCatalogPort/datasetPort 一并清空。
 const pluginActionRequests: Array<{ readonly actionId: string; readonly payload: unknown }> = [];
@@ -1720,7 +1720,7 @@ designer.toolMaterialTypes = {
   ellipse: 'base.ellipse',
   image: 'base.image',
 };
-// 编组使用显式配置的容器物料（children=true），缺失时 Group 命令按 ADR-0012 保持禁用。
+// 编组使用显式配置的容器物料（children=true），缺失时 Group 命令保持禁用。
 designer.groupMaterialType = 'base.container';
 const viewerConfigured = viewer.configure({
   catalog: designerCatalog,
@@ -1759,7 +1759,7 @@ let envelope = {
 let nextSaveFailure: 'PROJECT_CONFLICT' | 'PROJECT_UNAVAILABLE' | undefined;
 // 模拟保存 loading：>0 时让 save 挂起对应毫秒，用于在浏览器里观察保存按钮的 loading（spinner）状态。
 let saveDelayMs = 0;
-// `?publish`：开放发布能力（发布即回当前信封），用来核对发布前的拦截，例如示例数据（ADR-0112 §2.3）。
+// `?publish`：开放发布能力（发布即回当前信封），用来核对发布前的拦截，例如示例数据。
 const harnessPublish = new URLSearchParams(window.location.search).has('publish');
 designer.projectAdapter = {
   capabilities: { publish: harnessPublish },
@@ -1905,7 +1905,7 @@ hostShell.addEventListener('click', (event) => {
 });
 
 mountFeatureCases(designer);
-// 组件工坊（ADR-0105）：只在 `?workshop` 时挂载，避免固定定位按钮干扰其他断言的命中测试。
+// 组件工坊：只在 `?workshop` 时挂载，避免固定定位按钮干扰其他断言的命中测试。
 if (harnessSearch.has('workshop')) {
   const { mountHarnessComponentWorkshop } = await import('./component-workshop-host.ts');
   await mountHarnessComponentWorkshop(designer);
@@ -1916,7 +1916,7 @@ Object.assign(window, {
     catalog: designerCatalog,
     designer,
     pluginManager,
-    // ADR-0076：运行期贡献的观察点。
+    // 运行期贡献的观察点。
     pluginActionRequests,
     applyPluginDataProcessor: (request) => pluginManager.applyDataProcessor(request),
     pluginPipelineSpotlightEvent: PLUGIN_PIPELINE_SPOTLIGHT_EVENT,
@@ -2112,7 +2112,7 @@ Object.assign(window, {
       );
       return blocked ? { ok: false, code: 'HOST_SKILL_DRAFT_MATERIAL_PUBLISHED' } : { ok: true };
     },
-    // ADR-0040 封面验证探针：独立 designer 实例，只含托管包目录（hosted-metric 声明 /cover.svg），
+    // 封面验证探针：独立 designer 实例，只含托管包目录（hosted-metric 声明 /cover.svg），
     // 不进入主 designer 的物料库与分组，避免影响既有断言与截图。
     createCoverProbeDemo: () => {
       const probe = document.createElement('base-screen-designer') as typeof designer;

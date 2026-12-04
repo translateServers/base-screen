@@ -43,7 +43,7 @@ describe('designer panel rendering', () => {
     expect(canvasProperties).not.toContain('backgroundSolidColor');
     expect(canvasProperties).not.toContain('backgroundType');
     expect(canvasProperties.at(-1)).toBe('backgroundImage');
-    // 宿主选择按钮默认隐藏（ADR-0089）：未配置 hostResourceSelectionButton 时不渲染。
+    // 宿主选择按钮默认隐藏：未配置 hostResourceSelectionButton 时不渲染。
     expect(
       descendants(properties).some(
         (element) => element.dataset.canvasBackgroundImageAction !== undefined,
@@ -258,9 +258,9 @@ describe('designer panel rendering', () => {
     expect(propertyInputs).not.toContain('name');
     // 原有属性/代理输入保持不变；其后是填充颜色控件的精确通道输入，以及公共区不透明度的
     // 滑杆+数值双控件、行为/滤镜分区的三个开关、混合模式下拉与五组滑杆+数值双控件
-    // （引擎级保留键，不依赖物料申报，ADR-0099 §2.3）。
+    // （引擎级保留键，不依赖物料申报）。
     expect(propertyInputs.slice(8)).toHaveLength(36);
-    // 层级是几何的一部分，基础可见（ADR-0102 §7：不单独藏字段）。
+    // 层级是几何的一部分，基础可见（不单独藏字段）。
     expect(
       descendants(properties).find((element) => element.dataset.propertySymbol === 'Z')?.dataset
         .inspectorAdvanced,

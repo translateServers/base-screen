@@ -60,7 +60,7 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-describe('material atomicity paradigm rules (ADR-0099)', () => {
+describe('material atomicity paradigm rules', () => {
   it('accepts a material that follows the dictionary and panel rules', () => {
     write('packages/material/src/clean.ts', material());
     expect(check()).toEqual({ failures: [], warnings: [] });
@@ -122,7 +122,7 @@ const DESCRIPTOR = {
     expect(check().failures).toEqual([expect.stringMatching(/\[R6\] 面板声明了保留样式 flipX/)]);
   });
 
-  // ADR-0102 D2：描述符字段可以省略 control（解析期按语义推导），静态规则照样要识别它们。
+  // 描述符字段可以省略 control（解析期按语义推导），静态规则照样要识别它们。
   it('recognizes descriptor fields that leave the control to inference', () => {
     write(
       'plugins/demo/src/inferred.ts',
@@ -267,7 +267,7 @@ const DESCRIPTOR = {
   });
 });
 
-describe('component fragment rules (ADR-0100 R10)', () => {
+describe('component fragment rules', () => {
   function official(): void {
     write(
       'packages/material/src/official.ts',
@@ -357,7 +357,7 @@ export function cover(): void {
   });
 });
 
-describe('ADR-0099 debt ratchet', () => {
+describe('debt ratchet', () => {
   const debtItem = {
     rule: 'R8',
     file: 'plugins/demo/src/grid.ts',
@@ -388,7 +388,7 @@ describe('ADR-0099 debt ratchet', () => {
 });
 
 describe('repository state', () => {
-  it('passes with the shipped ADR-0099 debt list', () => {
+  it('passes with the shipped debt list', () => {
     expect(checkMaterialAtomicity().failures).toEqual([]);
   });
 });

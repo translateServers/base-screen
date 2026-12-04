@@ -36,7 +36,7 @@ import { captureModalFocus, restoreModalFocus, trapModalFocus } from '../lib/mod
 import { openDiscard, openFieldChange } from './datasource-dialogs';
 
 /**
- * 数据源抽屉（PRD §10.3 / A28–A32、A34）。与 React / Vue 两端同构。
+ * 数据源抽屉。与 React / Vue 两端同构。
  *
  * 无框架实现的两个要点：
  * 1. **文本输入不触发重渲染**：中文输入法组字期间重建 input 会打断输入。因此 `input` 事件

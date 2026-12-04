@@ -19,7 +19,7 @@ import {
 } from '../src/index.js';
 
 /**
- * 官方物料原生事件（Designer「事件」开关，ADR-0036）全覆盖：
+ * 官方物料原生事件（Designer「事件」开关）全覆盖：
  * - 声明表：全部官方 element 的事件声明与交互能力一一对应；
  * - 门控：text/chart/table 只在 model.interactive === true 时派发
  *   base-screen-material-event，关闭时零事件；

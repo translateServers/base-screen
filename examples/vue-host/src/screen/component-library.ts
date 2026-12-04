@@ -46,11 +46,11 @@ import { loadHostRuntime } from './host-runtime';
 import { METRIC_CARD_FRAGMENT } from './metric-value';
 
 /**
- * 组件库的宿主侧模型（ADR-0106）：把后端的三份数据——已发布的在线物料包（`MaterialPackage`）、
+ * 组件库的宿主侧模型：把后端的三份数据——已发布的在线物料包（`MaterialPackage`）、
  * 原子组件草稿（`ComponentDraft`）、组合（`ComponentFragment`）——汇成作者看到的一张组件列表，
  * 并提供发布 / 草稿 / 上下架 / 删除这几条流程。
  *
- * 规格、渲染骨架与体检全部来自 SDK（ADR-0105 §2.2–§2.6）；这里只做宿主编排与作者用语。
+ * 规格、渲染骨架与体检全部来自 SDK；这里只做宿主编排与作者用语。
  * 页面（`views/component-*.ts`）只消费这里的函数，不直接拼接口。
  */
 
@@ -77,7 +77,7 @@ export const BUILTIN_COMPONENT_SECTION_IDS: ReadonlySet<string> = new Set(
 export const MAX_CUSTOM_SECTIONS = 4;
 
 /**
- * 检查器分组（规格 `section`）的作者用语与顺序（ADR-0120 §4.1）：内置 6 项固定在前，
+ * 检查器分组（规格 `section`）的作者用语与顺序：内置 6 项固定在前，
  * 当前规格声明的自定义分组按声明顺序排在后面。每次渲染检查器都要按当前 spec 重新算一遍，
  * 不能像原来一样是一份静态常量。
  */
@@ -129,17 +129,17 @@ export const COMPONENT_DATA_OPTIONS: readonly {
 export interface AtomicComponentSource {
   /**
    * 规格（作者编辑中可能暂时不合法；发布前由 SDK 解析与体检把关）。
-   * 带 `template` 的是 L2 模板物料（ADR-0116）：没有渲染代码，`renderBody` 为空串。
+   * 带 `template` 的是 L2 模板物料：没有渲染代码，`renderBody` 为空串。
    */
   readonly spec: BaseScreenMaterialSpec;
   readonly renderBody: string;
   /**
-   * F 级：框架源码（ADR-0119 §3.4，2026-12-01 方向 A）。有它时 `renderBody` 为空串、被忽略——
+   * F 级：框架源码（2026-12-01）。有它时 `renderBody` 为空串、被忽略——
    * 与 L1 的 `renderBody`、L3 的 `isolated` 都是互斥关系。`compiledComponent` 已经是其体（宿主框架案例）
-   * 阶段经过 §3.3 双编译确定性复核的产物，这里的通用层代码不重新编译、只拼装。
+   * 阶段经过双编译确定性复核的产物，这里的通用层代码不重新编译、只拼装。
    */
   readonly framework?: {
-    /** 包头声明的来源种类；解析器对任意合法种类开放（ADR-0119 §3.4），案例栈按自己注册的种类筛选。 */
+    /** 包头声明的来源种类；解析器对任意合法种类开放，案例栈按自己注册的种类筛选。 */
     readonly kind: string;
     readonly authoringSource: string;
     readonly authoringDigest: string;
@@ -153,7 +153,7 @@ export function isTemplateComponentSource(source: AtomicComponentSource): boolea
 }
 
 /**
- * 是否 L3 隔离代码组件（ADR-0117，规格带 `isolated`）：`renderBody` 是组件代码全文（导出 `create(env)`），
+ * 是否 L3 隔离代码组件（规格带 `isolated`）：`renderBody` 是组件代码全文（导出 `create(env)`），
  * 只在沙箱 iframe 里运行；预览、试运行、画布都走 SDK 的隔离运行时。
  */
 export function isIsolatedComponentSource(source: AtomicComponentSource): boolean {
@@ -161,7 +161,7 @@ export function isIsolatedComponentSource(source: AtomicComponentSource): boolea
 }
 
 /**
- * 是否 F 级框架源码组件（ADR-0119，2026-12-01 方向 A）：作者层面写的是 `.vue`/`.tsx`，落地产物是挂载一次的
+ * 是否 F 级框架源码组件（2026-12-01）：作者层面写的是 `.vue`/`.tsx`，落地产物是挂载一次的
  * 真实框架组件，不走 L1/L2 的一次性绘制元素。框架专属的编辑器、编译器与挂载元素在各案例自己的
  * `framework-materials.ts`里（vanilla 案例没有，因为 vanilla 不提供 F 级新建入口，这里只是格式层面的通用支持）。
  */
@@ -170,11 +170,11 @@ export function isFrameworkComponentSource(source: AtomicComponentSource): boole
 }
 
 /**
- * 历史 L1/L3（ADR-0119 §3.5）：Vue/React 案例里这两类组件只读可预览，
+ * 历史 L1/L3：Vue/React 案例里这两类组件只读可预览，
  * 原生实现回 vanilla 案例继续编辑。L2 无代码模板不在此列（仍可编辑）。
  */
 /**
- * 当前案例支持的 F 级来源种类（ADR-0119 §3.6 跨案例误用）：由各宿主在 `main.ts` 注册。
+ * 当前案例支持的 F 级来源种类（跨案例误用）：由各宿主在 `main.ts` 注册。
  * 组件库据此把其它框架来源的包/草稿挡在编辑入口之外，并给出可读诊断。
  */
 const supportedFrameworkKinds = new Set<string>();
@@ -317,7 +317,7 @@ if (props.showText) {
 const BLANK_RENDER = `// 在 root 里绘制。可用：document、root、props、style、size、mode、value、rows、formatNumber。
 root.style.cssText = \`display:grid;place-items:center;background:\${style.fill}\`;`;
 
-const ISO_CANVAS_SOURCE = `// 隔离代码组件（ADR-0117）：只在沙箱 iframe 里运行，不能联网、不能碰页面。
+const ISO_CANVAS_SOURCE = `// 隔离代码组件：只在沙箱 iframe 里运行，不能联网、不能碰页面。
 // 宿主每帧调一次 frame(now)；画了返回 true，画面就交给页面显示。
 export function create(env) {
   const canvas = env.canvas;
@@ -372,7 +372,7 @@ export function create(env) {
   };
 }`;
 
-const ISO_ECHARTS_SOURCE = `// 隔离代码组件（ADR-0117）：用宿主预置的 echarts，在沙箱里画、只在画面变化时交给页面。
+const ISO_ECHARTS_SOURCE = `// 隔离代码组件：用宿主预置的 echarts，在沙箱里画、只在画面变化时交给页面。
 export function create(env) {
   const echarts = env.libraries.echarts;
   const container = env.createContainer();
@@ -458,7 +458,7 @@ const baseSpec = (
   data: input.data,
 });
 
-/** 新建原子组件的起点：都按 ADR-0099 / ADR-0102 范式写好，体检零错误。 */
+/** 新建原子组件的起点：都范式写好，体检零错误。 */
 export const ATOMIC_COMPONENT_TEMPLATES: readonly AtomicComponentTemplate[] = [
   {
     id: 'metric',
@@ -759,7 +759,7 @@ export const ATOMIC_COMPONENT_TEMPLATES: readonly AtomicComponentTemplate[] = [
     }),
   },
   {
-    // L2 模板物料（ADR-0116）：没有渲染代码，外观由受限 SVG 图元模板描述。
+    // L2 模板物料：没有渲染代码，外观由受限 SVG 图元模板描述。
     id: 'gauge-template',
     name: '环形仪表（无代码）',
     hint: '模板物料：图元 + 绑定表达式描述外观，在线包里没有代码',
@@ -879,7 +879,7 @@ export const ATOMIC_COMPONENT_TEMPLATES: readonly AtomicComponentTemplate[] = [
       renderBody: '',
     }),
   },
-  // L3 隔离代码组件（ADR-0117）：代码只在沙箱 iframe 里运行，能做逐帧动画、用宿主预置的 echarts。
+  // L3 隔离代码组件：代码只在沙箱 iframe 里运行，能做逐帧动画、用宿主预置的 echarts。
   {
     id: 'iso-canvas',
     name: '动画仪表（隔离代码）',
@@ -1060,7 +1060,7 @@ export const RENDER_CONTEXT_COMPLETIONS: readonly {
   { label: 'document', detail: '用来创建元素：document.createElement(...)' },
 ];
 
-/** F 级框架源码组件里可用的 props（代码编辑器的补全与悬停说明，ADR-0119 §3.4a）。 */
+/** F 级框架源码组件里可用的 props（代码编辑器的补全与悬停说明）。 */
 export const FRAMEWORK_CONTEXT_COMPLETIONS: readonly {
   readonly label: string;
   readonly detail: string;
@@ -1238,7 +1238,7 @@ export async function loadComponentLibrary(
         ? draftFrameworkKind
         : undefined);
     if (unsupportedKind !== undefined) {
-      // 跨案例误用（ADR-0119 §3.6）：不在本案例编辑，给出可读诊断，不走到任何加载/执行步骤。
+      // 跨案例误用：不在本案例编辑，给出可读诊断，不走到任何加载/执行步骤。
       warnings.push(
         `「${draft?.name ?? pkg?.name ?? type}」是 ${unsupportedKind} 来源的框架物料，请在对应框架的案例中编辑。`,
       );
@@ -1249,7 +1249,7 @@ export async function loadComponentLibrary(
       !isSpecMaterialModule(pkg.code) &&
       frameworkAuthoringSourceKindOf(pkg.code) === undefined
     ) {
-      // 旧模板生成的在线物料（ADR-0090 初版）照常在物料库里工作，只是不能在组件库里编辑。
+      // 旧模板生成的在线物料（初版）照常在物料库里工作，只是不能在组件库里编辑。
       // F 级框架源码包不是 `isSpecMaterialModule` 的规格模块，但同样要列出并可编辑。
       warnings.push(`「${pkg.name}」是旧版在线物料，组件库不提供编辑。`);
       continue;
@@ -1404,7 +1404,7 @@ export async function auditAtomicComponent(
   source: AtomicComponentSource,
 ): Promise<readonly BaseScreenAuthoringFinding[]> {
   if (source.framework !== undefined) {
-    // F 级（ADR-0119）：规格体检 + 来源摘要回读校验（§3.4）。编译正确性、双编译与 ABI 校验
+    // F 级：规格体检 + 来源摘要回读校验。编译正确性、双编译与 ABI 校验
     // 在发布链路里由宿主注册的编译器完成；这里把「来源与摘要不一致」变成可见的体检错误，
     // 防止草稿里出现「新源码 + 旧产物/旧摘要」的错位对还被当成可发布。
     const findings = [...auditBaseScreenMaterialSpec(source.spec)];
@@ -1467,7 +1467,7 @@ export function createAtomicComponentType(name: string): string {
 }
 
 /**
- * 让智能体起草一个原子组件（ADR-0116 D7 / S6）：后端调模型，宿主前端解析 + 体检 + 最多 2 轮修复，
+ * 让智能体起草一个原子组件：后端调模型，宿主前端解析 + 体检 + 最多 2 轮修复，
  * 通过后**只存成草稿**（新类型，不发布、不热刷新），作者在编辑器里看过、改过再发布。
  * 修不好如实返回体检结论，不存半成品。
  */
@@ -1507,7 +1507,7 @@ export async function draftAtomicComponentWithAgent(input: {
 }
 
 /**
- * 让智能体起草一个「代码组件（隔离）」（ADR-0117 D12）：与 L2 的起草入口并列。通过后只存成草稿
+ * 让智能体起草一个「代码组件（隔离）」：与 L2 的起草入口并列。通过后只存成草稿
  * （新类型，不发布、不热刷新），作者在编辑器里看过、改过再发布——沙箱试运行门禁与审核视图照旧。
  */
 export async function draftIsolatedAtomicComponentWithAgent(input: {
@@ -1553,7 +1553,7 @@ export async function draftIsolatedAtomicComponentWithAgent(input: {
   return { ok: true, type, outcome };
 }
 
-/** 保存草稿：不影响已发布版本与正在使用的大屏（ADR-0106 D3）。 */
+/** 保存草稿：不影响已发布版本与正在使用的大屏。 */
 export async function saveAtomicDraft(input: {
   readonly type: string;
   readonly source: AtomicComponentSource;
@@ -1579,11 +1579,11 @@ export async function discardAtomicDraft(type: string): Promise<LibraryResult<nu
 }
 
 /**
- * 发布：体检 → 编译 Manifest（新 tagName，ADR-0090 §5）→ 写在线物料包 → 热刷新 catalog → 清草稿。
+ * 发布：体检 → 编译 Manifest（新 tagName）→ 写在线物料包 → 热刷新 catalog → 清草稿。
  * 体检有错误时不写任何东西。
  */
 /**
- * F 级发布编译器（ADR-0119 §3.5）：发布前重新编译并做 §3.3 双编译复核 + ABI 校验。
+ * F 级发布编译器：发布前重新编译并做双编译复核 + ABI 校验。
  * 由各案例宿主在 `main.ts` 注册（Vue/React 各自注入自己的适配器），共享层不依赖任何框架。
  * 发布路径强制不读编译缓存：缓存命中不能证明确定性。
  */
@@ -1611,7 +1611,7 @@ export async function publishAtomicComponent(input: {
   readonly source: AtomicComponentSource;
   readonly pkg: OnlineMaterialPackageShape | undefined;
   /**
-   * L3：作者在审核视图里看过的那次试运行结果（ADR-0117 D11 第 3–4 步）。省略时这里再跑一次；
+   * L3：作者在审核视图里看过的那次试运行结果。省略时这里再跑一次；
    * 有 error 一律不发布。
    */
   readonly trial?: IsolatedTrialResult;
@@ -1631,7 +1631,7 @@ export async function publishAtomicComponent(input: {
       };
     }
   }
-  // F 级（ADR-0119 §3.5）发布链路：规格体检 → 源码编译（双编译）→ ABI 一致性 → 写包。
+  // F 级发布链路：规格体检 → 源码编译（双编译）→ ABI 一致性 → 写包。
   // 任一步失败立即终止，不产生「部分发布」；不用预览阶段的缓存产物，避免新源码配旧产物。
   let publishSource = input.source;
   if (publishSource.framework !== undefined) {
@@ -1711,7 +1711,7 @@ export async function publishAtomicComponent(input: {
 }
 
 /**
- * 发布写库成功但热刷新 catalog 失败时的回滚（ADR-0119 §3.5「任一步失败即终止，不产生部分发布」）。
+ * 发布写库成功但热刷新 catalog 失败时的回滚（「任一步失败即终止，不产生部分发布」）。
  * 新建包直接删掉并从 catalog 摘除；更新包用发布前的代码/清单写回（revision 取刚写进去的那个，
  * 让并发检查继续有效），再重新装载。catalog 若从未提交新包，摘除是空操作。
  */
@@ -1857,10 +1857,10 @@ export function randomToken(length: number): string {
 // ———————————————————————————— 规格编辑小工具（纯函数，三端界面共用） ————————————————————————————
 
 /**
- * 可调项按检查器分组排序（ADR-0120 §4.1）：内置 6 项固定顺序在前，自定义分组按规格里的
+ * 可调项按检查器分组排序：内置 6 项固定顺序在前，自定义分组按规格里的
  * 声明顺序排在后面；同一分组内保持作者顺序。
  */
-// ———————————————————————————— 变量映射三机制（ADR-0120 §4.3） ————————————————————————————
+// ———————————————————————————— 变量映射三机制 ————————————————————————————
 
 export interface FieldCompletionGroup {
   readonly prefix: string;
@@ -1899,7 +1899,7 @@ function accessOf(
 }
 
 /**
- * 机制三（ADR-0120 §4.3）：当前编辑形态的前缀 + 当前规格字段。
+ * 当前编辑形态的前缀 + 当前规格字段。
  * 补全项带 key / 中文标签 / 默认值，写代码的动作本身完成教学。
  */
 export function fieldCompletionGroups(
@@ -1930,7 +1930,7 @@ export function fieldCompletionGroups(
   return groups;
 }
 
-/** 机制二（ADR-0120 §4.3）：改名字段后，源码里需要温和提示的旧引用。 */
+/** 改名字段后，源码里需要温和提示的旧引用。 */
 export function renameHighlightTexts(
   mode: 'render' | 'isolated' | 'framework',
   spec: Pick<BaseScreenMaterialSpec, 'customSections'>,
@@ -1965,7 +1965,7 @@ function reactFieldAccess(parameter: string, name: 'bsProps' | 'bsStyle', key: s
 }
 
 /**
- * 机制一（ADR-0120 §4.3）：新增字段时在代码里长出对应的访问点。
+ * 新增字段时在代码里长出对应的访问点。
  * - L1：在光标处插入一条读取字段的最小语句；
  * - L3：在光标处插入 env.props/key 的读取；
  * - F-Vue：插入模板插值（光标在 template 内就插在光标，否则插在 </template> 前）；
@@ -2028,7 +2028,7 @@ export function sortSpecFieldsBySection(
     .map((item) => item.field);
 }
 
-/** 新建一个自定义分组（ADR-0120 §4.1）：id 复用字段 key 同款唯一生成逻辑，不与现有分组冲突。 */
+/** 新建一个自定义分组：id 复用字段 key 同款唯一生成逻辑，不与现有分组冲突。 */
 export function createCustomSection(
   label: string,
   target: 'props' | 'style',
@@ -2041,7 +2041,7 @@ export function createCustomSection(
 }
 
 /**
- * 删除一个自定义分组后，把挂在它下面的字段批量移回内置默认分组（ADR-0120 §4.1）：
+ * 删除一个自定义分组后，把挂在它下面的字段批量移回内置默认分组：
  * props 落点默认移到「结构」，style 落点默认移到「文字」，不留下指向不存在分组的悬空引用。
  */
 export function reassignFieldsAfterCustomSectionRemoval(
@@ -2055,7 +2055,7 @@ export function reassignFieldsAfterCustomSectionRemoval(
   );
 }
 
-// ———————————————————————————————————— 事件编辑（ADR-0120 §4.2） ————————————————————————————————————
+// ———————————————————————————————————— 事件编辑 ————————————————————————————————————
 
 export const EVENT_PAYLOAD_KIND_OPTIONS: readonly {
   readonly id: 'number' | 'string' | 'boolean';
@@ -2074,7 +2074,7 @@ export interface EventPayloadFieldView {
 }
 
 /**
- * 事件负载的编辑视图（ADR-0120 §4.2）：规格里 `payload[key].value` 是模板表达式字符串，只有
+ * 事件负载的编辑视图：规格里 `payload[key].value` 是模板表达式字符串，只有
  * L2 模板节点绑定事件触发时才会被 `material-template.ts` 读取；本编辑面板面向 L1/F/L3（作者手写
  * 代码调用 emit 时提供真实求值），不涉及模板绑定，所以这里只暴露 key/type，不暴露/编辑 `value`。
  */
@@ -2093,7 +2093,7 @@ export function createSpecEvent(
 }
 
 /**
- * 往一条事件的 payload 里加一个字段。`value` 写空字符串占位（§4.2 的既有发现：这个字段只在
+ * 往一条事件的 payload 里加一个字段。`value` 写空字符串占位（既有发现：这个字段只在
  * L2 模板绑定时被读取，对本面板面向的 L1/F/L3 没有语义意义，但格式校验要求它是字符串）。
  */
 export function addEventPayloadField(
@@ -2139,7 +2139,7 @@ export function removeEventPayloadField(
  */
 export const EVENT_KEY_PATTERN = /^[a-z][A-Za-z0-9]{0,31}$/;
 
-/** 重命名事件（ADR-0120 §4.2 `{ name, label, payload? }`）：改名不改变声明顺序，也不动 label/payload。 */
+/** 重命名事件（`{ name, label, payload? }`）：改名不改变声明顺序，也不动 label/payload。 */
 export function renameSpecEvent(
   events: readonly BaseScreenMaterialSpecEvent[],
   from: string,
@@ -2168,8 +2168,8 @@ export function renameEventPayloadField(
 }
 
 /**
- * 按当前编辑形态生成「复制触发代码」的片段（ADR-0120 §4.2）：F 级用 `bsEmit`，L3 用
- * `env.emit`，其余（L1）用 `emit`——三者 detail 形状一致，各自文档见 ADR-0120 §4.2 运行时小节。
+ * 按当前编辑形态生成「复制触发代码」的片段：F 级用 `bsEmit`，L3 用
+ * `env.emit`，其余（L1）用 `emit`——三者 detail 形状一致，各自文档见运行时小节。
  */
 export function eventTriggerSnippet(
   event: BaseScreenMaterialSpecEvent,

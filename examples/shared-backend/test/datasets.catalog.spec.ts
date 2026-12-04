@@ -264,7 +264,7 @@ describe('A4 · 动态参数', () => {
   }, 20_000);
 });
 
-describe('DATASET_NOT_READY（PRD §8.4）', () => {
+describe('DATASET_NOT_READY', () => {
   it('404s both describe and query for a datasource that is not ready', async () => {
     const failing = await post({
       name: 'NR Rest',

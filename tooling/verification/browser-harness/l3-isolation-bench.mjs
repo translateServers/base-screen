@@ -1,4 +1,4 @@
-// L3 隔离技术验证：批量测量（research/l3-code-material-sandbox-2026-11-28.md §8 下一步）。
+// L3 隔离技术验证：批量测量（下一步）。
 //
 // 用法（仓库根目录）：node tooling/verification/browser-harness/l3-isolation-bench.mjs --group=canvas
 // group：baseline | canvas | echarts | probe | designer | all。结果写到仓库根 tmp-l3-bench-<group>.json，
@@ -57,7 +57,7 @@ const MATRIX = {
     { iso: 'package', n: 40, lib: 'echarts', transport: 'bitmap', pframe: 'full', cap: 60 },
     { iso: 'package', n: 40, lib: 'canvas', transport: 'bitmap', pframe: 'full', cap: 60 },
   ],
-  // ADR-0117 S1：plugin-sdk 实现复跑探测、多实例、设计态，与同轮的同 realm 对照。
+  // plugin-sdk 实现复跑探测、多实例、设计态与同轮的同 realm 对照。
   sdk: [
     { iso: 'sdk', n: 1, lib: 'canvas', probe: 1, click: true },
     { iso: 'sdk', n: 10, lib: 'canvas' },
@@ -68,7 +68,7 @@ const MATRIX = {
     { iso: 'realm', n: 40, lib: 'canvas' },
     { iso: 'realm', n: 40, lib: 'echarts' },
   ],
-  // ADR-0118 N1：沙箱路由（网络导航）与 srcdoc 对照；宿主 CSP、没放行 frame-src、路由 404、
+  // 沙箱路由（网络导航）与 srcdoc 对照；宿主 CSP、没放行 frame-src、路由 404、
   // 越权探测、40 个 echarts，以及在顶层直接打开沙箱地址。
   sdknet: [
     { iso: 'sdk', n: 1, lib: 'canvas', probe: 1, click: true },
@@ -80,7 +80,7 @@ const MATRIX = {
     { iso: 'sdk', n: 40, lib: 'echarts' },
     { iso: 'sdk', n: 40, lib: 'echarts', sandbox: 'url', hostcsp: '1' },
   ],
-  // 握手失败的诊断（ADR-0117 §9.8）：宿主 CSP 继承、模块顶层死循环，与一个正常对照。
+  // 握手失败的诊断：宿主 CSP 继承、模块顶层死循环与一个正常对照。
   sdkdiag: [
     { iso: 'sdk', n: 2, lib: 'canvas' },
     { iso: 'sdk', n: 2, lib: 'canvas', hostcsp: 1 },
@@ -312,7 +312,7 @@ await withViteBrowser(
 );
 
 /**
- * ADR-0118 §6 验收 3：在顶层直接打开沙箱地址，文档必须落在不透明源（响应头 CSP 的 `sandbox`），
+ * 验收 3：在顶层直接打开沙箱地址，文档必须落在不透明源（响应头 CSP 的 `sandbox`），
  * 读 cookie / localStorage 抛 SecurityError。
  */
 async function openSandboxTopLevel(page) {

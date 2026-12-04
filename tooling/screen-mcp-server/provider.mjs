@@ -392,7 +392,7 @@ export async function createScreenProvider(screenFile) {
       return ok({ text, bytes: Buffer.byteLength(text, 'utf8') });
     },
     /**
-     * 意图层编译（ADR-0113 §2.9）：模型原文或已解析的意图 + 目录 → 文档候选与按模型路径整理的诊断。
+     * 意图层编译：模型原文或已解析的意图 + 目录 → 文档候选与按模型路径整理的诊断。
      * 与设计器宿主前端的 `prepareIntent` 是同一份实现；不读也不改已加载的快照。
      */
     compileScreenIntent({ intent, catalog, references, mode = 'llm', capabilities }) {
@@ -447,13 +447,13 @@ export async function createScreenProvider(screenFile) {
       });
     },
     /**
-     * 字段画像（ADR-0114 D10）：describe 结果 + 调用方给的样本 → 确定性画像。
-     * MCP 服务不取数——谁接触数据由宿主决定（上位设计 §2），样本由调用方传入。
+     * 字段画像：describe 结果 + 调用方给的样本 → 确定性画像。
+     * MCP 服务不取数——谁接触数据由宿主决定（上位），样本由调用方传入。
      */
     profileDataset({ definition, sample }) {
       return ok({ profile: apis.profileScreenDataset(definition, sample) });
     },
-    /** 候选枚举（ADR-0114 D3）：画像 × 物料绑定角色 → 合法的（事实, 物料, 角色绑定）。 */
+    /** 候选枚举：画像 × 物料绑定角色 → 合法的（事实, 物料, 角色绑定）。 */
     enumerateDataCandidates({ profiles, materials, maxPerDataset }) {
       return ok({
         candidates: apis.enumerateScreenDataCandidates(
@@ -464,7 +464,7 @@ export async function createScreenProvider(screenFile) {
       });
     },
     /**
-     * 蓝图级联模拟（ADR-0115 D6 / D10）：与设计器工作台、智能体采纳前校验同一份实现（core
+     * 蓝图级联模拟：与设计器工作台、智能体采纳前校验同一份实现（core
      * `simulateScreenBlueprint`）。只登记请求、不取数；不读写已加载快照之外的任何东西。
      */
     simulateBlueprint({ document: candidate, event, capabilities } = {}) {
@@ -526,7 +526,7 @@ export async function createScreenProvider(screenFile) {
         ],
       });
     },
-    /** 布局求解（ADR-0113 §2.3）：区域序列 + 每格内容量 → 像素矩形，装不下返回带差额的容量冲突。 */
+    /** 布局求解：区域序列 + 每格内容量 → 像素矩形，装不下返回带差额的容量冲突。 */
     solveLayout({ regions }) {
       const invalid = regions.flatMap((region, index) => validateLayoutRegion(region, index));
       if (invalid.length > 0) return failure({ solved: false, diagnostics: invalid });

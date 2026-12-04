@@ -11,7 +11,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 
-/** L3 起草元信息（ADR-0117 D11/D12）：只在智能体起草后发布时带上，供签名记录留痕。 */
+/** L3 起草元信息：只在智能体起草后发布时带上，供签名记录留痕。 */
 export class MaterialAttestationMetaDto {
   @IsOptional()
   @IsString()

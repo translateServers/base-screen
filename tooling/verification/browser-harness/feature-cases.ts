@@ -165,7 +165,7 @@ async function applyAgentProposalReview(designer: BaseScreenDesignerElement): Pr
 }
 
 /**
- * 流式落稿（ADR-0112 §2.5）：骨架先挂出——两块占位框的几何一次给全，草案「生成中」、不可采纳；
+ * 流式落稿：骨架先挂出——两块占位框的几何一次给全，草案「生成中」、不可采纳；
  * 逐块填充由验收时在页面里调用 `extendChangeProposal` / `finishChangeProposal` 完成。
  */
 async function applyAgentProposalStreaming(designer: BaseScreenDesignerElement): Promise<void> {
@@ -202,7 +202,7 @@ async function applyAgentProposalStreaming(designer: BaseScreenDesignerElement):
 }
 
 /**
- * 组合产物（ADR-0113 §2.4）：用宿主真实目录把一份意图编成整屏——主区 + 右侧栏版面，
+ * 组合产物：用宿主真实目录把一份意图编成整屏——主区 + 右侧栏版面，
  * 每张指标卡、每个块都是「外壳 + 原子物料」。用于在设计器里核对整体选中 / 移动 / 图层分组。
  */
 async function applyAgentComposedScreen(designer: BaseScreenDesignerElement): Promise<void> {
@@ -293,7 +293,7 @@ async function applyAgentComposedScreen(designer: BaseScreenDesignerElement): Pr
 async function applyAgentSampleData(designer: BaseScreenDesignerElement): Promise<void> {
   setHostShellVisible(false);
   designer.setWorkbenchMode('canvas');
-  // 两处示例数据（ADR-0112 §2.3）：标题与副标题的取值换成带 `sample: true` 的常量。
+  // 两处示例数据：标题与副标题的取值换成带 `sample: true` 的常量。
   const result = designer.executeTransaction({
     commands: ['title', 'subtitle'].map((id) => ({
       type: 'update-components' as const,

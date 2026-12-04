@@ -73,7 +73,7 @@ const request = {
 };
 
 /**
- * 整屏生成的夹具（ADR-0113 §2.7）：后端只回模型原文，解析、编译、审计与修复回环都在宿主。
+ * 整屏生成的夹具：后端只回模型原文，解析、编译、审计与修复回环都在宿主。
  * 目录用假的 `list()`，形状取自真实物料的最小子集；容器声明了 `children`，所以卡片与块会编成组合。
  */
 function manifestOf(
@@ -597,7 +597,7 @@ describe('host intent action routing', () => {
   });
 });
 
-describe('host intent whole-screen generation (ADR-0113 §2.7)', () => {
+describe('host intent whole-screen generation', () => {
   const stubFetch = (...responses: Response[]) => {
     vi.stubGlobal('window', { __HOST_APP_CONFIG__: { apiBaseUrl: 'http://api.test' } });
     // 每次都交出一份克隆：原件的响应体不会被读掉，最后一份可以无限重复。
@@ -805,7 +805,7 @@ describe('host intent whole-screen generation (ADR-0113 §2.7)', () => {
     );
   });
 
-  describe('repair loop (ADR-0112 §2.1, driven by the host)', () => {
+  describe('repair loop (driven by the host)', () => {
     const BAD_KPI = output({ kpis: [KPI, { label: '坏', value: '28.6 万' }] });
 
     it('asks for a repair with model paths when an item is unusable, then submits the repaired output', async () => {
@@ -867,7 +867,7 @@ describe('host intent whole-screen generation (ADR-0113 §2.7)', () => {
       expect(rationale).toContain('有模块用了目录里没有的组件，已跳过');
     });
 
-    describe('sample check before the proposal (ADR-0114 D6)', () => {
+    describe('sample check before the proposal', () => {
       const WITH_DATASET = output({
         blocks: [NOTE, { type: 'base.chart', title: '订单', span: 2, datasetId: 'orders' }],
       });
@@ -1177,7 +1177,7 @@ describe('host intent whole-screen generation (ADR-0113 §2.7)', () => {
   });
 });
 
-describe('host intent partial edits on the held screen (ADR-0113 §2.5)', () => {
+describe('host intent partial edits on the held screen', () => {
   const editResponse = (overrides: Record<string, unknown> = {}) =>
     Response.json({
       kind: 'edit_screen',
@@ -1364,7 +1364,7 @@ describe('host intent partial edits on the held screen (ADR-0113 §2.5)', () => 
   });
 });
 
-describe('host intent streamed generation (ADR-0112 §2.5 / ADR-0113 §2.8)', () => {
+describe('host intent streamed generation', () => {
   const skeletonEvent = {
     title: '作战室',
     subtitle: '按日汇总的口径',
@@ -1581,7 +1581,7 @@ describe('host intent streamed generation (ADR-0112 §2.5 / ADR-0113 §2.8)', ()
     expect(compileStreamDelta(current, filled(), bound)).toBeUndefined();
 
     const delta = compileStreamDelta(current, filled(), bound, { final: true });
-    // 变量先于数据源：数据源参数引用变量（ADR-0115 §8 B1）。
+    // 变量先于数据源：数据源参数引用变量。
     expect(delta).toEqual([
       { type: 'replace-variables', variables: bound.variables },
       { type: 'replace-data-sources', dataSources: bound.dataSources },

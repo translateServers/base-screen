@@ -1,5 +1,5 @@
 /**
- * 宿主素材库契约（ADR-0089）。
+ * 宿主素材库契约。
  *
  * Screen Document 只存 `resourceType` + `resourceId`；`contentPath` 只用于宿主自己的
  * 列表与解析，不写进文档。前端把 `contentPath` 拼到自己的 API Base 上。

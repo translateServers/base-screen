@@ -14,10 +14,10 @@ import { DatasetsService, DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT } from './datasets.
 import { QueryDatasetDto } from './dto/dataset.dto';
 
 /**
- * 数据集目录的**合并层**（PRD §5 / A2 / A24）：内置 4 条 + `ready` 的自建。
+ * 数据集目录的**合并层**：内置 4 条 + `ready` 的自建。
  *
  * 为什么单开一层而不是改 `DatasetsService`：
- * 1. §15 要求既有 4 个数据集的定义/错误码/文案 **0 行改动**——旧 e2e（47 例）必须零回归；
+ * 1.  要求既有 4 个数据集的定义/错误码/文案 **0 行改动**——旧 e2e（47 例）必须零回归；
  * 2. 合并只影响 HTTP 形状（目录条目、分组、describe/query 的分发），不该污染内置实现；
  * 3. A4 的动态参数要求「`monitor.*` 仍走原 DTO 校验、`custom.*` 走声明白名单」，
  *    这条分支天然属于"分发层"。
@@ -167,7 +167,7 @@ export class DatasetCatalogService {
 }
 
 /**
- * 故障注入（PRD §12）：只加在 query 上，不加在 list/describe——否则数据面板会整体空白，
+ * 故障注入：只加在 query 上，不加在 list/describe——否则数据面板会整体空白，
  * 断言的就不是「查询失败」而是「面板坏了」。
  *
  * **只认显式开关** `DATASET_FAIL_INJECTION=1`：早先按 `NODE_ENV !== 'production'` 判断，

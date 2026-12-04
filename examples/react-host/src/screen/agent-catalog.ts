@@ -20,7 +20,7 @@ import type {
  *
  * 只搬编译需要的东西：物料 type / 名称 / 数据形态 / 参数（含枚举）/ 绑定角色 / 默认值，
  * 以及由 styleSchema + editorDescriptor 确定性派生的带注释样式签名（stylePrompt）。
- * 事件只搬名称、可读名与负载顶层字段的形态（ADR-0115 D3，联动要用）。
+ * 事件只搬名称、可读名与负载顶层字段的形态（联动要用）。
  * 不搬 tagName、构造函数、属性面板 DOM、完整 schema 原文——这些对生成没有用，
  * 反而会把宿主内部结构带出边界。
  *
@@ -65,11 +65,11 @@ function readMaterial(manifest: BaseScreenMaterialManifest): AgentCatalogMateria
       id: role.id,
       min: role.minFields,
       max: role.maxFields,
-      // 显式绑定的字段闸按它校验字段类型（ADR-0114 S1 ③）；旧物料没声明就不带。
+      // 显式绑定的字段闸按它校验字段类型（③）；旧物料没声明就不带。
       ...(Array.isArray(role.valueTypes) ? { valueTypes: [...role.valueTypes] } : {}),
     })),
     events: readEvents(manifest),
-    // 状态外观预置的键表（ADR-0115 D8）：从外观区读，规则在 core。
+    // 状态外观预置的键表：从外观区读，规则在 core。
     statePreset: readDesignerStatePresetSource(manifest),
     defaults: {
       props: scalarOnly(manifest.defaultProps),
@@ -81,7 +81,7 @@ function readMaterial(manifest: BaseScreenMaterialManifest): AgentCatalogMateria
 }
 
 /**
- * 物料事件（ADR-0115 D3）：manifest 的 `events` 是事件名清单，负载形状来自编辑器描述符里同名事件的
+ * 物料事件：manifest 的 `events` 是事件名清单，负载形状来自编辑器描述符里同名事件的
  * `payloadSchema`（只取顶层字段的形态）。没声明负载的事件照样列出：能触发显隐，不能带值筛选。
  */
 function readEvents(

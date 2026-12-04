@@ -187,7 +187,7 @@ describe('BaseScreenDesignerElement.refreshCatalog', () => {
     ).toEqual(['acme.alpha']);
   });
 
-  // ADR-0105 P2：分组必须覆盖全部可见物料，新增在线物料时旧分组对新 catalog 不成立，
+  // 分组必须覆盖全部可见物料，新增在线物料时旧分组对新 catalog 不成立，
   // 而先改分组又对旧 catalog 不成立——分组只能随 catalog 一起交换。
   it('swaps the material library grouping together with the catalog', () => {
     const current = catalog([entry('acme.alpha')]);

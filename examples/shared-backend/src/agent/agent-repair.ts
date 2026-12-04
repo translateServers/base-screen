@@ -1,7 +1,7 @@
 import type { AgentCatalog } from './agent-catalog';
 
 /**
- * 生成 → 校验 → 修复回环的诊断面（ADR-0112 §2.1）。
+ * 生成 → 校验 → 修复回环的诊断面。
  *
  * 回环在宿主侧（示例后端）：引擎与契约只提供诊断，这里负责把诊断翻译成模型看得懂的
  * 「哪里错、为什么、怎么改」，并决定何时停。路径一律是 IR 路径（`blocks[2].table`），
@@ -66,7 +66,7 @@ const LAYOUT_HINTS: Readonly<Record<string, string>> = {
   LAYOUT_CONTRAST_LOW: '文字与背景对比不足：换一种风格预设（style）。',
   LAYOUT_LOCKED_BACKDROP_DARK:
     '画布上有用户锁定保留的深色背景，浅色风格的深色文字压在上面看不清：style 改成深色系风格（如 deep-tech），其余内容不变。',
-  // ADR-0114：绑定与数据的诊断。前端只给码与路径，具体字段由模型对照数据段里的画像与候选自己找。
+  // 绑定与数据的诊断。前端只给码与路径，具体字段由模型对照数据段里的画像与候选自己找。
   AGENT_BINDING_FIELD_UNKNOWN:
     '这一块绑定的字段或角色不存在：字段只能用数据段画像里列出的 id，角色只能用该物料声明的；或改用一个候选（candidate）。',
   AGENT_BINDING_TYPE_MISMATCH:
@@ -84,7 +84,7 @@ const LAYOUT_HINTS: Readonly<Record<string, string>> = {
   DATA_FIELD_ALL_NULL: '这一块绑定的字段在查询结果里全是空值：换一个有值的字段，或换一个候选。',
   LAYOUT_LOCKED_BACKDROP_LIGHT:
     '画布上有用户锁定保留的浅色背景，深色风格的浅色文字压在上面看不清：style 改成浅色系风格（如 light-biz），其余内容不变。',
-  // ADR-0115：联动与状态。路径是 interactions[i]（联动）或指标的路径（状态）。
+  // 联动与状态。路径是 interactions[i]（联动）或指标的路径（状态）。
   INTENT_INTERACTION_INVALID:
     '这条联动结构不完整：filter 要 from / event / to / param（事件带 row 时还要 field），show 要 from / event / to / mode。',
   INTENT_STATE_INVALID:
@@ -118,7 +118,7 @@ export interface AgentRepairRequest {
 }
 
 /**
- * 读前端发来的修复请求（ADR-0112 §2.1.6）。fail-closed：形状不对返回 null，由调用方报 400。
+ * 读前端发来的修复请求。fail-closed：形状不对返回 null，由调用方报 400。
  *
  * 前端只能给码与 IR 路径；修改建议一律由这里按码生成，不把前端文本原样塞进提示词。
  */
@@ -259,7 +259,7 @@ export function buildRepairPrompt(
     '上一轮输出没有通过校验，问题如下：',
     ...lines,
     '只改有问题的部分，其余内容原样保留；仍然只输出一个完整的 JSON 对象，结构与系统提示一致。',
-    // 修复消息本身是中文：不写明的话，英文指令的屏会在修复轮被整份翻成中文（阶段 3 评测 §6）。
+    // 修复消息本身是中文：不写明的话，英文指令的屏会在修复轮被整份翻成中文（阶段 3 评测）。
     ...(options.instruction !== undefined && !/[\u3400-\u9fff]/.test(options.instruction)
       ? [
           'The user wrote the original instruction in English: keep every title, label, note and text in English, exactly as in your previous output.',
@@ -269,7 +269,7 @@ export function buildRepairPrompt(
 }
 
 /**
- * 「列满足不了绑定角色」的修复提示要具体（ADR-0113 §2.7）：通用一句「补足列或换物料」模型往往原样重发。
+ * 「列满足不了绑定角色」的修复提示要具体：通用一句「补足列或换物料」模型往往原样重发。
  * 这里按上一轮原文里该块的 `type` 查目录，把该物料需要的角色与列数写进提示，再说明这一块实际给了几列。
  * 路径或块读不出来就保持通用提示。
  */

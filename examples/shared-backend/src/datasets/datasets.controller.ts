@@ -9,7 +9,7 @@ import { DatasetCatalogService } from './dataset-catalog.service';
 import { DescribeDatasetDto, ListDatasetsDto } from './dto/dataset.dto';
 
 /**
- * 数据集接口（PRD §6.1 / §5）：`list` / `describe` / `query` 三条，形状与
+ * 数据集接口：`list` / `describe` / `query` 三条，形状与
  * `ScreenHostDatasetPort` 的三个方法一一对应。
  *
  * 本控制器在 T03 被改成**转发层**：真正的合并（内置 4 + ready 自建）与参数分发

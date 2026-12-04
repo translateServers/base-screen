@@ -22,7 +22,7 @@ import { resolveDatabaseFile } from './datasource-path';
 import { RestDatasourceExecutor } from './rest-datasource-executor';
 
 /**
- * 统一取数入口（架构 §4.1）：管理侧的 test / preview / 已存测试，与契约侧的
+ * 统一取数入口：管理侧的 test / preview / 已存测试与契约侧的
  * `GET /api/datasets/:id/query` **走同一份实现**。
  *
  * 这是 A3/A24 的结构性保证：字段只在一个地方推断、单元格只在一个地方归一，
@@ -30,7 +30,7 @@ import { RestDatasourceExecutor } from './rest-datasource-executor';
  *
  * 失败一律返回 `{ok:false, code, message}`，不抛 HttpException：这一层不知道 HTTP
  * （管理侧的 test/preview 映射成 200/4xx，契约侧运行时失败映射成 4xx/5xx），
- * 文案与错误码表见架构 §4.6 与 `datasource-errors.ts`。
+ * 文案与错误码表见与 `datasource-errors.ts`。
  */
 
 export interface RuntimeRequest {
@@ -43,7 +43,7 @@ export interface RuntimeRequest {
   /**
    * 是否把「0 行」当失败，默认 `true`（失败关闭）。
    *
-   * 保存/测试/预览走默认值：字段要靠首行推断，0 行推不出字段，不能算成功（PRD §8.3）。
+   * 保存/测试/预览走默认值：字段要靠首行推断，0 行推不出字段，不能算成功。
    * 设计器查询走 `false`：字段已经落库，0 行是合法空结果（与内置数据集的空集语义一致）。
    */
   readonly requireRows?: boolean;
@@ -68,7 +68,7 @@ export interface RuntimeFailure {
 
 export type RuntimeResult = RuntimeSuccess | RuntimeFailure;
 
-/** 空结果与二进制列的错误文案（PRD §9.2 白名单）。 */
+/** 空结果与二进制列的错误文案（白名单）。 */
 export const RUNTIME_MESSAGES = {
   emptyResult: '查询没有返回任何行，请检查过滤条件。',
   nestedCell: '单元格只允许字符串、数字、布尔或 null。',
@@ -79,7 +79,7 @@ export function blobColumnMessage(columns: readonly string[]): string {
 }
 
 /**
- * 参数值解析：白名单 + 类型转换 + 必填检查（PRD §8.5 / A4）。
+ * 参数值解析：白名单 + 类型转换 + 必填检查。
  *
  * - 未声明的键：`unknownCode`（契约侧用 `UNDECLARED_PARAMETER`，草稿侧用 `INVALID_REQUEST`）；
  * - 声明为 `number` 但转不成有限数 → `INVALID_REQUEST`；
@@ -157,7 +157,7 @@ export function resolveParameterValues(
   return { ok: true, values };
 }
 
-/** 多行结果的键并集（顺序 = 首次出现顺序，PRD §8.3）。 */
+/** 多行结果的键并集（顺序 = 首次出现顺序）。 */
 function collectColumnNames(rows: readonly Readonly<Record<string, unknown>>[]): readonly string[] {
   const names: string[] = [];
   const seen = new Set<string>();

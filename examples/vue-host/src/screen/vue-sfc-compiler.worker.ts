@@ -1,7 +1,7 @@
 import { compileVueSfcToModule } from './vue-sfc-compiler';
 
 /**
- * Vue SFC 编译 Worker（ADR-0119 §3.2）：只跑编译器，不执行作者代码。
+ * Vue SFC 编译 Worker：只跑编译器，不执行作者代码。
  * 主线程的 `online-authoring-adapter.ts` 负责 3 秒超时、空闲 30 秒终止与消息关联。
  */
 interface WorkerScope {

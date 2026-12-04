@@ -4,7 +4,7 @@ import { DATASET_DEFINITIONS } from '../src/datasets/dataset-definitions';
 import { DatasetsService } from '../src/datasets/datasets.service';
 
 /**
- * 数据集契约的离线断言（PRD §6.3 / §6.4，架构 §7-T01 验收 ①–⑧ 的 jest 版本）。
+ * 数据集契约的离线断言（验收 ①–⑧ 的 jest 版本）。
  *
  * 这里刻意只打 Service，不起 HTTP：错误码是 Service 抛出的业务异常，HTTP 状态由
  * `AllExceptionsFilter` 映射，两者分开验证比走 e2e 更快也更稳定。

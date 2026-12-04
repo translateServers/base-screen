@@ -6,10 +6,10 @@ import {
 } from './datasource.types';
 
 /**
- * REST 数据源的取数实现（PRD §9.2 / §9.1 #6）。
+ * REST 数据源的取数实现。
  *
  * 边界全部按 PRD 写死，逐条对应验收：
- * - **只 GET**：数据源在本仓只服务「渲染读数据」，写回上游需要权限与副作用确认（§8.9）。
+ * - **只 GET**：数据源在本仓只服务「渲染读数据」，写回上游需要权限与副作用确认。
  * - **只允许 `http:` / `https:`**：包括重定向目标（否则内网地址可被 302 绕成任意协议）。
  * - **8 s 超时**（`REST_TIMEOUT_MS`）：`AbortSignal.timeout` + 剩余预算，重定向共享同一预算。
  * - **最多跟随 3 次重定向**：手动 `redirect:'manual'` 逐跳跟随，才能既限次又校验目标协议。
@@ -57,7 +57,7 @@ export interface RestExecutionRequest {
 /** 最多跟随的重定向次数。 */
 export const MAX_REST_REDIRECTS = 3;
 
-/** 上游错误体/格式片段透传上限（PRD §6：只透传前 40 字并脱敏）。 */
+/** 上游错误体/格式片段透传上限（只透传前 40 字并脱敏）。 */
 const SNIPPET_LIMIT = 40;
 
 /** 疑似凭据的片段：整体抹成 `***`（`Authorization: Bearer x` / `token=abc` 两类写法）。 */

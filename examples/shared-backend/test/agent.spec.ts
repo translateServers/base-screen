@@ -91,7 +91,7 @@ describe('agent candidate and persisted generation', () => {
       assets: [],
       datasets: [],
     });
-    // 后端只交意图层 IR（模型原文或同形的兜底 JSON），编译在宿主前端（ADR-0113）。
+    // 后端只交意图层 IR（模型原文或同形的兜底 JSON），编译在宿主前端。
     expect(candidate).not.toHaveProperty('document');
     expect(candidate).not.toHaveProperty('screen');
     // 兜底只给版面与占位，不给任何数字：指标值为 null，由宿主编译成「—」。
@@ -179,7 +179,7 @@ describe('agent candidate and persisted generation', () => {
       },
     });
 
-    // 伪造素材进修复回环：诊断指回那一块，模型改用服务端授权的素材后交出（ADR-0112 §2.1）。
+    // 伪造素材进修复回环：诊断指回那一块，模型改用服务端授权的素材后交出。
     const repair = jest.mocked(requestAgentCompletion).mock.calls[1]?.[4]?.followUp ?? [];
     expect(repair[1]?.content).toContain('blocks[0] · AGENT_ASSET_UNKNOWN');
     expect(candidate).toMatchObject({ mode: 'llm', repairRounds: 1, imageCount: 1 });
@@ -238,22 +238,19 @@ describe('agent candidate and persisted generation', () => {
     ['AGENT_UNREACHABLE', 502],
     ['AGENT_HTTP_500', 502],
     ['AGENT_EMPTY_RESPONSE', 502],
-  ] as const)(
-    '模型调用失败 %s 如实报 %i，不退回确定性布局（ADR-0112 §2.1.5）',
-    async (failure, status) => {
-      jest.mocked(requestAgentCompletion).mockReset().mockResolvedValue({ ok: false, failure });
-      const { service, screens } = setup(LLM_CONFIG);
-      const pending = service.generate({ topic: '渠道经营' });
+  ] as const)('模型调用失败 %s 如实报 %i，不退回确定性布局', async (failure, status) => {
+    jest.mocked(requestAgentCompletion).mockReset().mockResolvedValue({ ok: false, failure });
+    const { service, screens } = setup(LLM_CONFIG);
+    const pending = service.generate({ topic: '渠道经营' });
 
-      await expect(pending).rejects.toMatchObject({
-        status,
-        response: { error: failure, message: expect.stringContaining('没有生成候选') },
-      });
-      expect(screens.create).not.toHaveBeenCalled();
-    },
-  );
+    await expect(pending).rejects.toMatchObject({
+      status,
+      response: { error: failure, message: expect.stringContaining('没有生成候选') },
+    });
+    expect(screens.create).not.toHaveBeenCalled();
+  });
 
-  describe('generate → validate → repair loop (ADR-0112 §2.1)', () => {
+  describe('generate → validate → repair loop', () => {
     afterEach(() => {
       jest.mocked(requestAgentCompletion).mockReset();
     });
@@ -781,7 +778,7 @@ describe('目录驱动的解析与编译', () => {
         ],
         rows: TREND_TABLE.rows,
       },
-      // 模型给的表格是示例数据（ADR-0112 §2.3）。
+      // 模型给的表格是示例数据。
       sample: true,
     });
     // dimension 取非数值列，measures 取数值列——角色 id 来自目录，不是写死的 type。
@@ -789,7 +786,7 @@ describe('目录驱动的解析与编译', () => {
     expect(document.dataSources).toBeUndefined();
   });
 
-  it('指标数值统一由编译器格式化（ADR-0112 §2.4）', () => {
+  it('指标数值统一由编译器格式化', () => {
     expect(formatKpiValue({ label: '库存', value: 286000, unit: '件' })).toBe('28.6 万件');
     expect(formatKpiValue({ label: '营收', value: 325000000, unit: '元' })).toBe('3.3 亿元');
     expect(formatKpiValue({ label: '周转', value: 23.7, unit: '天' })).toBe('23.7 天');
@@ -1117,7 +1114,7 @@ describe('目录驱动的解析与编译', () => {
     expect(rowHeight * (rows.length + 1)).toBeLessThanOrEqual(table.size.height);
   });
 
-  it('物料默认字号低于大屏可读下限时由编译器抬到 16px（ADR-0112 §2.2）', () => {
+  it('物料默认字号低于大屏可读下限时由编译器抬到 16px', () => {
     const spec = parseCatalogSpec(
       blocksJson([{ type: 'base.table', title: '明细', span: 4, table: TREND_TABLE }]),
       TEST_CATALOG,
@@ -1183,7 +1180,7 @@ describe('目录驱动的解析与编译', () => {
     expect(nodesOf(composed.value.document).some((node) => node.name === '现场')).toBe(false);
   });
 
-  it('只给 panels 等其他结构的输出按非法 spec 拒绝（ADR-0111 §2.6）', () => {
+  it('只给 panels 等其他结构的输出按非法 spec 拒绝', () => {
     const panelsOnly = JSON.stringify({
       title: '华东渠道周会',
       subtitle: '按周汇总的渠道经营口径',

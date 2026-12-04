@@ -52,7 +52,7 @@ import { buildCustomDatasetId, suggestDatasetId } from './datasource-slug';
 import type { DraftDatasourceDto, SaveDatasourceDto } from './dto/datasource.dto';
 
 /**
- * 数据源管理侧服务（PRD §9.1 #1–#10、§8.4 状态语义、架构 §3.4）。
+ * 数据源管理侧服务（状态语义）。
  *
  * 四件事在这里收口：
  * 1. **CRUD 与唯一性**：`datasetId` 生成、409 冲突 + 建议名（不自动加后缀）；
@@ -313,7 +313,7 @@ export class DatasourcesService {
     const config =
       type === 'rest' && 'url' in prepared ? this.mergeHeaders(prepared, row) : prepared;
 
-    // 只改名称/说明时跳过取数：保存应当是毫秒级的（架构 §3.4 的保存耗时约束）
+    // 只改名称/说明时跳过取数：保存应当是毫秒级的（保存耗时约束）
     const previousConfig = readStoredConfig(type, row.config);
     const skip =
       row.status === 'ready' && previousConfig !== null && isSameConfig(config, previousConfig);
@@ -874,7 +874,7 @@ function toRefScreenShape(reference: ScreenReference): DatasourceRefScreenShape 
   return { id: reference.id, name: reference.name, updatedAt: reference.updatedAt };
 }
 
-/** `custom.ds-<n>` 的最大序号 + 1（PRD §8.2：序号可预测、与名称无关）。 */
+/** `custom.ds-<n>` 的最大序号 + 1（序号可预测与名称无关）。 */
 function nextCustomSequence(taken: ReadonlySet<string>): number {
   let max = 0;
   for (const datasetId of taken) {
@@ -886,7 +886,7 @@ function nextCustomSequence(taken: ReadonlySet<string>): number {
   return max + 1;
 }
 
-// 内置条目（列表与详情共用的虚拟投影，PRD §3.3）
+// 内置条目（列表与详情共用的虚拟投影）
 function toBuiltinItem(
   definition: DatasetDefinition,
   refScreens: readonly ScreenReference[],

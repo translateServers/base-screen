@@ -41,7 +41,7 @@ import {
 import { vueSfcAuthoringAdapter } from './online-authoring-adapter';
 
 /**
- * F 级(框架源码)物料的挂载一次/响应式更新/正确卸载元素工厂(ADR-0119 §3.4a,2026-12-01 方向 A)。
+ * F 级(框架源码)物料的挂载一次/响应式更新/正确卸载元素工厂(2026-12-01)。
  *
  * 只在 examples/vue-host 内使用:不进 `packages/plugin-sdk`,不复用那里的
  * `createBaseScreenRenderedMaterialElement`(L1/L2 共用的一次性绘制元素——每次数据/样式变化都新建
@@ -90,7 +90,7 @@ function sameCompiledManifest(stored: unknown, compiled: BaseScreenMaterialManif
  * Node 上,不是真浏览器),不用额外 mock 就能让测试真正执行编译产物,而不是像 L1/L3 现有单测
  * 那样只能靠 mock `URL.createObjectURL` 绕过(那些测试因此从不验证编译产物本身的正确性,只在
  * Playwright browser-harness 里验证)。`data:` URL 不需要 `revokeObjectURL` 的生命周期记账,
- * 编译产物体量也在预算内(ADR-0119 §3.7 的体积预算),不存在真实浏览器容量问题。
+ * 编译产物体量也在预算内(体积预算),不存在真实浏览器容量问题。
  */
 async function importCompiledComponentFactory(
   compiledComponent: string,
@@ -112,7 +112,7 @@ const FRAME_STYLE =
   ':host{contain:content}.frame{position:relative;box-sizing:border-box;width:100%;height:100%;overflow:hidden}.frame>*{box-sizing:border-box;width:100%;height:100%}';
 
 /**
- * 挂载一次、响应式更新、正确卸载的 Custom Element 工厂(ADR-0119 §3.4a)。
+ * 挂载一次、响应式更新、正确卸载的 Custom Element 工厂。
  *
  * - 首次有 model 且已连接:创建响应式 `propsState`,`createApp({ render(){ return h(Component,
  *   propsState) } }).mount(frame)`,只执行一次挂载。
@@ -142,7 +142,7 @@ export function createVueMountedMaterialElement(options: {
     #propsState: Record<string, unknown> | undefined;
     #component: unknown;
     /**
-     * F 级的事件出口(ADR-0120 §4.2):与 L1 的 `emit` 同一套 detail 形状与 DOM 事件名,
+     * F 级的事件出口:与 L1 的 `emit` 同一套 detail 形状与 DOM 事件名,
      * 只把派发点放在宿主元素自己身上。刻意保持引用稳定——放进 props 后每次 `Object.assign`
      * 都是同一个函数,不触发无谓的子树重渲染;函数也不会被 Vue 的响应式代理包裹。
      */
@@ -281,7 +281,7 @@ export function createVueMountedMaterialElement(options: {
         const mountPoint = document.createElement('div');
         mountPoint.setAttribute('data-base-screen-material-root', '');
         frame.replaceChildren(mountPoint);
-        // SFC 的作用域/普通样式注入 shadow root（ADR-0119 §3.2）；不泄漏到页面。
+        // SFC 的作用域/普通样式注入 shadow root；不泄漏到页面。
         const styles = (this.#component as { readonly __bsStyles?: unknown }).__bsStyles;
         if (typeof styles === 'string' && styles.trim() !== '') {
           const sheet = document.createElement('style');
@@ -328,7 +328,7 @@ export function createVueMountedMaterialElement(options: {
 
 /**
  * 规格 + 已编译的 Vue 组件工厂 → 物料定义(与 `createBaseScreenSpecMaterialDefinition` 平级,
- * 但走 §3.4a 的挂载一次元素,不走 L1/L2 的一次性绘制元素)。
+ * 但走挂载一次元素,不走 L1/L2 的一次性绘制元素)。
  */
 export function createVueFrameworkMaterialDefinition(options: {
   readonly spec: BaseScreenMaterialSpec;
@@ -351,7 +351,7 @@ export function createVueFrameworkMaterialDefinition(options: {
 }
 
 /**
- * 宿主受控加载(ADR-0029 的同款纪律):按包的头部标记确认是 `vue-sfc` 来源,读取编译产物文本,
+ * 宿主受控加载(同款纪律):按包的头部标记确认是 `vue-sfc` 来源,读取编译产物文本,
  * 单独 `import()` 一次拿到 `create(runtime)`,用它构造挂载一次的元素并定义。
  * 跨案例误用(声明为 `react-tsx` 的包)在这里被拒绝,不会走到任何执行步骤。
  */
@@ -370,12 +370,12 @@ export async function loadVueFrameworkMaterialEntry(
     return failure('框架源码物料的包格式无法识别。');
   }
   if (!read.ok) return read;
-  // digest 回读校验（ADR-0119 §3.4）：重开/加载时核对来源摘要与来源文本是否一致。
+  // digest 回读校验：重开/加载时核对来源摘要与来源文本是否一致。
   const actualDigest = await computeFrameworkAuthoringDigest(read.value.authoringSource);
   if (actualDigest !== read.value.authoringDigest) {
     return failure('框架源码物料的来源摘要与来源文本不一致（包可能被改动过）。');
   }
-  // 发布签名（ADR-0119 §3.5）：F 包写库时一律签名；缺签名/验签失败说明包没走发布链路，失败关闭。
+  // 发布签名：F 包写库时一律签名；缺签名/验签失败说明包没走发布链路，失败关闭。
   const verified = await verifyCodeBearingAttestation(pkg.code, pkg.attestation);
   if (!verified.ok) {
     return failure(`框架源码物料的发布签名校验未通过，拒绝加载：${verified.message}`);
@@ -406,7 +406,7 @@ export async function loadVueFrameworkMaterialEntry(
 }
 
 /**
- * 作者侧的包文本构造辅助(测试/工具用):编译 Vue SFC、做 §3.3 的双编译确定性复核、算摘要、
+ * 作者侧的包文本构造辅助(测试/工具用):编译 Vue SFC、做双编译确定性复核、算摘要、
  * 拼成待保存的在线包文本。设计页实时预览走 `compileVueFrameworkAuthoringSource`,发布走
  * `buildAtomicComponentModule`,不经过本函数。
  */
@@ -415,7 +415,7 @@ export async function compileVueFrameworkMaterialPackage(
   authoringSource: string,
   options: { readonly id: string },
 ): Promise<ScreenParseResult<{ readonly code: string; readonly authoringDigest: string }>> {
-  // 发布路径不读缓存：缓存命中本身不能证明确定性，发布必须重新双编译比哈希（ADR-0119 §3.7）。
+  // 发布路径不读缓存：缓存命中本身不能证明确定性，发布必须重新双编译比哈希。
   const compiled = await compileVueFrameworkAuthoringSource(authoringSource, options, {
     cache: false,
   });
@@ -436,7 +436,7 @@ export async function compileVueFrameworkMaterialPackage(
 }
 
 /**
- * 编译核心(ADR-0119 §3.3 双编译确定性复核 + 摘要),不打包成在线包文本——供编辑器实时预览/编译
+ * 编译核心(双编译确定性复核 + 摘要),不打包成在线包文本——供编辑器实时预览/编译
  * 时直接拿到 compiledComponent 与 authoringDigest,写进 AtomicComponentSource.framework;
  * 真正打包发布走 buildAtomicComponentModule(S4a),不在这里重复格式逻辑。
  */
@@ -459,7 +459,7 @@ export async function compileVueFrameworkAuthoringSource(
     const cached = compileCache.get(authoringDigest);
     if (cached !== undefined) return { ok: true, value: cached, diagnostics: [] };
   }
-  // 编译两次比哈希（ADR-0119 §3.3）：适配器的 compile 是确定性的纯函数，两次必须逐字相同。
+  // 编译两次比哈希：适配器的 compile 是确定性的纯函数，两次必须逐字相同。
   const first = await vueSfcAuthoringAdapter.compile(authoringSource);
   if (!first.ok) return first;
   const second = await vueSfcAuthoringAdapter.compile(authoringSource);
@@ -481,13 +481,13 @@ export async function compileVueFrameworkAuthoringSource(
     }
   }
   // options.id 保留在签名里供调用方与测试复用；编译产物的 __name 固定为 online-material，
-  // 保证同一份源码在不同组件类型下也产出逐字相同的模块（ADR-0119 §6 跨会话确定性）。
+  // 保证同一份源码在不同组件类型下也产出逐字相同的模块（跨会话确定性）。
   void options;
   return { ok: true, value, diagnostics: [] };
 }
 
 /**
- * 产物 ABI 校验（ADR-0119 §3.5）：编译产物必须导出 `create(runtime)`，且用宿主自己的 Vue
+ * 产物 ABI 校验：编译产物必须导出 `create(runtime)`，且用宿主自己的 Vue
  * 调用后返回一个组件定义。发布链路在写包前执行这一步，失败即终止，不产生部分发布。
  */
 export async function validateVueFrameworkComponentAbi(
@@ -506,7 +506,7 @@ export async function validateVueFrameworkComponentAbi(
   }
 }
 
-/** 新建 Vue 框架组件的起步源码(ADR-0119 §3.5 新建入口):作者打开后看到的最小可运行示例。 */
+/** 新建 Vue 框架组件的起步源码(新建入口):作者打开后看到的最小可运行示例。 */
 export const VUE_FRAMEWORK_STARTER_SOURCE = [
   '<script setup lang="ts">',
   'const props = defineProps<{',
@@ -523,7 +523,7 @@ export const VUE_FRAMEWORK_STARTER_SOURCE = [
 ].join('\n');
 
 /**
- * 静态框架物料示例起点（ADR-0119 §3.5 S5）：直接读取构建期 `MetricValue.vue` 的源码原文，
+ * 静态框架物料示例起点：直接读取构建期 `MetricValue.vue` 的源码原文，
  * 只做 F 级 ABI 所需的最小改写（内联它 import 的样式常量、把 props 换成 bsProps/bsEmit）。
  * 静态资产以后改了模板或样式，起点源码会跟着变，不再靠本文件里的硬编码副本"猜"。
  */
@@ -557,7 +557,7 @@ function jsonArray(value: ScreenJsonValue | undefined): readonly ScreenJsonValue
   return Array.isArray(value) ? value : [];
 }
 
-/** 从静态物料的 Manifest 推导规格（ADR-0119 §3.5 S5）：字段、数据角色与默认值都来自真实资产。 */
+/** 从静态物料的 Manifest 推导规格：字段、数据角色与默认值都来自真实资产。 */
 function staticMetricSpec(type: string): BaseScreenMaterialSpec {
   const manifest = METRIC_VALUE_MANIFEST;
   const defaults = manifest.defaultProps ?? {};
@@ -635,7 +635,7 @@ function staticMetricSpec(type: string): BaseScreenMaterialSpec {
 }
 
 /**
- * 新建 Vue 框架组件(ADR-0119 §3.5):规格 + 起步源码一起编译好,直接返回可用于编辑器的
+ * 新建 Vue 框架组件:规格 + 起步源码一起编译好,直接返回可用于编辑器的
  * AtomicComponentSource(framework 字段已填)。起步源码是本文件内固定的已知良好文本,正常不应
  * 编译失败;仍以 LibraryResult 风格返回,不让"理论上不会发生"的失败变成未处理异常。
  */
@@ -691,7 +691,7 @@ export async function createVueFrameworkDraftSource(
   };
 }
 
-/** 从 MetricValue 静态物料示例开始（ADR-0119 §3.5 S5），生成一个新的 F 级草稿来源。 */
+/** 从 MetricValue 静态物料示例开始，生成一个新的 F 级草稿来源。 */
 export async function createVueFrameworkMetricDraftSource(
   type: string,
 ): Promise<
@@ -734,7 +734,7 @@ const frameworkPreviewDefinitions = new Map<
 >();
 
 /**
- * 预览用的挂载一次元素（与 §3.4a 的发布态元素同一套实现）：直接收编译产物文本，自己完成
+ * 预览用的挂载一次元素（与的发布态元素同一套实现）：直接收编译产物文本，自己完成
  * import() 与注册，调用方（编辑器）不需要接触 create(runtime) 这层机制。返回的 manifest 与实际注册用的是
  * 同一份（由本函数内部计算，不在调用方重新计算一份，避免两边脱挡），供调用方拼成 `CompiledPreview`。
  * 同一份规格 + 编译产物只注册一次标签（Custom Element 不能重定义），缓存只保留最近 32 份，和
@@ -782,7 +782,7 @@ export async function createVueFrameworkPreviewElement(
 }
 
 /**
- * 编辑器一次性拿到预览所需的一切（ADR-0119 §3.5）：解析规格、双编译确定性复核、挂载元素注册，
+ * 编辑器一次性拿到预览所需的一切：解析规格、双编译确定性复核、挂载元素注册，
  * 拼成 `CompiledPreview` 形态（与 L1/L2/L3 共用的预览渲染路径同构）。返回的 compiledComponent/authoringDigest
  * 是最新的，调用方应在每次成功编译后写回 `AtomicComponentSource.framework`，保证保存/发布时与
  * 当前源码一致——不这样做的话，自动存草稿可能存下「旧编译产物 + 新源码」的错位对。
@@ -832,7 +832,7 @@ export async function compileVueFrameworkPreview(
 }
 
 /**
- * 封面/预览注册用的编译入口（ADR-0119 §3.5，配 component-preview.ts 的运行时注册表）：
+ * 封面/预览注册用的编译入口（配 component-preview.ts 的运行时注册表）：
  * 把 compileVueFrameworkPreview 的结果转成 CompilePreviewResult 形状，在 main.ts 里注册后，
  * 组件库卡片封面（ComponentCover.vue）和编辑器预览走的都是同一条 compilePreview() 路径。
  */

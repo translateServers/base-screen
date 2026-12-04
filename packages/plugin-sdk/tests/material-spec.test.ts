@@ -68,7 +68,7 @@ function compile(spec: unknown) {
   return result.value;
 }
 
-describe('material spec (ADR-0105 §2.2)', () => {
+describe('material spec', () => {
   it('derives props / style from the section and keeps the fixed section order', () => {
     const manifest = compile(RING);
     expect(Object.keys(manifest.propsSchema.properties).sort()).toEqual(
@@ -224,7 +224,7 @@ describe('material spec (ADR-0105 §2.2)', () => {
     expect(paths({ ...RING, extra: true })).toContain('extra');
   });
 
-  it('accepts statePresetKeys declared in a custom style section (ADR-0120 §4.1)', () => {
+  it('accepts statePresetKeys declared in a custom style section', () => {
     const base = {
       type: 'host.online.custom-section-state',
       name: '自定义分组状态',

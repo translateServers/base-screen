@@ -345,7 +345,7 @@ describe('change diff presentation', () => {
     );
     expect(replacementHtml).toContain('整屏替换 · 12 个组件');
     expect(replacementHtml).not.toContain('背景、标题 等 74 个');
-    // 整屏替换只能整体采纳或放弃（ADR-0111 §2.1）：只读分组清单，没有逐项按钮。
+    // 整屏替换只能整体采纳或放弃：只读分组清单，没有逐项按钮。
     expect(replacementHtml).toContain('data-change-whole-screen-group="added"');
     expect(replacementHtml).toContain('新增 0');
     expect(replacementHtml).toContain('data-change-whole-screen-group="removed"');

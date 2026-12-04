@@ -259,7 +259,7 @@ describe('material library card cover rendering', () => {
   });
 });
 
-// 缩略图区为 16:10（宽高比 1.625），以下用例沿用真实宿主的封面素材尺寸（ADR-0041）。
+// 缩略图区为 16:10（宽高比 1.625），以下用例沿用真实宿主的封面素材尺寸。
 describe('materialCoverFit adaptive decision', () => {
   it('keeps cover for photos with a matching aspect ratio', () => {
     expect(materialCoverFit(320, 200, 117, 72)).toBe('cover');
@@ -366,7 +366,7 @@ function withCategory(type: string, category: string): BaseScreenMaterialCatalog
   return { ...base, manifest: { ...base.manifest, category } };
 }
 
-describe('material library fragment cards (ADR-0100)', () => {
+describe('material library fragment cards', () => {
   it('renders a fragment card with its own identity, the fragment badge and a wireframe cover', () => {
     const { grid, layout } = createLayout();
     populateMaterialLibrary(layout, [], undefined, undefined, [fragmentItem('acme.kpi')]);

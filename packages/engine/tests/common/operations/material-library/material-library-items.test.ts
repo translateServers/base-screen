@@ -43,7 +43,7 @@ function entry(
 }
 
 describe('material library item projection', () => {
-  it('stops a key from following the theme once the item overrides it (ADR-0101)', () => {
+  it('stops a key from following the theme once the item overrides it', () => {
     const themed = entry('base.frame');
     const catalog = createBaseScreenMaterialCatalog([
       {

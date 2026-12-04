@@ -8,7 +8,7 @@ import {
 } from '../../examples/vanilla-host/src/screen/host-alarm-controller';
 
 /**
- * 宿主告警源（ADR-0110 §2.6）：只做「告警快照 → 按 key 汇总等级」，不带任何样式。
+ * 宿主告警源：只做「告警快照 → 按 key 汇总等级」，不带任何样式。
  * 外观由组件状态决定，这里只验证分级与快照语义。
  */
 function record(

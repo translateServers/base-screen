@@ -7,7 +7,7 @@ import { getRepoRoot, listPackageTestFiles } from './scope-graph.mjs';
 import { loadSelectionHistory } from './scope-report.mjs';
 
 /**
- * 规则权重（§6 文件级综合分 = Σ(规则权重 × 置信度)）。
+ * 规则权重（文件级综合分 = Σ(规则权重 × 置信度)）。
  */
 export const RULE_WEIGHTS = Object.freeze({
   SOURCE_DELETED: 0.9,
@@ -381,7 +381,7 @@ function sortDuplicateGroups(pairGroups) {
 }
 
 /**
- * 纯重复分组（§6.2）：输入已切好的测试块，输出按文件对去重的重复组。
+ * 纯重复分组：输入已切好的测试块，输出按文件对去重的重复组。
  *
  * 精确骨架组必须同时满足正文 5-shingle Jaccard ≥ 阈值：断言形状相同但夹具/解析入口
  * 不同的用例不是重复。近重复阶段同样按文件对去重，避免同一对文件报出多组。
@@ -464,7 +464,7 @@ export function groupDuplicateBlocks(blocks, thresholds) {
 }
 
 /**
- * 重复检测（§6.2）。仅在同一包内比较；块规模超上限时跳过 shingle 阶段防组合爆炸。
+ * 重复检测。仅在同一包内比较；块规模超上限时跳过 shingle 阶段防组合爆炸。
  */
 export function detectDuplicates(rootDir, thresholds) {
   const duplicateGroups = [];
@@ -486,7 +486,7 @@ export function detectDuplicates(rootDir, thresholds) {
 }
 
 /**
- * 过期检测：LONG_SKIP / TODO_ONLY / EMPTY_ASSERT（§6.1 阈值）。
+ * 过期检测：LONG_SKIP / TODO_ONLY / EMPTY_ASSERT（阈值）。
  */
 export function detectStale(rootDir, thresholds, lastCommitDates) {
   const dates = lastCommitDates ?? collectLastCommitDates(rootDir);

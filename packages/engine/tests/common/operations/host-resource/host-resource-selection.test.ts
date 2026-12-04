@@ -47,7 +47,7 @@ const componentTarget: BaseScreenHostResourceSelectionTarget = {
   materialType: 'acme.image',
 };
 
-describe('host resource selection protocol (ADR-0089)', () => {
+describe('host resource selection protocol', () => {
   it('exports the composed request event name', () => {
     expect(BASE_SCREEN_HOST_RESOURCE_SELECTION_REQUEST_EVENT).toBe(
       'base-screen-host-resource-selection-request',

@@ -14,11 +14,11 @@ import {
 } from './screen/component-workshop';
 import { registerHostMaterials } from './screen/register';
 
-// 线上组件查询按案例隔离（ADR-0119）：vanilla 只取框架中立的 L1/L2/L3 包。
+// 线上组件查询按案例隔离：vanilla 只取框架中立的 L1/L2/L3 包。
 configureMaterialPackageCase('vanilla');
 // 1) 注册设计器/查看器/物料（公开入口，幂等）。
 registerHostMaterials();
-// L3 沙箱路由（ADR-0118）：配置了就用网络导航加载沙箱文档，不再继承宿主页面的 CSP。
+// L3 沙箱路由：配置了就用网络导航加载沙箱文档，不再继承宿主页面的 CSP。
 configureIsolatedMaterials({ sandbox: createApiMaterialSandboxHost() });
 
 // 2) 启动 hash 路由。容器只负责占位：宿主外壳属于宿主自有页面（见 views/screen-list.ts），

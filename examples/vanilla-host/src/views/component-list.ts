@@ -27,9 +27,9 @@ import { loadHostRuntime } from '../screen/host-runtime';
 import type { ComponentScreenReferenceShape } from '../types';
 
 /**
- * 组件库（ADR-0106 §2.2 / brief P1）：案例项目的一级页面，与大屏、数据源、素材同级。
+ * 组件库：案例项目的一级页面与大屏、数据源、素材同级。
  *
- * 原子组件与组合同库混排（ADR-0100 决议 3），按类型 / 状态筛选；删除被引用的原子组件由后端阻断，
+ * 原子组件与组合同库混排，按类型 / 状态筛选；删除被引用的原子组件由后端阻断，
  * 页面列出引用它的大屏并建议下架。编辑在两个全页编辑器里进行，这一页只做浏览与管理。
  */
 type KindFilter = 'all' | 'atomic' | 'fragment';
@@ -660,7 +660,7 @@ export const componentListView: ViewModule = {
     };
 
     /**
-     * 让智能体起草（ADR-0116 D7）：一句话 → 后端起草 → 宿主体检与最多 2 轮修复 → 存成草稿并打开编辑器。
+     * 让智能体起草：一句话 → 后端起草 → 宿主体检与最多 2 轮修复 → 存成草稿并打开编辑器。
      * 智能体只写规格与受限模板（不含代码），不能发布；修不好如实列出体检结论，不存半成品。
      */
     const openAgentDraft = (): void => {

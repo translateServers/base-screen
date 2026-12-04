@@ -13,7 +13,7 @@ export function goToAssets(): void {
   window.location.hash = '#/assets';
 }
 
-/** 组件库（ADR-0106）：列表与两个全页编辑器。 */
+/** 组件库：列表与两个全页编辑器。 */
 export function goToComponents(): void {
   window.location.hash = '#/components';
 }

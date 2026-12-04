@@ -1,7 +1,7 @@
 /**
- * SQL 词法守卫：单语句 / 只读 / 命名参数校验（PRD §8.6 S1–S2、§4.3）。
+ * SQL 词法守卫：单语句 / 只读 / 命名参数校验（–）。
  *
- * **为什么不用驱动来拦**（架构 §0.2 实验 2 的实测）：`node:sqlite` 对
+ * **为什么不用驱动来拦**（实验 2 的实测）：`node:sqlite` 对
  * `prepare('SELECT 1; DROP TABLE devices')` **成功**并且只执行第一条，静默吞掉写语句；
  * `better-sqlite3` 会拦，但「换驱动就换行为」，不能作为唯一防线。因此这里是一个
  * **纯函数状态机**（无 fs、无驱动、无 Nest 依赖），可以逐条单测。
@@ -96,7 +96,7 @@ const READONLY_KEYWORDS: ReadonlySet<string> = new Set([
 
 const KEYWORD_PATTERN = /[A-Za-z_][A-Za-z0-9_$]*/g;
 const PARAM_PATTERN = /:([A-Za-z_][A-Za-z0-9_]*)/g;
-/** 位置参数与其它命名风格一律拒绝（减少拼接歧义，PRD §8.5）。 */
+/** 位置参数与其它命名风格一律拒绝（减少拼接歧义）。 */
 const UNSUPPORTED_PARAM_PATTERN = /\?|[$@][A-Za-z_]/;
 
 type MaskState =

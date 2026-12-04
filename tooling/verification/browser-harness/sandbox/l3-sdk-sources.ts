@@ -1,14 +1,14 @@
 import { l3Probe } from './l3-runtime.ts';
 
 /**
- * L3 技术验证（ADR-0117 S1）：按 SDK 的作者接口 `create(env)` 写的测试物料源码。
+ * L3 技术验证：按 SDK 的作者接口 `create(env)` 写的测试物料源码。
  *
  * 这些都是**文本**：SDK 只把它们放进沙箱 iframe 的 srcdoc，宿主 realm 从不执行。
  * - canvas：每帧重画的持续动画仪表；
  * - echarts：用宿主预置的 echarts 画仪表，只在变化时回传；
  * - probe：在仪表之外跑越权探测，并试图越过桥（未声明事件、刷事件）；
  * - bad=loop / throw / spam：死循环、每帧抛错、刷事件三种恶意包，检验熔断与限流；
- * - bad=startup：模块顶层死循环（沙箱文档一直加载不完），检验握手超时的诊断（ADR-0117 §9.8）。
+ * - bad=startup：模块顶层死循环（沙箱文档一直加载不完），检验握手超时的诊断。
  */
 
 const CANVAS_GAUGE = String.raw`

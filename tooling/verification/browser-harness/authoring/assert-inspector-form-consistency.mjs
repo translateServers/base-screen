@@ -1,4 +1,4 @@
-// 检查器表单控件视觉一致性（base-screen-docs ADR-0102）：逐个插入物料库里的每种物料，
+// 检查器表单控件视觉一致性：逐个插入物料库里的每种物料，
 // 展开全部分区，按控件类型量计算样式。同一类型在任何物料、任何分区里外观必须一致——
 // 不比对截图，比对的是高度、圆角、底色、字体、内距与在字段行里的起止位置。
 // 由 run-browser-harness.mjs 编排调用。
@@ -70,7 +70,7 @@ export async function assertInspectorFormConsistency(browser, baseUrl) {
     expect(rows.length).toBeGreaterThan(200);
     const violations = findInspectorFormViolations(rows, sections);
     expect(violations, violations.join('\n')).toEqual([]);
-    // 基础 / 全量（ADR-0102 §7）：基础模式底部写明隐藏了几项，点一下切到全量、提示消失。
+    // 基础 / 全量：基础模式底部写明隐藏了几项，点一下切到全量、提示消失。
     const tiers = await page.evaluate(async () => {
       const designer = window.baseScreenHarness.designer;
       const root = designer.shadowRoot;
@@ -199,7 +199,7 @@ export function measureInspectorForm(materialType) {
   for (const field of fields) {
     const found = classify(field);
     if (found === undefined || found.control === undefined) continue;
-    // 插件自带的检查器控件（自定义元素）不归引擎原语管，规范只约束它的外框（ADR-0102 §4）。
+    // 插件自带的检查器控件（自定义元素）不归引擎原语管，规范只约束它的外框。
     if (field.querySelector('[data-descriptor-custom-owner]') !== null) continue;
     const label = field.querySelector(':scope > .designer-field-label-text');
     const controlColumn = field.querySelector(':scope > .designer-field-control');
@@ -286,14 +286,14 @@ export function findInspectorFormViolations(rows, sections) {
   };
   const boxes = rows.filter((row) => BOX_KINDS.has(row.kind));
   const tracks = rows.filter((row) => TRACK_KINDS.has(row.kind));
-  // §3.2 只有一档控件高度：盒状与轨道控件同高。
+  // 只有一档控件高度：盒状与轨道控件同高。
   compare('控件高度', [...boxes, ...tracks], (row) => row.box.height);
   compare('盒状控件圆角', boxes, (row) => row.box.radius);
   compare('盒状控件底色', boxes, (row) => row.box.background);
   compare('盒状控件实线描边', boxes, (row) => row.box.borderWidth);
   compare('轨道控件圆角', tracks, (row) => row.box.radius);
   compare('轨道控件底色', tracks, (row) => row.box.background);
-  // §3.4 值文字：字号、字重、字族、颜色一致；除步进器外一律左对齐。
+  // 值文字：字号、字重、字族、颜色一致；除步进器外一律左对齐。
   const values = rows.filter((row) => row.value !== undefined && row.kind !== 'textarea');
   compare('值文字字号', values, (row) => row.value.fontSize);
   compare('值文字字重', values, (row) => row.value.fontWeight);
@@ -309,7 +309,7 @@ export function findInspectorFormViolations(rows, sections) {
     values.filter((row) => PADDED_VALUE_KINDS.has(row.kind)),
     (row) => row.value.paddingLeft,
   );
-  // §3.1 标准字段行：标签列同宽同字，控件从同一条竖线开始，盒状与轨道控件占满控件列。
+  // 标准字段行：标签列同宽同字，控件从同一条竖线开始，盒状与轨道控件占满控件列。
   const standard = rows.filter((row) => row.context === 'row');
   // 开关行是行式布局（标签占满剩余宽度、开关贴右），不进 74px 标签列。
   compare(
@@ -325,7 +325,7 @@ export function findInspectorFormViolations(rows, sections) {
   );
   compare('标签字号', standard, (row) => row.labelStyle?.fontSize);
   compare('标签颜色', standard, (row) => row.labelStyle?.color);
-  // 开关贴控件列右缘（§5），其余控件从控件列起点开始。
+  // 开关贴控件列右缘，其余控件从控件列起点开始。
   compare(
     '控件起点',
     standard.filter((row) => row.kind !== 'switch'),
@@ -341,11 +341,11 @@ export function findInspectorFormViolations(rows, sections) {
     standard.filter((row) => BOX_KINDS.has(row.kind) || TRACK_KINDS.has(row.kind)),
     (row) => row.endGap,
   );
-  // §3.5 属性布尔只用开关。
+  // 属性布尔只用开关。
   for (const row of rows.filter((item) => item.kind === 'checkbox')) {
     violations.push(`属性布尔用了勾选框：${sample(row)}`);
   }
-  // §3.7 分区标题只有一种。
+  // 分区标题只有一种。
   const opened = sections.filter((section) => section.fontWeight !== '500');
   compare('分区标题字号', sections, (section) => section.fontSize);
   compare('分区标题字重（展开）', opened, (section) => section.fontWeight);

@@ -21,10 +21,10 @@ import {
 } from './material-package.types';
 
 const TAG_NAME_PATTERN = /^[a-z][a-z0-9._-]*-[a-z0-9._-]+$/;
-/** L3 隔离代码物料的包代码里有这一行（ADR-0117 §3.6）；检测用，不解析规格。 */
+/** L3 隔离代码物料的包代码里有这一行；检测用，不解析规格。 */
 const ISOLATED_SOURCE_EXPORT = /\bexport\s+const\s+source\s*=/;
 /**
- * F 级框架源码物料的包头（ADR-0119 §3.4，2026-12-01 方向 A）：authoring-source 声明来源种类，
+ * F 级框架源码物料的包头（2026-12-01）：authoring-source 声明来源种类，
  * 四个具名导出（spec/authoringSource/authoringDigest/compiledComponent）齐全才算是这类包。
  * 后端独立实现这份识别逻辑（不依赖前端 component-workshop.ts 的同名函数）——两处各自维护同一份
  * 格式契约，检测用，不解析正文，与仓库现有对 ISOLATED_SOURCE_EXPORT / SPEC_MODULE_HEADER 的处理方式一致。
@@ -47,11 +47,11 @@ const COMPILED_COMPONENT_BEGIN = '/*compiled-component:begin*/';
 const COMPILED_COMPONENT_END = '/*compiled-component:end*/';
 const AUTHORING_DIGEST_PATTERN = /^sha256:[0-9a-f]{64}$/;
 /**
- * 发布审计记录里的编译器身份（ADR-0119 §3.6）。与各案例 `package.json` 的锁定版本保持一致；
+ * 发布审计记录里的编译器身份。与各案例 `package.json` 的锁定版本保持一致；
  * 升级编译器时同步这里（这是审计事实，不是包格式里的版本字段）。
  */
 /**
- * 发布审计记录里的编译器身份（ADR-0119 §3.6）。与各案例 `package.json` 的锁定版本保持一致；
+ * 发布审计记录里的编译器身份。与各案例 `package.json` 的锁定版本保持一致；
  * 升级编译器时同步这里（这是审计事实，不是包格式里的版本字段）。包格式本身对来源种类开放，
  * 新增适配器只需在这里登记自己的编译器身份，不需要改包头解析。
  */
@@ -60,8 +60,8 @@ const FRAMEWORK_TOOLCHAINS: ReadonlyMap<string, string> = new Map([
   ['react-tsx', 'typescript@5.9.3'],
 ]);
 /**
- * compiledComponent 在宿主 realm 同步执行（F 与 L1 同一信任级别，ADR-0119 §3.1），不像 L3 那样有
- * 沙箱兜底；前端编译器已经拒绝这些模式（ADR-0119 §3.2），但后端不能只信任前端——直接 POST 绕开
+ * compiledComponent 在宿主 realm 同步执行（F 与 L1 同一信任级别），不像 L3 那样有
+ * 沙箱兜底；前端编译器已经拒绝这些模式，但后端不能只信任前端——直接 POST 绕开
  * 编译器也能把危险代码写进 compiledComponent，所以这里独立复核，命中即拒绝发布，不是仅警告。
  */
 const FRAMEWORK_DANGEROUS_PATTERNS: readonly (readonly [RegExp, string])[] = [
@@ -74,10 +74,10 @@ const FRAMEWORK_DANGEROUS_PATTERNS: readonly (readonly [RegExp, string])[] = [
   [/\bpostMessage\s*\(|\bwindow\.(?:parent|top)\b/, '直接向页面发消息'],
 ];
 /**
- * 组件工坊的规格模块（ADR-0105 / ADR-0116）：首行是固定标记，导出 `spec`（代码物料另导出 `render`，
+ * 组件工坊的规格模块：首行是固定标记，导出 `spec`（代码物料另导出 `render`，
  * L2 模板物料只有 `spec`）。宿主按规格加载，没有 default export。标记与宿主 `component-workshop.ts` 一致。
  */
-const SPEC_MODULE_HEADER = '// base-screen spec material module (ADR-0105)';
+const SPEC_MODULE_HEADER = '// base-screen spec material module';
 const MAX_NAME_LENGTH = 80;
 
 /** 不是 F 级框架源码模块时返回 undefined；是的话只读头部声明的来源种类，不解析正文。 */
@@ -94,12 +94,12 @@ function hasFrameworkHeader(code: string): boolean {
 }
 
 /**
- * 线上组件 → 案例视图（ADR-0119 跨案例隔离）：
+ * 线上组件 → 案例视图（跨案例隔离）：
  * - vanilla：除框架包头以外的包（L1/L2/L3）；
  * - vue：vue-sfc 包 + 框架中立包；
  * - react：react-tsx 包 + 框架中立包。
  *
- * 中立包在三个案例里都给：ADR-0119 §6 要求"历史已发布的 L1/L3 包在 Vue/React 工坊内仍可预览、
+ * 中立包在三个案例里都给："历史已发布的 L1/L3 包在 Vue/React 工坊内仍可预览、
  * 可插入大屏"，隔离要拦的是"别人的框架产物"，不是历史资产。只读入口由前端按 legacy 判定处理。
  * 坏掉的框架包头（有 header、导出不全）不会漏进任何视图（失败关闭）。
  */
@@ -125,7 +125,7 @@ function extractFrameworkJsonString(code: string, begin: string, end: string): s
 }
 
 /**
- * F 级包的规范重建校验（ADR-0119 §3.4）：按标记切段、原样拼装，重建结果必须与原文逐字相同
+ * F 级包的规范重建校验：按标记切段、原样拼装，重建结果必须与原文逐字相同
  * （任何夹带都拒绝），并核对 `authoringDigest === sha256(authoringSource)`。全程不执行包里任何内容。
  */
 function verifyFrameworkPackage(
@@ -198,7 +198,7 @@ export class MaterialPackagesService {
   ) {}
 
   /**
-   * 按案例宿主过滤线上组件（ADR-0119 跨案例隔离）：框架包只回到自己的案例，框架中立的
+   * 按案例宿主过滤线上组件（跨案例隔离）：框架包只回到自己的案例，框架中立的
    * L1/L2/L3 三个案例都可见（历史资产在 Vue/React 里只读可预览、可插入）。
    */
   async listCase(caseName: MaterialPackageCase): Promise<readonly MaterialPackageShape[]> {
@@ -310,10 +310,10 @@ export class MaterialPackagesService {
   }
 
   /**
-   * 对 L3 隔离代码物料与 F 级框架源码物料签名（ADR-0117 D11；ADR-0119 §3.5 扩展）——两者都是
+   * 对 L3 隔离代码物料与 F 级框架源码物料签名——两者都是
    * 「代码以文本形式存在包里，需要留痕」的物料；L2 规格物料和手写 L1 渲染函数不签（没有独立的
    * 源码文本可留痕）。发布一律人工点按钮，所以审核人固定为 `component-workshop`，模型/提示哈希
-   * 只在「让智能体起草」后发布时由前端带上（S5；F 级不接受智能体起草，ADR-0119 §3.1，这里永远为空）。
+   * 只在「让智能体起草」后发布时由前端带上（F 级不接受智能体起草，这里永远为空）。
    */
   private signIfCodeBearing(
     code: string,
@@ -413,7 +413,7 @@ function normalizeManifest(dto: SaveMaterialPackageDto): Readonly<Record<string,
     if (dangerous !== undefined) {
       throw new BadRequestException({
         error: 'MATERIAL_CODE_DANGEROUS',
-        message: `框架源码物料的编译产物包含危险调用（${dangerous}），拒绝发布（ADR-0119 §3.6）。`,
+        message: `框架源码物料的编译产物包含危险调用（${dangerous}），拒绝发布。`,
       });
     }
   }

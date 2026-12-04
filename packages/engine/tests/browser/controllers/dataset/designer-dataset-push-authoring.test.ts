@@ -4,7 +4,7 @@ import { refreshStrategyNotice } from '../../../../src/browser/dom/dataset/desig
 import { DESIGNER_UI_TEXT } from '../../../../src/common/ui-text/designer-ui-text.js';
 
 /**
- * ADR-0104 切片 5：工作台「更新方式」按实例策略回显，push 的回退间隔与保留行数如实带出。
+ * 切片 5：工作台「更新方式」按实例策略回显，push 的回退间隔与保留行数如实带出。
  */
 describe('dataset authoring view seeded from the instance update policy', () => {
   it('defaults to manual without an instance policy', () => {

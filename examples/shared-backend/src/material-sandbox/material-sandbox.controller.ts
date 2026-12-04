@@ -6,7 +6,7 @@ import { BASE_SCREEN_ISOLATED_SANDBOX_HEADERS } from './material-isolated-csp';
 import { MaterialSandboxService } from './material-sandbox.service';
 
 /**
- * L3 沙箱路由（base-screen-docs ADR-0118）：按内容哈希寻址，`GET`/`HEAD` 没有宿主登录态与任何
+ * L3 沙箱路由：按内容哈希寻址，`GET`/`HEAD` 没有宿主登录态与任何
  * 鉴权要求（沙箱文档本身不含机密，哈希即内容）；`PUT` 幂等，客户端先 `HEAD` 探一次再决定要不要传。
  */
 @ApiTags('material-sandbox')

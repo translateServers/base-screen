@@ -69,7 +69,7 @@ const CARD = {
 const rules = (input: unknown) =>
   auditBaseScreenFragment(input, CATALOG).map((item) => `${item.severity}:${item.rule}`);
 
-describe('fragment audit (ADR-0105 §2.6)', () => {
+describe('fragment audit', () => {
   it('passes a shelled card with named nodes', () => {
     expect(rules(CARD)).toEqual([]);
   });

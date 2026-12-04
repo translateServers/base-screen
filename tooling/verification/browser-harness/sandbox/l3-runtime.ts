@@ -1,5 +1,5 @@
 /**
- * L3 代码物料隔离技术验证（base-screen-docs research/l3-code-material-sandbox-2026-11-28.md §8）：
+ * L3 代码物料隔离技术验证：
  * iframe 内运行的代码。这里的函数会被 `String(fn)` 序列化进 srcdoc，所以**不能引用模块作用域里的
  * 任何东西**，只能用参数与 iframe 自己的全局。
  *

@@ -4,7 +4,7 @@ import { createApp } from 'vue';
 import ComponentEntry from '../components/ComponentEntry.vue';
 
 /**
- * 大屏编辑页的组件库入口（ADR-0106 §2.2）：面板是设计器 light DOM 的 slot，
+ * 大屏编辑页的组件库入口：面板是设计器 light DOM 的 slot，
  * 由独立的 Vue 应用渲染（设计器是自定义元素，不归主应用虚拟树所有）。
  */
 export const HOST_COMPONENT_LIBRARY_GROUP_ID = 'components';

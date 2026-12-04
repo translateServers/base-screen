@@ -7,7 +7,7 @@ import {
   mergeBaseScreenMaterialConfigGroups,
 } from '../src/index.js';
 
-describe('material config groups (ADR-0102 §11)', () => {
+describe('material config groups', () => {
   it('keeps one field order and one set of keys for number formats', () => {
     const full = createBaseScreenNumberFormatConfig({
       prefix: true,
@@ -58,7 +58,7 @@ describe('material config groups (ADR-0102 §11)', () => {
     ]);
   });
 
-  // ADR-0105 P3：同比读数默认单位是 %、金额默认前缀是 ¥，开关之外还能带默认值。
+  // 同比读数默认单位是 %、金额默认前缀是 ¥，开关之外还能带默认值。
   it('takes a string as both the switch and the default for prefix / unit', () => {
     const group = createBaseScreenNumberFormatConfig({ prefix: '¥', unit: '%', decimals: 1 });
     expect(group.defaults).toEqual({ prefix: '¥', unit: '%', decimals: 1 });

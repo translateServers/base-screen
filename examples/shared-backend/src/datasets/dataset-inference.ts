@@ -2,7 +2,7 @@ import type { DatasetFieldDefinition, DatasetValueType } from '../datasets/datas
 import type { CellScalar, DatasourceRow, SelectedColumn } from '../datasources/datasource.types';
 
 /**
- * 值类型推断与单元格归一（三种数据源共用，PRD §8.3 / 架构 §4.4）。
+ * 值类型推断与单元格归一（三种数据源共用）。
  *
  * 两条铁律：
  * 1. **所有自建字段 `nullable: true`**：SQLite 是动态类型且允许 NULL；声明 `nullable:false`
@@ -23,7 +23,7 @@ const NUMERIC_TYPE_PATTERN = /INT|REAL|DOUBLE|FLOAT|NUMERIC|DECIMAL|BOOLEAN|NUMB
 /**
  * 声明类型 → 契约 `valueType`；**返回 null 表示该列不可勾选**（二进制列）。
  *
- * 规则（PRD §8.3）：`BLOB` → 不支持；含 `DATE`/`TIME` → `date`（比"按 NUMERIC 亲和算
+ * 规则：`BLOB` → 不支持；含 `DATE`/`TIME` → `date`（比"按 NUMERIC 亲和算
  * number"更贴近语义，也不会把 ISO 串塞进 number 字段）；数值谱系 → `number`；
  * 其余（含 `TEXT`/`CHAR`/`CLOB` 与空声明类型）→ `string`。
  */
@@ -66,7 +66,7 @@ function fieldLabel(columnName: string): string {
   return trimmed === '' ? columnName : trimmed;
 }
 
-/** 表模式：字段来自**勾选列 + 声明类型**，顺序 = 勾选顺序（PRD §8.3）。 */
+/** 表模式：字段来自**勾选列 + 声明类型**，顺序 = 勾选顺序。 */
 export function fieldsFromTableColumns(
   columns: readonly SelectedColumn[],
 ): readonly DatasetFieldDefinition[] {
@@ -85,7 +85,7 @@ export function fieldsFromTableColumns(
  * SQL 模式 / REST / 静态：字段来自**结果集列名 + 首行取值**，顺序 = 结果集顺序。
  *
  * `sampleRow` 为 null（空结果）时全部按 `string`——调用方本应在空结果时判失败
- * （PRD §8.5「结果为空 → 不算成功」），这里只是不制造额外分支。
+ * （「结果为空 → 不算成功」），这里只是不制造额外分支。
  */
 export function inferFieldsFromColumns(
   columnNames: readonly string[],

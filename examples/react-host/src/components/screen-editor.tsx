@@ -144,7 +144,7 @@ export function ScreenEditorPage(): ReactElement {
     const assetLibrary = createHostAssetLibrary({ designer: element, screenId });
     handle.onDispose(() => assetLibrary.dispose());
     element.append(assetLibrary.element);
-    // 组件库入口（ADR-0106）：物料库组合来自后端；「存为组合」命名后存进组件库；左栏「管理组件」。
+    // 组件库入口：物料库组合来自后端；「存为组合」命名后存进组件库；左栏「管理组件」。
     handle.onDispose(() => setDesignerElement(null));
 
     return () => {

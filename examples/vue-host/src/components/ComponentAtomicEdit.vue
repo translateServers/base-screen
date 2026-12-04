@@ -90,13 +90,13 @@ import type { ComponentDraftShape, OnlineMaterialPackageShape } from '../types';
 import ComponentDefaultEditor from './ComponentDefaultEditor.vue';
 
 /**
- * 原子组件编辑器（ADR-0106 §2.3 / brief P2）：全页三栏 + 底部代码面板。
+ * 原子组件编辑器：全页三栏 + 底部代码面板。
  *
  * - 左栏「结构」：数据形状、读数格式、可调项列表（按检查器分组、可拖动排序）；
  * - 中栏「预览」：可拖拽改尺寸的实时预览，四态 / 背景 / 缩放切换，下方是 CodeMirror 代码面板；
  * - 右栏「检查器」：选中可调项时编辑它的定义；否则按编译出的描述符呈现检查器，并直接改默认值。
  *
- * 改动自动存为草稿（ADR-0106 D3），不影响已发布版本；「发布」先体检，再写在线物料包并热刷新。
+ * 改动自动存为草稿，不影响已发布版本；「发布」先体检，再写在线物料包并热刷新。
  * 规格词汇（section / kind / visibleWhen …）不出现在界面上，作者用语见 `component-library.ts`。
  */
 type Field = BaseScreenMaterialSpecField;
@@ -122,7 +122,7 @@ interface DialogState {
 }
 
 const AUTOSAVE_DELAY = 1200;
-/** 源码停止输入后交给适配器编译（ADR-0119 §3.5：500ms）。 */
+/** 源码停止输入后交给适配器编译（500ms）。 */
 const REFRESH_DELAY = 500;
 const CODE_HEIGHT_KEY = 'base-screen.host.component-editor.code-height';
 const KEY_PATTERN = /^[a-z][A-Za-z0-9]{0,39}$/;
@@ -136,7 +136,7 @@ const routeType = (() => {
 })();
 const requestedTemplate =
   typeof route.query.template === 'string' ? route.query.template : undefined;
-/** F 级新建入口（ADR-0119 §3.5）：`?framework=vue` 跳过模板选择，直接生成起步 Vue 源码。 */
+/** F 级新建入口：`?framework=vue` 跳过模板选择，直接生成起步 Vue 源码。 */
 const requestedFramework =
   typeof route.query.framework === 'string' ? route.query.framework : undefined;
 /** S5 起点：`sample=metric` 时从静态 MetricValue.vue 复制源码与规格，而不是空白起步。 */
@@ -150,7 +150,7 @@ const spec = ref<BaseScreenMaterialSpec>(template.build('host.online.pending').s
 const renderBody = ref('');
 const templateText = ref<string | undefined>();
 const isolated = ref(false);
-/** F 级来源状态（ADR-0119 §3.4/§3.5）；undefined 表示当前不是框架源码组件。 */
+/** F 级来源状态；undefined 表示当前不是框架源码组件。 */
 const framework = ref<AtomicComponentSource['framework']>();
 const pkg = ref<OnlineMaterialPackageShape | undefined>();
 const draft = ref<ComponentDraftShape | undefined>();
@@ -169,7 +169,7 @@ const compileError = ref<string | undefined>();
 const busy = ref(false);
 const menuOpen = ref(false);
 const problemsOpen = ref(false);
-/** 分组管理弹层（ADR-0120 §4.1）：新建一个自定义分组时填名称 + 选 props/style 落点。 */
+/** 分组管理弹层：新建一个自定义分组时填名称 + 选 props/style 落点。 */
 const sectionManagerOpen = ref(false);
 const editingSectionId = ref<string | undefined>();
 const newSectionLabel = ref('');
@@ -178,7 +178,7 @@ const newSectionAdvanced = ref(false);
 const codeHeight = ref(readCodeHeight());
 const frameSize = ref({ width: 0, height: 0 });
 const missing = ref<string | undefined>();
-/** 历史 L1/L3（ADR-0119 §3.5）：只读可预览，原生实现回 vanilla 案例编辑。 */
+/** 历史 L1/L3：只读可预览，原生实现回 vanilla 案例编辑。 */
 const legacyReadOnly = ref(false);
 const dialog = ref<DialogState | undefined>();
 const keyNote = ref('');
@@ -290,7 +290,7 @@ async function refresh(): Promise<void> {
   if (frameworkCompile) compilePending = true;
   try {
     if (frameworkSource !== undefined) {
-      // F 级（ADR-0119 §3.5）：编译和预览走与 L1/L2/L3 平行但单独的路径——compilePreview()
+      // F 级：编译和预览走与 L1/L2/L3 平行但单独的路径——compilePreview()
       // 不认识 framework 形态。每次成功编译都将最新 compiledComponent/authoringDigest 写回 framework.value，
       // 保证随后的 saveDraft()/publishAtomicComponent() 与当前源码一致，不会存下「旧编译产物 + 新源码」的
       // 错位对。
@@ -319,7 +319,7 @@ async function refresh(): Promise<void> {
       } else {
         const message = nextCompiled.diagnostics[0]?.message ?? '框架组件编译失败。';
         compileError.value = message;
-        // 编译错误进体检面板（ADR-0119 §3.5），不只是画布上的提示；发布门禁据此拦截。
+        // 编译错误进体检面板，不只是画布上的提示；发布门禁据此拦截。
         findings.value = [
           { rule: 'F1', severity: 'error', message: `编译失败：${message}` },
           ...nextFindings,
@@ -449,7 +449,7 @@ function addField(kind: Field['kind']): void {
   insertFieldAccess(field);
 }
 
-/** 机制一（ADR-0120 §4.3）：新建字段的同一瞬间，代码里长出对应的访问点。 */
+/** 新建字段的同一瞬间，代码里长出对应的访问点。 */
 function insertFieldAccess(field: Field): void {
   const mode = codeMode.value;
   if (mode === 'template') return;
@@ -488,7 +488,7 @@ function removeField(index: number): void {
   showToast(`已删除「${field.label}」`, 'info');
 }
 
-// ———————————————————————————————————— 分组管理（ADR-0120 §4.1） ————————————————————————————————————
+// ———————————————————————————————————— 分组管理 ————————————————————————————————————
 
 function openSectionManager(): void {
   editingSectionId.value = undefined;
@@ -527,7 +527,7 @@ function addCustomSection(): void {
   newSectionAdvanced.value = false;
 }
 
-/** 编辑自定义分组：保留 id，更新 label / target / advanced（ADR-0120 §4.1 可编辑）。 */
+/** 编辑自定义分组：保留 id，更新 label / target / advanced（可编辑）。 */
 function saveCustomSectionEdit(): void {
   const id = editingSectionId.value;
   if (id === undefined) {
@@ -580,7 +580,7 @@ async function removeCustomSection(id: string): Promise<void> {
   showToast(`已删除分组「${section.label}」`, 'info');
 }
 
-// ———————————————————————————————————— 事件编辑（ADR-0120 §4.2） ————————————————————————————————————
+// ———————————————————————————————————— 事件编辑 ————————————————————————————————————
 
 function addEvent(): void {
   const existing = new Set(spec.value.events?.map((event) => event.name) ?? []);
@@ -607,7 +607,7 @@ function addPayloadToEvent(event: BaseScreenMaterialSpecEvent): void {
 }
 
 /**
- * 改事件名（ADR-0120 §4.2 的 `{ name, label, payload? }` 里 name 是作者可管理的身份）。
+ * 改事件名（`{ name, label, payload? }` 里 name 是作者可管理的身份）。
  * 改名不重写作者代码里的触发调用——那是源码，不能猜；只提示作者自己同步。
  */
 function renameEvent(event: BaseScreenMaterialSpecEvent, input: HTMLInputElement): void {
@@ -644,7 +644,7 @@ function renamePayloadKey(
   updateEvent(event.name, renameEventPayloadField(event, from, next));
 }
 
-/** 复制触发代码到剪贴板（ADR-0120 §4.2）：按当前编辑形态生成对应调用片段；L2 模板物料没有
+/** 复制触发代码到剪贴板：按当前编辑形态生成对应调用片段；L2 模板物料没有
  * 代码可触发（`codeMode === 'template'`），这种情况下不提供复制。 */
 async function copyEventTrigger(event: BaseScreenMaterialSpecEvent): Promise<void> {
   if (codeMode.value === 'template') return;
@@ -683,7 +683,7 @@ function leave(path: string): void {
   void router.push(path);
 }
 
-/** 从静态 MetricValue 示例开始（ADR-0119 §3.5 S5）：以它复制出一个全新的在线草稿，不覆盖当前组件。 */
+/** 从静态 MetricValue 示例开始：以它复制出一个全新的在线草稿，不覆盖当前组件。 */
 async function useMetricSample(): Promise<void> {
   if (framework.value === undefined) return;
   if (saveState.value === 'dirty') {
@@ -750,7 +750,7 @@ async function confirmPublish(): Promise<void> {
     const warnings = currentFindings.length - errors.length;
     let trial: IsolatedTrialResult | undefined;
     if (isolated.value) {
-      // L3：先在沙箱里试运行（ADR-0117 D11 第 3 步），通过了再进审核视图（第 4 步）。
+      // L3：先在沙箱里试运行，通过了再进审核视图。
       trial = await trialRunIsolatedMaterial(spec.value, renderBody.value);
       if (disposed) return;
       const trialErrors = trial.findings.filter((item) => item.severity === 'error');
@@ -985,7 +985,7 @@ function replaceSelectedField(next: Field): void {
   });
   const sorted = updateFields(fields);
   selected.value = sorted.findIndex((item) => item.key === next.key);
-  // 机制二（ADR-0120 §4.3）：改名后温和高亮源码里的旧引用，不强制重写。
+  // 改名后温和高亮源码里的旧引用，不强制重写。
   if (previous !== undefined && previousKey !== next.key && codeMode.value !== 'template') {
     const texts = renameHighlightTexts(
       codeMode.value,
@@ -1092,7 +1092,7 @@ const selectedField = computed(() =>
   selected.value === undefined ? undefined : spec.value.fields[selected.value],
 );
 
-/** 内置 6 项 + 当前规格的自定义分组（ADR-0120 §4.1），顺序即检查器分区顺序。 */
+/** 内置 6 项 + 当前规格的自定义分组，顺序即检查器分区顺序。 */
 const sectionOptions = computed(() => componentSectionOptions(spec.value));
 
 function sectionTargetOf(id: string): 'props' | 'style' {
@@ -1200,7 +1200,7 @@ onMounted(() => {
   controller = abort;
   const start = async (): Promise<void> => {
     if (routeType === undefined && requestedFramework === 'vue') {
-      // F 级新建入口（ADR-0119 §3.5）：不走模板选择，用起步 Vue 源码生成草稿。
+      // F 级新建入口：不走模板选择，用起步 Vue 源码生成草稿。
       // S5：sample=metric 时改为从构建期 MetricValue.vue 复制源码与规格，仍生成全新身份。
       const nextType = createAtomicComponentType(
         requestedSample === 'metric' ? 'metric-value' : 'vue-component',
@@ -1224,7 +1224,7 @@ onMounted(() => {
       return;
     }
     if (routeType === undefined) {
-      // ADR-0119 §3.5：Vue 案例只提供「新建 Vue 组件」一种入口，不再暴露原生 L1/L2/L3。
+      // Vue 案例只提供「新建 Vue 组件」一种入口，不再暴露原生 L1/L2/L3。
       missing.value =
         '此案例只支持新建 Vue 框架源码组件；原生 L1/L2/L3 组件请在 vanilla 案例中创建。';
       return;

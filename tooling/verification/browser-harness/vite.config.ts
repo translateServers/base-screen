@@ -39,7 +39,7 @@ export default defineConfig({
   },
   resolve: {
     alias: [
-      // 组件工坊（ADR-0105）复用三端示例的共享实现，它按产品包子路径导入插件 SDK。
+      // 组件工坊复用三端示例的共享实现，它按产品包子路径导入插件 SDK。
       {
         find: /^base-screen\/plugins$/,
         replacement: resolve(import.meta.dirname, '../../../packages/sdk/src/plugins.ts'),
@@ -55,7 +55,7 @@ export default defineConfig({
       })),
     ],
   },
-  // L3 网络导航验收走真实 shared-backend；harness 不再自带临时沙箱路由（ADR-0118 N3）。
+  // L3 网络导航验收走真实 shared-backend；harness 不再自带临时沙箱路由。
   server: {
     proxy: {
       '/api': {

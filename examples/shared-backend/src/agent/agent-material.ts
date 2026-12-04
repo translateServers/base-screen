@@ -1,5 +1,5 @@
 /**
- * 让智能体起草 L2 模板物料（base-screen-docs ADR-0116 D7 / S6）：组件工坊入口，后端只做「模型 ⇄ 规格」。
+ * 让智能体起草 L2 模板物料：组件工坊入口，后端只做「模型 ⇄ 规格」。
  *
  * 解析、体检（SDK 的 `auditBaseScreenMaterialSpec`，含 TPL1–TPL10）与修复回环都在宿主前端
  * （`component-workshop.ts` 的 `draftTemplateMaterialWithAgent`）；这里负责提示词、few-shot、
@@ -71,7 +71,7 @@ export function buildMaterialRepairPrompt(
 }
 
 /**
- * few-shot：改写自 `tooling/verification/browser-harness/template-materials.ts`（ADR-0116 S5 对照用的
+ * few-shot：改写自 `tooling/verification/browser-harness/template-materials.ts`（对照用的
  * 6 种模板物料，均已通过体检）。挑单值仪表、多行折线、枚举状态灯三种，覆盖 arc / ticks / repeat /
  * polyline / pick / 动画 / 事件。那边的写法变了，这里要一起改；`tests/examples/material-draft-agent.test.ts`
  * 用 SDK 体检锁定它们零错误，提示词里的图元与函数清单也对照 SDK 常量。
@@ -422,7 +422,7 @@ const FEW_SHOT = AGENT_MATERIAL_FEW_SHOT_SPECS.map(
 ).join('\n\n');
 
 /**
- * 系统提示词：规格形状、组件范式（ADR-0099 / ADR-0102）、模板图元与表达式（ADR-0116 §2.2–§2.6）、限额。
+ * 系统提示词：规格形状、组件范式、模板图元与表达式、限额。
  * 规则写成「要 / 不要」的短句，模型照着写；体检兜底，违反了由修复轮指回具体路径。
  */
 export const AGENT_MATERIAL_SYSTEM_PROMPT = `你是大屏设计器的组件作者。根据用户的一句话，写一个「L2 模板物料」的规格：用受限的 SVG 图元模板描述外观，不写任何代码。

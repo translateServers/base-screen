@@ -3,7 +3,7 @@ import { compileReactTsxToModule } from '../../examples/react-host/src/screen/re
 import { compileVueSfcToModule } from '../../examples/vue-host/src/screen/vue-sfc-compiler';
 
 /**
- * F 级编译器与 L1 的危险 API 扫描对齐（ADR-0119 §3.6：编译产物复用 L1 的同一套检测）。
+ * F 级编译器与 L1 的危险 API 扫描对齐（编译产物复用 L1 的同一套检测）。
  * 覆盖此前两份实现都漏掉的两类：动态 `import()`（`\bimport\s` 匹配不到 `import(`）与 `sendBeacon`。
  */
 const REACT_OK = 'export default function Card(){ return null }';
@@ -12,7 +12,7 @@ function vueSource(script: string): string {
   return `<script setup lang="ts">\n${script}\n</script>\n<template><div /></template>\n`;
 }
 
-describe('F-level compiler dangerous patterns (ADR-0119 §3.6)', () => {
+describe('F-level compiler dangerous patterns', () => {
   it('compiles a plain React component', () => {
     expect(compileReactTsxToModule(REACT_OK, { id: 'ok' }).ok).toBe(true);
   });
@@ -50,7 +50,7 @@ describe('F-level compiler dangerous patterns (ADR-0119 §3.6)', () => {
   });
 });
 
-describe('cross-session compilation determinism (ADR-0119 §6)', () => {
+describe('cross-session compilation determinism', () => {
   it('produces byte-identical modules after a fresh module session', async () => {
     const vue = vueSource('const label = "跨会话";');
     const firstVue = compileVueSfcToModule(vue, { id: 'cross-session' });

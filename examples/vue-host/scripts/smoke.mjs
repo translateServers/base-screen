@@ -344,7 +344,7 @@ async function main() {
       );
 
     // A. 首屏：48 格 / 图例故障 3 / 工序 6 节点 5 连线 / 告警可见 8 行 / 在线
-    //    灯阵与图例共享一个文档级实例：poll=0 下设备数据集恰好只查一次（ADR-0100 F4）。
+    // 灯阵与图例共享一个文档级实例：poll=0 下设备数据集恰好只查一次。
     const firstFrom = datasetQueries.length;
     const first = await openMonitor('smoke=1&poll=0');
     await waitTiles(first, 48);
@@ -371,7 +371,7 @@ async function main() {
     await first.close();
 
     // A2. 实时告警演示大屏：告警流水 + KPI 读数 + 等级色块，以及 SSE 推送 → 组件状态。
-    //     宿主只给等级（推送数据源 alarm_open），颜色来自组件状态引用的状态色位（ADR-0110）：
+    // 宿主只给等级（推送数据源 alarm_open），颜色来自组件状态引用的状态色位：
     //     流水 14 行（LINE-A 近 60 分钟定值，critical 2 条）、4 个读数走 demo_metric
     //     （alarm_open + 三个等级）、三块等级色块与流水的等级语义色同源。
     //     poll=0 关闭数据轮询，确保样式变化期间 datasetQueries 不增长。
@@ -712,7 +712,7 @@ async function main() {
 
     /**
      * 把模板里的状态灯阵改绑到指定数据源（模板里恰好有 1 个）。灯阵在模板里读文档级共享实例
-     * `devices`（与图例共用，ADR-0100 F4）；这里改回组件自带 `dataSource`，`dataValue` /
+     * `devices`（与图例共用）；这里改回组件自带 `dataSource`，`dataValue` /
      * `dataBinding` 必须一并删掉（两种写法互斥）。图例仍读原实例，不影响灯阵格数断言。
      */
     const dsPatchGrid = (document, datasetId, fields, params) => {
@@ -1095,7 +1095,7 @@ async function main() {
     if ((await unreachableRow.getAttribute('data-status')) !== 'error') {
       fail('J: 列表里未显示「异常」行');
     }
-    // PRD §10.2 / A31 的文案是「异常」：徽标文字也要一起断言，避免口径回退
+    // 文案是「异常」：徽标文字也要一起断言，避免口径回退
     const unreachableBadge = (await unreachableRow.locator('.ds-badge').innerText()).trim();
     if (unreachableBadge !== '异常') {
       fail(`J: 状态徽标应为「异常」，实际「${unreachableBadge}」`);
@@ -1448,7 +1448,7 @@ async function main() {
     );
     if ((await tempAssetRow.count()) !== 1) fail('N: 被引用的临时素材不应被删除');
 
-    // O) 组件库（ADR-0106）：列表 → 模板新建原子组件 → 发布 → 编辑页入口 → 新建组合 → 保存
+    // O) 组件库：列表 → 模板新建原子组件 → 发布 → 编辑页入口 → 新建组合 → 保存
     await page.evaluate(() => {
       window.location.hash = '#/components';
     });

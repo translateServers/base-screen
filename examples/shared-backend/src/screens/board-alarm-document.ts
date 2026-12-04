@@ -12,7 +12,7 @@ import { validateScreenDocumentInput } from './screen-document-guard';
  * | KPI 读数 | `board.digital-flop` ← `kpi-alarm-value` | `host-resource` `demo_metric` `alarm_open` |
  * | 等级色块 | 3 组「矩形色块 + 翻牌读数」 | `demo_metric` `alarm_critical` / `alarm_warning` / `alarm_info` |
  *
- * **宿主只给分级、本屏决定样式**（ADR-0110 §2.6）：数据源 `alarm_open` 是宿主的推送资源
+ * **宿主只给分级、本屏决定样式**：数据源 `alarm_open` 是宿主的推送资源
  * （`host-resource` · `alarm` / `alarm.open`），值为 `{ level, count }`，等级由宿主的告警规则算出；
  * `kpi-alarm-value`、`top-notice` 用「按分级生成状态」得到严重 / 一般 / 提示三个状态，判定取
  * `alarm_open.level`，颜色引用文档状态色位。文档只存告警资源身份与「等级 → 状态」，阈值与告警
@@ -417,7 +417,7 @@ push({
     borderColor: '#22364d',
     fontSize: 13,
     rowHeight: 40,
-    // 等级语义色与色块同源（ADR-0099：等级色是 style，可被宿主条件样式覆盖）。
+    // 等级语义色与色块同源（等级色是 style，可被宿主条件样式覆盖）。
     criticalColor: LEVEL_COLORS.critical,
     warningColor: LEVEL_COLORS.warning,
     infoColor: LEVEL_COLORS.info,
@@ -601,7 +601,7 @@ export const BOARD_ALARM_DOCUMENT = {
     },
   },
   components,
-  // 宿主告警汇总（ADR-0110 §2.6）：推送更新，不轮询。
+  // 宿主告警汇总：推送更新，不轮询。
   dataSources: [
     {
       id: 'alarm_open',

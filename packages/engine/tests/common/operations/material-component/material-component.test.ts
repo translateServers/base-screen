@@ -41,7 +41,7 @@ function document(components: readonly Partial<ScreenDocument['components'][numb
 }
 
 describe('material component factory', () => {
-  it('fills theme-following style keys from the document palette (ADR-0101)', () => {
+  it('fills theme-following style keys from the document palette', () => {
     const themed = manifest({
       defaultStyle: { color: '#fff', borderColor: '#111' },
       themeStyle: { color: 'accent' },

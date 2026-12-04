@@ -23,7 +23,7 @@ import {
 } from '../../packages/plugin-sdk/src/index';
 
 /**
- * 组件工坊「让智能体起草」（ADR-0116 D7 / S6）：宿主侧的起草回环、L2 在线包格式，
+ * 组件工坊「让智能体起草」：宿主侧的起草回环、L2 在线包格式，
  * 以及后端提示词与 SDK 的对齐。模型调用全部替换成桩。
  */
 const GAUGE = AGENT_MATERIAL_FEW_SHOT_SPECS[0] as BaseScreenMaterialSpec;

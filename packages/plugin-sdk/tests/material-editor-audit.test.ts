@@ -44,7 +44,7 @@ function manifest(
   return parsed.value;
 }
 
-describe('auditBaseScreenMaterialEditorForm (ADR-0102 §13)', () => {
+describe('auditBaseScreenMaterialEditorForm', () => {
   it('accepts a descriptor that leaves controls to inference', () => {
     const conforming = manifest([
       {

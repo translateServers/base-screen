@@ -12,7 +12,7 @@ import type { ScreensService } from '../src/screens/screens.service';
 import { chatStream, chatText, type LlmStub, startLlmStub } from './support/llm-stub';
 
 /**
- * 流式落稿（ADR-0112 §2.5 / ADR-0113 §2.8）：后端只做增量扫描，推进度态、骨架与逐项内容；
+ * 流式落稿：后端只做增量扫描，推进度态、骨架与逐项内容；
  * 编译在宿主前端。
  *
  * 断言的是三条承诺：写了一半的值从不提前当真；骨架没写齐之前不推任何内容项；

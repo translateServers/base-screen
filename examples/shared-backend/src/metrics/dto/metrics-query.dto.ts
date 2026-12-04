@@ -20,7 +20,7 @@ export const METRIC_IDS = [
   'target_completion',
   'service_satisfaction',
   'member_repurchase',
-  // 生产监控屏新增（PRD §6.5）：只做追加，前 10 个 id 与形状保持不变。
+  // 生产监控屏新增：只做追加，前 10 个 id 与形状保持不变。
   'oee',
   'device_online_rate',
   'output_count',

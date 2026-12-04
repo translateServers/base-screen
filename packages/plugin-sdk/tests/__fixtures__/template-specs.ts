@@ -1,7 +1,7 @@
 import type { BaseScreenMaterialSpec } from '../../src/index.js';
 
 /**
- * L2 模板物料的测试样本（ADR-0116）：单值仪表与多行折线，各自体检零错误。
+ * L2 模板物料的测试样本：单值仪表与多行折线，各自体检零错误。
  * 写法与 `tooling/verification/browser-harness/template-materials.ts` 的 S5 对照物料一致；
  * 包测试不能从 tooling 导入，所以这里留一份。
  */

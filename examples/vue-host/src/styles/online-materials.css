@@ -1,4 +1,4 @@
-/* 宿主在线物料面板（ADR-0090）：三端共用的浮层入口与编辑对话框。 */
+/* 宿主在线物料面板：三端共用的浮层入口与编辑对话框。 */
 
 .editor-online-toggle {
   box-shadow: var(--bs-host-shadow-float);
