@@ -14,7 +14,7 @@ import {
   deleteFragment,
   draftAtomicComponentWithAgent,
   draftIsolatedAtomicComponentWithAgent,
-  isLegacyAtomicSource,
+  isNativeRenderSource,
   loadComponentLibrary,
   readComponentReturn,
   saveAtomicDraft,
@@ -258,14 +258,14 @@ function goMetricSampleAtomic(): void {
   void router.push('/components/atomic/new?framework=vue&sample=metric');
 }
 
-/** 历史 L1/L3 在 Vue 案例只读可预览。 */
-function isLegacyItem(item: ComponentItem): boolean {
-  return item.kind === 'atomic' && isLegacyAtomicSource(item.working);
+/** L1 原生渲染代码在 Vue 案例只读可预览；L2 / L3 / F 都可以编辑。 */
+function isReadOnlyItem(item: ComponentItem): boolean {
+  return item.kind === 'atomic' && isNativeRenderSource(item.working);
 }
 
 function openLabel(item: ComponentItem): string {
   if (item.kind === 'fragment' && item.preset) return '查看';
-  return isLegacyItem(item) ? '只读预览' : '编辑';
+  return isReadOnlyItem(item) ? '只读预览' : '编辑';
 }
 </script>
 

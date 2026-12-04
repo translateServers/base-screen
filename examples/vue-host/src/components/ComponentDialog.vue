@@ -17,6 +17,8 @@ export interface ConfirmOptions {
   readonly danger?: boolean;
   readonly cancel?: boolean;
   readonly links?: readonly { readonly label: string; readonly run: () => void }[];
+  /** 只读查看用：把一段代码差异渲染在说明下面（与审核弹层同一套行样式）。 */
+  readonly diff?: readonly { readonly kind: 'same' | 'add' | 'remove'; readonly text: string }[];
 }
 
 export interface ReviewOptions {
@@ -62,9 +64,11 @@ const added = computed(() => review.value?.diff.filter((line) => line.kind === '
 const removed = computed(
   () => review.value?.diff.filter((line) => line.kind === 'remove').length ?? 0,
 );
-// 只显示改动附近 2 行；首个版本整段都是新增。
-const visibleDiff = computed(() => {
-  const lines = review.value?.diff ?? [];
+
+/** 只显示改动附近 2 行；首个版本整段都是新增。 */
+function trimDiff(
+  lines: readonly { readonly kind: 'same' | 'add' | 'remove'; readonly text: string }[],
+) {
   const keep = lines.map((_line, index) =>
     lines.slice(Math.max(0, index - 2), index + 3).some((near) => near.kind !== 'same'),
   );
@@ -77,7 +81,19 @@ const visibleDiff = computed(() => {
     }
   });
   return result;
-});
+}
+
+const visibleDiff = computed(() => trimDiff(review.value?.diff ?? []));
+
+const confirmDiff = computed(() =>
+  confirm.value?.diff === undefined ? undefined : trimDiff(confirm.value.diff),
+);
+const confirmAdded = computed(
+  () => confirm.value?.diff?.filter((line) => line.kind === 'add').length ?? 0,
+);
+const confirmRemoved = computed(
+  () => confirm.value?.diff?.filter((line) => line.kind === 'remove').length ?? 0,
+);
 </script>
 
 <template>
@@ -93,6 +109,20 @@ const visibleDiff = computed(() => {
       <h2 class="ds-dialog__title">{{ options.title }}</h2>
       <div class="ds-dialog__body">
         <p v-for="line in options.lines" :key="line">{{ line }}</p>
+        <template v-if="confirmDiff !== undefined">
+          <h3 class="component-review__heading">
+            {{ `代码改动（+${confirmAdded} / -${confirmRemoved} 行）` }}
+          </h3>
+          <p v-if="confirmAdded + confirmRemoved === 0" class="component-hint">
+            代码与已发布版本相同。
+          </p>
+          <pre v-else class="component-review__diff" data-component-confirm-diff=""><span
+            v-for="(line, index) in confirmDiff"
+            :key="index"
+            class="component-review__line"
+            :class="line.gap ? 'component-review__line--gap' : `component-review__line--${line.kind}`"
+          >{{ line.gap ? line.text : `${line.kind === 'add' ? '+' : line.kind === 'remove' ? '-' : ' '} ${line.text}` }}</span></pre>
+        </template>
         <template v-if="review !== undefined">
           <h3 class="component-review__heading">沙箱试运行（示例数据）</h3>
           <div class="component-review__shots" data-component-review-shots="">

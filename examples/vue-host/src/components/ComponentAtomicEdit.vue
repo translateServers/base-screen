@@ -9,7 +9,7 @@ import type {
   BaseScreenMaterialSpecNumberFormat,
 } from 'base-screen/plugins';
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
 import ComponentDialog, {
   type ConfirmOptions,
   type ReviewOptions,
@@ -21,12 +21,15 @@ import {
   type AtomicComponentItem,
   type AtomicComponentSource,
   addEventPayloadField,
+  applyReferenceRewrites,
   auditAtomicComponent,
   COMPONENT_DATA_OPTIONS,
   COMPONENT_FIELD_KIND_OPTIONS,
   clampNumber as clamp,
   componentSectionOptions,
   descriptorFieldVisible as conditionHolds,
+  countReferenceMatches,
+  countRoleReferences,
   createAtomicComponentType,
   createCustomSection,
   createEventPayloadKey,
@@ -38,15 +41,17 @@ import {
   discardAtomicDraft,
   EVENT_KEY_PATTERN,
   EVENT_PAYLOAD_KIND_OPTIONS,
+  eventCallRewrites,
   eventPayloadFields,
   eventTriggerSnippet,
   FRAMEWORK_CONTEXT_COMPLETIONS,
   fieldCompletionGroups,
   fieldInsertion,
+  fieldReferenceRewrites,
   findingTarget,
   ISOLATED_CONTEXT_COMPLETIONS,
   isIsolatedComponentSource,
-  isLegacyAtomicSource,
+  isNativeRenderSource,
   isScreenSize as isSize,
   isTemplateComponentSource,
   loadComponentLibrary,
@@ -54,12 +59,15 @@ import {
   MAX_EVENT_PAYLOAD_KEYS,
   publishAtomicComponent,
   RENDER_CONTEXT_COMPLETIONS,
+  type ReferenceRewrite,
   reassignFieldsAfterCustomSectionRemoval,
   removeEventPayloadField,
   renameEventPayloadField,
   renameHighlightTexts,
   renameSpecEvent,
   retypeSpecField as retype,
+  rewriteSampleRoleId,
+  rewriteTemplateEventName,
   saveAtomicDraft,
   setNumberFormatAffix as setAffix,
   setAtomicVisibility,
@@ -178,6 +186,8 @@ const newSectionAdvanced = ref(false);
 const codeHeight = ref(readCodeHeight());
 const frameSize = ref({ width: 0, height: 0 });
 const missing = ref<string | undefined>();
+/** 无效入口的可点击正确入口：只有「新建但没带 framework」这一种。 */
+const missingFix = ref<{ readonly label: string; readonly path: string } | undefined>();
 /** 历史 L1/L3：只读可预览，原生实现回 vanilla 案例编辑。 */
 const legacyReadOnly = ref(false);
 const dialog = ref<DialogState | undefined>();
@@ -395,6 +405,223 @@ function updateFields(fields: readonly Field[]): Field[] {
   return sorted;
 }
 
+// ———————————————————————————————————— 引用同步 ————————————————————————————————————
+
+/** 代码面板当前文本（面板未就绪时退回状态里的那一份）。 */
+function codeText(): string {
+  return (
+    code.value?.getValue() ??
+    templateText.value ??
+    framework.value?.authoringSource ??
+    renderBody.value
+  );
+}
+
+/** 把新文本写回代码面板与状态：`setValue` 不触发 onChange，状态要自己同步。 */
+function writeCodeText(next: string): void {
+  if (templateText.value !== undefined) templateText.value = next;
+  else if (framework.value !== undefined) {
+    framework.value = { ...framework.value, authoringSource: next };
+  } else renderBody.value = next;
+  code.value?.setValue(next);
+  codeRevision.value += 1;
+  changed();
+}
+
+/**
+ * 改名 / 换分组 / 改事件名之后同步代码引用：命中时先问作者，确认才改写；
+ * 不改写时保留旧引用并高亮提示。解构写法与动态访问无法从文本判定，永远不改写。
+ */
+async function syncReferences(rewrites: readonly ReferenceRewrite[], title: string): Promise<void> {
+  if (rewrites.length === 0) return;
+  const handle = code.value;
+  if (handle === undefined) return;
+  const source = handle.getValue();
+  const hits = countReferenceMatches(source, rewrites);
+  if (hits === 0) return;
+  const first = rewrites[0] as ReferenceRewrite;
+  const ok = await confirm({
+    title,
+    lines: [
+      `代码里有 ${hits} 处 ${first.from}，要一并改成 ${first.to} 吗？`,
+      '只改写带前缀的访问点；解构写法（const { 名字 } = props）与动态访问（props[名字]）不会被改写。',
+      '选「取消」则只改名字，旧引用会高亮提示，由你自己同步。',
+    ],
+    confirm: '一并更新',
+  });
+  if (!ok) {
+    void nextTick(() => handle.highlightMatches(rewrites.map((item) => item.from)));
+    showToast(`已保留 ${hits} 处旧引用，记得自己同步。`, 'info');
+    return;
+  }
+  const applied = applyReferenceRewrites(source, rewrites);
+  writeCodeText(applied.text);
+  showToast(`已同步 ${applied.count} 处引用。`, 'success');
+}
+
+/** L2 模板里 `on` 绑定的事件名：按结构改写（模板是 JSON），同样先问作者。 */
+async function syncTemplateEventName(from: string, to: string): Promise<void> {
+  const applied = rewriteTemplateEventName(templateText.value ?? '', from, to);
+  if (applied.count === 0) return;
+  const ok = await confirm({
+    title: `事件改名 ${from} → ${to}`,
+    lines: [`模板里有 ${applied.count} 处 on 绑定，要一并更新吗？`],
+    confirm: '一并更新',
+  });
+  if (!ok) {
+    showToast(`已保留 ${applied.count} 处旧绑定，记得自己同步。`, 'info');
+    return;
+  }
+  writeCodeText(applied.text);
+  showToast(`已同步 ${applied.count} 处模板绑定。`, 'success');
+}
+
+/** 「代码里的名字」是身份：失焦 / 回车才提交，提交时一并同步代码引用。 */
+async function commitFieldKey(input: HTMLInputElement): Promise<void> {
+  const field = selectedField.value;
+  keyNote.value = '';
+  if (field === undefined) return;
+  const next = input.value.trim();
+  if (next === field.key) {
+    input.value = field.key;
+    return;
+  }
+  if (!KEY_PATTERN.test(next)) {
+    input.value = field.key;
+    showToast('代码里的名字用小写字母开头，只用字母和数字（如 fillColor）。', 'error');
+    return;
+  }
+  if (spec.value.fields.some((item) => item.key === next)) {
+    input.value = field.key;
+    showToast(`名字 ${next} 已被其它可调项占用。`, 'error');
+    return;
+  }
+  const mode = codeMode.value;
+  const rewrites = fieldReferenceRewrites(
+    mode,
+    spec.value,
+    field,
+    { key: next, section: field.section },
+    mode === 'framework' ? 'vue' : undefined,
+  );
+  replaceSelectedField({ ...field, key: next });
+  await syncReferences(rewrites, `改名「${field.label}」`);
+}
+
+/** 换分组会翻转代码访问点（props.名字 ↔ style.名字）：先问，再改。 */
+async function setSelectedSection(value: string): Promise<void> {
+  const field = selectedField.value;
+  if (field === undefined) return;
+  const section = selectedSections.value.find((item) => item.id === value)?.id ?? field.section;
+  if (section === field.section) return;
+  const mode = codeMode.value;
+  const label = sectionOptions.value.find((item) => item.id === section)?.label ?? section;
+  const rewrites = fieldReferenceRewrites(
+    mode,
+    spec.value,
+    field,
+    { key: field.key, section },
+    mode === 'framework' ? 'vue' : undefined,
+  );
+  replaceSelectedField({ ...field, section });
+  await syncReferences(rewrites, `把「${field.label}」移到「${label}」`);
+}
+
+/**
+ * 数据角色的「代码里的名字」：失焦 / 回车才提交。示例行是数据、确定性同步；
+ * 代码里的 `.<id>` 前面不一定是行数据，不能猜，只高亮 + 告知。
+ */
+async function commitRoleId(index: number, input: HTMLInputElement): Promise<void> {
+  const data = spec.value.data;
+  if (data.kind !== 'rows') return;
+  const role = data.roles[index];
+  if (role === undefined) return;
+  const next = input.value.trim();
+  if (next === role.id) {
+    input.value = role.id;
+    return;
+  }
+  if (!KEY_PATTERN.test(next) || data.roles.some((item) => item.id === next)) {
+    input.value = role.id;
+    showToast('代码里的名字用小写字母开头、只用字母和数字，且不能与其它列重名。', 'error');
+    return;
+  }
+  const synced = rewriteSampleRoleId(data.sample, role.id, next);
+  setSpec({
+    ...spec.value,
+    data: {
+      ...data,
+      roles: data.roles.map((item, at) => (at === index ? { ...item, id: next } : item)),
+      sample: synced.sample,
+    },
+  });
+  const hits = countRoleReferences(codeText(), role.id);
+  if (hits > 0) {
+    void nextTick(() => code.value?.highlightMatches([`.${role.id}`]));
+    showToast(`示例行已同步；代码里有 ${hits} 处 .${role.id} 需要你确认（未自动改写）。`, 'info');
+    return;
+  }
+  if (synced.count > 0) showToast(`已同步 ${synced.count} 行示例数据的列名。`, 'success');
+}
+
+/** 示例行单元格文本：列即角色，键自动对齐，不必手写 JSON。 */
+function sampleCellText(row: ScreenJsonObject, roleId: string): string {
+  const value = row[roleId];
+  if (value === undefined || value === null) return '';
+  return typeof value === 'string' ? value : JSON.stringify(value);
+}
+
+/** 写回一个单元格：按这一列声明的类型归一，非法输入把输入框恢复成原值。 */
+function setSampleCell(
+  rowIndex: number,
+  role: { readonly id: string; readonly valueType: 'string' | 'number' },
+  input: HTMLInputElement,
+): void {
+  const data = spec.value.data;
+  if (data.kind !== 'rows') return;
+  const row = data.sample[rowIndex];
+  if (row === undefined) return;
+  const text = input.value;
+  let next: string | number;
+  if (role.valueType === 'number') {
+    const parsed = Number(text);
+    if (text.trim() === '' || !Number.isFinite(parsed)) {
+      input.value = sampleCellText(row, role.id);
+      return;
+    }
+    next = parsed;
+  } else {
+    next = text;
+  }
+  setSpec({
+    ...spec.value,
+    data: {
+      ...data,
+      sample: data.sample.map((item, at) =>
+        at === rowIndex ? ({ ...item, [role.id]: next } as ScreenJsonObject) : item,
+      ),
+    },
+  });
+}
+
+/** 新增一行示例：每一列按自己的类型给初值。 */
+function addSampleRow(): void {
+  const data = spec.value.data;
+  if (data.kind !== 'rows') return;
+  const row: Record<string, string | number> = {};
+  for (const role of data.roles) row[role.id] = role.valueType === 'number' ? 0 : '';
+  setSpec({ ...spec.value, data: { ...data, sample: [...data.sample, row as ScreenJsonObject] } });
+}
+
+function removeSampleRow(index: number): void {
+  const data = spec.value.data;
+  if (data.kind !== 'rows') return;
+  setSpec({
+    ...spec.value,
+    data: { ...data, sample: data.sample.filter((_, at) => at !== index) },
+  });
+}
+
 function selectField(index: number | undefined): void {
   selected.value = index;
   if (index === undefined) return;
@@ -410,14 +637,16 @@ function reorder(from: number, to: number): void {
   const [moved] = fields.splice(from, 1);
   if (moved === undefined) return;
   const target = fields[Math.min(to, fields.length - 1)];
-  // 拖到别的分组里：跟随落点所在的分组（颜色字段只能落在外观类分组）。
-  const section =
-    target !== undefined &&
-    target.section !== moved.section &&
-    !(moved.kind === 'color' && sectionTargetOf(target.section) === 'props')
-      ? target.section
-      : moved.section;
-  fields.splice(to, 0, { ...moved, section });
+  if (target !== undefined && target.section !== moved.section) {
+    // 跨分组会翻转代码里的访问点（props.名字 ↔ style.名字），拖动不能替作者做这个决定：
+    // 与键盘排序（`moveField` 只在组内移动）保持一致，改为提示去右侧显式改分组。
+    showToast(
+      '跨分组会改变代码里的访问点（props.名字 / style.名字），请在右侧「放在检查器的哪一组」里修改。',
+      'info',
+    );
+    return;
+  }
+  fields.splice(to, 0, moved);
   const next = updateFields(fields);
   selected.value = next.findIndex((field) => field.key === moved.key);
 }
@@ -446,10 +675,12 @@ function addField(kind: Field['kind']): void {
   const fields = sortBySection([...spec.value.fields, field], spec.value.customSections);
   setSpec({ ...spec.value, fields });
   selected.value = fields.findIndex((item) => item.key === field.key);
-  insertFieldAccess(field);
 }
 
-/** 新建字段的同一瞬间，代码里长出对应的访问点。 */
+/** 代码面板内容代际：CodeMirror 的编辑不进 Vue 响应式，改动后手动 +1 让派生读数重算。 */
+const codeRevision = ref(0);
+
+/** 在光标处长出某个字段的访问点（作者点「还没用到」时用）。 */
 function insertFieldAccess(field: Field): void {
   const mode = codeMode.value;
   if (mode === 'template') return;
@@ -465,7 +696,26 @@ function insertFieldAccess(field: Field): void {
   );
   if (insertion === undefined) return;
   handle.insertAt(insertion.position, insertion.text);
+  codeRevision.value += 1;
 }
+
+/** 代码里还没用到的可调项：新建字段不再自动插码，改成在代码面板顶部点一下才插。 */
+const unusedFields = computed(() => {
+  if (codeMode.value === 'template') return [];
+  const mode = codeMode.value;
+  const source = codeText();
+  if (source === '') return [];
+  void codeRevision.value;
+  return spec.value.fields.filter((field) => {
+    const texts = renameHighlightTexts(
+      mode,
+      spec.value,
+      field,
+      mode === 'framework' ? 'vue' : undefined,
+    );
+    return !texts.some((text) => countReferenceMatches(source, [{ from: text, to: text }]) > 0);
+  });
+});
 
 function removeField(index: number): void {
   const field = spec.value.fields[index];
@@ -608,9 +858,12 @@ function addPayloadToEvent(event: BaseScreenMaterialSpecEvent): void {
 
 /**
  * 改事件名（`{ name, label, payload? }` 里 name 是作者可管理的身份）。
- * 改名不重写作者代码里的触发调用——那是源码，不能猜；只提示作者自己同步。
+ * 提交后问作者是否一并改写代码里的触发调用；不改写时高亮旧引用，由作者自己同步。
  */
-function renameEvent(event: BaseScreenMaterialSpecEvent, input: HTMLInputElement): void {
+async function renameEvent(
+  event: BaseScreenMaterialSpecEvent,
+  input: HTMLInputElement,
+): Promise<void> {
   const next = input.value.trim();
   if (next === event.name) return;
   const events = spec.value.events ?? [];
@@ -624,11 +877,19 @@ function renameEvent(event: BaseScreenMaterialSpecEvent, input: HTMLInputElement
     showToast(`事件名 ${next} 已被其它事件占用。`, 'error');
     return;
   }
+  const mode = codeMode.value;
   setSpec({ ...spec.value, events: renameSpecEvent(events, event.name, next) });
-  showToast(`事件已改名为 ${next}，记得同步代码里的触发名。`, 'info');
+  if (mode === 'template') {
+    await syncTemplateEventName(event.name, next);
+    return;
+  }
+  await syncReferences(
+    eventCallRewrites(mode, event.name, next),
+    `事件改名 ${event.name} → ${next}`,
+  );
 }
 
-/** 改负载键名：只改声明，不改作者代码里构造 payload 的键。 */
+/** 改负载键名：只改声明；代码里构造 payload 的键无法从文本判定，只高亮 + 告知。 */
 function renamePayloadKey(
   event: BaseScreenMaterialSpecEvent,
   from: string,
@@ -642,6 +903,16 @@ function renamePayloadKey(
     return;
   }
   updateEvent(event.name, renameEventPayloadField(event, from, next));
+  const text = codeText();
+  // 负载键只会是字母数字（EVENT_KEY_PATTERN），不需要转义。
+  const hits = text === '' ? 0 : (text.match(new RegExp(`\\b${from}\\b`, 'g')) ?? []).length;
+  if (hits > 0) {
+    void nextTick(() => code.value?.highlightMatches([from]));
+    showToast(
+      `负载键已改名为 ${next}；代码里有 ${hits} 处 ${from} 需要你确认（未自动改写）。`,
+      'info',
+    );
+  }
 }
 
 /** 复制触发代码到剪贴板：按当前编辑形态生成对应调用片段；L2 模板物料没有
@@ -678,10 +949,58 @@ async function withBusy(work: () => Promise<void>): Promise<void> {
   }
 }
 
-function leave(path: string): void {
-  if (saveState.value === 'dirty') void saveDraft();
-  void router.push(path);
+/** 草稿还没落库的状态：离开 / 刷新前都要先处理。 */
+const UNSAVED_STATES: readonly SaveState[] = ['dirty', 'saving', 'failed', 'conflict'];
+/** 作者已经确认「带着未保存的改动离开」，路由守卫不再重复问。 */
+let leaveApproved = false;
+
+/**
+ * 离开前把草稿落库；落不进去（失败 / 冲突 / 编译未回）就问作者是否仍然离开，
+ * 不再无声丢改动。
+ */
+async function guardLeave(): Promise<boolean> {
+  if (leaveApproved) return true;
+  if (saveState.value === 'dirty' || saveState.value === 'saving') await saveDraft();
+  if (!UNSAVED_STATES.includes(saveState.value)) return true;
+  const ok = await confirm({
+    title: '草稿还没保存成功',
+    lines: [
+      saveState.value === 'conflict'
+        ? '草稿已被其他会话修改，当前改动没有保存。'
+        : '草稿保存失败，当前改动没有保存。',
+      '现在离开会丢失这些改动。',
+    ],
+    confirm: '仍然离开',
+    danger: true,
+  });
+  if (ok) leaveApproved = true;
+  return ok;
 }
+
+async function leave(path: string): Promise<void> {
+  if (await guardLeave()) void router.push(path);
+}
+
+/** 冲突态的重新载入：会覆盖这里未保存的改动，先问一次。 */
+async function reloadPage(): Promise<void> {
+  const ok = await confirm({
+    title: '重新载入会丢弃当前改动',
+    lines: ['草稿已被其他会话修改；重新载入会用服务器上的版本覆盖你在这里的改动。'],
+    confirm: '重新载入',
+    danger: true,
+  });
+  if (!ok) return;
+  leaveApproved = true;
+  window.location.reload();
+}
+
+function onBeforeUnload(event: BeforeUnloadEvent): void {
+  if (!UNSAVED_STATES.includes(saveState.value)) return;
+  event.preventDefault();
+  event.returnValue = '';
+}
+
+onBeforeRouteLeave(async () => await guardLeave());
 
 /** 从静态 MetricValue 示例开始：以它复制出一个全新的在线草稿，不覆盖当前组件。 */
 async function useMetricSample(): Promise<void> {
@@ -883,7 +1202,7 @@ async function duplicate(): Promise<void> {
       showToast(`复制失败：${result.message}`, 'error');
       return;
     }
-    leave(`/components/atomic/${encodeURIComponent(nextType)}`);
+    await leave(`/components/atomic/${encodeURIComponent(nextType)}`);
   });
 }
 
@@ -997,6 +1316,55 @@ function replaceSelectedField(next: Field): void {
   }
 }
 
+/**
+ * 数字输入的提交值：空串或非法输入返回 undefined。
+ * 数字输入一律失焦 / 回车才提交（`change`），打字过程中不回填旧值，清空也不会被旧值顶回去。
+ */
+function numberInputValue(input: HTMLInputElement): number | undefined {
+  const text = input.value.trim();
+  if (text === '') return undefined;
+  const value = Number(text);
+  return Number.isFinite(value) ? value : undefined;
+}
+
+/** 默认尺寸输入：非法或清空时把输入框恢复成规格里的值，不写 0。 */
+function commitDefaultSize(axis: 'width' | 'height', input: HTMLInputElement): void {
+  const value = numberInputValue(input);
+  if (value === undefined) {
+    input.value = String(spec.value.defaultSize[axis]);
+    return;
+  }
+  setSpec({
+    ...spec.value,
+    defaultSize: { ...spec.value.defaultSize, [axis]: clamp(Math.round(value), 8, 4096) },
+  });
+}
+
+/** 已发布版本的源码文本（用于看差异）；L2 模板按当前 JSON 形态序列化。 */
+function publishedSourceText(): string {
+  const source = published.value;
+  if (source === undefined) return '';
+  if (source.framework !== undefined) return source.framework.authoringSource;
+  if (isTemplateComponentSource(source)) return JSON.stringify(source.spec.template ?? {}, null, 2);
+  return source.renderBody;
+}
+
+/** 只读查看当前代码与已发布版本的差异：不发布、不改任何东西。 */
+async function showPublishedDiff(): Promise<void> {
+  if (published.value === undefined) return;
+  const before = publishedSourceText();
+  const after = codeText();
+  await confirm({
+    title: '与已发布版本的差异',
+    lines: [
+      before === after ? '当前代码与已发布版本相同。' : '下面是当前代码相对已发布版本的改动。',
+    ],
+    confirm: '关闭',
+    cancel: false,
+    diff: diffSourceLines(before, after),
+  });
+}
+
 function retypeSelectedField(next: Field): void {
   if (selected.value === undefined) return;
   const index = selected.value;
@@ -1008,6 +1376,83 @@ function retypeSelectedField(next: Field): void {
   selected.value = sorted.findIndex((item) => item.key === next.key);
 }
 
+/**
+ * 换控件类型会丢掉这一项独有的定义（范围、单位、选项）并重置默认值，
+ * 还会去掉依赖它的显示条件：有东西可丢时先问一次，取消则把下拉恢复原值。
+ */
+async function changeSelectedFieldKind(
+  kind: Field['kind'],
+  select: HTMLSelectElement,
+): Promise<void> {
+  const field = selectedField.value;
+  if (field === undefined || field.kind === kind) return;
+  const loses: string[] = [];
+  if (field.kind === 'number' && (field.min !== undefined || field.max !== undefined)) {
+    loses.push('取值范围');
+  }
+  if (field.kind === 'number' && field.unit !== undefined) loses.push('单位');
+  if (field.kind === 'choice' && (field.options?.length ?? 0) > 0) loses.push('选项列表');
+  if (spec.value.fields.some((item) => item.visibleWhen?.key === field.key)) {
+    loses.push('依赖它的显示条件');
+  }
+  if (loses.length > 0) {
+    const label = COMPONENT_FIELD_KIND_OPTIONS.find((item) => item.id === kind)?.label ?? kind;
+    const ok = await confirm({
+      title: `把「${field.label}」换成${label}`,
+      lines: [`会丢掉：${loses.join('、')}。`, '默认值会换成新类型的初值；这一步不能撤销。'],
+      confirm: '仍然更换',
+      danger: true,
+    });
+    if (!ok) {
+      select.value = field.kind;
+      return;
+    }
+  }
+  retypeSelectedField(retype(field, kind, spec.value.customSections));
+}
+
+/** 换数据形状会丢掉已配的列与示例数据：当前形状已改过时先问一次。 */
+async function changeDataShape(kind: BaseScreenMaterialSpec['data']['kind']): Promise<void> {
+  const data = spec.value.data;
+  if (data.kind === kind) return;
+  if (JSON.stringify(data) !== JSON.stringify(defaultData(data.kind))) {
+    const label = COMPONENT_DATA_OPTIONS.find((item) => item.id === kind)?.label ?? kind;
+    const ok = await confirm({
+      title: `把数据形状换成「${label}」`,
+      lines: ['当前已配置的列与示例数据会被新形状的默认值替换。', '这一步不能撤销。'],
+      confirm: '仍然更换',
+      danger: true,
+    });
+    if (!ok) return;
+  }
+  setSpec({ ...spec.value, data: defaultData(kind) });
+}
+
+/** 换值类型会重置示例值：示例值已改过时先问一次，取消则把下拉恢复原值。 */
+async function changeScalarValueType(
+  valueType: 'number' | 'string',
+  select: HTMLSelectElement,
+): Promise<void> {
+  const data = spec.value.data;
+  if (data.kind !== 'scalar' || data.valueType === valueType) return;
+  if (JSON.stringify(data) !== JSON.stringify(defaultData('scalar'))) {
+    const ok = await confirm({
+      title: `把值的类型换成${valueType === 'string' ? '文字' : '数字'}`,
+      lines: ['示例值会换成新类型的初值。', '这一步不能撤销。'],
+      confirm: '仍然更换',
+      danger: true,
+    });
+    if (!ok) {
+      select.value = data.valueType;
+      return;
+    }
+  }
+  setSpec({
+    ...spec.value,
+    data: { kind: 'scalar', valueType, sample: valueType === 'string' ? '示例' : 0 },
+  });
+}
+
 function setFieldDefault(index: number, value: string | number | boolean): void {
   setSpec({
     ...spec.value,
@@ -1015,17 +1460,6 @@ function setFieldDefault(index: number, value: string | number | boolean): void 
       at === index ? ({ ...item, default: value } as Field) : item,
     ),
   });
-}
-
-function setSelectedSection(value: string): void {
-  const field = selectedField.value;
-  if (field === undefined) return;
-  const section = selectedSections.value.find((item) => item.id === value)?.id ?? field.section;
-  replaceSelectedField({ ...field, section });
-}
-
-function reloadPage(): void {
-  window.location.reload();
 }
 
 /** 检查器里由描述符驱动、但默认值写在 `numberFormat` 上的字段。 */
@@ -1095,10 +1529,6 @@ const selectedField = computed(() =>
 /** 内置 6 项 + 当前规格的自定义分组，顺序即检查器分区顺序。 */
 const sectionOptions = computed(() => componentSectionOptions(spec.value));
 
-function sectionTargetOf(id: string): 'props' | 'style' {
-  return sectionOptions.value.find((section) => section.id === id)?.target ?? 'props';
-}
-
 const fieldGroups = computed(() =>
   sectionOptions.value
     .map((section) => ({
@@ -1109,6 +1539,48 @@ const fieldGroups = computed(() =>
     }))
     .filter((group) => group.members.length > 0),
 );
+
+/** 字段行上的完整访问点：把「检查器里的名字」和「代码里的名字」摆在一起。 */
+function fieldAccess(field: Field): string {
+  const mode = codeMode.value === 'template' ? 'render' : codeMode.value;
+  return (
+    renameHighlightTexts(mode, spec.value, field, mode === 'framework' ? 'vue' : undefined)[0] ?? ''
+  );
+}
+
+/** 分组标题右侧的代码前缀：这一组在代码里从哪儿读。 */
+function groupPrefix(target: 'props' | 'style'): string {
+  const mode = codeMode.value;
+  if (mode === 'isolated') return `env.${target}.`;
+  if (mode === 'framework') return `${target === 'props' ? 'bsProps' : 'bsStyle'}.`;
+  return `${target}.`;
+}
+
+/** 体检结论按可调项下标归组：问题就地标在字段行上，不用先开面板再点「定位」。 */
+const fieldFindings = computed(() => {
+  const map = new Map<number, (typeof findings.value)[number][]>();
+  for (const finding of findings.value) {
+    const target = findingTarget(finding);
+    if (target.kind !== 'field') continue;
+    const list = map.get(target.index);
+    if (list === undefined) map.set(target.index, [finding]);
+    else list.push(finding);
+  }
+  return map;
+});
+
+/** 体检结论的规格路径：下标写成 fields[2].min，开发者可据此检索。 */
+function findingPath(finding: BaseScreenAuthoringFinding): string {
+  return (finding.path ?? []).reduce<string>(
+    (text, segment) =>
+      typeof segment === 'number'
+        ? `${text}[${segment}]`
+        : text === ''
+          ? segment
+          : `${text}.${segment}`,
+    '',
+  );
+}
 
 const selectedSections = computed(() =>
   sectionOptions.value.filter(
@@ -1151,6 +1623,11 @@ const errorsCount = computed(
   () => findings.value.filter((item) => item.severity === 'error').length,
 );
 const warningsCount = computed(() => findings.value.length - errorsCount.value);
+
+/** 从没有错误变成有错误时自动展开体检结论：问题不该默认收起。 */
+watch(errorsCount, (count, previous) => {
+  if (count > 0 && previous === 0) problemsOpen.value = true;
+});
 
 const saveText = computed(() => {
   const current = saveState.value;
@@ -1196,6 +1673,7 @@ function setDialogResult(value: boolean): void {
 
 onMounted(() => {
   disposed = false;
+  window.addEventListener('beforeunload', onBeforeUnload);
   const abort = new AbortController();
   controller = abort;
   const start = async (): Promise<void> => {
@@ -1219,14 +1697,18 @@ onMounted(() => {
       applySource(created.value);
       saveState.value = 'dirty';
       scheduleRefresh(0);
-      // 新建即存一份草稿：组件库里马上能看到它，刷新也不丢。
-      window.setTimeout(() => void saveDraft(), 0);
+      // 不在挂载时落库：作者放弃离开时组件库里不会留下「未发布」垃圾；
+      // 首次编辑或离开（离开守卫会先存草稿）才写进后端。
       return;
     }
     if (routeType === undefined) {
       // Vue 案例只提供「新建 Vue 组件」一种入口，不再暴露原生 L1/L2/L3。
       missing.value =
         '此案例只支持新建 Vue 框架源码组件；原生 L1/L2/L3 组件请在 vanilla 案例中创建。';
+      missingFix.value = {
+        label: '新建 Vue 框架源码组件',
+        path: '/components/atomic/new?framework=vue',
+      };
       return;
     }
     type.value = routeType;
@@ -1249,8 +1731,9 @@ onMounted(() => {
     draft.value = item.draft;
     published.value = item.published;
     references.value = item.references;
-    // 历史 L1/L3：只读可预览；F 与 L2 仍按各自路径编辑。
-    legacyReadOnly.value = isLegacyAtomicSource(item.working);
+    // 只读只针对 L1 原生渲染代码（宿主页面同源执行，编辑入口在 vanilla 案例）；
+    // L2 模板、L3 隔离代码（沙箱运行）与 F 级框架源码都在本案例可编辑、可发布。
+    legacyReadOnly.value = isNativeRenderSource(item.working);
     applySource(item.working);
     scheduleRefresh(0);
   };
@@ -1267,6 +1750,7 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  window.removeEventListener('beforeunload', onBeforeUnload);
   if (saveState.value === 'dirty') void saveDraft();
   disposed = true;
   controller?.abort();
@@ -1422,6 +1906,14 @@ function writeCodeHeight(height: number): void {
   <div v-if="missing !== undefined" class="page ds-page">
     <div class="error-banner" role="alert">
       <span class="error-banner__message">{{ missing }}</span>
+      <button
+        v-if="missingFix !== undefined"
+        type="button"
+        class="button button--primary"
+        @click="router.push(missingFix.path)"
+      >
+        {{ missingFix.label }}
+      </button>
       <button type="button" class="button" @click="router.push('/components')">
         返回组件库
       </button>
@@ -1464,6 +1956,9 @@ function writeCodeHeight(height: number): void {
           :data-state="saveState"
         >
           {{ saveText }}
+        </span>
+        <span v-if="pkg !== undefined" class="component-editor__version">
+          {{ `第 ${pkg.revision} 版${draft !== undefined ? ' · 有未发布改动' : ''}` }}
         </span>
         <span class="component-library__spacer" />
         <button
@@ -1509,6 +2004,18 @@ function writeCodeHeight(height: number): void {
               "
             >
               {{ pkg.manifest.libraryVisible === false ? '上架' : '下架' }}
+            </button>
+            <button
+              v-if="published !== undefined"
+              type="button"
+              role="menuitem"
+              class="component-editor__menu-item"
+              @click="
+                menuOpen = false;
+                void showPublishedDiff();
+              "
+            >
+              查看与已发布版本的差异
             </button>
             <button
               v-if="pkg !== undefined && draft !== undefined"
@@ -1564,14 +2071,22 @@ function writeCodeHeight(height: number): void {
           type="button"
           class="button button--primary"
           data-component-publish=""
+          :data-blocked="errorsCount > 0 ? 'true' : 'false'"
+          :title="errorsCount > 0 ? `体检还有 ${errorsCount} 个错误，修完才能发布` : undefined"
           :disabled="busy || saveState === 'conflict'"
           @click="confirmPublish()"
         >
-          {{ pkg === undefined ? '发布' : '发布新版本' }}
+          {{
+            errorsCount > 0
+              ? `发布（${errorsCount} 个错误待修）`
+              : pkg === undefined
+                ? '发布'
+                : '发布新版本'
+          }}
         </button>
       </header>
       <p v-if="legacyReadOnly" class="component-readonly-banner" data-component-readonly="">
-        此组件未声明来源语言，可在 vanilla 案例中继续编辑原生实现。这里只读可预览。
+        此组件是原生渲染代码（在宿主页面同源执行），编辑入口在 vanilla 案例。这里只读可预览。
       </p>
 
       <div class="component-editor__workspace">
@@ -1629,9 +2144,10 @@ function writeCodeHeight(height: number): void {
                 :class="{ 'component-choice--active': spec.data.kind === option.id }"
                 :aria-pressed="spec.data.kind === option.id"
                 :title="option.hint"
-                @click="spec.data.kind !== option.id && setSpec({ ...spec, data: defaultData(option.id) })"
+                @click="void changeDataShape(option.id)"
               >
-                {{ option.label }}
+                <span class="component-choice__label">{{ option.label }}</span>
+                <span class="component-choice__hint">{{ option.hint }}</span>
               </button>
             </div>
             <template v-if="spec.data.kind === 'scalar'">
@@ -1641,14 +2157,10 @@ function writeCodeHeight(height: number): void {
                   class="field component-input"
                   :value="spec.data.valueType"
                   @change="
-                    setSpec({
-                      ...spec,
-                      data: {
-                        kind: 'scalar',
-                        valueType: ($event.target as HTMLSelectElement).value === 'string' ? 'string' : 'number',
-                        sample: ($event.target as HTMLSelectElement).value === 'string' ? '示例' : 0,
-                      },
-                    })
+                    void changeScalarValueType(
+                      ($event.target as HTMLSelectElement).value === 'string' ? 'string' : 'number',
+                      $event.target as HTMLSelectElement,
+                    )
                   "
                 >
                   <option value="number">数字</option>
@@ -1712,19 +2224,7 @@ function writeCodeHeight(height: number): void {
                     class="field component-input"
                     type="text"
                     :value="role.id"
-                    @input="
-                      setSpec({
-                        ...spec,
-                        data: {
-                          ...spec.data,
-                          roles: spec.data.roles.map((item, at) =>
-                            at === index
-                              ? { ...item, id: ($event.target as HTMLInputElement).value }
-                              : item,
-                          ),
-                        },
-                      })
-                    "
+                    @change="commitRoleId(index, $event.target as HTMLInputElement)"
                   />
                   <select
                     class="field component-input"
@@ -1792,28 +2292,66 @@ function writeCodeHeight(height: number): void {
               </div>
               <div class="component-row component-row--stack">
                 <span class="component-row__label">示例行（预览与新插入组件用）</span>
-                <textarea
-                  class="field component-sample"
-                  rows="6"
-                  spellcheck="false"
-                  aria-label="示例行"
-                  :value="JSON.stringify(spec.data.sample, null, 2)"
-                  @input="
-                    (() => {
-                      const text = ($event.target as HTMLTextAreaElement).value;
-                      try {
-                        const sample: unknown = JSON.parse(text);
-                        if (!Array.isArray(sample)) throw new Error('not array');
-                        setSpec({
-                          ...spec,
-                          data: { ...spec.data, sample: sample as ScreenJsonObject[] },
-                        });
-                      } catch {
-                        // 不合法时保留上一份示例，规格解析会继续用旧值。
-                      }
-                    })()
-                  "
-                />
+                <div class="component-sample-table" role="table" aria-label="示例行">
+                  <div class="component-sample-table__row component-sample-table__row--head" role="row">
+                    <span v-for="role in spec.data.roles" :key="role.id" role="columnheader">
+                      {{ role.label }}
+                    </span>
+                    <span role="columnheader" class="component-sample-table__spacer" />
+                  </div>
+                  <div
+                    v-for="(row, rowIndex) in spec.data.sample"
+                    :key="rowIndex"
+                    class="component-sample-table__row"
+                    role="row"
+                  >
+                    <input
+                      v-for="role in spec.data.roles"
+                      :key="role.id"
+                      class="field component-input"
+                      type="text"
+                      :aria-label="`第 ${rowIndex + 1} 行的${role.label}`"
+                      :value="sampleCellText(row, role.id)"
+                      @change="setSampleCell(rowIndex, role, $event.target as HTMLInputElement)"
+                    />
+                    <button
+                      type="button"
+                      class="button component-icon-button"
+                      :aria-label="`删除第 ${rowIndex + 1} 行示例`"
+                      @click="removeSampleRow(rowIndex)"
+                    >
+                      ×
+                    </button>
+                  </div>
+                </div>
+                <button type="button" class="button component-add" @click="addSampleRow()">
+                  + 添加一行
+                </button>
+                <details class="component-sample-advanced">
+                  <summary>直接编辑 JSON</summary>
+                  <textarea
+                    class="field component-sample"
+                    rows="6"
+                    spellcheck="false"
+                    aria-label="示例行 JSON"
+                    :value="JSON.stringify(spec.data.sample, null, 2)"
+                    @input="
+                      (() => {
+                        const text = ($event.target as HTMLTextAreaElement).value;
+                        try {
+                          const sample: unknown = JSON.parse(text);
+                          if (!Array.isArray(sample)) throw new Error('not array');
+                          setSpec({
+                            ...spec,
+                            data: { ...spec.data, sample: sample as ScreenJsonObject[] },
+                          });
+                        } catch {
+                          // 不合法时保留上一份示例，规格解析会继续用旧值。
+                        }
+                      })()
+                    "
+                  />
+                </details>
               </div>
             </template>
           </section>
@@ -1847,14 +2385,17 @@ function writeCodeHeight(height: number): void {
                   max="6"
                   step="1"
                   :value="spec.numberFormat.decimals ?? 0"
-                  @input="
+                  @change="
                     setSpec({
                       ...spec,
                       numberFormat: {
                         ...spec.numberFormat,
                         decimals: Math.max(
                           0,
-                          Math.min(6, Math.trunc(Number(($event.target as HTMLInputElement).value))),
+                          Math.min(
+                            6,
+                            Math.trunc(numberInputValue($event.target as HTMLInputElement) ?? 0),
+                          ),
                         ),
                       },
                     })
@@ -1992,21 +2533,39 @@ function writeCodeHeight(height: number): void {
           </section>
 
           <section class="component-block" data-block="events" data-component-events="">
-            <h3 class="component-block__title">事件</h3>
-            <p class="component-hint">
-              组件可以向外派发的事件，进蓝图事件列表；
-              {{
-                codeMode === 'framework'
-                  ? '代码里用 bsEmit 触发。'
-                  : codeMode === 'isolated'
-                    ? '代码里用 env.emit 触发。'
-                    : codeMode === 'template'
-                      ? '无代码组件暂不支持触发，仅供蓝图侧声明。'
-                      : '代码里用 emit 触发。'
-              }}
-            </p>
-            <div
-              v-for="event in spec.events ?? []"
+            <div class="component-block__head">
+              <h3 class="component-block__title">事件</h3>
+              <span
+                v-if="(spec.events ?? []).length === 0 && codeMode === 'template'"
+                class="component-hint"
+              >
+                无代码组件暂不支持触发
+              </span>
+              <button
+                v-if="(spec.events ?? []).length === 0"
+                type="button"
+                class="button component-add"
+                data-component-add-event=""
+                @click="addEvent()"
+              >
+                + 新增事件
+              </button>
+            </div>
+            <template v-if="(spec.events ?? []).length > 0">
+              <p class="component-hint">
+                组件可以向外派发的事件，进蓝图事件列表；
+                {{
+                  codeMode === 'framework'
+                    ? '代码里用 bsEmit 触发。'
+                    : codeMode === 'isolated'
+                      ? '代码里用 env.emit 触发。'
+                      : codeMode === 'template'
+                        ? '无代码组件暂不支持触发，仅供蓝图侧声明。'
+                        : '代码里用 emit 触发。'
+                }}
+              </p>
+              <div
+                v-for="event in spec.events ?? []"
               :key="event.name"
               class="component-event"
               :data-event="event.name"
@@ -2094,6 +2653,7 @@ function writeCodeHeight(height: number): void {
             <button type="button" class="button component-add" data-component-add-event="" @click="addEvent()">
               + 新增事件
             </button>
+            </template>
           </section>
 
           <section class="component-block" data-block="fields">
@@ -2109,8 +2669,7 @@ function writeCodeHeight(height: number): void {
               </button>
             </div>
             <p class="component-hint">
-              每一项都会出现在检查器里；代码里用 props.名字（结构 / 读数格式 / 动效）或
-              style.名字（其余）读取。
+              每一项都会出现在检查器里；分组标题右侧是它在代码里的读取前缀，字段行右侧是这一项的完整访问点。
             </p>
             <div
               v-for="group in fieldGroups"
@@ -2118,7 +2677,10 @@ function writeCodeHeight(height: number): void {
               class="component-field-group"
               :data-section="group.section.id"
             >
-              <div class="component-field-group__title">{{ group.section.label }}</div>
+              <div class="component-field-group__title">
+                <span>{{ group.section.label }}</span>
+                <span class="component-field-group__prefix">{{ groupPrefix(group.section.target) }}</span>
+              </div>
               <button
                 v-for="{ field, index } in group.members"
                 :key="`${field.key}:${index}`"
@@ -2152,6 +2714,7 @@ function writeCodeHeight(height: number): void {
                   {{ COMPONENT_FIELD_KIND_OPTIONS.find((item) => item.id === field.kind)?.glyph ?? '?' }}
                 </span>
                 <span class="component-field__label">{{ field.label }}</span>
+                <span class="component-field__code">{{ fieldAccess(field) }}</span>
                 <span class="component-field__default">{{ defaultSummary(field) }}</span>
                 <span
                   v-if="field.visibleWhen !== undefined"
@@ -2159,6 +2722,27 @@ function writeCodeHeight(height: number): void {
                   title="仅在条件满足时显示"
                 >
                   条件
+                </span>
+                <span
+                  v-if="fieldFindings.get(index) !== undefined"
+                  class="component-field__issue"
+                  :data-severity="
+                    fieldFindings.get(index)?.some((item) => item.severity === 'error')
+                      ? 'error'
+                      : 'warning'
+                  "
+                  :title="
+                    fieldFindings
+                      .get(index)
+                      ?.map((item) => `${item.rule}：${item.message}`)
+                      .join('\n')
+                  "
+                >
+                  {{
+                    fieldFindings.get(index)?.some((item) => item.severity === 'error')
+                      ? '错误'
+                      : '警告'
+                  }}
                 </span>
               </button>
             </div>
@@ -2234,14 +2818,6 @@ function writeCodeHeight(height: number): void {
               <span class="component-stage__size" :data-custom="String(previewCustom)">
                 {{ `${previewSize.width} × ${previewSize.height}` }}
               </span>
-              <button
-                type="button"
-                class="button"
-                data-component-size-default=""
-                @click="setDefaultSize(previewSize)"
-              >
-                设为默认尺寸
-              </button>
             </div>
             <div ref="stageFrame" class="component-stage__frame" :data-backdrop="backdrop">
               <div
@@ -2291,10 +2867,20 @@ function writeCodeHeight(height: number): void {
                 <span class="component-problems__severity">
                   {{ finding.severity === 'error' ? '错误' : '警告' }}
                 </span>
+                <span class="component-problems__rule">{{ finding.rule }}</span>
                 <span class="component-problems__message">{{ finding.message }}</span>
-                <button type="button" class="button component-problems__locate" @click="locate(finding)">
+                <span v-if="findingPath(finding) !== ''" class="component-problems__path">
+                  {{ findingPath(finding) }}
+                </span>
+                <button
+                  v-if="findingTarget(finding).kind !== 'general'"
+                  type="button"
+                  class="button component-problems__locate"
+                  @click="locate(finding)"
+                >
                   定位
                 </button>
+                <span v-else class="component-problems__general">整体问题，没有具体位置</span>
               </li>
             </ul>
           </section>
@@ -2331,6 +2917,19 @@ function writeCodeHeight(height: number): void {
                       : '只在 root 里绘制 · Ctrl/⌘+S 保存草稿 · Ctrl/⌘+Enter 刷新预览'
                 }}
               </span>
+            </div>
+            <div v-if="unusedFields.length > 0" class="component-code__unused">
+              <span class="component-code__hint">还没在代码里用到（点一下在光标处插入）：</span>
+              <button
+                v-for="field in unusedFields"
+                :key="field.key"
+                type="button"
+                class="button component-code__unused-item"
+                :title="`在光标处插入 ${fieldAccess(field)}`"
+                @click="insertFieldAccess(field)"
+              >
+                {{ fieldAccess(field) }}
+              </button>
             </div>
             <div ref="codeHost" class="component-code__host" />
           </section>
@@ -2370,14 +2969,11 @@ function writeCodeHeight(height: number): void {
                 type="text"
                 :value="selectedField.key"
                 @input="
-                  (() => {
-                    const value = ($event.target as HTMLInputElement).value;
-                    keyNote = KEY_PATTERN.test(value)
-                      ? ''
-                      : '小写字母开头，只用字母和数字（如 fillColor）。';
-                    replaceSelectedField({ ...selectedField, key: value });
-                  })()
+                  keyNote = KEY_PATTERN.test(($event.target as HTMLInputElement).value)
+                    ? ''
+                    : '小写字母开头，只用字母和数字（如 fillColor）。'
                 "
+                @change="commitFieldKey($event.target as HTMLInputElement)"
               />
             </label>
             <p class="component-hint component-hint--warn">{{ keyNote }}</p>
@@ -2392,9 +2988,7 @@ function writeCodeHeight(height: number): void {
                     const kind =
                       COMPONENT_FIELD_KIND_OPTIONS.find((item) => item.id === value)?.id ??
                       selectedField.kind;
-                    retypeSelectedField(
-                      retype(selectedField, kind, spec.customSections),
-                    );
+                    void changeSelectedFieldKind(kind, $event.target as HTMLSelectElement);
                   })()
                 "
               >
@@ -2430,19 +3024,13 @@ function writeCodeHeight(height: number): void {
               <label class="component-row">
                 <span class="component-row__label">最小值</span>
                 <input
-                  class="field component-input"
-                  type="text"
+                  class="field component-input component-input--number"
+                  type="number"
+                  step="any"
                   :value="selectedField.min === undefined ? '' : String(selectedField.min)"
-                  @input="
+                  @change="
                     replaceSelectedField(
-                      setBound(
-                        selectedField,
-                        'min',
-                        ($event.target as HTMLInputElement).value.trim() === '' ||
-                          !Number.isFinite(Number(($event.target as HTMLInputElement).value))
-                          ? undefined
-                          : Number(($event.target as HTMLInputElement).value),
-                      ),
+                      setBound(selectedField, 'min', numberInputValue($event.target as HTMLInputElement)),
                     )
                   "
                 />
@@ -2450,19 +3038,13 @@ function writeCodeHeight(height: number): void {
               <label class="component-row">
                 <span class="component-row__label">最大值</span>
                 <input
-                  class="field component-input"
-                  type="text"
+                  class="field component-input component-input--number"
+                  type="number"
+                  step="any"
                   :value="selectedField.max === undefined ? '' : String(selectedField.max)"
-                  @input="
+                  @change="
                     replaceSelectedField(
-                      setBound(
-                        selectedField,
-                        'max',
-                        ($event.target as HTMLInputElement).value.trim() === '' ||
-                          !Number.isFinite(Number(($event.target as HTMLInputElement).value))
-                          ? undefined
-                          : Number(($event.target as HTMLInputElement).value),
-                      ),
+                      setBound(selectedField, 'max', numberInputValue($event.target as HTMLInputElement)),
                     )
                   "
                 />
@@ -2470,19 +3052,13 @@ function writeCodeHeight(height: number): void {
               <label class="component-row">
                 <span class="component-row__label">步长</span>
                 <input
-                  class="field component-input"
-                  type="text"
+                  class="field component-input component-input--number"
+                  type="number"
+                  step="any"
                   :value="selectedField.step === undefined ? '' : String(selectedField.step)"
-                  @input="
+                  @change="
                     replaceSelectedField(
-                      setBound(
-                        selectedField,
-                        'step',
-                        ($event.target as HTMLInputElement).value.trim() === '' ||
-                          !Number.isFinite(Number(($event.target as HTMLInputElement).value))
-                          ? undefined
-                          : Number(($event.target as HTMLInputElement).value),
-                      ),
+                      setBound(selectedField, 'step', numberInputValue($event.target as HTMLInputElement)),
                     )
                   "
                 />
@@ -2680,15 +3256,7 @@ function writeCodeHeight(height: number): void {
                     min="8"
                     max="4096"
                     :value="spec.defaultSize.width"
-                    @input="
-                      setSpec({
-                        ...spec,
-                        defaultSize: {
-                          ...spec.defaultSize,
-                          width: Number(($event.target as HTMLInputElement).value),
-                        },
-                      })
-                    "
+                    @change="commitDefaultSize('width', $event.target as HTMLInputElement)"
                   />
                   <span>×</span>
                   <input
@@ -2697,18 +3265,28 @@ function writeCodeHeight(height: number): void {
                     min="8"
                     max="4096"
                     :value="spec.defaultSize.height"
-                    @input="
-                      setSpec({
-                        ...spec,
-                        defaultSize: {
-                          ...spec.defaultSize,
-                          height: Number(($event.target as HTMLInputElement).value),
-                        },
-                      })
-                    "
+                    @change="commitDefaultSize('height', $event.target as HTMLInputElement)"
                   />
                 </span>
               </label>
+              <div v-if="previewCustom" class="component-row">
+                <span class="component-row__label">预览尺寸</span>
+                <span class="component-inspector__size">
+                  <span class="component-hint">
+                    {{
+                      `预览 ${previewSize.width} × ${previewSize.height} ≠ 默认 ${spec.defaultSize.width} × ${spec.defaultSize.height}`
+                    }}
+                  </span>
+                  <button
+                    type="button"
+                    class="button"
+                    data-component-size-default=""
+                    @click="setDefaultSize(previewSize)"
+                  >
+                    采用预览尺寸
+                  </button>
+                </span>
+              </div>
               <label class="component-check">
                 <input
                   type="checkbox"
@@ -2820,6 +3398,7 @@ function writeCodeHeight(height: number): void {
               {{ section.target === 'props' ? '结构类' : '外观类' }}
               {{ section.advanced === true ? '· 高级（默认收起）' : section.collapsed === true ? '· 默认收起' : '' }}
             </span>
+            <span class="component-section-manager__prefix">{{ groupPrefix(section.target) }}</span>
             <template v-if="section.custom === true">
               <button
                 type="button"
@@ -2875,6 +3454,9 @@ function writeCodeHeight(height: number): void {
               外观类
             </button>
           </div>
+          <p class="component-hint">
+            这一组里的可调项在代码里写作 <code>{{ groupPrefix(newSectionTarget) }}名字</code>。
+          </p>
           <label class="component-check">
             <input v-model="newSectionAdvanced" type="checkbox" />
             高级分组（检查器里默认收起，仅在展开后可见）

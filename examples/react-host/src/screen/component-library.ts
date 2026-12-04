@@ -39,6 +39,7 @@ import {
   readFrameworkMaterialModule,
   readIsolatedMaterialModule,
   readSpecMaterialModule,
+  readTemplateText,
   scanIsolatedSource,
   trialRunIsolatedMaterial,
 } from './component-workshop';
@@ -186,6 +187,22 @@ export function registerSupportedFrameworkKind(kind: string): void {
 export function isLegacyAtomicSource(source: AtomicComponentSource | undefined): boolean {
   return (
     source !== undefined && source.framework === undefined && !isTemplateComponentSource(source)
+  );
+}
+
+/**
+ * L1 原生渲染代码来源：代码在宿主页面同源执行，只有提供原生编辑入口的案例（vanilla）能编辑。
+ * L2 模板、L3 隔离代码（沙箱运行）与 F 级框架源码都与框架无关，不在此列。
+ *
+ * 与 `isLegacyAtomicSource` 的区别：后者把 L3 也算进来（历史口径：Vue/React 案例整类只读）。
+ * 新增的编辑入口按来源能力判定，用这一条；`isLegacyAtomicSource` 保持原语义给尚未迁移的界面用。
+ */
+export function isNativeRenderSource(source: AtomicComponentSource | undefined): boolean {
+  return (
+    source !== undefined &&
+    source.framework === undefined &&
+    !isTemplateComponentSource(source) &&
+    !isIsolatedComponentSource(source)
   );
 }
 
@@ -2006,6 +2023,175 @@ export function fieldInsertion(
     };
   }
   return undefined;
+}
+
+// ———————————————————————————— 引用同步 ————————————————————————————
+
+/**
+ * 改名 / 换分组 / 改事件名之后，源码里的旧引用怎么办。
+ *
+ * 机制一（补全）、机制二（改名高亮）、机制三（新建插码）只解决「写得出、看得见」；
+ * 这一组函数解决「改了名字之后代码还能跑」：算出旧访问点 → 新访问点的改写清单，
+ * 并在**作者确认后**才改写源码。解构写法（`const { key } = props`）与动态访问（`props[name]`）
+ * 无法从文本判定，因此永远不改写、只提示——不能猜作者的意思。
+ */
+
+/** 一次引用改写：源码里的旧访问点 → 新访问点。 */
+export interface ReferenceRewrite {
+  readonly from: string;
+  readonly to: string;
+}
+
+/** 编辑形态；L2 模板的绑定表达式与 L1 同形（`props.名字` / `style.名字`）。 */
+export type ReferenceMode = 'render' | 'isolated' | 'framework' | 'template';
+
+/**
+ * 字段改名或换分组后的改写清单：按当前形态的前缀（`props.` / `style.` / `env.` / `bsProps.` …）。
+ * 清单为空表示这次改动不影响任何访问点（名字与落点都没变）。
+ */
+export function fieldReferenceRewrites(
+  mode: ReferenceMode,
+  spec: Pick<BaseScreenMaterialSpec, 'customSections'>,
+  previous: Pick<BaseScreenMaterialSpecField, 'key' | 'section'>,
+  next: Pick<BaseScreenMaterialSpecField, 'key' | 'section'>,
+  framework?: 'vue' | 'react',
+): readonly ReferenceRewrite[] {
+  if (previous.key === next.key && previous.section === next.section) return [];
+  const accessMode = mode === 'template' ? 'render' : mode;
+  const from = renameHighlightTexts(accessMode, spec, previous, framework);
+  const to = renameHighlightTexts(accessMode, spec, next, framework);
+  // 两个清单按同一形态生成、位置一一对应；长度不一致时只取公共前缀（保守，不猜）。
+  const rewrites: ReferenceRewrite[] = [];
+  for (let index = 0; index < Math.min(from.length, to.length); index += 1) {
+    const before = from[index] as string;
+    const after = to[index] as string;
+    if (before !== after) rewrites.push({ from: before, to: after });
+  }
+  return rewrites;
+}
+
+/** 事件改名后的触发调用改写：`emit('old'` / `env.emit('old'` / `bsEmit('old'`，单双引号各一条。 */
+export function eventCallRewrites(
+  mode: 'render' | 'isolated' | 'framework',
+  from: string,
+  to: string,
+): readonly ReferenceRewrite[] {
+  const call = mode === 'framework' ? 'bsEmit' : mode === 'isolated' ? 'env.emit' : 'emit';
+  return [
+    { from: `${call}('${from}'`, to: `${call}('${to}'` },
+    { from: `${call}("${from}"`, to: `${call}("${to}"` },
+  ];
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * 改写用的单趟匹配：长的写法优先（`props.bsProps.x` 先于 `bsProps.x`），
+ * 前一个字符不能是标识符字符或 `.`（`x.props.a` 不是 `props.a`），后一个字符不能是标识符字符。
+ * 单趟替换避免「改写结果又被下一条规则命中」。
+ */
+function referencePattern(rewrites: readonly ReferenceRewrite[]): RegExp | undefined {
+  const alternatives = [...new Set(rewrites.map((item) => item.from))]
+    .sort((left, right) => right.length - left.length)
+    .map(escapeRegExp);
+  if (alternatives.length === 0) return undefined;
+  return new RegExp(`(^|[^\\w$.])(${alternatives.join('|')})(?![\\w$])`, 'g');
+}
+
+/** 源码里命中改写清单的位置数（不改写）：用于先问作者「有 N 处引用」。 */
+export function countReferenceMatches(
+  source: string,
+  rewrites: readonly ReferenceRewrite[],
+): number {
+  const pattern = referencePattern(rewrites);
+  if (pattern === undefined || source === '') return 0;
+  return [...source.matchAll(pattern)].length;
+}
+
+/** 按改写清单改写源码，返回新文本与实际改写处数。 */
+export function applyReferenceRewrites(
+  source: string,
+  rewrites: readonly ReferenceRewrite[],
+): { readonly text: string; readonly count: number } {
+  const pattern = referencePattern(rewrites);
+  if (pattern === undefined || source === '') return { text: source, count: 0 };
+  const target = new Map(rewrites.map((item) => [item.from, item.to]));
+  let count = 0;
+  const text = source.replace(pattern, (match, lead: string, hit: string) => {
+    const to = target.get(hit);
+    if (to === undefined) return match;
+    count += 1;
+    return `${lead}${to}`;
+  });
+  return { text, count };
+}
+
+/**
+ * 代码里读取某个数据角色的位置数（`.<id>` 形态，如 `row.name` / `rows[0].name`）。
+ * 只用于提示：`.` 前面的对象不一定是行数据，无法安全改写，因此不改写、只高亮 + 告知。
+ */
+export function countRoleReferences(source: string, roleId: string): number {
+  if (source === '' || roleId === '') return 0;
+  return [...source.matchAll(new RegExp(`\\.${escapeRegExp(roleId)}(?![\\w$])`, 'g'))].length;
+}
+
+/** 数据角色 id 改名后同步示例行的键：示例行是数据、不是源码，改写是确定性的。 */
+export function rewriteSampleRoleId(
+  sample: readonly ScreenJsonObject[],
+  from: string,
+  to: string,
+): { readonly sample: readonly ScreenJsonObject[]; readonly count: number } {
+  let count = 0;
+  const next = sample.map((row) => {
+    if (typeof row !== 'object' || row === null || Array.isArray(row) || !(from in row)) {
+      return row;
+    }
+    const out: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(row)) {
+      if (key !== from) {
+        out[key] = value;
+        continue;
+      }
+      count += 1;
+      out[to] = value;
+    }
+    return out as ScreenJsonObject;
+  });
+  return { sample: next, count };
+}
+
+/**
+ * L2 模板里 `on` 绑定的事件名同步：模板是 JSON，按结构改比按文本改安全。
+ * 模板不是合法 JSON 时原样返回（体检会如实报「template 不是对象」）。
+ */
+export function rewriteTemplateEventName(
+  templateText: string,
+  from: string,
+  to: string,
+): { readonly text: string; readonly count: number } {
+  const parsed = readTemplateText(templateText);
+  if (parsed.error !== undefined) return { text: templateText, count: 0 };
+  let count = 0;
+  const walk = (node: unknown): unknown => {
+    if (Array.isArray(node)) return node.map(walk);
+    if (typeof node !== 'object' || node === null) return node;
+    const out: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(node)) {
+      if (key === 'on' && value === from) {
+        count += 1;
+        out[key] = to;
+        continue;
+      }
+      out[key] = walk(value);
+    }
+    return out;
+  };
+  const next = walk(parsed.value);
+  return count === 0
+    ? { text: templateText, count: 0 }
+    : { text: JSON.stringify(next, null, 2), count };
 }
 
 export function sortSpecFieldsBySection(
