@@ -5,10 +5,6 @@
 ## 环境搭建与验证
 
 - 用 Node `22`（CI 固定 `22.23.2`）与 pnpm `11.18.0`，`pnpm install --frozen-lockfile` 安装。`.npmrc` 强制严格 peer 依赖且禁用自动安装，不要放宽。
-- 交付会影响包、构建产物或公共契约的改动前，必须跑 `pnpm verify:m0`。日常迭代默认只跑 `pnpm test:scope --since <ref>`，全量门禁仅在合并或门禁节点触发。
-- **测试纪律**：排查问题优先静态分析（调用链、DOM/事件流、git 历史）与局部探针，不得仅靠 Playwright 全量脚本定位；不得「改一处就跑全部测试套件」。修复验证只跑与改动点直接对应的包级用例。
-- 门禁链以 `git diff --exit-code` 收尾，要求验证未改动任何受跟踪文件。链中没有会写文件的 `format` 步骤（格式修正先手动 `pnpm format`），也没有独立 `build` 步骤——包构建由 Turbo 依赖间接触发。
-- 改完功能先在 `tooling/verification/browser-harness` 的 `/cases.html` 按改动面筛专项案例验证；只改样式先看 `/system.html`。不要为此引入 Storybook。
 - 示例与 `tooling/screen-mcp-server` 的构建、浏览器级验证不进 `verify:m0`，只声明 `dev`/`build`/`typecheck`。
 - 发布 npm 新版本时，推送 `vX.Y.Z` 标签即视为创建 GitHub Release 的正式动作：发布前跑 `pnpm release:check`，发布后确认 `.github/workflows/release.yml` 已生成或更新对应 Release；不得只发 npm 或只推标签。
 
