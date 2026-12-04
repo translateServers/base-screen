@@ -1,12 +1,21 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import {
+  type AtomicComponentSource,
+  applyReferenceRewrites,
+  countReferenceMatches,
+  countRoleReferences,
   createEventPayloadKey,
   EVENT_KEY_PATTERN,
+  eventCallRewrites,
   fieldCompletionGroups,
   fieldInsertion,
+  fieldReferenceRewrites,
+  isNativeRenderSource,
   renameEventPayloadField,
   renameHighlightTexts,
+  rewriteSampleRoleId,
+  rewriteTemplateEventName,
   setEventPayloadType,
 } from '../../examples/vanilla-host/src/screen/component-library';
 import { buildSpecMaterialModule } from '../../examples/vanilla-host/src/screen/component-workshop';
@@ -149,5 +158,158 @@ describe('L1 emit', () => {
     const code = buildSpecMaterialModule(SPEC, "emit('ping');");
     expect(code).toContain('formatNumber, emit }');
     expect(code).toContain("emit('ping');");
+  });
+});
+
+describe('reference rewrites', () => {
+  const speed = SPEC.fields[0]!;
+  const color = SPEC.fields[1]!;
+
+  it('lists old → new access points for a rename and for a section move', () => {
+    expect(
+      fieldReferenceRewrites('render', SPEC, speed, { key: 'rpm', section: speed.section }),
+    ).toEqual([{ from: 'props.speed', to: 'props.rpm' }]);
+    // 换分组会翻转访问前缀：结构（props）→ 文字（style）。
+    expect(
+      fieldReferenceRewrites('render', SPEC, speed, { key: 'speed', section: 'text' }),
+    ).toEqual([{ from: 'props.speed', to: 'style.speed' }]);
+    expect(
+      fieldReferenceRewrites('isolated', SPEC, speed, { key: 'speed', section: 'text' }),
+    ).toEqual([{ from: 'env.props.speed', to: 'env.style.speed' }]);
+    expect(
+      fieldReferenceRewrites('framework', SPEC, speed, { key: 'speed', section: 'text' }, 'vue'),
+    ).toEqual([{ from: 'bsProps.speed', to: 'bsStyle.speed' }]);
+    // React 两种写法都在清单里，位置一一对应。
+    expect(
+      fieldReferenceRewrites('framework', SPEC, speed, { key: 'speed', section: 'text' }, 'react'),
+    ).toEqual([
+      { from: 'props.bsProps.speed', to: 'props.bsStyle.speed' },
+      { from: 'bsProps.speed', to: 'bsStyle.speed' },
+    ]);
+    // L2 模板的绑定表达式与 L1 同形。
+    expect(
+      fieldReferenceRewrites('template', SPEC, color, { key: 'color', section: 'structure' }),
+    ).toEqual([{ from: 'style.color', to: 'props.color' }]);
+    // 名字与落点都没变：没有需要同步的引用。
+    expect(fieldReferenceRewrites('render', SPEC, speed, speed)).toEqual([]);
+  });
+
+  it('rewrites only whole access points, in one pass, longest form first', () => {
+    const source = [
+      'const a = props.speed;',
+      'const b = other.props.speed;', // 前面是 `.`：不是同一个访问点
+      'const c = props.speedX;', // 后面还有标识符字符
+      'const d = props.speed + props.speed;',
+    ].join('\n');
+    const rewrites = fieldReferenceRewrites('render', SPEC, speed, {
+      key: 'rpm',
+      section: speed.section,
+    });
+    expect(countReferenceMatches(source, rewrites)).toBe(3);
+    const applied = applyReferenceRewrites(source, rewrites);
+    expect(applied.count).toBe(3);
+    expect(applied.text).toContain('const a = props.rpm;');
+    expect(applied.text).toContain('const b = other.props.speed;');
+    expect(applied.text).toContain('const c = props.speedX;');
+    expect(applied.text).toContain('const d = props.rpm + props.rpm;');
+  });
+
+  it('never lets the short React form rewrite inside the long one', () => {
+    const source = 'return props.bsProps.speed + bsProps.speed;';
+    const rewrites = fieldReferenceRewrites(
+      'framework',
+      SPEC,
+      speed,
+      { key: 'speed', section: 'text' },
+      'react',
+    );
+    const applied = applyReferenceRewrites(source, rewrites);
+    expect(applied.count).toBe(2);
+    expect(applied.text).toBe('return props.bsStyle.speed + bsStyle.speed;');
+  });
+
+  it('rewrites event trigger calls for both quote styles', () => {
+    const rewrites = eventCallRewrites('render', 'ping', 'pong');
+    const source = `emit('ping'); emit("ping"); env.emit('ping');`;
+    expect(countReferenceMatches(source, rewrites)).toBe(2);
+    expect(applyReferenceRewrites(source, rewrites).text).toBe(
+      `emit('pong'); emit("pong"); env.emit('ping');`,
+    );
+    expect(eventCallRewrites('isolated', 'ping', 'pong')[0]).toEqual({
+      from: "env.emit('ping'",
+      to: "env.emit('pong'",
+    });
+    expect(eventCallRewrites('framework', 'ping', 'pong')[0]).toEqual({
+      from: "bsEmit('ping'",
+      to: "bsEmit('pong'",
+    });
+  });
+
+  it('counts role reads without rewriting them', () => {
+    const source = 'rows.map((row) => row.name + rows[0].name + name + row.nameX);';
+    expect(countRoleReferences(source, 'name')).toBe(2);
+    expect(countRoleReferences('', 'name')).toBe(0);
+  });
+
+  it('renames sample row keys deterministically', () => {
+    const sample = [{ name: '华东', value: 1 }, { value: 2 }];
+    const renamed = rewriteSampleRoleId(sample, 'name', 'label');
+    expect(renamed.count).toBe(1);
+    expect(renamed.sample).toEqual([{ label: '华东', value: 1 }, { value: 2 }]);
+  });
+
+  it('renames template event bindings by structure, not by text', () => {
+    const text = JSON.stringify(
+      {
+        viewBox: [0, 0, 10, 10],
+        nodes: [
+          { kind: 'rect', id: 'bg', on: 'valueClick' },
+          { kind: 'text', id: 't', content: 'valueClick' },
+        ],
+      },
+      null,
+      2,
+    );
+    const renamed = rewriteTemplateEventName(text, 'valueClick', 'readoutClick');
+    expect(renamed.count).toBe(1);
+    const parsed = JSON.parse(renamed.text) as { nodes: { on?: string; content?: string }[] };
+    expect(parsed.nodes[0]?.on).toBe('readoutClick');
+    // 正文里同名的字符串不是绑定，不能动。
+    expect(parsed.nodes[1]?.content).toBe('valueClick');
+    // 模板不是合法 JSON 时原样返回，交给体检报错。
+    expect(rewriteTemplateEventName('{ not json', 'a', 'b')).toEqual({
+      text: '{ not json',
+      count: 0,
+    });
+  });
+});
+
+describe('native render source', () => {
+  const base = { spec: SPEC, renderBody: 'root.textContent = "";' };
+
+  it('only treats host-realm render code as native', () => {
+    expect(isNativeRenderSource(base)).toBe(true);
+    expect(isNativeRenderSource(undefined)).toBe(false);
+    const template: AtomicComponentSource = {
+      spec: { ...SPEC, template: { viewBox: [0, 0, 10, 10], nodes: [] } },
+      renderBody: '',
+    };
+    expect(isNativeRenderSource(template)).toBe(false);
+    const isolated: AtomicComponentSource = {
+      spec: { ...SPEC, isolated: { libraries: [] } },
+      renderBody: 'export function create(env) {}',
+    };
+    expect(isNativeRenderSource(isolated)).toBe(false);
+    const framework: AtomicComponentSource = {
+      spec: SPEC,
+      renderBody: '',
+      framework: {
+        kind: 'vue-sfc',
+        authoringSource: '<template><div /></template>',
+        authoringDigest: `sha256:${'0'.repeat(64)}`,
+        compiledComponent: 'export default {}',
+      },
+    };
+    expect(isNativeRenderSource(framework)).toBe(false);
   });
 });

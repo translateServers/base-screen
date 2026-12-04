@@ -1,88 +1,18 @@
 # Base Screen 仓库指南
 
-本文件只写「Agent 该怎么做」的规范与无法从代码推导的决策。系统结构、包职责与目录布局由 `aoci.txt` 认知索引承载，需要了解系统全貌时用 `aoci_overview` 读取，不在此复述。
+## 产品定位
 
-## 环境搭建与验证
+Base Screen 是轻量、可嵌入、跨框架的可视化应用设计器与运行时基座。大屏、监控驾驶舱、看板、信息展示页和嵌入式面板都是输出形态，其中大屏是成熟预设场景，不是产品边界。
 
-- 用 Node `22`（CI 固定 `22.23.2`）与 pnpm `11.18.0`，`pnpm install --frozen-lockfile` 安装。`.npmrc` 强制严格 peer 依赖且禁用自动安装，不要放宽。
-- 示例与 `tooling/screen-mcp-server` 的构建、浏览器级验证不进 `verify:m0`，只声明 `dev`/`build`/`typecheck`。
-- 发布 npm 新版本时，推送 `vX.Y.Z` 标签即视为创建 GitHub Release 的正式动作：发布前跑 `pnpm release:check`，发布后确认 `.github/workflows/release.yml` 已生成或更新对应 Release；不得只发 npm 或只推标签。
+## 环境与验证
 
-## 包边界
+- Node `22`（CI 固定 `22.23.2`）、pnpm `11.18.0`，`pnpm install --frozen-lockfile` 安装。
+- `pnpm build` 生成各包 `dist`；`pnpm verify:fast` 是日常验证，`pnpm verify:m0` 在此之上加发布物校验，是发布前门禁。
 
-- 固定包清单、依赖白名单的唯一权威落点是 `tooling/checks/packages.mjs` 与 `tooling/checks/boundaries.mjs`。**引用而不复制**：散文不得复述可由此推导的数量或清单。
-- 跨包导入只能用声明的 `@base-screen/*` 公共导出；边界检查会拒绝未声明依赖、来自 `examples`/`tooling` 的导入，以及被禁止的依赖图边。
-- 外围插件依赖方向严格单向：`plugins/*` 可依赖 `packages/*` 公共导出，`packages/*` 绝不依赖 `plugins/*`（含 dev 与 test）。外围插件无运行时特权，不新增信任通道。
-- 依赖白名单按区维护：`packages/` 区只有 `contracts` 可用外部 `zod`，React/Vue 仅作各自桥接包的 peer；`plugins/` 区逐插件显式申报。新增依赖必须同时更新白名单与清单。
-- 发布面只有单包 `base-screen`，内部依赖构建期内联、不进运行时 `dependencies`，宿主安装后不应出现任何 `@base-screen/*`。源码内部依赖保留 `workspace:^`，由 pnpm 打包时转 semver；**禁止为本地消费者改写发布 tgz**。分发物仅 ESM、只发布 `dist`。
-- 宿主面板设计令牌只有一份公共面 `--bs-host-*`，由 `tooling/build/host-tokens.mjs` 从 `designer-tokens.css` 派生，`pnpm check:host-tokens` 守重生成一致与内部名不泄漏。宿主不得自抄调色板，也不得引用 `--designer-*`。
-- 新增包、放宽包清单或改变跨包导出时，必须同步更新包与边界检查。npm 包 README 的仓库链接统一用 `https://github.com/translateServers/base-screen/blob/master/...` 绝对地址。
+## 契约
 
-## 产品定位与宿主边界
-
-产品定位决策：Base Screen 是轻量、可嵌入、跨框架的可视化应用设计器与运行时基座，**不是**完整业务应用、项目管理产品、数据平台或后端平台。大屏、监控驾驶舱、看板、信息展示页和嵌入式面板都是输出形态，其中大屏是成熟预设场景，不是产品边界。
-
-- 需要凭证或租户状态、跨项目/跨实例共享、无明确容量上限、后台队列/持久缓存/长任务的处理，默认归宿主；不得在 Engine 中补建后端、通用网络客户端、任务队列或业务降级实现。
-- 新增功能若能通过既有宿主边界完成，不得新增 Base Screen 内部工作流、package 或传输配置。
-- 检查器自定义控件只用 JSON-safe 的 Manifest Editor Descriptor：不得注入 React/Vue component、render function、DOM Node、Promise 或宿主服务对象。Engine 只实例化 plugin-manager 解析出的授权目录项，绝不按清单标签 `createElement`——宿主注册过某标签不构成授权。
-- 「数据源」页只有一条渲染路径：`datasetPort` 是否提供只决定 `dataset` 选项可用性，不得再用它决定渲染哪套面板；面板按 `data-ds-section` 分段，状态变化只换受影响段。
-- 图片资产（上传、存储、转码、CDN、目录、权限与删除保护）归宿主，Base Screen 只提供统一资源选择桥与有界校验，不建立资产目录或网络客户端。文档只存 `host-resource` 身份，`static` URL 仅用于历史/外部图片。选择桥的组件提交只写 legacy `dataSource`，且只接受没有 `dataValue` 键的组件——命令不能删键，契约禁止两种取值写法并存。这一条只约束选择桥；智能体产物一律写 `dataValue` + `dataBinding`、`dataSource` 置 `null`。
-- 在线物料包由宿主生成 ESM 并负责审核与 `import()`；Base Screen 不 fetch，只接收重建后的 catalog。物料 `type` 跨构建稳定，代码更新用同 type 配新 tagName/constructor，文档与 Manifest 不存版本字段。
-- 宿主告警以数据接入（普通或推送数据源， §2.6）：宿主给出等级，等级对应的外观由组件状态与文档状态色位决定；宿主不向可视化页面注入样式。
-- 事件 Blueprint：`blueprint.relations` 是唯一持久化模型，运行时规则由 `deriveScreenBlueprintRules` 派生且**不得写回文档**；`blueprint.layout` 只存节点位置与视口，其余选择/拖动/高亮属 session。宿主启用工作台必须经 `blueprintCapability` 声明能力，未授权能力失败关闭。
-- 宿主作者扩展只用公开 Custom Element method/event 与 JSON-safe authoring bridge；不得依赖 Engine 私有 Shadow DOM、内部 Store、`src` 路径或未声明的 UI 注入逃生口。
-
-## 目录结构与命名
-
-- 每个包 `src/` 只放发布物；`*.test.ts` 与 `__fixtures__/` 放同包 `tests/` 并镜像 `src/` 子目录。包检查会拒绝 `src/` 内的测试/fixture 及 `dist/` 内的测试产物。
-- `tsconfig.json` 用 `rootDir: "."` 并 include `src` 与 `tests` 供无 emit 类型检查；`tsconfig.build.json` 必须覆写 `rootDir: "src"` 且只 include `src`，避免测试进 `dist`。
-- engine 发布入口必须无副作用：导入 `@base-screen/engine` 不得注册 Custom Element 或触碰 localStorage/sessionStorage。`common/vendor/` 禁止 DOM 全局。
-- 纯逻辑需要环境能力时经构造 options 注入回调（如 `ScreenProjectController` 的 `scheduler`），不直接访问 DOM/global。
-- 命名前缀承载层级语义，不要删除：`Screen*` 是 canonical document/事务/项目等领域概念，`Designer*` 是设计器编排层，`BaseScreen*` 是跨层契约与公共 API。注意 `designer-element/`（Custom Element 组合根）与 `DesignerElementOperations*`（画布元素操作）是不同概念，勿混淆。
-
-## 分层与边界
-
-目录与包职责的**全貌**见 `aoci.txt`；跨包依赖由 `boundaries.mjs` 强制。但**分层方向本身是规范而非结构**，索引与门禁都只覆盖其中一部分（`engine-import.mjs` 只查 DOM 全局，不查三层方向），因此在此显式写全：
-
-- **`engine/src` 三层单向依赖：** `designer-element/` → `browser/` → `common/`，反向禁止。`common/` 与 `browser/` 不得触及 `designer-element/`，`designer-element/api/` 不得触及 `browser/`（DOM 装配一律走 `runtime/`）；`common/` 不得引用浏览器全局。新增文件必须同步更新 `engine-import.mjs` 中的登记。
-- **`engine/browser/` 子层（自叶到编排）：** `ui`、`styles`、`viewport` 是叶子，不依赖兄弟子层；`dom` 可依赖 `common/` 与 `ui`，但不得依赖 `controllers`；`controllers` 是顶层。跨层共享类型应下沉 `common/` 或由消费方定义最小接口，不得反向导入控制器。
-- **`engine/common/` 子层（自叶到会话）：** `ui-text`、`tools`、`project`、`events` 彼此独立，不得互相依赖；`operations` 可依赖 `project`、`tools` 及同层；`session` 是编排顶层。
-- `designer-element/` 的 `api/` 与 `runtime/` 双向可见是组合根内部的既定协作形态（api 读 runtime 状态，runtime 编排 api 实现），**不是待修复的环**，不要"修"它。
-- **renderer 与 designer：** renderer 只做纯展示，不含编辑逻辑，且不得依赖或感知 designer；designer 构建于 renderer 之上。
-- **plugin 三层：** `plugin-core` 是唯一契约层；`plugin-manager` 与 `plugin-sdk` 可依赖 `contracts` 与 `plugin-core`，二者不得互相依赖。
-- **material 与 renderer：** 物料契约归 `plugin-core` 拥有；renderer 只经其 catalog 渲染，不依赖具体官方物料。
-- **UI 文案边界**：用户可见字符串集中到 `common/ui-text/designer-ui-text.ts`，不得内联硬编码。`check-designer-ui.mjs` 扫描整个 `browser/` 树，字符串字面量出现 CJK 即失败，且禁止引入 `i18n`/`locale`/`language` 机制。
-- **物料原子化**：一个物料只做一件事，不内建标题、说明或装饰性文案——需要标题时由文档层另放 `base.text` 组合。判定：prop 属于"读数本身的构成"（单位、前后缀、表头列名）则保留；只是"描述这个组件是什么"则移除。`material-atomicity.mjs` 把它变成可执行检查：禁止读取 manifest 未声明的 `props`/`style` 键。图表类的 `title`/`legend`/`axis` 按脚本豁免名单处理，非图表物料一律不豁免。判据（T1–T5）、props/style 分界、检查器分区与样式键词典由 `material-atomicity.mjs` 定义，门禁 R4–R9 与存量违规清单 `PARADIGM_DEBT` 也落在那里；标题、图例等由文档层组合承担，组合分片由 `material-component-fragment.ts` 与 `plugin-core` 的分片契约定义。
-- **检查器表单范式**：物料的检查器只写 `editorDescriptor`，扁平 `propertyPanel`/`stylePanel` 留空（引擎会把第三方的扁平面板转换成描述符，仓库内物料不再写）。字段只声明语义（schema、范围、`unit`），`control` 省略、由解析期推导；小数位、千分位、前缀、单位、图表标题、图例用 `plugin-sdk` 的配置组。物料包的测试对每个 manifest 断言 `auditBaseScreenMaterialEditorForm(manifest)` 为空；控件外观由 browser-harness 的 `assert-inspector-form-consistency` 按计算样式校验。
-- **组件工坊**：在线原子组件写 `plugin-sdk` 的物料规格（`BaseScreenMaterialSpec`）+ 渲染函数，Manifest 由 `compileBaseScreenMaterialSpec` 派生、元素骨架由 `createBaseScreenSpecMaterialDefinition` 生成，发布前跑 `auditBaseScreenMaterialSpec`；组合组件保存前跑 `auditBaseScreenFragment`。样式键词典在 `material-atomicity.mjs` 与 `plugin-sdk/src/material-style-keys.ts` 各一份，改一处必须同步另一处（`tests/tooling/material-style-keys.test.ts` 锁定）。工坊界面是宿主代码（三端 `src/screen/component-workshop.ts` 逐字共享），browser-harness 用 `?designer&workshop` 挂载。
-- **物料渲染盒不变式**：物料宿主元素的渲染盒必须等于 canonical `component.size`——渲染器先写像素宽高再赋 `model`，故 `renderMaterial()` 里写宿主 `width`/`height` 会覆盖声明尺寸；画边框必须 `box-sizing: border-box`。
-- **sdk 聚合层**：`base-screen` 只做组合与转发，不得实现 contracts、core、renderer、engine、material 或 plugin-manager 的领域与运行时逻辑；包内实现仍直接经各包公共导出交互，不得经 sdk 反向耦合。
-- **轻量 Viewer**：`createBaseScreenViewerRuntime()` 不得静态引入 Designer 或全部官方物料，参数默认 `{}`、默认目录为空。此边界约束浏览器 bundle。
-
-## 契约与产物
-
-- `@base-screen/contracts` 是文档类型、解析、诊断、序列化与 JSON Schema 的唯一所有者，不要在其他包复制或绕过其解析器。
-- 规范解析器是失败关闭的：不要添加未知字段剥离、默认值、强制转换或隐式未来版本回退。变更公共文档契约时必须同步更新解析、schema、测试与迁移处理。
-- **探索阶段命名规则**：不得在文档、物料标识、标签名、清单、fixture、计划或公共 API 中引入或保留 `V1`/`V2`/`v1`/`v2`、`/vN`、`-vN`、`apiVersion`/`schemaVersion` 之类版本标记或按版本区分的分支。只用一个当前形态和一个稳定名称；任何兼容性或版本化设计都必须先获得用户明确批准。
-- `packages/contracts/src/screen-document.schema.json` 是已提交的黄金产物，更新必须与 schema 变更一起有意识提交；构建只把它复制进 `dist`。
-
-## 代码与测试
-
-- **高内聚、低耦合。** 模块不得依赖兄弟模块的实现细节；避免聚合体与循环依赖。
-- Biome 是唯一的格式化/检查工具（2 空格、LF、单引号、分号、100 列）。不要为样式添加 ESLint 或 Prettier。
-- **样式稳定性：不得出现抖动。** 几何变化只允许由状态切换或过渡动画驱动；不在布局/绘制路径依赖异步资源（字体、图片、字体测量）；`overflow: auto/scroll` 容器预留稳定轨道；hover 不改元素尺寸（改用 `outline`/`box-shadow`/`transform`）；主题变化走单一 style node 原子更新。
-- 测试自定义校验、转换、条件 schema、安全辅助函数、服务分支与 hook 状态转换；不要添加只重复内置 Zod 校验或默认未知键剥离行为的测试。
-- **按完整职责组织模块，不设机械行数上限。** 不为缩短文件制造仅转发的薄模块，也不借"功能完整"容纳互不相关的聚合体。生成/纯数据产物仍须注明生成器或权威来源。
-
-## AOCI 与仓库门禁的交互
-
-本节只记录本仓库接入 AOCI 后的专属约束。`<!-- aoci:begin/end -->` 之间是 AOCI 托管的机器区块，不在此复述，也不要手工改写——`aoci init` 会重写它。
-
-- **认知资产与格式化工具的管辖边界：** `aoci.txt`、`aoci.meta.txt`、`aoci.code.txt` 与 `.aoci/` 由 AOCI 独占读写，`biome.json` 已显式排除 `!**/.aoci`。不要对它们执行 `pnpm format` 或手工格式化，那会与 AOCI 自写互相覆盖并让 `format:check` 失败。
-- **提交面由 `.aoci/.gitignore` 白名单独占管理：** 该目录默认忽略运行时产物，只放行 `.gitignore`、`baseline.json`、`database-baseline.json`、`config.json`、`curation.json`；`fingerprints.json`、`ledger.jsonl`、`governance/` 等是本机产物。根 `.gitignore` 不重复声明，避免两处副本漂移。
-- **AOCI 改写受跟踪文件时会留备份：** `aoci init` 改写本文件会留下 `AGENTS.md.backup.<时间戳>.<内容 sha256>`，后缀即改动前摘要。根 `.gitignore` 以 `*.backup.*` 忽略，确认无误后可删除。
-- **MCP 服务配置不在仓库内：** 本仓库没有 `.mcp.json`。AOCI 以 `aoci.exe --repo <绝对路径> mcp` 注册在用户级 WorkBuddy 配置（`~/.workbuddy/mcp.json`），认知按 `--repo` 绑定的绝对路径生效——换检出需重新绑定。
-- **认知进版本库但无门禁守护新鲜度：** 索引与基线随代码提交，但 `verify:m0`、CI 与 `tooling/checks/` 均不校验认知是否对齐源码。是否过期由 Agent 在收尾时经 `aoci_maintain` 判定，不得以「CI 通过」反推认知有效。
+- `@base-screen/contracts` 是文档类型、解析、诊断、序列化与 JSON Schema 的唯一所有者。
+- `packages/contracts/src/screen-document.schema.json` 是已提交的黄金产物，构建只把它复制进 `dist`。
 
 <!-- aoci:begin -->
 ## AOCI 仓库认知

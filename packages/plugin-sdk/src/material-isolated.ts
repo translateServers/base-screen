@@ -575,6 +575,23 @@ function readInbound(input: unknown): Inbound | undefined {
 // ---------------------------------------------------------------------------
 // 包级 iframe 池与宿主时钟
 
+/** 宿主可能把 JSON 值包在响应式 Proxy 里（如 Vue ref/reactive），结构化克隆无法序列化 Proxy，先脱壳。 */
+function plainJsonValue(value: ScreenJsonValue): ScreenJsonValue {
+  if (Array.isArray(value)) return value.map(plainJsonValue);
+  if (value !== null && typeof value === 'object') {
+    const copy: Record<string, ScreenJsonValue> = {};
+    for (const [key, entry] of Object.entries(value)) copy[key] = plainJsonValue(entry);
+    return copy;
+  }
+  return value;
+}
+
+function plainJsonObject(value: ScreenJsonObject): ScreenJsonObject {
+  const copy: Record<string, ScreenJsonValue> = {};
+  for (const [key, entry] of Object.entries(value)) copy[key] = plainJsonValue(entry);
+  return copy;
+}
+
 interface InstanceState {
   readonly w: number;
   readonly h: number;
@@ -1143,8 +1160,8 @@ function createIsolatedMaterialElement(config: ElementConfig): BaseScreenMateria
         w: model.size.width,
         h: model.size.height,
         dpr,
-        props: model.props,
-        style: model.style,
+        props: plainJsonObject(model.props),
+        style: plainJsonObject(model.style),
         mode: model.mode,
         value: normalized.value,
         rows: normalized.rows,

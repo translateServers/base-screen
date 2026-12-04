@@ -346,6 +346,12 @@
   color: var(--color-danger);
 }
 
+.component-editor__version {
+  color: var(--color-text-muted);
+  font-size: var(--bs-host-font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
 .component-editor__problems-toggle[data-tone="error"] {
   border-color: color-mix(in srgb, var(--bs-host-danger) 60%, transparent);
   color: var(--color-danger);
@@ -497,6 +503,12 @@
   font-size: var(--bs-host-font-size-xs);
 }
 
+.component-section-manager__prefix {
+  color: var(--color-text-muted);
+  font-family: var(--bs-host-font-family-mono);
+  font-size: var(--bs-host-font-size-xs);
+}
+
 .component-section-manager__new {
   display: flex;
   flex-direction: column;
@@ -607,6 +619,11 @@
 }
 
 .component-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
   min-height: 44px;
   padding: 4px 6px;
   border: 1px solid var(--color-border);
@@ -614,7 +631,17 @@
   background: transparent;
   font-size: var(--bs-host-font-size-sm);
   line-height: 1.3;
+  text-align: left;
   cursor: pointer;
+}
+
+.component-choice__label {
+  font-weight: 600;
+}
+
+.component-choice__hint {
+  color: var(--color-text-muted);
+  font-size: var(--bs-host-font-size-xs);
 }
 
 .component-choice[aria-pressed="true"] {
@@ -659,6 +686,39 @@
   resize: vertical;
 }
 
+.component-sample-table {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+}
+
+.component-sample-table__row {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-1);
+}
+
+.component-sample-table__row > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.component-sample-table__row > .component-icon-button,
+.component-sample-table__spacer {
+  flex: 0 0 28px;
+}
+
+.component-sample-table__row--head {
+  color: var(--color-text-muted);
+  font-size: var(--bs-host-font-size-xs);
+}
+
+.component-sample-advanced > summary {
+  color: var(--color-text-muted);
+  font-size: var(--bs-host-font-size-xs);
+  cursor: pointer;
+}
+
 .component-field-group {
   display: flex;
   flex-direction: column;
@@ -666,9 +726,17 @@
 }
 
 .component-field-group__title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--spacing-2);
   padding: var(--spacing-1) 0;
   color: var(--color-text-muted);
   font-size: var(--bs-host-font-size-xs);
+}
+
+.component-field-group__prefix {
+  font-family: var(--bs-host-font-family-mono);
 }
 
 .component-field {
@@ -678,7 +746,7 @@
   color: inherit;
   text-align: left;
   display: grid;
-  grid-template-columns: 20px minmax(0, 1fr) auto auto;
+  grid-template-columns: 20px minmax(0, 1fr) auto auto auto auto;
   align-items: center;
   gap: var(--spacing-2);
   height: 32px;
@@ -728,6 +796,33 @@
   border-radius: var(--bs-host-radius-pill);
   color: var(--color-text-muted);
   font-size: var(--bs-host-font-size-xs);
+}
+
+.component-field__code {
+  max-width: 140px;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-family: var(--bs-host-font-family-mono);
+  font-size: var(--bs-host-font-size-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.component-field__issue {
+  padding: 0 6px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--bs-host-radius-pill);
+  font-size: var(--bs-host-font-size-xs);
+}
+
+.component-field__issue[data-severity="error"] {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+.component-field__issue[data-severity="warning"] {
+  border-color: var(--bs-host-warning);
+  color: var(--bs-host-warning);
 }
 
 .component-add-row {
@@ -954,11 +1049,26 @@
 
 .component-problems__item {
   display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) auto;
+  grid-template-columns: 40px auto minmax(0, 1fr) auto auto;
   align-items: center;
   gap: var(--spacing-2);
   min-height: 32px;
   font-size: var(--bs-host-font-size-sm);
+}
+
+.component-problems__rule,
+.component-problems__path {
+  padding: 0 6px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--bs-host-radius-pill);
+  color: var(--color-text-muted);
+  font-family: var(--bs-host-font-family-mono);
+  font-size: var(--bs-host-font-size-xs);
+}
+
+.component-problems__general {
+  color: var(--color-text-muted);
+  font-size: var(--bs-host-font-size-xs);
 }
 
 .component-problems__severity {
@@ -1009,6 +1119,22 @@
 
 .component-code__hint {
   color: var(--color-text-muted);
+}
+
+.component-code__unused {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-1);
+  padding: 0 var(--spacing-3) var(--spacing-1);
+  font-size: var(--bs-host-font-size-xs);
+}
+
+.component-code__unused-item {
+  min-height: 24px;
+  padding: 0 8px;
+  font-family: var(--bs-host-font-family-mono);
+  font-size: var(--bs-host-font-size-xs);
 }
 
 .component-code__host,

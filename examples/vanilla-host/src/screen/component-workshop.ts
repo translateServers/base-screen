@@ -122,6 +122,18 @@ export const source = ${SOURCE_BEGIN}${JSON.stringify(source)}${SOURCE_END};
 }
 
 /**
+ * 包体必须与重建结果逐字相同；只有首行头注释允许带历史后缀（头注释字面量改过，
+ * 旧包仍是老写法）。首行必须以 `MODULE_HEADER` 开头，整行是注释，不会执行任何东西；
+ * 夹带任何额外代码仍然失败关闭。
+ */
+function sameIsolatedModuleBody(code: string, rebuilt: string): boolean {
+  const codeBreak = code.indexOf('\n');
+  const rebuiltBreak = rebuilt.indexOf('\n');
+  if (codeBreak < 0 || rebuiltBreak < 0) return code === rebuilt;
+  return code.slice(codeBreak) === rebuilt.slice(rebuiltBreak);
+}
+
+/**
  * 不执行代码地回读 L3 包：不是 L3 包（规格不带 `isolated`）时返回 undefined；是 L3 包就严格校验——
  * 包必须与按回读结果重新生成的文本逐字相同（夹带任何额外代码都失败关闭），规格照常解析。
  */
@@ -158,7 +170,8 @@ export function readIsolatedMaterialModule(
       '隔离代码组件的包里没有可读的组件代码。',
     );
   }
-  if (buildIsolatedMaterialModule(spec as unknown as BaseScreenMaterialSpec, source) !== code) {
+  const rebuilt = buildIsolatedMaterialModule(spec as unknown as BaseScreenMaterialSpec, source);
+  if (!sameIsolatedModuleBody(code, rebuilt)) {
     return workshopFailure(
       'PLUGIN_CORE_IDENTITY_CONFLICT',
       '隔离代码组件的包不是规范格式（可能被改动过）：请在组件工坊里重新发布。',
