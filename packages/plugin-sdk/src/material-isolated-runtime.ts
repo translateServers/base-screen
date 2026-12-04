@@ -1,18 +1,18 @@
 /**
- * L3 隔离代码物料（base-screen-docs ADR-0117）在沙箱 iframe 里运行的引导代码。
+ * L3 隔离代码物料在沙箱 iframe 里运行的引导代码。
  *
  * 这个函数会被 `String(fn)` 序列化进 srcdoc，按内容哈希写进 CSP，所以**不能引用模块作用域里的任何
  * 东西**，只能用参数与 iframe 自己的全局。宿主从不在自己的 realm 里调用它。
  *
  * 职责：握手拿到私有端口；按宿主消息挂载 / 更新 / 卸载作者实例；只在宿主下发 `tick` 时画（包级
- * iframe 不依赖自己的 rAF，ADR-0117 §3.5）；把画面拷成 `ImageBitmap` 转移给宿主，每实例限帧；
+ * iframe 不依赖自己的 rAF）；把画面拷成 `ImageBitmap` 转移给宿主，每实例限帧；
  * 每处理完一次 tick 回一条 `tock`（宿主据此判断是否卡死）。
  */
 
 /* biome-ignore-all lint/suspicious/noExplicitAny: 序列化进 iframe 的代码面对的是作者对象，没有类型。 */
 
 /**
- * 引导配置只有这两项，对同一个包是常量：沙箱文档因此每包恒定，可以按内容哈希寻址（ADR-0118 D2）。
+ * 引导配置只有这两项，对同一个包是常量：沙箱文档因此每包恒定，可以按内容哈希寻址。
  * 握手口令不在这里，由宿主经 iframe 的 `name` 属性带进来。
  */
 export interface BaseScreenIsolatedRuntimeConfig {
@@ -27,7 +27,7 @@ export function baseScreenIsolatedRuntime(config: BaseScreenIsolatedRuntimeConfi
   const instances = new Map<string, any>();
   const minGap = 1000 / config.maxFps - 1;
   let port: MessagePort | null = null;
-  // 握手口令（ADR-0118 D2）：宿主写在 iframe 的 name 属性上。引导是文档里的第一段脚本，读完立刻清空，
+  // 握手口令：宿主写在 iframe 的 name 属性上。引导是文档里的第一段脚本，读完立刻清空，
   // 预置库与作者代码随后都读不到。
   const token = typeof window.name === 'string' ? window.name : '';
   try {

@@ -16,7 +16,7 @@ import type { ScreenBlueprintCapabilityIndex, ScreenBlueprintPlan } from './runt
 export { SCREEN_BLUEPRINT_COMPONENT_VISIBILITY_CAPABILITY };
 
 /**
- * 把节点图编译成运行时计划（ADR-0107 §2.3）：规则由 contracts 的 `deriveScreenBlueprintRules`
+ * 把节点图编译成运行时计划：规则由 contracts 的 `deriveScreenBlueprintRules`
  * 从图派生（深度优先步骤树），这里只做能力门禁与深拷贝，未授权能力失败关闭。
  */
 export function compileScreenBlueprint(

@@ -32,7 +32,7 @@ import {
   readBoardStateRows,
 } from './tabular-columns-adapter.js';
 
-/** 空态领域文案：属于读数本身，由物料固定给出，不开放成 prop（ADR-0099 §2.5）。 */
+/** 空态领域文案：属于读数本身，由物料固定给出，不开放成 prop。 */
 const STATUS_GRID_EMPTY_LABEL = '无设备数据';
 
 /**
@@ -46,7 +46,7 @@ const STATUS_GRID_EMPTY_LABEL = '无设备数据';
  * 设计态与预览态因此完全一致（不会因为尚未布局而少画几格）。CSS Grid 只负责把
  * 已决定的格数铺满可用区域。
  *
- * 五态分布图例不在本物料里（ADR-0099 T1/T4）：它是另一个读数，由 `board.status-legend`
+ * 五态分布图例不在本物料里（T1/T4）：它是另一个读数，由 `board.status-legend`
  * 承担，可绑定同一份数据放在灯阵下方。灯阵底栏只保留属于自身读数的 `+N`（容量溢出）。
  *
  * 2026-11-22 按调研结论（Grafana 状态历史 / Polystat、ISA-101、ThingsBoard 高性能模式）重做：
@@ -159,7 +159,7 @@ export const PLUGIN_BOARD_STATUS_GRID_MANIFEST: BaseScreenMaterialManifest = {
   designCapabilities: { resize: true, rotate: true, children: false },
 };
 
-/** 检查器编排（ADR-0099 §2.4）：读数格式 → 结构 → 文字 → 填充 → 语义色（默认折叠）。 */
+/** 检查器编排：读数格式 → 结构 → 文字 → 填充 → 语义色（默认折叠）。 */
 function parseStatusGridEditorDescriptor(): BaseScreenMaterialEditorDescriptor {
   const parsed = parseBaseScreenMaterialEditorDescriptor(
     {
@@ -550,7 +550,7 @@ export class PluginBoardStatusGridElement extends BoardMaterialElement {
     root.appendChild(grid);
 
     if (items.length === 0) {
-      // 空态 chrome 与文案统一走 SDK 状态视图（ADR-0099 §2.5）；领域文案由物料固定给出。
+      // 空态 chrome 与文案统一走 SDK 状态视图；领域文案由物料固定给出。
       const empty = createBaseScreenMaterialEmptyView(doc, { emptyLabel: STATUS_GRID_EMPTY_LABEL });
       empty.dataset.boardStatusEmpty = '';
       // 覆盖在骨架之上而不是挤占布局：空表与非空表的格子尺寸因此完全相同。

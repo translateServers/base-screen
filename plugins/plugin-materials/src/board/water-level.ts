@@ -25,7 +25,7 @@ type WaterLevelShape = 'circle' | 'rect';
  * 液面高度由数据决定、用百分比布局表达——两者都不参与彼此的几何计算，因此数值
  * 变化不会连带波纹重排。设计态保持静止（`interactive` 门控），预览与 Viewer 才播放。
  */
-/** 读数格式走通用配置组（ADR-0102 §11）。 */
+/** 读数格式走通用配置组。 */
 const WATER_LEVEL_NUMBER_FORMAT = createBaseScreenNumberFormatConfig({
   decimals: 1,
   maxDecimals: 3,
@@ -88,7 +88,7 @@ export const PLUGIN_BOARD_WATER_LEVEL_MANIFEST: BaseScreenMaterialManifest = {
   editorDescriptor: parseBoardEditorDescriptor(
     'board.water-level',
     {
-      // 事件负载（ADR-0115 D3）：`value` 是当前百分比。
+      // 事件负载：`value` 是当前百分比。
       events: [
         {
           name: 'valueClick',

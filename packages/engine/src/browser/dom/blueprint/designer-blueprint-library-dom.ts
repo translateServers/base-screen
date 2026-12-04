@@ -240,7 +240,7 @@ function functionPane(model: DesignerBlueprintLibraryModel, query: string): stri
 }
 
 /**
- * 画布节点（ADR-0109）：主画布（页面导航，单例）与每个从画布各一个条目；未加入时单击加入、可拖入，
+ * 画布节点：主画布（页面导航，单例）与每个从画布各一个条目；未加入时单击加入、可拖入，
  * 已加入时定位。主画布条目只在文档有页面时出现。
  */
 function canvasGroup(model: DesignerBlueprintLibraryModel, query: string): string {

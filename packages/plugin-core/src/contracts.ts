@@ -27,7 +27,7 @@ export type BaseScreenMaterialDataState =
       readonly status: 'ready';
       readonly value: ScreenJsonValue;
       /**
-       * 推送实例的值已过期（ADR-0104 §2.6）：连接 reconnecting / suspended、重同步中，或超过
+       * 推送实例的值已过期：连接 reconnecting / suspended、重同步中，或超过
        * 静默超时。物料可据此弱化显示；不读此字段的物料行为不变。只在为 true 时出现。
        */
       readonly stale?: true;
@@ -179,14 +179,14 @@ export interface BaseScreenMaterialManifest {
   /** 可选：JSON-safe 声明式作者描述（appearance/data/interaction/events）。 */
   readonly editorDescriptor?: BaseScreenMaterialEditorDescriptor;
   /**
-   * 可选：新建组件时跟随文档主题色板的样式键（样式键 → 主题色位，ADR-0101）。
+   * 可选：新建组件时跟随文档主题色板的样式键（样式键 → 主题色位）。
    *
    * 文档带色板时，这些键取当前色板的颜色写入新组件；没有色板时仍用 `defaultStyle`。
    * 只影响插入那一刻（见 `resolveBaseScreenMaterialDefaultStyle`），不改变已有组件。
    */
   readonly themeStyle?: Readonly<Record<string, ScreenThemeSlot>>;
   /**
-   * 可选：「按分级生成状态」时预置覆盖的样式键（ADR-0110 §2.6.3）。指定后优先于设计器的推断
+   * 可选：「按分级生成状态」时预置覆盖的样式键。指定后优先于设计器的推断
    * （主色、描边色、发光）；颜色键写状态色位引用，开关键（boolean）在危险等级打开。
    */
   readonly statePresetKeys?: readonly string[];
@@ -250,16 +250,16 @@ export interface BaseScreenPluginDataResourceTypeContribution {
    *  in-flight 共享；缺省为组件域，不共享。仅作声明，不含其它运行时语义。 */
   readonly queryScope?: 'resource';
   /**
-   * 推送能力声明（ADR-0104 §2.3）：缺省视为只支持拉取，设计器不提供「实时推送」。
+   * 推送能力声明：缺省视为只支持拉取，设计器不提供「实时推送」。
    * 声明即表示宿主的资源端口为该类型实现了 `subscribe`。
    */
   readonly delivery?: ScreenSourceDelivery;
-  /** 宿主分级表（ADR-0110 §2.6.2）：只在作者面使用，文档不保存，运行时不读。 */
+  /** 宿主分级表：只在作者面使用，文档不保存，运行时不读。 */
   readonly levelScales?: readonly ScreenLevelScale[];
 }
 
 /**
- * 声明一个蓝图动作（ADR-0076）：文档里 `host-action` 的 `actionId` 引用它。
+ * 声明一个蓝图动作：文档里 `host-action` 的 `actionId` 引用它。
  *
  * `payloadSchema` 约束规则里配的 payload 形状，与 `dataResourceType.configSchema` 同构。
  * `requiredCapability` 必须是受支持能力表中的 `blueprint.action.*` 项，且同时出现在清单
@@ -275,11 +275,11 @@ export interface BaseScreenPluginBlueprintActionContribution {
 }
 
 /**
- * 声明一个数据处理器（ADR-0076）：文档里 `processorId` 引用它。
+ * 声明一个数据处理器：文档里 `processorId` 引用它。
  *
  * 此前 `processorId` 只是透传给宿主的字符串，没有任何注册表——文档能写、宿主能收，
  * 插件却无处声明。本贡献补上供给方：`configSchema` 约束处理器参数，实际执行由宿主经
- * 端口完成（Base Screen 不因此获得数据加工职责，见 ADR-0027）。
+ * 端口完成（Base Screen 不因此获得数据加工职责）。
  */
 export interface BaseScreenPluginDataProcessorContribution {
   readonly kind: 'dataProcessor';
@@ -321,7 +321,7 @@ export type BaseScreenPluginContribution =
   | BaseScreenPluginFragmentContribution;
 
 /**
- * 插件随物料一起交付的组合分片（ADR-0100）：分片定义本身就是 JSON-safe 数据，直接写进清单。
+ * 插件随物料一起交付的组合分片：分片定义本身就是 JSON-safe 数据，直接写进清单。
  * 不需要能力授权——它只在作者期被展开成普通组件，不在运行期执行任何代码。
  */
 export interface BaseScreenPluginFragmentContribution extends BaseScreenFragmentDefinition {
@@ -334,15 +334,15 @@ export interface BaseScreenRuntimeContributionIndex {
   /** 枚举当前生效的数据资源类型贡献，供作者面生成类型选择器。
    *  可选：宿主自建的最小索引可以只实现按 id 查询，消费方须容忍缺失。 */
   listResourceTypes?(): readonly BaseScreenPluginDataResourceTypeContribution[];
-  /** 按 id 查已声明并被授权的蓝图动作（ADR-0076）；未声明即 undefined，消费方据此失败关闭。 */
+  /** 按 id 查已声明并被授权的蓝图动作；未声明即 undefined，消费方据此失败关闭。 */
   getBlueprintAction?(actionId: string): BaseScreenPluginBlueprintActionContribution | undefined;
   /** 枚举生效的蓝图动作，供作者面生成动作选择器。可选，同 listResourceTypes 的兼容约定。 */
   listBlueprintActions?(): readonly BaseScreenPluginBlueprintActionContribution[];
-  /** 按 id 查已声明的数据处理器（ADR-0076）；未声明即 undefined。 */
+  /** 按 id 查已声明的数据处理器；未声明即 undefined。 */
   getDataProcessor?(processorId: string): BaseScreenPluginDataProcessorContribution | undefined;
   /** 枚举生效的数据处理器，供作者面生成处理器选择器。 */
   listDataProcessors?(): readonly BaseScreenPluginDataProcessorContribution[];
-  /** 按 id 查插件贡献的组合分片（ADR-0100）；未声明即 undefined。 */
+  /** 按 id 查插件贡献的组合分片；未声明即 undefined。 */
   getFragment?(fragmentId: string): BaseScreenPluginFragmentContribution | undefined;
   /** 枚举插件贡献的组合分片，供物料库展示。可选，同 listResourceTypes 的兼容约定。 */
   listFragments?(): readonly BaseScreenPluginFragmentContribution[];
@@ -377,7 +377,7 @@ export interface PluginDesignReadPort {
 }
 
 /**
- * 插件蓝图动作执行请求（ADR-0076）：`actionId` 是文档 `host-action` 里的稳定标识。
+ * 插件蓝图动作执行请求：`actionId` 是文档 `host-action` 里的稳定标识。
  *
  * 宿主把这层接到 `ScreenBlueprintHostActionPort`，再路由到 manager；未知 actionId 失败关闭。
  */
@@ -387,7 +387,7 @@ export interface PluginBlueprintActionRequest {
 }
 
 /**
- * 插件数据处理器请求（ADR-0076）：`value` 是上游数据，`config` 是处理器参数。
+ * 插件数据处理器请求：`value` 是上游数据，`config` 是处理器参数。
  *
  * 宿主在解析变量/数据源时组合：`processorId` 命中已声明处理器才路由，未命中失败关闭。
  */

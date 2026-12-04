@@ -10,7 +10,7 @@ import { clampText, parseIntentBlock, parseIntentKpi } from './intent-parse.js';
 import type { IntentBlock, IntentKpi, ScreenIntent } from './intent-types.js';
 
 /**
- * 流式落稿的宿主侧装配（ADR-0113 §2.8）。
+ * 流式落稿的宿主侧装配。
  *
  * 后端只做增量扫描：骨架写完推 `skeleton`，之后每写完一个指标或块推一条 `item`。这里把它们接成
  * 编译器吃的 `ScreenIntent` + `IntentStreamFrame`——宿主每收到一条事件，就用 `frame()` 编一帧。

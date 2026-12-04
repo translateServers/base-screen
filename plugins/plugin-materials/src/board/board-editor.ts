@@ -6,7 +6,7 @@ import {
 } from '@base-screen/plugin-core';
 
 /**
- * 大屏物料的检查器描述符（base-screen-docs ADR-0102）：按物料自己的 schema 失败关闭校验，
+ * 大屏物料的检查器描述符：按物料自己的 schema 失败关闭校验，
  * 省略 `control` 的字段由解析期按语义推导补齐。描述符是模块内常量，校验失败是开发期错误，
  * 直接抛出并带上诊断位置。
  */

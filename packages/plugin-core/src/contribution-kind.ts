@@ -21,7 +21,7 @@ import {
 } from './material/material.js';
 
 /**
- * 贡献类型描述符：ADR-0084 贡献词汇在 plugin-core 内的唯一实现落点。
+ * 贡献类型描述符： 贡献词汇在 plugin-core 内的唯一实现落点。
  *
  * 每种 kind 的字段白名单、身份串形态、id 词法、专属校验与运行时 handler 字段在这里声明一次；
  * 校验、冲突身份、handler 对应关系与快照投影都从这里读取，不再各自维护 switch。
@@ -255,7 +255,7 @@ export const CONTRIBUTION_KIND_DESCRIPTORS: readonly ContributionKindDescriptor[
     },
   },
   {
-    // ADR-0100：分片定义本身就是清单数据。id 词法、名称与组合形状只有一份规则——
+    //：分片定义本身就是清单数据。id 词法、名称与组合形状只有一份规则——
     // `parseBaseScreenFragmentDefinition`；这里不再另走 identifier / displayName 通用校验，
     // 否则同一字段会按两套规则各报一次。字段白名单仍由通用的 exact-object 校验负责。
     kind: 'fragment',

@@ -24,9 +24,9 @@ import { BOARD_SCALAR_VALUE_ADAPTER } from './scalar-adapter.js';
  * 与水位图的分工：水位图强调「液面高度」这一连续量，胶囊池强调「分段刻度」——
  * 大屏上常用于一排并列的完成率/健康度指标。两者都只画读数本身，不内建标题。
  *
- * 发光是纯视觉效果，属于 style 的 `fillGlow`（ADR-0099 §2.2）：告警条件样式可以点亮或关掉它。
+ * 发光是纯视觉效果，属于 style 的 `fillGlow`：告警条件样式可以点亮或关掉它。
  */
-/** 读数格式走通用配置组（ADR-0102 §11）：小数位与其他数字类物料同键、同控件。 */
+/** 读数格式走通用配置组：小数位与其他数字类物料同键、同控件。 */
 const CAPSULE_PROGRESS_NUMBER_FORMAT = createBaseScreenNumberFormatConfig({
   decimals: 1,
   maxDecimals: 3,

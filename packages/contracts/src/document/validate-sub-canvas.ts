@@ -26,7 +26,7 @@ const POPUP_FIELDS = new Set([
 const UNKNOWN_FIELDS = new Set([...POPUP_FIELDS]);
 
 /**
- * 从画布的形状校验（ADR-0109 §2.2）。严格键按 `display` 分派：页面不得带弹框专属字段。
+ * 从画布的形状校验。严格键按 `display` 分派：页面不得带弹框专属字段。
  * id 唯一、组件归属、起始页与蓝图引用由 `references.ts` 判定。
  * 背景色与遮罩色沿用画布口径；渐变色标只收 hex / transparent。
  */

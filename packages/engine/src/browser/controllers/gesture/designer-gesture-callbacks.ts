@@ -71,7 +71,7 @@ export interface DesignerGestureCallbacks {
     intent: BaseScreenHostResourceAuthoringIntent,
     position: ScreenPosition,
   ) => ScreenParseResult<ScreenDocument>;
-  /** 物料库分片拖放落点（ADR-0100）：position 是组合包围盒左上角；未知分片返回 undefined。 */
+  /** 物料库分片拖放落点：position 是组合包围盒左上角；未知分片返回 undefined。 */
   readonly insertMaterialLibraryFragmentAt?: (
     fragmentId: string,
     position: ScreenPosition,

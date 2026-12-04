@@ -356,7 +356,7 @@ export class DesignerBlueprintCanvasBridge {
   }
 
   /**
-   * 从一个触发锚点模拟（ADR-0107 §2.3、D6）：按编译后的规则深度优先执行；变量值改变后，
+   * 从一个触发锚点模拟：按编译后的规则深度优先执行；变量值改变后，
    * 以新值为负载再分派该变量的 `data-updated`（级联上限 32）。请求类动作只登记，不发出。
    */
   private runSimulation(
@@ -381,7 +381,7 @@ export class DesignerBlueprintCanvasBridge {
     const visitedNodeIds = new Set<string>([nodeId]);
     const titles = new Map(this.callbacks.getGraph().nodes.map((item) => [item.id, item.title]));
     // 级联（变量 data-updated、从画布开合与页面切换）由 core 的 `simulateScreenBlueprint` 展开，
-    // 这里只把每次分派的轨迹翻成工作台的步骤（ADR-0115 D6）。
+    // 这里只把每次分派的轨迹翻成工作台的步骤。
     for (const { depth, ruleTraces } of dispatches) {
       for (const ruleTrace of ruleTraces) {
         if (!ruleTrace.triggerMatched) continue;

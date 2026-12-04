@@ -102,7 +102,7 @@ export const BASE_SCREEN_ELLIPSE_MATERIAL_MANIFEST: BaseScreenMaterialManifest =
       tagName: 'base-screen-ellipse',
       name: '椭圆',
       keywords: ['椭圆', '形状'],
-      // 椭圆圆角由形状固定为 50%，面板不暴露 borderRadius（ADR-0055 R2）。
+      // 椭圆圆角由形状固定为 50%，面板不暴露 borderRadius。
     },
     {
       // 椭圆没有「结构」：唯一的结构项圆角由形状固定；边框也不开放渐变。

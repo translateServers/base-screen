@@ -631,7 +631,7 @@ details:not([open]) .designer-panel-section-disclosure {
   }
 }
 
-/* 蓝图节点库条目状态（ADR-0107）：已在画布 ✓ 用成功色，可添加 + 悬停抬底；停用连线整行减淡。 */
+/* 蓝图节点库条目状态：已在画布 ✓ 用成功色，可添加 + 悬停抬底；停用连线整行减淡。 */
 .blueprint-palette-item[data-placed="true"] .blueprint-palette-state {
   color: var(--designer-success);
 }

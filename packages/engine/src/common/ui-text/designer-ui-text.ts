@@ -4,7 +4,7 @@ import { DESIGNER_BLUEPRINT_UI_TEXT } from './designer-blueprint-ui-text.js';
 // Designer 用户可见文案的唯一权威目录。浏览器层的内联文案由 check-designer-ui.mjs 禁止，
 // 本纯数据目录是 Designer 用户可见文案的权威来源；按文案域维护，不按行数拆散。
 export const DESIGNER_UI_TEXT = {
-  /** 主画布 / 从画布（ADR-0109）：画布标签条、从画布设置与「移到…」。 */
+  /** 主画布 / 从画布：画布标签条、从画布设置与「移到…」。 */
   artboard: {
     label: '画布',
     mainCanvas: '主画布',
@@ -154,7 +154,7 @@ export const DESIGNER_UI_TEXT = {
       refreshManual: '手动',
       refreshOnce: '只请求一次',
       refreshEvery: (seconds: number) => `每 ${seconds} 秒`,
-      /** 推送实例（ADR-0104）：带回退间隔时一并说明断线后的行为。 */
+      /** 推送实例：带回退间隔时一并说明断线后的行为。 */
       refreshPush: '实时推送',
       refreshPushFallback: (seconds: number) => `实时推送 · 断线每 ${seconds} 秒轮询`,
       /** 实例级字段只读：检查器里唯一的编辑入口是工作台。 */
@@ -204,7 +204,7 @@ export const DESIGNER_UI_TEXT = {
     densityHint: '基础隐藏滤镜、动效等效果类设置；切到「全量」显示全部。',
     /** 搜索结果上的标记：该项在「基础」下隐藏。 */
     allOnly: '仅全量',
-    /** 基础模式面板底部：被隐藏的字段数 + 一键切到全量（ADR-0102 §7）。 */
+    /** 基础模式面板底部：被隐藏的字段数 + 一键切到全量。 */
     hiddenByDensity: (count: number) => `已隐藏 ${count} 项 · 显示全量`,
     /** 右栏第三个页签：组件能力、事件与蓝图。曾叫「高级」，与「基础 / 全量」的高级项混淆。 */
     interactionTab: '交互',
@@ -221,7 +221,7 @@ export const DESIGNER_UI_TEXT = {
     visible: '可见',
     mixed: '混合',
     autoValue: '自动',
-    /** 数值字段偏离默认时标签旁的复位按钮（ADR-0102 §8）：没有默认值的回到「自动」。 */
+    /** 数值字段偏离默认时标签旁的复位按钮：没有默认值的回到「自动」。 */
     resetToAuto: (label: string) => `${label}：恢复自动`,
     resetToDefault: (label: string) => `${label}：恢复默认`,
     searchPath: (tab: string, section: string, field: string) =>
@@ -273,7 +273,7 @@ export const DESIGNER_UI_TEXT = {
     removed: '删除此旧组件',
     removedUnit: '删除旧组件',
     wholeScreenReplacement: (count: number) => `整屏替换 · ${count} 个组件`,
-    // 整屏替换只能整体采纳或放弃（ADR-0111 §2.1），单元内只读列出组件。
+    // 整屏替换只能整体采纳或放弃，单元内只读列出组件。
     wholeScreenHint: '整屏替换不能拆开采纳：请用底部「全部采纳」或「放弃」整体处理。',
     wholeScreenGroup: {
       added: (count: number) => `新增 ${count}`,
@@ -292,10 +292,10 @@ export const DESIGNER_UI_TEXT = {
       names.length <= 6
         ? names.join('、')
         : `${names.slice(0, 6).join('、')} 等\u00a0${names.length}\u00a0个`,
-    // 草案期间被移除的旧组件留轮廓（ADR-0111 §2.2）；「查看旧版」时草案条改说当前看的是旧版。
+    // 草案期间被移除的旧组件留轮廓；「查看旧版」时草案条改说当前看的是旧版。
     removalMark: '将移除',
     viewingOldLabel: '旧版 · 当前文档',
-    // 流式落稿（ADR-0112 §2.5）：骨架先挂出，逐块填充，完成前只能取消。
+    // 流式落稿：骨架先挂出，逐块填充，完成前只能取消。
     streamingLabel: '草案 · 生成中',
     streamingHint: '正在逐块生成，完成后才能采纳。',
     cancelStreaming: '取消生成',
@@ -373,7 +373,7 @@ export const DESIGNER_UI_TEXT = {
       document: '文档级',
     },
     remainingUnits: (count: number) => `剩余 ${count} 项`,
-    // 两态切换（ADR-0111 §2.3）：看原文档 / 回到草案；不是并排对比。
+    // 两态切换：看原文档 / 回到草案；不是并排对比。
     compare: '查看旧版',
     exitCompare: '返回草案',
     close: '关闭',
@@ -542,7 +542,7 @@ export const DESIGNER_UI_TEXT = {
   materialResetFilters: '显示全部素材',
   materialDraft: '草稿',
   materialUnavailable: '不可用',
-  // 组合分片卡片角标（ADR-0100）：插入即展开为普通组件，角标只区分「这是一组」。
+  // 组合分片卡片角标：插入即展开为普通组件，角标只区分「这是一组」。
   materialFragment: '组合',
   clearMaterialSearch: '清除搜索',
   addMaterial: (name: string) => `添加 ${name}`,
@@ -641,7 +641,7 @@ export const DESIGNER_UI_TEXT = {
   selectedSingle: '已选中 1 个组件',
   selectedCount: (count: number) => `已选中 ${count} 个组件`,
   componentCount: (count: number) => `${count} 个组件`,
-  // 智能体生成的示例数据（ADR-0112 §2.3）：画布徽标、状态栏计数与「保留为常量」。
+  // 智能体生成的示例数据：画布徽标、状态栏计数与「保留为常量」。
   sampleData: {
     badge: '示例数据',
     count: (count: number) => `示例数据 ${count} 处`,
@@ -751,13 +751,13 @@ export const DESIGNER_UI_TEXT = {
     refreshAutoNotice: '当前会按配置间隔自动更新请求。',
     refreshManualNotice: '当前为手动更新，可通过刷新数据或事件蓝图重新请求。',
     refreshPush: '实时推送',
-    /** 设计态不订阅（ADR-0104 §2.4）：作者在画布上看到的是一次性拉取的结果。 */
+    /** 设计态不订阅：作者在画布上看到的是一次性拉取的结果。 */
     refreshPushNotice: '实时推送在预览与发布后生效；设计态只请求一次。',
     pushFallbackLabel: '断线回退',
     pushFallbackUnit: '秒/次（0 为不回退）',
     pushRetainLabel: '保留最近',
     pushRetainUnit: '行',
-    /** 写回文档（ADR-0104）：没有文档级实例可写时的说明，与「受控模式」等纯宿主设置区分开。 */
+    /** 写回文档：没有文档级实例可写时的说明，与「受控模式」等纯宿主设置区分开。 */
     refreshPolicyPendingApply: '更新方式将在应用数据源后写入文档。',
     refreshPolicyReadOnly: '该数据源为只读，更新方式未写入文档。',
     refreshPushUnsupported: '当前来源不支持实时推送。',

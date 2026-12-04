@@ -2,7 +2,7 @@ import type { ScreenJsonValue } from '@base-screen/contracts';
 import type { ScreenStatePresetSource } from '@base-screen/core';
 
 /**
- * 意图层看到的组件目录（ADR-0113 §2.1）。
+ * 意图层看到的组件目录。
  *
  * 纯 JSON 形状，`host-kit` 不认识物料契约：把设计器真实的 `BaseScreenMaterialCatalog` 变成这份形状
  * 是宿主的事（示例宿主的 `buildAgentCatalog`）。这样意图层不依赖 `plugin-core`，也不随物料契约变。
@@ -21,7 +21,7 @@ export interface IntentCatalogRole {
   readonly min: number;
   readonly max: number;
   /**
-   * manifest 角色声明的 `valueTypes`（ADR-0114 S1 ③）：显式绑定时据此校验字段类型。
+   * manifest 角色声明的 `valueTypes`（S1 ③）：显式绑定时据此校验字段类型。
    * 缺省表示宿主没上送（旧宿主），只校验字段存在与数量上下限。
    */
   readonly valueTypes?: readonly ('string' | 'number' | 'boolean' | 'date')[];
@@ -40,7 +40,7 @@ export interface IntentDataCandidate {
 export type IntentCatalogPayloadKind = 'string' | 'number' | 'boolean' | 'object' | 'array';
 
 /**
- * 物料事件（ADR-0115 D3）：manifest 的 `events` 加上编辑器描述符里的 `payloadSchema` 顶层字段。
+ * 物料事件：manifest 的 `events` 加上编辑器描述符里的 `payloadSchema` 顶层字段。
  * `row` 为对象且没有声明属性时表示「一行数据，键是绑定的字段 id」。没声明负载的事件 `payload` 为空：
  * 可以触发显隐，不能带值筛选。
  */
@@ -66,7 +66,7 @@ export interface IntentCatalogMaterial {
   readonly props: Readonly<Record<string, IntentCatalogProp>>;
   readonly roles: readonly IntentCatalogRole[];
   /**
-   * 状态外观预置的键表（ADR-0115 D8，engine `readDesignerStatePresetSource` 的结果）：阈值状态按它
+   * 状态外观预置的键表（engine `readDesignerStatePresetSource` 的结果）：阈值状态按它
    * 决定换哪些样式键，与设计器「按分级生成状态」同一套规则。缺省时只换文字色（有 `color` 才换）。
    */
   readonly statePreset?: ScreenStatePresetSource;
@@ -87,7 +87,7 @@ export interface IntentCatalog {
   readonly materials: readonly IntentCatalogMaterial[];
   readonly assets: readonly IntentCatalogAsset[];
   /**
-   * 本轮可引用的数据候选（ADR-0114 D4）：块写 `candidate: 'c3'` 时据此展开成物料与绑定。
+   * 本轮可引用的数据候选：块写 `candidate: 'c3'` 时据此展开成物料与绑定。
    * 只有引用了数据集、且宿主做过画像时才有。
    */
   readonly candidates?: readonly IntentDataCandidate[];
@@ -147,7 +147,7 @@ export function pickSurfaceMaterial(catalog: IntentCatalog): IntentCatalogMateri
 /**
  * 组合用的外壳：声明了 `children` 的无数据物料（`base.container`）。
  *
- * 外壳让一张指标卡、一个图表块成为可整体移动 / 复制 / 删除的一个单元（ADR-0100 的组合分片）。
+ * 外壳让一张指标卡、一个图表块成为可整体移动 / 复制 / 删除的一个单元（组合分片）。
  * 目录里没有可用外壳时返回 undefined，编译器退回平铺并在产物里如实说明，不静默降级。
  */
 export function pickShellMaterial(catalog: IntentCatalog): IntentCatalogMaterial | undefined {

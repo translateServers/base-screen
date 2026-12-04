@@ -5,7 +5,7 @@ import { DESIGNER_UI_TEXT } from '../../common/ui-text/designer-ui-text.js';
 const TEXT_EDIT_CARET_COLOR = 'rgba(15, 23, 42, 0.9)';
 
 /**
- * 创建画布内文本编辑 overlay（ADR-0052 R2）：contenteditable 层覆盖物料元素 rect，
+ * 创建画布内文本编辑 overlay：contenteditable 层覆盖物料元素 rect，
  * 视觉复制物料排版样式（WYSIWYG）。overlay 是 canvas 子节点，随画布缩放/平移自动跟随；
  * 不侵入物料元素或 Renderer 内部 DOM。
  *
@@ -143,7 +143,7 @@ export function destroyTextEditOverlay(overlay: HTMLElement): void {
   overlay.remove();
 }
 
-/** 聚焦 overlay 并全选文本（ADR-0052 R3：进入编辑时全选，再次点击可定位光标）。 */
+/** 聚焦 overlay 并全选文本（进入编辑时全选，再次点击可定位光标）。 */
 export function selectAllTextInOverlay(overlay: HTMLElement): void {
   overlay.focus({ preventScroll: true });
   const selection = overlay.ownerDocument.getSelection();

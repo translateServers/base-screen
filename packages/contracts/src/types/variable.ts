@@ -20,9 +20,9 @@ export interface ScreenHostCatalogDescriptor extends ScreenHostCatalogSummary {
   /** 宿主声明该来源只读（D5 的第二个只读来源）。 */
   readonly readOnly?: boolean;
   readonly previewable: boolean;
-  /** 宿主声明该来源支持推送（ADR-0104 §2.3）；缺省视为只支持拉取。 */
+  /** 宿主声明该来源支持推送；缺省视为只支持拉取。 */
   readonly delivery?: ScreenSourceDelivery;
-  /** 宿主分级表（ADR-0110 §2.6.2）；只在作者面使用。 */
+  /** 宿主分级表；只在作者面使用。 */
   readonly levelScales?: readonly ScreenLevelScale[];
 }
 

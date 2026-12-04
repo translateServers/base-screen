@@ -28,13 +28,13 @@ import type { DesignerToolMaterialTypes } from '../../common/tools/designer-tool
 export interface BaseScreenDesignerConfiguration {
   readonly catalog: BaseScreenMaterialCatalog;
   readonly initialWorkbenchMode?: BaseScreenDesignerWorkbenchMode;
-  /** ADR-0062：模式感知的宿主左侧分组；内容由跨模式复用的公开命名 slot 提供。 */
+  /**：模式感知的宿主左侧分组；内容由跨模式复用的公开命名 slot 提供。 */
   readonly leftPanelGroups?: readonly BaseScreenDesignerLeftPanelGroup[];
   readonly materialLibraryState?: BaseScreenMaterialLibraryState;
   readonly materialLibraryGrouping?: BaseScreenMaterialLibraryGrouping;
   readonly materialLibraryItems?: readonly BaseScreenMaterialLibraryItem[];
   /**
-   * 宿主组合分片（ADR-0100）：与插件 `fragment` 贡献一起出现在物料库，插入即展开为普通组件。
+   * 宿主组合分片：与插件 `fragment` 贡献一起出现在物料库，插入即展开为普通组件。
    * 与 `materialLibraryItems` 相互独立——后者须覆盖全部可见物料，分片不受这条约束。
    */
   readonly materialLibraryFragments?: readonly BaseScreenFragmentDefinition[];
@@ -58,13 +58,13 @@ export interface BaseScreenDesignerConfiguration {
   /** 宿主返回入口：启用后由 Designer 顶栏渲染按钮，并派发公开的返回请求事件。 */
   readonly backButton?: boolean;
   /**
-   * 宿主素材选择桥按钮（ADR-0089）：默认隐藏；宿主配置 true 后，
+   * 宿主素材选择桥按钮：默认隐藏；宿主配置 true 后，
    * 仅对声明 `hostResourceSelection: true` 且具备 host-resource 能力的物料渲染选择入口。
    * 仅声明 host-resource 表示物料能消费宿主资源（读数、图表等），不显示选择入口。
    */
   readonly hostResourceSelectionButton?: boolean;
   /**
-   * 提供「存为组合」操作（ADR-0100）：选中组件后在右键菜单与命令面板出现，提取成功即派发
+   * 提供「存为组合」操作：选中组件后在右键菜单与命令面板出现，提取成功即派发
    * `base-screen-fragment-save-request`。宿主负责命名、归类与存储；未开启时操作不出现。
    */
   readonly fragmentSaveAction?: boolean;

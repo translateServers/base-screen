@@ -9,7 +9,7 @@ import {
 } from '@base-screen/plugin-core';
 
 /**
- * 外观区的唯一来源（base-screen-docs ADR-0102 D1）。
+ * 外观区的唯一来源。
  *
  * 有描述符外观区时用描述符；否则把扁平 `propertyPanel` / `stylePanel` 转换成两个描述符分区
  * （内容、样式），之后只有一个渲染器、一份字段表。检查器渲染、提交门禁、多选批量、条件样式、
@@ -137,7 +137,7 @@ function flatPanelSections(
     });
   }
   const style = (manifest.stylePanel ?? []).flatMap((item) => {
-    // 不透明度由公共区统一承载（ADR-0099 §2.3），不在物料分区里重复出现。
+    // 不透明度由公共区统一承载，不在物料分区里重复出现。
     if (item.style === 'opacity') return [];
     const schema =
       manifest.styleSchema === undefined

@@ -5,7 +5,7 @@ import { DESIGNER_UI_TEXT } from '../../common/ui-text/designer-ui-text.js';
 import { type DesignerElementHost, getDesignerElementState } from './designer-element-state.js';
 
 /**
- * 示例数据的设计器呈现（ADR-0112 §2.3）：画布徽标、状态栏计数与逐个定位、「保留为常量」。
+ * 示例数据的设计器呈现：画布徽标、状态栏计数与逐个定位、「保留为常量」。
  *
  * 徽标是会话叠加层：挂在画布上、跟随内容层组件的几何帧，不改文档、不进渲染器，Viewer 与发布物
  * 里都没有。「保留为常量」是用户的显式动作，去掉标记并作为一次普通事务进入历史。
@@ -170,7 +170,7 @@ export function keepSelectedSamplesAsConstants(element: DesignerElementHost): bo
 }
 
 /**
- * 发布被示例数据拦截时的逐项列表（ADR-0112 §2.3）：哪些组件还带着示例数据，点一项定位到画布。
+ * 发布被示例数据拦截时的逐项列表：哪些组件还带着示例数据，点一项定位到画布。
  *
  * 数据源参数与变量上的示例值没有画布位置，只计数。弹层不提供「强制发布」——出路只有绑定数据集
  * 或显式保留为常量，两者都在检查器数据段与状态栏里。

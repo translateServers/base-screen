@@ -28,7 +28,7 @@ export interface CreateVueMaterialDefinitionOptions<Props extends object> {
   readonly configureApp?: (app: App) => void;
 }
 
-// 原生 CSS 交互门控（ADR-0036）：与 React 桥接一致，非交互模式下桥接渲染的原生控件
+// 原生 CSS 交互门控：与 React 桥接一致，非交互模式下桥接渲染的原生控件
 // （button 等）不接收指针事件，hover/active/focus 原生样式静默；指针事件落到物料元素自身，
 // 设计器的选择/拖拽命中测试不受影响。规则按属性作用域匹配、按 shadow root（或 document）幂等注入。
 const BRIDGE_INTERACTIVE_STYLE_KEY = 'base-screen-bridge-interactive-styles';

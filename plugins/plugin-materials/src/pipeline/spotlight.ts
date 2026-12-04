@@ -13,7 +13,7 @@ export interface PluginMaterialsSpotlightDetail {
 /**
  * 动作实现：把"高亮"作为一次 DOM 事件抛出，交给宿主的视觉层处理。
  *
- * 插件不直接改画布 DOM——那属于实现细节（ADR-0027 的宿主边界）。它只声明"我要求高亮，
+ * 插件不直接改画布 DOM——那属于实现细节（宿主边界）。它只声明"我要求高亮，
  * 参数是这些"，怎么显示由宿主决定。没有 DOM 时（Node 测试）静默返回成功，保持可测。
  */
 export function emitSpotlight(payload: ScreenJsonValue): ScreenParseResult<ScreenJsonValue> {

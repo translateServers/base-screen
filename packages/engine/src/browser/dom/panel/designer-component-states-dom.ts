@@ -28,7 +28,7 @@ import {
 } from '../designer-ui-primitives.js';
 import { appendSection } from './designer-panel-primitives.js';
 
-/** 检查器渲染组件状态所需的会话信息（ADR-0110 §2.5）。 */
+/** 检查器渲染组件状态所需的会话信息。 */
 export interface DesignerComponentStateContext {
   /** 当前编辑对象：`default` 或某个状态 id（会话态，不写文档）。 */
   readonly editingStateId: (component: ScreenComponentNode) => string;
@@ -129,7 +129,7 @@ export function appendComponentStatesSection(
   section.appendChild(strip);
 }
 
-/** 「判定」段：取值、按行查找、当前结果、按分级生成与有序条件（ADR-0110 §2.5）。 */
+/** 「判定」段：取值、按行查找、当前结果、按分级生成与有序条件。 */
 export function appendComponentJudgeSection(
   properties: HTMLElement,
   component: ScreenComponentNode,

@@ -351,7 +351,7 @@ export const DESIGNER_BLUEPRINT_UI_TEXT = {
   emitHostEventAction: (eventName: string) => `发送业务事件 · ${eventName}`,
   hostAction: (actionId: string) => `执行业务动作 · ${actionId}`,
   canvasAction: (operation: string, name: string) => `${operation} · ${name}`,
-  /** 动作名取自插件声明（ADR-0076）：作者面显示声明名，未声明时明确标出而不是静默执行失败。 */
+  /** 动作名取自插件声明：作者面显示声明名，未声明时明确标出而不是静默执行失败。 */
   hostActionDeclared: (name: string, actionId: string) => `${name} · ${actionId}`,
   hostActionUndeclared: (actionId: string) => `未声明的业务动作 · ${actionId}`,
   actionNotDeclared: '未声明',
@@ -383,7 +383,7 @@ export const DESIGNER_BLUEPRINT_UI_TEXT = {
   requestFailed: '无法打开蓝图工作台。',
   capabilityAvailable: '能力可用',
   capabilityUnavailable: '能力不可用',
-  /** 节点图（ADR-0107）的节点、锚点、连线、右键菜单与模拟文案。 */
+  /** 节点图的节点、锚点、连线、右键菜单与模拟文案。 */
   graph: {
     nodeKinds: {
       component: '组件',

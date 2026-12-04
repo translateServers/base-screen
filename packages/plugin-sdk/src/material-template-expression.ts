@@ -1,7 +1,7 @@
 import type { ScreenJsonObject, ScreenJsonValue } from '@base-screen/contracts';
 
 /**
- * L2 物料模板的绑定表达式（base-screen-docs ADR-0116 §2.3）。
+ * L2 物料模板的绑定表达式。
  *
  * 设计取舍（调研：借鉴 CEL「非图灵完备、只读宿主数据」，不用它的实现）：
  * - 先解析成 AST，再逐节点求值；**不用 eval / Function，也不对任何对象做属性查找**——引用只能命中
@@ -99,7 +99,7 @@ export const BASE_SCREEN_MATERIAL_TEMPLATE_EXPRESSION_LIMITS = {
   concatLength: 256,
 } as const;
 
-/** 一次渲染的求值步数上限（ADR-0116 §2.3）。 */
+/** 一次渲染的求值步数上限。 */
 export const BASE_SCREEN_MATERIAL_TEMPLATE_STEP_BUDGET = 20_000;
 
 interface FunctionSpec {
@@ -462,7 +462,7 @@ export function parseBaseScreenMaterialTemplateExpression(
   }
 }
 
-/** 求值超出步数预算（ADR-0116 §2.3）：调用方让该组件进入错误视图。 */
+/** 求值超出步数预算：调用方让该组件进入错误视图。 */
 export class BaseScreenMaterialTemplateBudgetError extends Error {
   constructor() {
     super('模板求值超出步数上限。');

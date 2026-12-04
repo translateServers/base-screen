@@ -9,14 +9,14 @@ import { intentDatasetQueryKey } from './intent-data-context.js';
 import type { IntentRepairIssue } from './intent-prepare.js';
 
 /**
- * 采纳前的样例验证（ADR-0114 D6 / S5）：提案挂出之前，对候选文档里每个数据集实例取一次数，
+ * 采纳前的样例验证（S5）：提案挂出之前，对候选文档里每个数据集实例取一次数，
  * 检查绑在它上面的组件能不能显示出东西。
  *
  * - 结果：`(datasetId, params)` 与画像取样相同的直接用画像样本，不同的（例如模型照用户说法换了产线）
  *   查询一次，各实例并行，单次超时缺省 3 秒；
  * - 检查：绑定字段不在结果里 `DATA_FIELD_ABSENT`；绑定字段在结果里全为空 `DATA_FIELD_ALL_NULL`；
  *   指标卡的结果多于一行 `AGENT_KPI_MULTI_ROW`。诊断路径取来源表里的模型原文路径，交给修复回环（模型可以换候选）；
- * - 结果为空**不进修复**（ADR-0114 §8.7 选 B）：可能只是用户指定的条件下暂时没有数据（例如某条产线 0 台设备），
+ * - 结果为空**不进修复**（选 B）：可能只是用户指定的条件下暂时没有数据（例如某条产线 0 台设备），
  *   请模型「换个参数」等于替用户改掉条件，违背 D5。记进 `empty`，提案理由说明「按当前条件暂无数据」；
  * - 查询本身失败（宿主报错、超时）不是模型的错，不进修复：记进 `unverified`，提案理由如实说明。
  *
@@ -32,7 +32,7 @@ export interface IntentDataCheckInput {
       readonly dataBinding?: unknown;
     }[];
     readonly dataSources?: readonly unknown[];
-    /** 文档变量：参数引用变量的实例按变量初值验证（联动推出的筛选变量，ADR-0115）。 */
+    /** 文档变量：参数引用变量的实例按变量初值验证（联动推出的筛选变量）。 */
     readonly variables?: readonly unknown[];
   };
   /** 组件 id → 模型原文路径（编译产物的 `sources`）。 */

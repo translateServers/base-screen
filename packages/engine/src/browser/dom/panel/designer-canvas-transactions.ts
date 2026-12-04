@@ -22,7 +22,7 @@ import { success } from './designer-panel-transaction-utils.js';
 
 export type DesignerCanvasScaleMode = BaseScreenCanvasScaleMode;
 
-/** 作者面初始化色板的中性默认值；预设库与换肤策略仍归宿主（ADR-0098）。 */
+/** 作者面初始化色板的中性默认值；预设库与换肤策略仍归宿主。 */
 const SCREEN_THEME_AUTHORING_BASE_PALETTE = {
   primary: '#38bdf8',
   text: '#e5e7eb',
@@ -32,7 +32,7 @@ const SCREEN_THEME_AUTHORING_BASE_PALETTE = {
   accentSecondary: '#a78bfa',
 } as const;
 
-/** 状态色位（ADR-0110 §2.6.4）沿用内置默认色；色板里省略时也按它们解析。 */
+/** 状态色位沿用内置默认色；色板里省略时也按它们解析。 */
 export const SCREEN_THEME_AUTHORING_DEFAULT_PALETTE: Readonly<Record<ScreenThemeSlot, string>> = {
   ...SCREEN_THEME_AUTHORING_BASE_PALETTE,
   ...SCREEN_THEME_STATUS_DEFAULTS,

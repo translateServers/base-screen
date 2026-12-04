@@ -100,7 +100,7 @@ export const BASE_SCREEN_TABLE_MATERIAL_MANIFEST: BaseScreenMaterialManifest =
       designCapabilities: { resize: true, rotate: true, children: false },
     },
     {
-      // 事件负载（ADR-0115 D3）：蓝图取值与智能体联动按它选字段。
+      // 事件负载：蓝图取值与智能体联动按它选字段。
       events: [
         {
           name: 'rowClick',

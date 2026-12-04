@@ -11,7 +11,7 @@ import type { DesignerColorThemeSlot } from './designer-color-palette-types.js';
 
 /**
  * 当前文档可引用的主题色位：基础色位只在文档带色板时可用（否则引用会失败关闭），
- * 状态色位总是可用（色板省略时取内置默认色，ADR-0110 §2.6.4）。
+ * 状态色位总是可用（色板省略时取内置默认色）。
  */
 export function designerThemeColorSlots(
   theme: ScreenTheme | undefined,

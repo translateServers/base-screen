@@ -1,7 +1,7 @@
 // 物料库分组契约：宿主声明的分组树（id/label/materialTypes/fragmentIds/children）的
 // 失败关闭解析——含分组 id 模式、数量/深度/标签长度等上限校验。
 //
-// `fragmentIds`（ADR-0100）只做形状与唯一性校验，不对 catalog 校验：分片可能因试运行失败被
+// `fragmentIds`只做形状与唯一性校验，不对 catalog 校验：分片可能因试运行失败被
 // 隐藏、也可能由插件稍后贡献，引用一个当前不存在的分片 id 只是「这一格暂时为空」。
 
 import {
@@ -16,7 +16,7 @@ export interface BaseScreenMaterialLibraryGroup {
   readonly id: string;
   readonly label: string;
   readonly materialTypes?: readonly string[];
-  /** 归入该分组的组合分片 id（ADR-0100）；与物料按 category 混排，分组内排在物料之后。 */
+  /** 归入该分组的组合分片 id；与物料按 category 混排，分组内排在物料之后。 */
   readonly fragmentIds?: readonly string[];
   readonly children?: readonly BaseScreenMaterialLibraryGroup[];
 }

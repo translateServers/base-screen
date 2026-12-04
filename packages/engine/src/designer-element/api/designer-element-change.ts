@@ -21,7 +21,7 @@ export type { BaseScreenDesignerChangeProposalSummary };
  * 提案在这里**不写入文档**；采纳是独立的一步（UI 或宿主调用），写入时作为一次
  * 普通事务提交。宿主负责产出提案内容，引擎不调用模型。
  *
- * 不变式（ADR-0111 §2.4）：返回 `ok: false` 时至少带一条诊断——命令非法透传事务诊断，
+ * 不变式：返回 `ok: false` 时至少带一条诊断——命令非法透传事务诊断，
  * 其余拒绝原因用 `CHANGE_*`，宿主与模型据此修复，不必猜。
  */
 export function submitChangeProposal(
@@ -68,7 +68,7 @@ export function submitChangeProposal(
 }
 
 /**
- * 流式落稿第一步（ADR-0112 §2.5）：提交骨架命令并整批试算，成功后草案进入「生成中」，不可采纳。
+ * 流式落稿第一步：提交骨架命令并整批试算，成功后草案进入「生成中」，不可采纳。
  *
  * 骨架要一次给全几何：之后的 `extendChangeProposal` 只能填内容，不能再动已出现组件的位置与尺寸，
  * 这样从第一帧起画面就不会抖。

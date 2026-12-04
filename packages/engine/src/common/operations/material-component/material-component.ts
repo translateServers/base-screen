@@ -119,7 +119,7 @@ export function createMaterialComponent(
     zIndex: placement.zIndex ?? nextMaterialComponentZIndex(document),
     status: { locked: false, hidden: false },
     props: manifest.defaultProps,
-    // 文档带主题色板时，manifest 声明的 `themeStyle` 键取当前色板（ADR-0101）。
+    // 文档带主题色板时，manifest 声明的 `themeStyle` 键取当前色板。
     style: resolveBaseScreenMaterialDefaultStyle(manifest, document.theme),
     dataSource:
       placement.dataSource === undefined

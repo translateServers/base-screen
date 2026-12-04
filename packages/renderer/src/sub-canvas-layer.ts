@@ -11,7 +11,7 @@ import {
 import type { ScreenBlueprintCanvasEffect } from '@base-screen/core';
 import { applyCanvasBackground } from './canvas-background.js';
 
-/** 从画布开合的原因（ADR-0109 §2.3）。 */
+/** 从画布开合的原因。 */
 export type BaseScreenCanvasChangeReason = 'blueprint' | 'host' | 'mask' | 'escape' | 'start';
 
 /**
@@ -69,7 +69,7 @@ export interface SubCanvasControllerOptions {
 }
 
 /**
- * 从画布运行时（ADR-0109 §2.3，弹框部分沿用 ADR-0108 §2.3–§2.6）。
+ * 从画布运行时（弹框部分沿用）。
  *
  * 文档有页面时，画布根上铺四层（0×0 定位容器，不拦截指针）：页面背景 → 主画布「从画布下方」组件 →
  * 当前页组件 → 主画布其余组件；弹框各占一层浮层叠在最上。只挂载当前页的组件（`visibleDocument`），

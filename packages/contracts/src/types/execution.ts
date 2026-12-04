@@ -7,7 +7,7 @@ import type { ScreenPushCursor, ScreenSourceConnectionStatus } from './push.js';
  */
 
 export type ScreenResourceExecutionMode = 'design' | 'preview' | 'viewer';
-/** `push`：由推送事件（`invalidate`）引发的重新解析（ADR-0104 §2.7）。 */
+/** `push`：由推送事件（`invalidate`）引发的重新解析。 */
 export type ScreenResourceExecutionTrigger =
   | 'initial'
   | 'manual'
@@ -27,7 +27,7 @@ export interface ScreenResourceExecutionContext {
 
 /**
  * 生命周期事件种类。推送实例另有 `subscribed` / `unsubscribed` / `pushed`（按帧聚合）/
- * `connection` / `resync`（ADR-0104 §2.7）；同样只带身份、计数、游标与连接状态，不带载荷。
+ * `connection` / `resync`；同样只带身份、计数、游标与连接状态，不带载荷。
  */
 export type ScreenResourceObserverEventType =
   | 'started'

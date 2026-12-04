@@ -31,7 +31,7 @@ export interface ScreenCanvas {
   readonly backgroundImageFit?: ScreenCanvasBackgroundImageFit;
 }
 
-/** 文档级主题色位（ADR-0098）：固定语义槽，色板具体颜色由文档携带。 */
+/** 文档级主题色位：固定语义槽，色板具体颜色由文档携带。 */
 export type ScreenThemeBaseSlot =
   | 'primary'
   | 'text'
@@ -40,7 +40,7 @@ export type ScreenThemeBaseSlot =
   | 'accent'
   | 'accentSecondary';
 
-/** 状态色位（ADR-0110 §2.6.4）：组件状态与等级着色共用；色板里可省略，省略时取内置默认色。 */
+/** 状态色位：组件状态与等级着色共用；色板里可省略，省略时取内置默认色。 */
 export type ScreenThemeStatusSlot = 'danger' | 'warning' | 'info' | 'success';
 
 export type ScreenThemeSlot = ScreenThemeBaseSlot | ScreenThemeStatusSlot;
@@ -113,7 +113,7 @@ export type ScreenComponentDataSource =
  * 取值引用：全文档唯一的「接值」表述，JSON-safe。
  *
  * - `inline`：常量值，已由解析器校验为 canonical JSON。`sample: true` 标记它是智能体编出来的
- *   示例数据（ADR-0112 §2.3）：设计器显示徽标、发布前拦截；手工输入的常量永远不带这个标记。
+ * 示例数据：设计器显示徽标、发布前拦截；手工输入的常量永远不带这个标记。
  * - `variable`：读一个变量的当前值；变量自身的 `value` 不得为 `variable`（禁止别名链）。
  * - `data-source-field`：读一个数据源实例结果的字段投影；`path` 为空表示取整个结果。
  */
@@ -144,7 +144,7 @@ export type ScreenDataSourceSourceKind = ScreenDataSourceSource['kind'];
 export type ScreenUpdatePolicyMode = 'once' | 'manual' | 'auto' | 'push';
 
 /**
- * `push` 实例的保留窗口（ADR-0104 §2.5）。`seconds` 与 `timeField` 必须同时出现或同时省略。
+ * `push` 实例的保留窗口。`seconds` 与 `timeField` 必须同时出现或同时省略。
  */
 export interface ScreenPushRetainPolicy {
   /** 最多保留的行数，1..10000；省略时运行时取 1000。 */
@@ -183,7 +183,7 @@ export interface ScreenDataSource {
   readonly readOnly?: boolean;
 }
 
-/** 组件状态（ADR-0110）：对组件外观的一组覆盖；「默认」就是组件本身，不写进这里。 */
+/** 组件状态：对组件外观的一组覆盖；「默认」就是组件本身，不写进这里。 */
 export interface ScreenComponentState {
   /** COMPONENT_ID 词法，组件内唯一，不得为 `default`。 */
   readonly id: string;
@@ -202,7 +202,7 @@ export type ScreenComponentStateOperator =
   | 'contains'
   | 'exists';
 
-/** 按行查找（ADR-0110 §2.6.1 情况 C）：取第一条 `field` 等于 `equals` 的行。 */
+/** 按行查找（情况 C）：取第一条 `field` 等于 `equals` 的行。 */
 export interface ScreenComponentStateRowMatch {
   readonly field: readonly string[];
   readonly equals:
@@ -252,7 +252,7 @@ export interface ScreenComponentNode {
   readonly status: ScreenComponentStatus;
   readonly props: ScreenJsonObject;
   readonly style: ScreenJsonObject;
-  /** 组件状态（ADR-0110）。 */
+  /** 组件状态。 */
   readonly states?: ScreenComponentStates;
   /** 旧形态：组件自带的数据源配置。与 `dataValue` 互斥，解析期 fail-closed。 */
   readonly dataSource: ScreenComponentDataSource | null;
@@ -261,12 +261,12 @@ export interface ScreenComponentNode {
   /** 仅当 `dataValue.kind === 'data-source-field'` 且物料声明数据角色时有意义。 */
   readonly dataBinding?: ScreenDataBinding | null;
   /**
-   * 所属从画布（ADR-0109）：只允许写在根组件（`parentId === null`）上，子组件随根组件归属。
+   * 所属从画布：只允许写在根组件（`parentId === null`）上，子组件随根组件归属。
    * 缺省即属于主画布。页面从画布与主画布同坐标系；弹框从画布的坐标相对面板左上角。
    */
   readonly canvasId?: string;
   /**
-   * 只对主画布根组件有效：置于当前页内容之下（整屏背景装饰等，ADR-0109 D1）。
+   * 只对主画布根组件有效：置于当前页内容之下（整屏背景装饰等）。
    * 缺省即在页面之上；只写 `true`。
    */
   readonly belowSubCanvas?: true;
@@ -351,7 +351,7 @@ export interface ScreenBlueprintTimerTrigger {
   readonly intervalSeconds: number;
 }
 
-/** 从画布事件触发器（ADR-0109）：页面进入 / 离开、弹框打开 / 关闭后发射一次。 */
+/** 从画布事件触发器：页面进入 / 离开、弹框打开 / 关闭后发射一次。 */
 export interface ScreenBlueprintCanvasTrigger {
   readonly type: 'canvas-event';
   readonly canvasId: string;
@@ -451,7 +451,7 @@ export interface ScreenBlueprintComponentVisibilityAction {
 export type ScreenBlueprintCanvasOperation = 'open' | 'close' | 'toggle';
 
 /**
- * 打开 / 关闭 / 切换从画布（ADR-0109 §2.4）：页面 = 切页 / 返回上一页，弹框 = 打开 / 关闭。
+ * 打开 / 关闭 / 切换从画布：页面 = 切页 / 返回上一页，弹框 = 打开 / 关闭。
  */
 export interface ScreenBlueprintCanvasVisibilityAction {
   readonly type: 'canvas-visibility';
@@ -469,7 +469,7 @@ export interface ScreenBlueprintPageNavigationAction {
   readonly operation: ScreenBlueprintPageNavigationOperation;
 }
 
-/** 设置 / 恢复组件状态（ADR-0110 §2.4）：`set` 保持到 `reset` 或页面重载。 */
+/** 设置 / 恢复组件状态：`set` 保持到 `reset` 或页面重载。 */
 export interface ScreenBlueprintComponentStateAction {
   readonly type: 'component-state';
   readonly componentId: string;
@@ -491,7 +491,7 @@ export type ScreenBlueprintAction =
 
 export type ScreenBlueprintSemanticRole = 'related' | 'detail' | 'group' | 'drill-down';
 
-/** 节点图的节点种类（ADR-0107 §2.1）。 */
+/** 节点图的节点种类。 */
 export type ScreenBlueprintNodeKind =
   | 'component'
   | 'variable'
@@ -539,7 +539,7 @@ export interface ScreenBlueprintConditionNode extends ScreenBlueprintNodeBase {
 }
 
 /**
- * 从画布节点（ADR-0109）：每个从画布至多一个；输入 open / close / toggle，输出 opened / closed。
+ * 从画布节点：每个从画布至多一个；输入 open / close / toggle，输出 opened / closed。
  * 锚点与显示方式无关，切换页面 / 弹框不影响连线。
  */
 export interface ScreenBlueprintSubCanvasNode extends ScreenBlueprintNodeBase {
@@ -648,7 +648,7 @@ export interface ScreenBlueprint {
   readonly layout?: ScreenBlueprintLayout;
 }
 
-/** 从画布的显示方式（ADR-0109）：页面同一时间只显示一个；弹框以模态浮层盖在最上层。 */
+/** 从画布的显示方式：页面同一时间只显示一个；弹框以模态浮层盖在最上层。 */
 export type ScreenSubCanvasDisplay = 'page' | 'popup';
 
 interface ScreenSubCanvasBase {
@@ -663,7 +663,7 @@ export interface ScreenPageCanvas extends ScreenSubCanvasBase {
   readonly background?: ScreenCanvasBackground;
 }
 
-/** 弹框从画布：模态浮层，遮罩铺满画布，面板按位置摆放（ADR-0108 §2.3–§2.6 的行为沿用）。 */
+/** 弹框从画布：模态浮层，遮罩铺满画布，面板按位置摆放（行为沿用）。 */
 export interface ScreenPopupCanvas extends ScreenSubCanvasBase {
   readonly display: 'popup';
   readonly width: number;
@@ -682,10 +682,10 @@ export interface ScreenPopupCanvas extends ScreenSubCanvasBase {
   readonly placement?: ScreenPopupPlacement;
 }
 
-/** 从画布（ADR-0109）：文档里主画布之外的画板；组件经根组件的 `canvasId` 归属。 */
+/** 从画布：文档里主画布之外的画板；组件经根组件的 `canvasId` 归属。 */
 export type ScreenSubCanvas = ScreenPageCanvas | ScreenPopupCanvas;
 
-/** 面板锚点：画布九宫格之一；面板的同名点对齐画布的同名点（ADR-0108 §2.6）。 */
+/** 面板锚点：画布九宫格之一；面板的同名点对齐画布的同名点。 */
 export type ScreenPopupAnchor =
   | 'top-left'
   | 'top'
@@ -707,7 +707,7 @@ export interface ScreenPopupPlacement {
 export interface ScreenDocument {
   readonly canvas: ScreenCanvas;
   readonly components: readonly ScreenComponentNode[];
-  /** 从画布（页面 / 弹框，ADR-0109）；缺省即单页文档。 */
+  /** 从画布（页面 / 弹框）；缺省即单页文档。 */
   readonly subCanvases?: readonly ScreenSubCanvas[];
   /** 起始页：必须是页面从画布；缺省取第一个页面。 */
   readonly startCanvasId?: string;

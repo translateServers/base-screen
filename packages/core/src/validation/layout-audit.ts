@@ -17,7 +17,7 @@ export interface ScreenLayoutAuditOptions {
   readonly componentIds?: readonly string[];
   /** 目标屏参数：给了就用观距换算字号下限，否则按画布宽度取默认下限。 */
   readonly targetDisplay?: ScreenTargetDisplayProfile;
-  /** 智能体产物一律是 `error`（ADR-0112 §2.2）；手工编辑的调用方可降为 `warning` 只作提示。 */
+  /** 智能体产物一律是 `error`；手工编辑的调用方可降为 `warning` 只作提示。 */
   readonly severity?: ScreenDiagnosticSeverity;
 }
 
@@ -32,7 +32,7 @@ interface CanvasFrame {
 }
 
 /**
- * 生成产物的静态版面审计（ADR-0112 §2.2）：字号下限、越界、重叠、对比度四条，纯函数，不测量渲染结果。
+ * 生成产物的静态版面审计：字号下限、越界、重叠、对比度四条，纯函数，不测量渲染结果。
  *
  * 只约束智能体产物：由宿主的生成回环调用，设计器不据此阻断手工编辑。判定都按「能静态确定才判」，
  * 背景无法静态确定时跳过对比度，不猜。

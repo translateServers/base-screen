@@ -8,7 +8,7 @@ import type { IntentStylePalette } from './intent-style.js';
 import type { IntentDiagnostic, IntentKpi } from './intent-types.js';
 
 /**
- * 绑定数据集字段的指标卡（ADR-0114 D4）。
+ * 绑定数据集字段的指标卡。
  *
  * - 数值组件是文本物料，`dataValue` 读数据源实例结果，`dataBinding` 把字段交给它的唯一角色；
  * - 文本物料只读结果第一行、也不按字段的 `unit` / `format` 格式化（§8.1 ②），所以单位并进名称

@@ -449,7 +449,7 @@ export function initializeDesignerElementControllers(
     getResourcePort: () => state.resourcePort,
     getRuntimeContributions: () => state.runtimeContributions,
     executeCommand: (command) => state.runtime.executeDesignerCommand(element, command),
-    // 编辑非默认状态时（ADR-0110 §2.5），检查器落到该组件 style 的改动改写成该状态的覆盖。
+    // 编辑非默认状态时，检查器落到该组件 style 的改动改写成该状态的覆盖。
     executeTransaction: (transaction) =>
       state.runtime.executeDesignerTransaction(
         element,

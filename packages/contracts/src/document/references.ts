@@ -58,7 +58,7 @@ export function validateReferences(
   if (!findParentCycles(document, at, collector, phase)) {
     clean = false;
   }
-  // 从画布（ADR-0109）：id 唯一；`canvasId` 只能写在根组件上，且必须指向已声明的从画布；
+  // 从画布：id 唯一；`canvasId` 只能写在根组件上，且必须指向已声明的从画布；
   // `belowSubCanvas` 只属于主画布根组件；`startCanvasId` 必须是页面从画布。
   const subCanvasIds = new Set<string>();
   const pageIds = new Set<string>();
@@ -223,7 +223,7 @@ export function validateReferences(
       clean = false;
     }
   });
-  // 组件状态的判定取值（ADR-0110 §2.2）：变量 / 数据源 / 按行查找的变量必须已声明。
+  // 组件状态的判定取值：变量 / 数据源 / 按行查找的变量必须已声明。
   document.components.forEach((component, componentIndex) => {
     const input = component.states?.judge?.input;
     if (input === undefined) return;
@@ -307,7 +307,7 @@ export function validateReferences(
       }
     }
   });
-  // 组件状态锚点（ADR-0110 §2.4）：只在组件声明了状态时可用；`set-state` 的目标状态必须存在。
+  // 组件状态锚点：只在组件声明了状态时可用；`set-state` 的目标状态必须存在。
   const blueprintNodes = new Map(document.blueprint.nodes.map((node) => [node.id, node]));
   document.blueprint.edges.forEach((edge, index) => {
     if (edge.kind !== 'flow') return;

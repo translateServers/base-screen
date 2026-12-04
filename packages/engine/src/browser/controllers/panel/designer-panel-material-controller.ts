@@ -18,9 +18,9 @@ import type { DesignerPanelControllerCallbacks } from './designer-panel-controll
 
 export const MATERIAL_DRAG_TYPE = 'application/x-base-screen-material';
 export const MATERIAL_LIBRARY_ITEM_DRAG_TYPE = 'application/x-base-screen-material-library-item';
-// 组合分片拖放（ADR-0100）：只携带分片 id，落点时由 Engine 重新查已解析的分片并整片插入。
+// 组合分片拖放：只携带分片 id，落点时由 Engine 重新查已解析的分片并整片插入。
 export const MATERIAL_LIBRARY_FRAGMENT_DRAG_TYPE = 'application/x-base-screen-material-fragment';
-// 搜索输入渲染防抖窗口（ADR-0042）：快速连续输入合并为一次渲染，避免每键一次布局失效。
+// 搜索输入渲染防抖窗口：快速连续输入合并为一次渲染，避免每键一次布局失效。
 export const MATERIAL_SEARCH_DEBOUNCE_MS = 120;
 
 /** Owns material-library browsing, filtering, keyboard navigation, and add/drag intents. */

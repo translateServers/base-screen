@@ -24,7 +24,7 @@ import type {
 } from './intent-types.js';
 
 /**
- * 多轮迭代（ADR-0113 §2.5 / §2.6）：IR 由宿主在会话里持有，用户说「把第二块换成环形图」时，
+ * 多轮迭代：IR 由宿主在会话里持有，用户说「把第二块换成环形图」时，
  * 模型输出的是**对 IR 的操作列表**，不是新 IR；宿主应用到会话里的 IR、重新编译，与上一次的编译产物
  * **做差**，得到只含变化组件的命令。没动的组件 id 与几何不动；用户手改过的组件不被覆盖。
  *
@@ -53,7 +53,7 @@ export type IntentOp =
       readonly block: unknown;
     }
   | {
-      /** 加一条联动（ADR-0115 D9）：`interaction` 与整屏生成时 `interactions[]` 的一项同形。 */
+      /** 加一条联动：`interaction` 与整屏生成时 `interactions[]` 的一项同形。 */
       readonly op: 'link';
       readonly interaction: unknown;
     }
@@ -64,7 +64,7 @@ export type IntentOp =
     }
   | {
       /**
-       * 换数据绑定（ADR-0114 D9）：`bind` 为 `{ candidate: 'c5' }`（按本轮候选表换物料与字段），
+       * 换数据绑定：`bind` 为 `{ candidate: 'c5' }`（按本轮候选表换物料与字段），
        * 或 `{ datasetId, fields?, params?, type? }`；指标卡为 `{ datasetId, field, params? }`。
        * 编译器展开成数据源实例的增减与绑定更新，在同一个提案里评审。
        */
@@ -90,7 +90,7 @@ export type IntentEditCommand =
       readonly componentIds: readonly string[];
       readonly patch: Readonly<Record<string, unknown>>;
     }
-  /** 以下为按 id 的局部命令（core ADR-0115 D4）：只动点名的项，版面与联动因此能分开采纳。 */
+  /** 以下为按 id 的局部命令（core）：只动点名的项，版面与联动因此能分开采纳。 */
   | { readonly type: 'add-data-sources'; readonly dataSources: readonly Record<string, unknown>[] }
   | {
       readonly type: 'update-data-source-params';
@@ -125,7 +125,7 @@ export interface IntentEditBaseline {
   readonly canvas: { readonly width: number; readonly height: number };
   readonly components: readonly { readonly id: string; readonly zIndex?: number }[];
   readonly dataSources?: readonly Record<string, unknown>[];
-  /** 活文档的变量与蓝图（ADR-0115 D9）：联动变化时只换智能体生成的那部分，用户自己连的线不动。 */
+  /** 活文档的变量与蓝图：联动变化时只换智能体生成的那部分，用户自己连的线不动。 */
   readonly variables?: readonly unknown[];
   readonly blueprint?: unknown;
 }
@@ -225,7 +225,7 @@ export function editIntent(
   );
   const replacedIds = new Set(replaced.map((component) => component.id));
 
-  // 换了取值来源的组件（`rebind`，ADR-0114 D9）：物料没变、走 `update-components`，但它引用的数据源
+  // 换了取值来源的组件（`rebind`）：物料没变、走 `update-components`，但它引用的数据源
   // 也是新编出来的，要和新增组件一起按内容复用 / 换 id，否则补丁会指向活文档里不存在的实例。
   //
   // 每次编译数据源都从 `agent-ds-1` 重新编号：删掉前面一块之后，后面的块读的还是同一个实例，只是编号前移了。
@@ -264,7 +264,7 @@ export function editIntent(
     baseline.dataSources ?? [],
     sameSource,
   );
-  // 联动（ADR-0115 D9）：只动智能体生成的变量与连线，用按 id 的局部命令写。命令按这个顺序排，
+  // 联动：只动智能体生成的变量与连线，用按 id 的局部命令写。命令按这个顺序排，
   // 每一步都没有悬空引用：摘旧连线 → 摘掉对将删变量的引用 → 删变量 → 加变量 →（版面的新数据源）
   // → 接上对新变量的引用 →（版面的组件）→ 加新连线。
   const behavior = behaviorEdit(before, after, baseline, live);
@@ -877,7 +877,7 @@ function fail(
 }
 
 // ---------------------------------------------------------------------------
-// 联动的编辑（ADR-0115 D9）
+// 联动的编辑
 // ---------------------------------------------------------------------------
 
 function linkInteraction(
@@ -1092,7 +1092,7 @@ const COMPARED = [
   'style',
   'dataValue',
   'dataBinding',
-  // 行为（ADR-0115）：阈值状态与初始显隐也是编译产物的一部分。
+  // 行为：阈值状态与初始显隐也是编译产物的一部分。
   'states',
   'status',
 ] as const;
@@ -1298,7 +1298,7 @@ export interface IntentSessionDigest {
       readonly states?: readonly string[];
     }[];
   }[];
-  /** 当前联动（ADR-0115 D9）：`unlink` 的 target 取它。 */
+  /** 当前联动：`unlink` 的 target 取它。 */
   readonly interactions?: readonly {
     readonly target: string;
     readonly kind: 'filter' | 'show' | 'state';

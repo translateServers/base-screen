@@ -1245,7 +1245,7 @@
   grid-template-rows: auto minmax(0, 1fr);
 }
 
-/* 示例数据提示（ADR-0112 §2.3）多占一行自适应高度，数据流仍独占剩余高度。
+/* 示例数据提示多占一行自适应高度，数据流仍独占剩余高度。
    空的提示位 `display: none` 不进网格，所以只按「示例数据提示 + 数据流」或三者都在两种情况排。 */
 .properties .designer-data-source-panel:has(> .designer-sample-data-notice) {
   grid-template-rows: auto minmax(0, 1fr);

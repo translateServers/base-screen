@@ -1,8 +1,8 @@
 /**
- * 作者面体检的一条结论（base-screen-docs ADR-0105 §2.5）。
+ * 作者面体检的一条结论。
  *
- * `rule` 沿用范式文档里的编号：T*（ADR-0099 原子判定）、R*（ADR-0099 / ADR-0102 门禁规则）、
- * F*（ADR-0100 分片规则）；`SPEC` 是规格本身的形状错误，`RENDER` 是渲染代码的静态检查。
+ * `rule` 沿用范式文档里的编号：T*（原子判定）、R*（门禁规则）、
+ * F*（分片规则）；`SPEC` 是规格本身的形状错误，`RENDER` 是渲染代码的静态检查。
  * `error` 阻止发布，`warning` 只提示。
  */
 export interface BaseScreenAuthoringFinding {

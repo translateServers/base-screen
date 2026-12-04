@@ -3,7 +3,7 @@ import type { ScreenJsonValue } from '../types/json.js';
 import type { ScreenMigrationDecision } from './migrate-document.js';
 
 /**
- * `blueprint.relations`（ADR-0091）→ 节点图（ADR-0107 §2.4）的唯一转换路径。
+ * `blueprint.relations` → 节点图的唯一转换路径。
  *
  * - 被关系引用的组件 / 变量各生成一个节点，id 沿用旧布局 id（`component:<id>` / `variable:<id>`），
  *   旧布局位置原样保留；没被引用的组件不再生成节点。宿主 / 实例就绪各一个单例节点（`host` / `lifecycle`），

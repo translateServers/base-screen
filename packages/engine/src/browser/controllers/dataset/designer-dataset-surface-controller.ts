@@ -468,7 +468,7 @@ function createDatasetPanelOptions(
 }
 
 /**
- * 当前实例来源能否推送（ADR-0104 §2.3，作者面门控）。
+ * 当前实例来源能否推送（作者面门控）。
  *
  * - `host-resource`：资源类型贡献声明了 `delivery.push`，且宿主资源端口实现了 `subscribe`；
  * - `host-catalog`：宿主目录端口实现了 `subscribe`（目录项级 `delivery` 由宿主在描述里给出，

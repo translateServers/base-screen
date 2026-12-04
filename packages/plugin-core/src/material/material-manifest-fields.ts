@@ -103,7 +103,7 @@ export function validateMaterialFields(
   }
 }
 
-// 封面 URL 校验（ADR-0040，规则同形收敛至 contracts 的 isBoundedScreenImageUrl）：缺省即未声明；
+// 封面 URL 校验（规则同形收敛至 contracts 的 isBoundedScreenImageUrl）：缺省即未声明；
 // 存在时必须是有界 http(s)/协议相对/根相对/点相对 URL，拒绝其他 scheme、裸相对路径与边界形式，
 // 失败关闭不静默修复。
 function validateCover(

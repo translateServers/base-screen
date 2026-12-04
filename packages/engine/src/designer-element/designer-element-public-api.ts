@@ -1,4 +1,4 @@
-// 分片形状契约的唯一所有者是 plugin-core（ADR-0100）；engine 公共面继续转发，宿主导入路径不变。
+// 分片形状契约的唯一所有者是 plugin-core；engine 公共面继续转发，宿主导入路径不变。
 export {
   type BaseScreenComponentFragmentInsertionIntent,
   type BaseScreenFragmentBlueprint,

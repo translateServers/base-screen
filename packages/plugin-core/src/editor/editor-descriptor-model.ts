@@ -48,7 +48,7 @@ export interface BaseScreenMaterialEditorCondition {
   /**
    * 条件读哪一侧的值。省略时与字段同侧（props 字段读 props，style 字段读 style）。
    * 跨侧依赖要显式写出：例如「读数色」（style）只在「显示读数」（props）打开时出现
-   * （base-screen-docs ADR-0105 §4 范式改进 P1）。
+   * （范式改进 P1）。
    */
   readonly target?: 'props' | 'style';
   readonly path: readonly BaseScreenMaterialEditorPathSegment[];
@@ -115,7 +115,7 @@ export interface BaseScreenMaterialEditorDescriptor {
 }
 
 /**
- * 作者写的描述符字段（base-screen-docs ADR-0102 D2）：`control` 可省略，解析时按字段语义推导补齐
+ * 作者写的描述符字段：`control` 可省略，解析时按字段语义推导补齐
  * （`inferBaseScreenMaterialEditorControl`）。解析结果是 `BaseScreenMaterialEditorField`，`control` 必有。
  */
 export type BaseScreenMaterialEditorFieldInput = Omit<

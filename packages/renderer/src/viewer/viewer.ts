@@ -84,9 +84,9 @@ export class BaseScreenViewerElement extends ElementBase {
   /** 正在分发的蓝图事件深度；分发期间产生的从画布事件排队，结束后按深度 +1 再分发。 */
   #dispatchDepth: number | undefined;
   #pendingCanvasEvents: BaseScreenCanvasChange[] = [];
-  /** 分发期间产生的组件状态改变（ADR-0110）同样排队，结束后按深度 +1 再分发。 */
+  /** 分发期间产生的组件状态改变同样排队，结束后按深度 +1 再分发。 */
   #pendingStateEvents: ScreenBlueprintEvent[] = [];
-  /** 宿主指定的起始页（ADR-0109 §2.3）。 */
+  /** 宿主指定的起始页。 */
   #initialPageId: string | undefined;
   #projectId: string | undefined;
   #documentRevision: string | undefined;
@@ -366,7 +366,7 @@ export class BaseScreenViewerElement extends ElementBase {
     this.#variableRuntime.refreshVariables(options);
   }
 
-  /** 组件当前生效的状态 id（ADR-0110，`default` 为默认）；未挂载返回 undefined。 */
+  /** 组件当前生效的状态 id（`default` 为默认）；未挂载返回 undefined。 */
   readComponentState(componentId: string): string | undefined {
     return this.#renderer?.readComponentState(componentId)?.stateId;
   }
@@ -416,7 +416,7 @@ export class BaseScreenViewerElement extends ElementBase {
             detail: change,
           }),
         );
-        // 从画布事件（ADR-0109）：蓝图动作引起的变化排到本次分发之后，其余（遮罩、Esc、宿主）直接分发。
+        // 从画布事件：蓝图动作引起的变化排到本次分发之后，其余（遮罩、Esc、宿主）直接分发。
         if (this.#dispatchDepth === undefined) {
           this.handleBlueprintEvent(canvasBlueprintEvent(change));
         } else {
@@ -543,11 +543,11 @@ export class BaseScreenViewerElement extends ElementBase {
     if (this.#blueprintPlan === undefined || this.#lifecycleReadyFired) return;
     this.#lifecycleReadyFired = true;
     this.handleBlueprintEvent({ type: 'lifecycle', name: 'ready', payload: null });
-    // 先发实例就绪，再发起始页的「已打开」与「页面已切换」（ADR-0109 §2.3）。
+    // 先发实例就绪，再发起始页的「已打开」与「页面已切换」。
     this.#renderer?.announceStartPage();
   }
 
-  /** 当前页（ADR-0109）；文档没有页面或尚未渲染时为 null。 */
+  /** 当前页；文档没有页面或尚未渲染时为 null。 */
   get currentPage(): string | null {
     return this.#renderer?.currentPage ?? null;
   }
@@ -753,7 +753,7 @@ function canvasBlueprintEvent(change: BaseScreenCanvasChange): ScreenBlueprintEv
   };
 }
 
-/** 组件状态改变的蓝图事件（ADR-0110 §2.3）：负载 `{ from, to, cause }`。 */
+/** 组件状态改变的蓝图事件：负载 `{ from, to, cause }`。 */
 function componentStateBlueprintEvent(
   change: BaseScreenComponentStateChange,
 ): ScreenBlueprintEvent {

@@ -14,7 +14,7 @@ const DELIVERY_FIELDS = new Set(['push']);
 const PUSH_FIELDS = new Set(['append', 'inactivityTimeoutSeconds']);
 
 /**
- * 校验宿主侧推送能力声明（ADR-0104 §2.3）。资源类型贡献与来源目录项共用这一份规则，
+ * 校验宿主侧推送能力声明。资源类型贡献与来源目录项共用这一份规则，
  * 两处只负责把问题转成各自的诊断码。返回空数组表示合法。
  */
 export function listScreenSourceDeliveryIssues(

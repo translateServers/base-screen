@@ -11,11 +11,11 @@ import {
 } from '../runtime/designer-element-state.js';
 
 /**
- * 「将选区存为分片」（ADR-0100 第二阶段）的元素侧入口。
+ * 「将选区存为分片」（第二阶段）的元素侧入口。
  *
  * `createComponentFragment` 是纯读取：宿主可以在自己的界面里随时调用。`requestFragmentSave`
  * 供 Engine 的「存为组合」操作使用——提取成功后派发 `base-screen-fragment-save-request`，
- * 宿主决定是否保存、叫什么名字、放哪个分类；Engine 不持有分片存储（与 ADR-0089 同构）。
+ * 宿主决定是否保存、叫什么名字、放哪个分类；Engine 不持有分片存储（与 同构）。
  */
 export function createComponentFragment(
   element: DesignerElementHost,

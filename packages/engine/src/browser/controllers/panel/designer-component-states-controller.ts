@@ -31,7 +31,7 @@ import {
 } from '../../../common/operations/style/designer-component-states.js';
 import { DESIGNER_UI_TEXT } from '../../../common/ui-text/designer-ui-text.js';
 
-/** 检查器里「正在编辑哪个状态」的会话记忆（ADR-0110 §2.5）：不写文档、不进历史。 */
+/** 检查器里「正在编辑哪个状态」的会话记忆：不写文档、不进历史。 */
 export class DesignerComponentStateEditing {
   readonly #editing = new Map<string, string>();
 

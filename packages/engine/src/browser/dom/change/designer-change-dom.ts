@@ -147,7 +147,7 @@ export function changePaneMarkup(
             : text.adoptHint
       }</span>
       <span class="change-panel-action-buttons">${
-        // 生成中只能取消：内容还没填完，任何采纳都会采到半张屏（ADR-0112 §2.5）。
+        // 生成中只能取消：内容还没填完，任何采纳都会采到半张屏。
         streaming
           ? `<button type="button" class="designer-control designer-button" data-change-action="discard">${text.cancelStreaming}</button>`
           : reviewing
@@ -304,7 +304,7 @@ function unitMarkup(
     : unit.kind === 'removed'
       ? text.removedUnit
       : label;
-  // 整屏替换只能整体采纳或放弃（ADR-0111 §2.1）：单元内只读列出新增 / 移除 / 画布与数据源，
+  // 整屏替换只能整体采纳或放弃：单元内只读列出新增 / 移除 / 画布与数据源，
   // 不给逐项按钮，采纳走底部「全部采纳」的二次确认。
   const entries = wholeScreen
     ? wholeScreenEntries(
@@ -331,7 +331,7 @@ function unitMarkup(
     </li>`;
 }
 
-/** 宿主分组提示带来的可读说明（ADR-0115 D5）：文档级变化（联动、变量）靠它让评审人看懂。 */
+/** 宿主分组提示带来的可读说明：文档级变化（联动、变量）靠它让评审人看懂。 */
 function noteEntries(unit: DesignerChangeUnit): string {
   return (unit.notes ?? [])
     .map(
@@ -425,7 +425,7 @@ export function renderDraftBar(
   adoptDesignerFormControls(bar);
 }
 
-/** 草案期间的会话标记（ADR-0111 §2.2）：只改显示，不写文档、不进历史、不影响导出与渲染器。 */
+/** 草案期间的会话标记：只改显示，不写文档、不进历史、不影响导出与渲染器。 */
 export interface DesignerChangeMarks {
   /** 内容层中被修改或被移除的旧组件：隐藏，几何不变、不占命中。 */
   readonly supersededIds: readonly string[];

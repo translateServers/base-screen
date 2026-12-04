@@ -56,9 +56,9 @@ export interface RendererState {
   /** 数据源实例运行时：请求身份、缓存、代际的唯一所有者。 */
   readonly dataSources: DataSourceRuntime;
   readonly visibility: BlueprintVisibilityController;
-  /** 从画布运行时（ADR-0109）；设计态不建页面层与浮层。 */
+  /** 从画布运行时；设计态不建页面层与浮层。 */
   readonly subCanvases: SubCanvasController;
-  /** 组件状态（ADR-0110）的会话记忆：判定结果、蓝图设置与最近一次生效的状态。 */
+  /** 组件状态的会话记忆：判定结果、蓝图设置与最近一次生效的状态。 */
   readonly componentStates: ComponentStateMemory;
   /** 实例状态变化后由 Renderer 注入的重投影钩子（构造期先给空实现）。 */
   onDataSourceChanged: (dataSourceId: string) => void;
@@ -98,7 +98,7 @@ export function createRendererState(options: CreateBaseScreenRendererOptions): R
     onChanged: (dataSourceId) => state.onDataSourceChanged(dataSourceId),
     validateParams: (source, params) => validateHostResourceParams(state, source, params),
     push: {
-      // 设计态不订阅：push 实例在画布上只做一次 authoring preview 拉取（ADR-0104 §2.4.10）。
+      // 设计态不订阅：push 实例在画布上只做一次 authoring preview 拉取。
       enabled: options.mode !== 'design',
       delivery: (source) => pushDeliveryOf(state, source),
       snapshotTimeoutMs: options.resourceTimeoutMs ?? 15_000,
@@ -184,7 +184,7 @@ function validateHostResourceParams(
 }
 
 /**
- * 来源的推送能力（ADR-0104 §2.3）：
+ * 来源的推送能力：
  * - `host-resource`：以插件贡献的 `delivery.push` 为准；宿主没有提供贡献索引时不做类型门控
  *   （与 configSchema 门控同一口径），只看端口是否实现了 `subscribe`；
  * - `host-catalog`：渲染器拿不到目录项描述，运行时只看端口是否实现了 `subscribe`，

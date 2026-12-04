@@ -91,7 +91,7 @@ export function appendMultiSelectionControls(
   appendBatchQuickConfiguration(properties, context, interaction, catalog);
   appendBatchStyleControls(properties, context, document, interaction, catalog);
   const actions = appendSection(properties, DESIGNER_UI_TEXT.propertiesPanel.groupActions);
-  // 编组、锁定 / 隐藏是多选的高频操作，基础可见（ADR-0102 §7）。
+  // 编组、锁定 / 隐藏是多选的高频操作，基础可。
   actions.className += ' designer-inspector-batch-secondary-actions';
   appendActionButton(
     actions,
@@ -104,7 +104,7 @@ export function appendMultiSelectionControls(
 }
 
 /**
- * 批量几何编辑区（ADR-0053 R1）：宽度/高度/旋转，值显示焦点组件当前值，
+ * 批量几何编辑区：宽度/高度/旋转，值显示焦点组件当前值，
  * 编辑后应用到全部选中组件。全部锁定或无选中时禁用。
  */
 function appendMultiSelectionStateActions(
@@ -266,7 +266,7 @@ function appendBatchFieldRow(parent: HTMLElement, labelText: string): HTMLElemen
 }
 
 /**
- * 批量样式编辑区（ADR-0053 R2）：所有选中组件外观区 style 字段的交集；
+ * 批量样式编辑区：所有选中组件外观区 style 字段的交集；
  * 交集为空（混合类型）时仍提供引擎级保留样式（不透明度），避免整段空白。
  * 控件复用单选渲染（三段式调色板等）。
  */
@@ -284,7 +284,7 @@ function appendBatchStyleControls(
     context.components.find((item) => item.id === interaction.focusedComponentId) ??
     context.components[0];
   const manifest = focused === undefined ? undefined : catalog?.get(focused.type)?.manifest;
-  // 引擎级保留样式（不透明度等）对所有物料生效，跨类型选择也必须有可调项（ADR-0099 §2.3）。
+  // 引擎级保留样式（不透明度等）对所有物料生效，跨类型选择也必须有可调项。
   const reservedFields = fields.includes('opacity') ? [] : (['opacity'] as const);
   if (manifest === undefined || focused === undefined) return;
   const disabled =

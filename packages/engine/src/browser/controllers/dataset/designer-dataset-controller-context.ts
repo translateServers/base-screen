@@ -184,7 +184,7 @@ export interface DesignerDatasetControllerContext {
 }
 
 /**
- * 工作台「更新方式」的初始值。给出实例的 `updatePolicy` 时如实回显（含 ADR-0104 的 push
+ * 工作台「更新方式」的初始值。给出实例的 `updatePolicy` 时如实回显（含 的 push
  * 回退间隔与保留行数）；没有实例级策略时按「手动」，与组头摘要同一口径。
  */
 export function createDatasetAuthoringView(

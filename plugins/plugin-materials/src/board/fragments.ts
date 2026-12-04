@@ -9,7 +9,7 @@ import {
 } from './identity.js';
 
 /**
- * 设备状态的两份组合分片（ADR-0100）。分片只组合物料、不新增渲染逻辑：标题是 `base.text`（F3），
+ * 设备状态的两份组合分片。分片只组合物料、不新增渲染逻辑：标题是 `base.text`（F3），
  * 底座由官方 `base.container` 承担，插件只引用本插件与官方物料（F8）。插入后就是普通组件。
  *
  * 2026-11-22 按调研重做（Grafana 电梯状态看板、DataEase 智慧工厂 / 媒体设备模板、ThingsBoard
@@ -22,7 +22,7 @@ import {
  * 而不是半屏；作者再按需拉伸。
  *
  * 两个读数物料的默认示例是同一份（`device-sample.ts`），插入后计数与格数一一对得上。绑定真实数据
- * 时两者应读同一个文档级数据源实例（ADR-0100 F4）——分片无法预置它：文档级数据源只有 dataset /
+ * 时两者应读同一个文档级数据源实例——分片无法预置它：文档级数据源只有 dataset /
  * host-resource / url-query / host-catalog 四种来源，插件不知道宿主的数据集 id。
  */
 export const PLUGIN_BOARD_DEVICE_STATUS_FRAGMENT_ID = 'base-screen.board.device-status-card';
@@ -114,7 +114,7 @@ export const PLUGIN_BOARD_DEVICE_FRAGMENTS: readonly BaseScreenPluginFragmentCon
 ];
 
 /**
- * 容器与装饰体系的两份组合（ADR-0101）。
+ * 容器与装饰体系的两份组合。
  *
  * 标题文字仍是 `base.text`（F3），放在「标题装饰」里面随它移动——标题装饰只画图元，不长出文案
  * 属性。外壳与装饰的强调色不在分片里写死：新插入时按 `themeStyle` 跟随文档主题的主体色。

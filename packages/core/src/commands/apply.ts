@@ -44,7 +44,7 @@ import type {
 } from './types.js';
 
 // canvas patch 字段白名单来自契约（`SCREEN_CANVAS_FIELDS`）而不是这里再抄一份：
-// 抄一份的代价是契约新增字段时这里静默拒绝，且没有任何测试会红（ADR-0043：可选字段在
+// 抄一份的代价是契约新增字段时这里静默拒绝，且没有任何测试会红（可选字段在
 // patch 中值为 null 表示删除该字段——canvas 全部字段均不可空，null 无歧义）。
 const CANVAS_FIELDS = new Set<string>(SCREEN_CANVAS_FIELDS);
 
@@ -216,7 +216,7 @@ function applyTheme(document: ScreenDocument, patch: unknown): ScreenCommandResu
   }
   const palette = { ...document.theme?.palette, ...patch } as Record<string, string>;
   // 色板要么不存在、要么六个基础色位齐全：半套色板会让 theme: 引用解析到空洞。
-  // 状态色位（ADR-0110 §2.6.4）可省略，省略时取内置默认色。
+  // 状态色位可省略，省略时取内置默认色。
   if (SCREEN_THEME_BASE_SLOTS.some((slot) => typeof palette[slot] !== 'string')) {
     return screenCommandFailure(
       document,

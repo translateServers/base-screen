@@ -23,7 +23,7 @@ export function detectIntentLanguage(...texts: readonly string[]): IntentLanguag
 }
 
 /**
- * 指标数值的统一格式（ADR-0112 §2.4）：万 / 亿折算、千分位、小数位、单位间距都在这里，
+ * 指标数值的统一格式：万 / 亿折算、千分位、小数位、单位间距都在这里，
  * 模型只给数字。百分号紧贴数字，其余单位与数字之间留一个空格（「28.6 万件」「23.7 天」「92.5%」）。
  * 英文屏不折算到万：不到一百万写全（`286,000 cases`），百万以上用 M / B（`1.2M units`）。
  */
@@ -90,7 +90,7 @@ export function deltaIsZero(delta: IntentKpiDelta): boolean {
 }
 
 /**
- * 增减量的颜色只取主题状态色位（ADR-0110 的 `theme:<slot>`），不写固定色值：
+ * 增减量的颜色只取主题状态色位（`theme:<slot>`），不写固定色值：
  * 增为好且在增、减为好且在减 → success；反过来 → danger；neutral 或没变化 → 次要文字色。
  */
 export function deltaColor(delta: IntentKpiDelta, palette: IntentStylePalette): string {

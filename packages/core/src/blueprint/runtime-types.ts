@@ -39,7 +39,7 @@ export interface ScreenBlueprintTimerEvent {
 }
 
 /**
- * 从画布事件（ADR-0109）：页面进入 / 离开、弹框打开 / 关闭后由运行时发射。
+ * 从画布事件：页面进入 / 离开、弹框打开 / 关闭后由运行时发射。
  * 「已打开」的负载是打开参数（未带参数为 null），「已关闭」恒为 null。
  */
 export interface ScreenBlueprintCanvasEvent {
@@ -56,7 +56,7 @@ export interface ScreenBlueprintPageChangedEvent {
   readonly payload: ScreenJsonValue;
 }
 
-/** 组件生效状态改变（ADR-0110 §2.3），负载 `{ from, to, cause: 'judge' | 'blueprint' }`。 */
+/** 组件生效状态改变，负载 `{ from, to, cause: 'judge' | 'blueprint' }`。 */
 export interface ScreenBlueprintComponentStateEvent {
   readonly type: 'component-state-changed';
   readonly componentId: string;
@@ -87,9 +87,9 @@ export interface ScreenBlueprintDispatchResult {
   readonly hostEvents: readonly ScreenBlueprintHostEvent[];
   readonly hostActions: readonly ScreenBlueprintHostEvent[];
   readonly visibilityEffects: readonly ScreenBlueprintVisibilityEffect[];
-  /** 从画布开合与页面导航（ADR-0109），按执行顺序。 */
+  /** 从画布开合与页面导航，按执行顺序。 */
   readonly canvasEffects: readonly ScreenBlueprintCanvasEffect[];
-  /** 组件状态设置 / 恢复（ADR-0110 §2.4），按执行顺序。 */
+  /** 组件状态设置 / 恢复，按执行顺序。 */
   readonly stateEffects: readonly ScreenBlueprintStateEffect[];
   readonly variableRequests: readonly string[];
   readonly componentDataRequests: readonly string[];

@@ -84,7 +84,7 @@ export function parseBaseScreenMaterialEditorDescriptor(
 }
 
 /**
- * 规范化（ADR-0102 D2）：省略 `control` 的字段按语义补齐，解析结果里每个字段都带 `control`，
+ * 规范化：省略 `control` 的字段按语义补齐，解析结果里每个字段都带 `control`，
  * 消费方（引擎、门禁）不必再做推导。只在校验通过后执行，结构已确认合法。
  */
 function normalizeDescriptor(

@@ -87,7 +87,7 @@ export interface BaseScreenBlueprintCanvasNode {
   readonly hidden?: boolean;
   readonly variableId?: string;
   readonly variableType?: 'static' | 'data-source' | 'url-query';
-  /** 从画布节点（ADR-0109）引用的从画布 id 与其显示方式（从画布缺失时无显示方式）。 */
+  /** 从画布节点引用的从画布 id 与其显示方式（从画布缺失时无显示方式）。 */
   readonly canvasId?: string;
   readonly canvasDisplay?: 'page' | 'popup';
   readonly intervalSeconds?: number;
@@ -114,7 +114,7 @@ export interface BaseScreenBlueprintCanvasEdge {
   readonly value?: ScreenBlueprintValueExpression;
   readonly payload?: ScreenBlueprintValueExpression;
   readonly transition?: ScreenBlueprintVisibilityTransition;
-  /** 「设置状态」的目标状态（ADR-0110）。 */
+  /** 「设置状态」的目标状态。 */
   readonly stateId?: string;
   /** 任一端点停用时为 false：连线淡显。 */
   readonly active: boolean;

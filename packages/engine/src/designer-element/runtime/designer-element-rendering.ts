@@ -535,7 +535,7 @@ export function createRenderer(element: DesignerElementHost): void {
     ...(elementState.runtimeContributions === undefined
       ? {}
       : { contributionIndex: elementState.runtimeContributions }),
-    // 组件状态改变（ADR-0110）：正在检查的组件换了状态时重绘检查器，「当前 x → 状态」与生效标记跟上画布。
+    // 组件状态改变：正在检查的组件换了状态时重绘检查器，「当前 x → 状态」与生效标记跟上画布。
     onComponentStateChange: (change) => {
       const selected = elementState.session.interaction.selectedComponentIds;
       if (selected.length === 1 && selected[0] === change.componentId) {
@@ -559,7 +559,7 @@ export function createRenderer(element: DesignerElementHost): void {
 }
 
 /**
- * 参照底图渲染器（ADR-0109 §2.5）：同一份目录与端口，预览模式；默认不可交互，「事件」开着时由参照层
+ * 参照底图渲染器：同一份目录与端口，预览模式；默认不可交互，「事件」开着时由参照层
  * 控制器切成可交互，物料事件经控制器还原组件 id 后进蓝图。
  */
 export function createReferenceRenderer(
@@ -587,7 +587,7 @@ export function createReferenceRenderer(
 }
 
 /**
- * 设计态弹框预览渲染器（ADR-0108 §2.7）：同一份目录与端口，预览模式、可交互，
+ * 设计态弹框预览渲染器：同一份目录与端口，预览模式、可交互，
  * 所以弹框浮层（遮罩、定位、Esc、焦点）与查看器一致；只由弹框预览控制器按需创建。
  */
 export function createPopupPreviewRenderer(
@@ -649,7 +649,7 @@ function createGhostRenderer(elementState: DesignerElementState): void {
     render: (document: ScreenDocument) => {
       const renderer = elementState.ghostRenderer;
       if (renderer === undefined) return false;
-      // 草案可能带来新变量（智能体生成的联动，ADR-0115）：数据源参数引用它们时，草案层没有取值会
+      // 草案可能带来新变量（智能体生成的联动）：数据源参数引用它们时，草案层没有取值会
       // 报「变量没有值」。画布已有的变量沿用当前值，草案新增的取初值。
       renderer.setVariables(
         ghostVariables(document, elementState.canvasRuntimeController.readVariables()),

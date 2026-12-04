@@ -3,14 +3,14 @@ import type { IntentCatalogMaterial } from './intent-catalog.js';
 import type { IntentReferenceDataset, IntentReferenceParameter } from './intent-compile-types.js';
 
 /**
- * 引用数据集落成文档级数据源实例（ADR-0114 S1）。
+ * 引用数据集落成文档级数据源实例（S1）。
  *
  * 运行时取数前按定义求值参数（contracts `evaluateScreenDatasetParameters`）：没给的回落
  * `defaultValue`，必填又没有默认值的让整次查询失败（`HOST_DATASET_PARAMETER_INVALID`）。
  * 所以这里：
  * - 有默认值的参数显式写进实例（与设计器手工新建实例的做法一致，提案里也看得到实际取值）；
  * - 必填又没有默认值的参数，编译器不替用户挑值，返回缺失清单，调用方跳过该块；
- * - 同一数据集 + 同一组参数只建一个实例（ADR-0104 的实例共享），id 按首次出现的顺序派生。
+ * - 同一数据集 + 同一组参数只建一个实例（实例共享），id 按首次出现的顺序派生。
  */
 
 export type DatasetInlineParams = Readonly<
@@ -30,7 +30,7 @@ export type DatasetParamResolution =
 /**
  * 按参数声明顺序求出实例参数；顺序固定，实例共享键因此稳定。
  *
- * `given` 是模型照用户指令填的取值（ADR-0114 D5）：覆盖默认值，但必须是声明过的参数、
+ * `given` 是模型照用户指令填的取值：覆盖默认值，但必须是声明过的参数、
  * 类型对得上、落在 `allowedValues` 里，否则整块判 `invalid`（进修复回环）。编译器不替用户挑值。
  */
 export function resolveDatasetParams(
@@ -77,7 +77,7 @@ export type DatasetFieldResolution =
   | { readonly ok: false; readonly code: string; readonly message: string };
 
 /**
- * 校验模型显式写的绑定（字段闸，ADR-0114 D5）：角色必须是物料声明过的，字段必须是 describe
+ * 校验模型显式写的绑定（字段闸）：角色必须是物料声明过的，字段必须是 describe
  * 返回过的，数量在上下限内，类型满足角色的 `valueTypes`（目录带了才校验）。必填角色不能漏。
  */
 export function resolveDatasetFields(

@@ -17,7 +17,7 @@ import type {
 } from './intent-types.js';
 
 /**
- * 意图层的宽容解析（ADR-0113 §2.2）。
+ * 意图层的宽容解析。
  *
  * 宽容只放在宿主侧的意图层：契约解析（`parseScreenDocument`）仍然失败关闭。原则是**单项瑕疵只降级该项**——
  * 整份拒绝的代价是整屏落进模板，用户已经排好的内容全没了。只有整份不可用才返回 `intent: undefined`。
@@ -63,7 +63,7 @@ const DELTA_DIRECTIONS = new Set(['up-good', 'down-good', 'neutral']);
 const SPLIT_RATIOS = new Set(['wide-narrow', 'even']);
 const RAIL_SIDES = new Set(['left', 'right']);
 
-/** 已预留、本阶段不编译的键（ADR-0113 §2.2）。`interactions` 自 ADR-0115 起编译；变量由编译器推出。 */
+/** 已预留、本阶段不编译的键。`interactions` 自 起编译；变量由编译器推出。 */
 const RESERVED_PARTS = ['pages', 'facts', 'variables', 'states'] as const;
 
 export interface ParseScreenIntentOptions {
@@ -90,7 +90,7 @@ export function parseScreenIntent(
   }
 
   if (Object.prototype.hasOwnProperty.call(root, 'panels')) {
-    // `panels` 是已删除的旧形态（ADR-0111 §2.6）：不认，不静默兼容。
+    // `panels` 是已删除的旧形态：不认，不静默兼容。
     return failed(
       diagnostics,
       'AGENT_SPEC_INVALID',
@@ -421,7 +421,7 @@ function parseKpiBody(
 }
 
 /**
- * 读数据集字段的指标卡（ADR-0114 D4 / D5）：`bind` 与字面量 `value` / `delta` 互斥，
+ * 读数据集字段的指标卡：`bind` 与字面量 `value` / `delta` 互斥，
  * 同时给出判 `AGENT_BIND_CONFLICT` 进修复；`precision` 在绑定时无效（文本物料不格式化），只记 warning。
  */
 function readBoundKpi(
@@ -554,7 +554,7 @@ export function parseIntentBlock(
 
   const block = asRecord(raw);
   if (block === null) return drop('AGENT_BLOCK_INVALID', 'A block must be an object.');
-  // 候选引用（ADR-0114 D4）：在本轮合法候选里挑，物料与绑定都由候选表给出，模型不自由写绑定。
+  // 候选引用：在本轮合法候选里挑，物料与绑定都由候选表给出，模型不自由写绑定。
   const candidateId = typeof block.candidate === 'string' ? block.candidate.trim() : '';
   const candidate =
     candidateId === '' ? undefined : catalog.candidates?.find((item) => item.id === candidateId);
@@ -652,7 +652,7 @@ function readBind(
     // 这里只收下 id；认不认得出这个数据集由编译器按本轮引用判断（认不出会记警告并回落到表格）。
     const datasetId = typeof block.datasetId === 'string' ? block.datasetId.trim() : '';
     if (datasetId !== '') {
-      // 数字闸（ADR-0114 D5）：引用真实数据集的块不得再带示例表格。
+      // 数字闸：引用真实数据集的块不得再带示例表格。
       if (block.table !== undefined) {
         return error(
           'AGENT_BIND_CONFLICT',
@@ -842,7 +842,7 @@ function readTable(
 
 /** 原文 → 对象：容忍模型偶尔加的代码块围栏。 */
 // ---------------------------------------------------------------------------
-// 行为（ADR-0115）：句柄、阈值状态、联动
+// 行为：句柄、阈值状态、联动
 // ---------------------------------------------------------------------------
 
 const KEY_PATTERN = /^[a-z][a-z0-9-]{0,31}$/;
@@ -970,7 +970,7 @@ function readInteractions(
 }
 
 /**
- * 做不到的要求（ADR-0115 D7）：模型按规则判断用户要的联动或状态做不到时（目标没有对应参数、
+ * 做不到的要求：模型按规则判断用户要的联动或状态做不到时（目标没有对应参数、
  * 事件带不出值、没有真实数据），不硬写，而是在 `gaps` 里一句话说明。每条记一个
  * `INTENT_BEHAVIOR_GAP` 告警，宿主原样写进提案理由。
  */

@@ -7,11 +7,11 @@ import type {
 } from '@base-screen/contracts';
 
 /**
- * 字段画像（ADR-0114 §2.2）：describe 结果 + 一份样本 → 确定性的统计描述。
+ * 字段画像：describe 结果 + 一份样本 → 确定性的统计描述。
  *
  * 同一份 describe 与同一份样本得到逐字节相同的结果；统计全部由代码完成，不让模型估。
  * 画像只证明「样本里如此」：`rows.truncated` 与 `rows.sampled` 原样交给模型和提案理由。
- * 字段清单以 describe 为准——运行时要求查询结果的 `fields` 与 describe 完全一致（ADR-0114 §8.1）。
+ * 字段清单以 describe 为准——运行时要求查询结果的 `fields` 与 describe 完全一致。
  */
 
 /** 样本最多处理的行数。 */

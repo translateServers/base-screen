@@ -258,7 +258,7 @@ function projectManifest(
   });
 }
 
-/** 条目显式覆盖的样式键不再跟随主题：条目写的颜色是宿主的意图（ADR-0101）。 */
+/** 条目显式覆盖的样式键不再跟随主题：条目写的颜色是宿主的意图。 */
 function themeStyleWithout(
   themeStyle: BaseScreenMaterialManifest['themeStyle'],
   overrides: BaseScreenMaterialLibraryItem['defaultStyle'],

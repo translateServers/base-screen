@@ -24,7 +24,7 @@ import { BOARD_SCALAR_VALUE_ADAPTER } from './scalar-adapter.js';
  * 视觉差异来自排版与动效细节，不需要第三方运行时。
  */
 /**
- * 读数格式走通用配置组（ADR-0102 §11）：前缀、单位、小数位、千分位与其他数字类物料同键、同控件。
+ * 读数格式走通用配置组：前缀、单位、小数位、千分位与其他数字类物料同键、同控件。
  * `prefix` / `unit` 是读数本身的构成（货币符号、单位），不是说明文字，故留在物料里。
  */
 const DIGITAL_FLOP_NUMBER_FORMAT = createBaseScreenNumberFormatConfig({
@@ -102,7 +102,7 @@ export const PLUGIN_BOARD_DIGITAL_FLOP_MANIFEST: BaseScreenMaterialManifest = {
   editorDescriptor: parseBoardEditorDescriptor(
     'board.digital-flop',
     {
-      // 事件负载（ADR-0115 D3）：`value` 是显示中的读数文本。
+      // 事件负载：`value` 是显示中的读数文本。
       events: [
         {
           name: 'valueClick',

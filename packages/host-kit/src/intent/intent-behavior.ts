@@ -23,7 +23,7 @@ import type {
 } from './intent-types.js';
 
 /**
- * 行为编译（ADR-0115 D1 / D2 / D6 / D7）：意图里的联动与阈值状态 → 文档的变量、蓝图、组件状态。
+ * 行为编译：意图里的联动与阈值状态 → 文档的变量、蓝图、组件状态。
  *
  * 版面编完之后再走这一遍：联动要指向「编出来的那个组件」，组件 id 只有版面编完才知道。
  *
@@ -133,8 +133,8 @@ function findItem(items: readonly Item[], ref: string): Item | undefined {
 }
 
 /**
- * 筛选目标的初始取值（ADR-0115 D2）：目标数据集的参数必填又没有默认值、模型也没给时，块会在版面编译里
- * 被跳过（ADR-0114 的规则）。联动的语义是「默认显示第一行对应的那部分」，所以用来源样本的第一个合法取值
+ * 筛选目标的初始取值：目标数据集的参数必填又没有默认值、模型也没给时，块会在版面编译里
+ * 被跳过（规则）。联动的语义是「默认显示第一行对应的那部分」，所以用来源样本的第一个合法取值
  * 补上，并记 `INTENT_FILTER_INITIAL_FROM_SOURCE` 如实说明。在版面编译之前调用。
  */
 export function seedFilterTargets(
@@ -396,7 +396,7 @@ class Context {
     const path = this.payloadPath(interaction, source);
     if (path === undefined) return;
 
-    // 模拟用的取值（ADR-0115 D6）：表格行读该字段的样本，图表横轴读维度字段，页签与数值类读物料
+    // 模拟用的取值：表格行读该字段的样本，图表横轴读维度字段，页签与数值类读物料
     // 绑定的值字段；示例表格读模型给的行。拿不到样本的记「未模拟」，不拦。
     const field =
       path[0] === 'row'
@@ -634,7 +634,7 @@ class Context {
   }
 
   /**
-   * 用 core 的 `simulateScreenBlueprint` 模拟一条筛选（ADR-0115 D6）：只带这条联动自己的变量、节点、
+   * 用 core 的 `simulateScreenBlueprint` 模拟一条筛选：只带这条联动自己的变量、节点、
    * 连线与目标实例，逐个样本取值发一次来源事件，读模拟结束时目标实例参数的变化。
    * - `changes`：至少一个样本让参数变成了不同的合法取值；
    * - `same`：所有样本都让参数保持原值（例如来源各行的取值都是当前值）；
@@ -788,7 +788,7 @@ class Context {
       (entry) => entry.datasetId === kpi.bind?.datasetId,
     );
     const field = kpi.bind.field;
-    // 规则：阈值来自模型（或用户）；分级表来自宿主为该字段声明的等级（ADR-0110 §2.6.3 同一套）。
+    // 规则：阈值来自模型（或用户）；分级表来自宿主为该字段声明的等级（同一套）。
     let rules: readonly IntentStateRule[] = states.rules;
     /** 分级表的原始取值（判定按它比较；布尔等级在 `rules` 里只为显示转成了文字）。 */
     let levelValues: readonly (string | number | boolean)[] | undefined;
@@ -826,7 +826,7 @@ class Context {
     }
     const material = this.input.catalog.materials.find((entry) => entry.type === component.type);
     const colorable = material !== undefined && 'color' in material.defaults.style;
-    // 外观预置走 core 的同一套规则（ADR-0115 D8）；宿主没上送键表或推不出键时退回只换文字色。
+    // 外观预置走 core 的同一套规则；宿主没上送键表或推不出键时退回只换文字色。
     const presetFor = (tone: IntentStateRule['tone']): Record<string, unknown> => {
       const preset =
         material?.statePreset === undefined
@@ -887,7 +887,7 @@ class Context {
   }
 
   /**
-   * 设状态（ADR-0115 D2）：点来源 → 目标指标的数值组件切到某个已声明的状态（`set-state`），
+   * 设状态：点来源 → 目标指标的数值组件切到某个已声明的状态（`set-state`），
    * 或恢复按判定显示（`reset-state`）。状态按名称找，找不到再按色调（danger / 告警）找；
    * 目标没有状态、状态名对不上都进修复（模型可以改名或先给目标声明状态）。
    */

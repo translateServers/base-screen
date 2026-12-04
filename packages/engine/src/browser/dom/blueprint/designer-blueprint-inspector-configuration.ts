@@ -37,7 +37,7 @@ const TRANSITIONS = ['appear', 'fade', 'slide-up'] as const;
 const ROLES = ['related', 'detail', 'group', 'drill-down'] as const;
 
 /**
- * 右侧检查器「配置」页（ADR-0107 §2.6，外观沿用设计视图检查器）：
+ * 右侧检查器「配置」页（外观沿用设计视图检查器）：
  * 名称 + id | 类型 在检查器头部；下方是标准折叠分区（`designer-inspector-section`）与
  * 标签列 + 控件列字段行（`designer-field`），不另造一套表单外观。
  * 单个节点 → 锚点信息 / 基础配置 / 节点配置 / 上下游连线；
@@ -302,7 +302,7 @@ function edgeConfiguration(
         ),
       );
     }
-    // 从画布「打开 / 切换」的参数可选（ADR-0108 §2.5、ADR-0109）：先给开关，打开后才出现取值编辑器。
+    // 从画布「打开 / 切换」的参数可选：先给开关，打开后才出现取值编辑器。
     if (
       target?.kind === 'sub-canvas' &&
       (edge.targetPort === 'open' || edge.targetPort === 'toggle')
@@ -329,7 +329,7 @@ function edgeConfiguration(
         ),
       );
     }
-    // 「设置状态」的目标状态（ADR-0110 §2.4）：只能选目标组件已声明的状态。
+    // 「设置状态」的目标状态：只能选目标组件已声明的状态。
     if (target?.kind === 'component' && edge.targetPort === 'set-state') {
       const items =
         document.components.find((component) => component.id === target.componentId)?.states

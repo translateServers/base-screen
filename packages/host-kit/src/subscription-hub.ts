@@ -10,7 +10,7 @@ import type {
 import { subscribeFailure, subscribeOk } from './push-result.js';
 
 /**
- * 宿主端口 `subscribe` 的函数形状（ADR-0104 §2.2）：资源端口、来源目录端口与本包的 helper 共用。
+ * 宿主端口 `subscribe` 的函数形状：资源端口、来源目录端口与本包的 helper 共用。
  * `Request` 是端口自己的请求类型（`ScreenHostResourceRequest` 等）。
  */
 export type HostKitSubscribe<Request> = (
@@ -22,7 +22,7 @@ export type HostKitSubscribe<Request> = (
 export interface SubscriptionHubOptions<Request> {
   /**
    * 物理连接的复用键：同键的逻辑订阅共享一条上游连接。应只由资源身份与参数派生，
-   * 不得混入会话或凭证（ADR-0104 §2.1）。
+   * 不得混入会话或凭证。
    */
   readonly keyOf: (request: Request) => string;
   /** 打开一条上游连接；签名与端口 `subscribe` 相同，可直接传 `createSseSubscribe(...)` 的结果。 */
@@ -59,7 +59,7 @@ const DEFAULT_LINGER_MS = 2_000;
 const DEFAULT_REPLAY_ROWS = 1_000;
 
 /**
- * 订阅中心（ADR-0104 §2.9）：按资源键做引用计数，把多个逻辑订阅复用到一条上游连接。
+ * 订阅中心：按资源键做引用计数，把多个逻辑订阅复用到一条上游连接。
  *
  * - 上游事件扇出给同键的全部订阅者；单个 sink 抛错不影响其它订阅者。
  * - 迟到的订阅者先收到当前连接状态，再收到合成快照：最近一次 `snapshot` 加上其后的

@@ -95,11 +95,11 @@ export interface CreateBaseScreenRendererOptions {
    * 不重复发请求（实例缓存已在运行时里）。
    */
   readonly onDataSourceSettled?: (dataSourceId: string) => void;
-  /** 从画布开合与页面切换后回调（ADR-0109），按发生顺序；设计态不建页面层与浮层，也不会回调。 */
+  /** 从画布开合与页面切换后回调，按发生顺序；设计态不建页面层与浮层，也不会回调。 */
   readonly onCanvasChange?: (change: BaseScreenCanvasChange) => void;
   /** 起始页（宿主指定）；不存在或不是页面时回落到文档的起始页。 */
   readonly initialPageId?: string;
-  /** 组件生效状态改变后回调（ADR-0110 §2.3）；排在本次渲染之后，按发生顺序。 */
+  /** 组件生效状态改变后回调；排在本次渲染之后，按发生顺序。 */
   readonly onComponentStateChange?: (change: BaseScreenComponentStateChange) => void;
 }
 
@@ -118,11 +118,11 @@ export interface BaseScreenRenderer {
   setVariables(variables: ScreenJsonObject): ScreenParseResult<null>;
   refreshData(componentId?: string, trigger?: 'manual' | 'polling', traceId?: string): void;
   /**
-   * 清空组件状态的会话记忆（蓝图设置与判定结果，ADR-0110 §2.3）。查看器在文档装载 / 替换时调用；
+   * 清空组件状态的会话记忆（蓝图设置与判定结果）。查看器在文档装载 / 替换时调用；
    * 设计器的编辑重渲染不调用，作者正在预览的状态因此不会被每次提交清掉。
    */
   resetComponentStates(): void;
-  /** 执行蓝图「设置状态 / 恢复自动」（ADR-0110 §2.4）：只重写受影响组件的外观。 */
+  /** 执行蓝图「设置状态 / 恢复自动」：只重写受影响组件的外观。 */
   applyBlueprintStateEffects(effects: readonly ScreenBlueprintStateEffect[]): void;
   /** 组件当前生效的状态（`default` 为默认）与判定读到的取值；未挂载返回 undefined。 */
   readComponentState(
@@ -176,7 +176,7 @@ export interface BaseScreenRenderer {
     effects: readonly ScreenBlueprintVisibilityEffect[],
   ): ScreenParseResult<null>;
   resetBlueprintVisibility(): void;
-  /** 执行蓝图从画布动作与页面导航（ADR-0109）。 */
+  /** 执行蓝图从画布动作与页面导航。 */
   applyBlueprintCanvasEffects(effects: readonly ScreenBlueprintCanvasEffect[]): void;
   /** 宿主打开 / 关闭从画布（页面 = 切页 / 返回）；返回是否发生了变化。 */
   openCanvas(
@@ -204,7 +204,7 @@ class Renderer implements BaseScreenRenderer {
   readonly #state: RendererState;
   /** 实例 → 读它的组件（文档顺序）：结果落地时只重投影这些组件。 */
   #readers = new Map<string, readonly string[]>();
-  /** 实例 → 判定取值依赖它的组件（ADR-0110）：结果落地时重算这些组件的状态。 */
+  /** 实例 → 判定取值依赖它的组件：结果落地时重算这些组件的状态。 */
   #stateReaders = new Map<string, readonly string[]>();
 
   constructor(options: CreateBaseScreenRendererOptions) {
@@ -235,7 +235,7 @@ class Renderer implements BaseScreenRenderer {
       return parsedDocument;
     }
     recordComponentSources(this.#state, document, parsedDocument.value);
-    // 先同步从画布（ADR-0109）：只挂载主画布、当前页与弹框的组件，别的页不渲染、不投影。
+    // 先同步从画布：只挂载主画布、当前页与弹框的组件，别的页不渲染、不投影。
     this.#state.subCanvases.prepare(parsedDocument.value);
     const view = this.#state.subCanvases.visibleDocument(parsedDocument.value);
     const renderContext: ResolveContext = {
@@ -373,7 +373,7 @@ class Renderer implements BaseScreenRenderer {
       this.#state.options.root.style.overflow = 'hidden';
     }
     applyCanvasBackground(this.#state.options.root, parsedDocument.value.canvas);
-    // 弹框打开期间新挂到画布根上的组件同样不可交互（ADR-0108 §2.3）。
+    // 弹框打开期间新挂到画布根上的组件同样不可交互。
     this.#state.subCanvases.syncInert();
     this.#state.mounted = next;
     this.#state.componentStates.retain(new Set(next.keys()));

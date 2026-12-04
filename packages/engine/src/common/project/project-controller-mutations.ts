@@ -75,7 +75,7 @@ export function publishScreenProjectFromState(
   if (state.dirty) {
     return Promise.resolve(failScreenProject('PROJECT_DIRTY', 'Save changes before publishing.'));
   }
-  // 示例数据不进发布物（ADR-0112 §2.3）：不调宿主发布端口，也不开「强制发布」口子。
+  // 示例数据不进发布物：不调宿主发布端口，也不开「强制发布」口子。
   // 要发布，先把这些取值绑定到数据集，或显式保留为常量。
   const document = state.options.getDocument();
   const samples = document === undefined ? [] : listSampleValueRefs(document);

@@ -33,7 +33,7 @@ import {
 import { designerMaterialEditorKeys } from './designer-material-appearance.js';
 
 /**
- * 组件状态的作者面纯逻辑（ADR-0110 §2.5、§2.6.3）：状态增删改、判定编辑、样式改动重定向、
+ * 组件状态的作者面纯逻辑：状态增删改、判定编辑、样式改动重定向、
  * 按分级生成。只产出文档事务，不碰 DOM；显示文案由调用方传入。
  */
 
@@ -229,7 +229,7 @@ export function parseDesignerStatePath(input: string): readonly string[] | null 
 }
 
 /**
- * 编辑非默认状态时的样式重定向（ADR-0110 §2.5）：把落到该组件 `style` 上的整体替换改写成该状态的覆盖。
+ * 编辑非默认状态时的样式重定向：把落到该组件 `style` 上的整体替换改写成该状态的覆盖。
  *
  * 检查器的样式提交以文档里的基础样式为底、改其中若干键；与基础值不同的键写进覆盖（叠加在已有覆盖上），
  * 其它命令与其它组件原样保留。改回默认值用字段的「恢复」按钮。
@@ -271,7 +271,7 @@ export function redirectDesignerStyleTransaction(
 
 /**
  * 整体替换组件状态的事务：每个状态的覆盖与基础样式合并后必须通过物料 styleSchema；
- * 去掉的状态（或整个 `states`）连带删除蓝图里指向它的连线（ADR-0110 §2.4）。
+ * 去掉的状态（或整个 `states`）连带删除蓝图里指向它的连线。
  */
 export function createDesignerStatesTransaction(
   document: ScreenDocument,
@@ -329,7 +329,7 @@ function pruneStateEdges(
   return { type: 'replace-blueprint', blueprint: { ...document.blueprint, edges } };
 }
 
-/** 判定取值对应的宿主分级表（ADR-0110 §2.6.2）：按来源找资源类型 / 目录项声明的分级表，路径相同者胜出。 */
+/** 判定取值对应的宿主分级表：按来源找资源类型 / 目录项声明的分级表，路径相同者胜出。 */
 export function findDesignerLevelScale(
   document: ScreenDocument,
   component: ScreenComponentNode,
@@ -355,7 +355,7 @@ export function findDesignerLevelScale(
 }
 
 /**
- * 状态外观预置的入参（ADR-0115 D8）：从 manifest 的外观区摊平出 core 要的键表。
+ * 状态外观预置的入参：从 manifest 的外观区摊平出 core 要的键表。
  * 宿主把它随智能体目录上送，智能体生成的阈值状态与「按分级生成状态」就用同一套规则。
  */
 export function readDesignerStatePresetSource(
@@ -390,7 +390,7 @@ export function designerStatePresetStyle(
 }
 
 /**
- * 按分级生成状态（ADR-0110 §2.6.3）：为每个尚未存在的等级新建状态并预置覆盖，判定条件重写为
+ * 按分级生成状态：为每个尚未存在的等级新建状态并预置覆盖，判定条件重写为
  * 按严重程度排列的「等于 <等级> → <状态>」。已存在的同 id 状态保留作者的改动。
  */
 export function withDesignerLevelStates(

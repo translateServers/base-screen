@@ -31,7 +31,7 @@ import {
   readBoardStateRows,
 } from './tabular-columns-adapter.js';
 
-/** 空态领域文案：属于读数本身，由物料固定给出，不开放成 prop（ADR-0099 §2.5）。 */
+/** 空态领域文案：属于读数本身，由物料固定给出，不开放成 prop。 */
 const PIPELINE_EMPTY_LABEL = '该产线无工序配置';
 
 /**
@@ -158,7 +158,7 @@ export const PLUGIN_BOARD_PIPELINE_MANIFEST: BaseScreenMaterialManifest = {
 };
 
 /**
- * 检查器编排（ADR-0099 §2.4）：读数格式 → 结构 → 文字 → 填充与描边 → 语义色（默认折叠）。
+ * 检查器编排：读数格式 → 结构 → 文字 → 填充与描边 → 语义色（默认折叠）。
  * 小数位只在显示吞吐时出现；连接线粗细是微调项，放进高级。
  */
 function parsePipelineEditorDescriptor(): BaseScreenMaterialEditorDescriptor {
@@ -264,7 +264,7 @@ function parsePipelineEditorDescriptor(): BaseScreenMaterialEditorDescriptor {
           ],
         },
         {
-          // 连接线样式很少改：默认收起，但基础模式可见（ADR-0102 §7「基础、默认收起」层）。
+          // 连接线样式很少改：默认收起，但基础模式可见（「基础、默认收起」层）。
           // 以前只把「连接线粗细」一个字段标成高级，基础模式下它凭空消失、颜色却还在。
           id: 'connector',
           label: '连接线',
@@ -478,7 +478,7 @@ export class PluginBoardPipelineElement extends BoardMaterialElement {
     root.style.cssText = `display:flex;align-items:center;justify-content:flex-start;width:100%;height:100%;box-sizing:border-box;padding:${PIPELINE_PADDING}px;overflow:hidden;`;
 
     if (stages.length === 0) {
-      // 空态 chrome 与文案统一走 SDK 状态视图（ADR-0099 §2.5）；
+      // 空态 chrome 与文案统一走 SDK 状态视图；
       // 领域文案属于读数本身，由物料固定给出，不再开放成作者可改的 prop。
       const empty = createBaseScreenMaterialEmptyView(doc, { emptyLabel: PIPELINE_EMPTY_LABEL });
       empty.dataset.boardPipelineEmpty = '';

@@ -128,8 +128,8 @@ interface BlueprintPreprocessing {
 }
 
 /**
- * 旧 `blueprint.rules` → relations 的转换路径（ADR-0091）；产物随后由
- * `migrateRelationBlueprint` 转成节点图（ADR-0107），因此三种旧形态都能一次迁到当前形态。
+ * 旧 `blueprint.rules` → relations 的转换路径；产物随后由
+ * `migrateRelationBlueprint` 转成节点图，因此三种旧形态都能一次迁到当前形态。
  *
  * 只处理结构完整可识别的旧文档；任何无法安全转换的形状都原样返回，让严格解析失败关闭，
  * 不做部分迁移、不静默丢弃规则。

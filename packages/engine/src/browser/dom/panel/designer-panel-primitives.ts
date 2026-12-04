@@ -105,7 +105,7 @@ function geometryPropertySymbol(property: string): string | undefined {
   return undefined;
 }
 
-/** 批量数值输入（ADR-0053）：带 `data-multi-property` 标记，经独立事务分派。 */
+/** 批量数值输入：带 `data-multi-property` 标记，经独立事务分派。 */
 export function appendBatchNumberInput(
   parent: HTMLElement,
   labelText: string,
@@ -133,7 +133,7 @@ export function appendBatchNumberInput(
   return field;
 }
 
-/** 批量样式控件（ADR-0053）：复用单选控件渲染，color 字段走统一三段式调色板。 */
+/** 批量样式控件：复用单选控件渲染，color 字段走统一三段式调色板。 */
 export function appendBatchStyleControl(
   parent: HTMLElement,
   labelText: string,
@@ -260,7 +260,7 @@ export function appendPropertySwitch(
   parent.appendChild(field);
 }
 
-/** 属性 / 样式布尔：与页面配置同一个开关字段行，整行可点（ADR-0102 §5）。 */
+/** 属性 / 样式布尔：与页面配置同一个开关字段行，整行可点。 */
 function appendSwitchControl(
   parent: HTMLElement,
   labelText: string,

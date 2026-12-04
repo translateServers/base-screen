@@ -189,7 +189,7 @@ export function buildDesignerBlueprintVariableLibrary(
 }
 
 /**
- * 文档节点图 → 画布图。节点、连线一一对应文档，不再派生结构 / 依赖边（ADR-0107 D2）。
+ * 文档节点图 → 画布图。节点、连线一一对应文档，不再派生结构 / 依赖边。
  * 没有布局位置的节点按连线分层自动摆放：列 = 距最近触发源的最长路径，行 = 列内顺序。
  */
 export function buildDesignerBlueprintGraph(
@@ -269,7 +269,7 @@ export function buildDesignerBlueprintGraph(
           const outputs = declared.map((event) =>
             port(node, 'out', `event:${event.name}`, event.label, event.available),
           );
-          // 状态锚点（ADR-0110 §2.4）只在组件声明了状态时出现。
+          // 状态锚点只在组件声明了状态时出现。
           const stateful = component?.states !== undefined;
           if (stateful) {
             outputs.push(

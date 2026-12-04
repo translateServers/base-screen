@@ -116,7 +116,7 @@ export function prepareCandidates(
         );
         continue;
       }
-      // 主题引用（ADR-0098）在投影前解析：悬空引用与非法样式同路径失败关闭。
+      // 主题引用在投影前解析：悬空引用与非法样式同路径失败关闭。
       const themed = resolveStyleThemeRefs(validatedStyle.value, document.theme);
       if (themed.unresolved.length > 0) {
         diagnostics.push(
@@ -130,7 +130,7 @@ export function prepareCandidates(
         );
         continue;
       }
-      // 组件状态（ADR-0110）：每个状态的覆盖与基础样式合并后必须满足该物料 styleSchema
+      // 组件状态：每个状态的覆盖与基础样式合并后必须满足该物料 styleSchema
       // （静态、与数据无关）；非法状态样式与非法 style 同路径失败关闭。
       const stateItems = component.states?.items ?? [];
       const stateStyles = new Map<string, ScreenJsonObject>();
@@ -350,7 +350,7 @@ export function readComponentData(
       onDiagnostic,
     );
     return {
-      // 推送实例过期（ADR-0104 §2.6）：投影后的 ready 状态带上 `stale`，物料继续显示旧值。
+      // 推送实例过期：投影后的 ready 状态带上 `stale`，物料继续显示旧值。
       dataState:
         dataSourceEntry.dataState.stale === true && projected.status === 'ready'
           ? { ...projected, stale: true }

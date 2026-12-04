@@ -11,7 +11,7 @@ export interface DesignerMenuControllerCallbacks {
   readonly getPluginCommandItems?: (
     menu: BaseScreenPluginContextMenu,
   ) => readonly DesignerPluginCommandItem[];
-  /** 组件右键菜单里的画布段（ADR-0109「移到…」「置于从画布下方」）；返回空串表示不出现。 */
+  /** 组件右键菜单里的画布段（「移到…」「置于从画布下方」）；返回空串表示不出现。 */
   readonly getCanvasMenuSection?: (componentIds: readonly string[]) => string;
 }
 

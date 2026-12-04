@@ -13,7 +13,7 @@ const LEVEL_FIELDS = new Set(['value', 'label', 'tone']);
 const TONES = new Set(['danger', 'warning', 'info', 'success']);
 
 /**
- * 校验宿主分级表（ADR-0110 §2.6.2）。资源类型贡献与来源目录项共用；`path` 相对 `levelScales`。
+ * 校验宿主分级表。资源类型贡献与来源目录项共用；`path` 相对 `levelScales`。
  * 返回空数组表示合法。
  */
 export function listScreenLevelScaleIssues(value: unknown): readonly ScreenSourceDeliveryIssue[] {

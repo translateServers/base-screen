@@ -24,7 +24,7 @@ export interface CreateReactMaterialDefinitionOptions<Props extends object> {
   readonly wrapRoot?: (node: ReactNode, model: BaseScreenMaterialModel) => ReactNode;
 }
 
-// 原生 CSS 交互门控（ADR-0036）：非交互模式下桥接渲染的原生控件（button 等）不再接收
+// 原生 CSS 交互门控：非交互模式下桥接渲染的原生控件（button 等）不再接收
 // 指针事件，hover/active/focus 原生样式静默；指针事件落到物料元素自身，设计器的选择/拖拽
 // 命中测试不受影响。规则注入到所在 shadow root（或 light DOM 的 document head），按属性
 // 作用域匹配、幂等注入。

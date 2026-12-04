@@ -43,7 +43,7 @@ const UPDATE_POLICY_FIELDS = new Set([
 ]);
 const UPDATE_POLICY_MODES: ReadonlySet<string> = new Set(['once', 'manual', 'auto', 'push']);
 const PUSH_RETAIN_FIELDS = new Set(['rows', 'seconds', 'timeField']);
-/** 只属于 `push` 的刷新策略字段（ADR-0104 §2.1）。 */
+/** 只属于 `push` 的刷新策略字段。 */
 const PUSH_ONLY_POLICY_FIELDS = ['fallbackIntervalSeconds', 'retain'] as const;
 
 /**
@@ -85,7 +85,7 @@ export function validateDataSource(
     isJsonObject(instance.updatePolicy) &&
     instance.updatePolicy.mode === 'push'
   ) {
-    // URL 参数在页面生命周期内不变，订阅没有意义（ADR-0104 §2.1）。
+    // URL 参数在页面生命周期内不变，订阅没有意义。
     collector.add(
       'DATA_SOURCE_UPDATE_POLICY_INVALID',
       at([...base, 'updatePolicy', 'mode']),

@@ -103,10 +103,10 @@ export class BaseScreenDesignerElement extends ElementBase {
   }
 
   /**
-   * 初始化后热刷新物料目录（ADR-0090）：全有或全无；changed 中的代码身份变化会重挂载，
+   * 初始化后热刷新物料目录：全有或全无；changed 中的代码身份变化会重挂载，
    * Manifest-only 变化不重挂载；失败时 catalog、文档、DOM、历史与数据源状态保持原样。
    * 配置了物料库分组的宿主新增 / 下架物料时，经 `options.materialLibraryGrouping` 让分组随
-   * catalog 一起交换（ADR-0105 P2）。
+   * catalog 一起交换（P2）。
    */
   refreshCatalog(
     catalog: BaseScreenMaterialCatalog,
@@ -182,7 +182,7 @@ export class BaseScreenDesignerElement extends ElementBase {
   }
 
   /**
-   * 宿主组合分片（ADR-0100）：与插件 `fragment` 贡献一起在物料库中展示，带「组合」角标；
+   * 宿主组合分片：与插件 `fragment` 贡献一起在物料库中展示，带「组合」角标；
    * 点击或拖入画布即按 `insertComponentFragment` 的语义整片插入。引用的物料在 catalog 中
    * 缺失或不可插入时，该分片被隐藏并上报 warning 诊断，其余物料库不受影响。
    */
@@ -355,7 +355,7 @@ export class BaseScreenDesignerElement extends ElementBase {
     return this.#designerState.runtime.getDocument(this);
   }
 
-  /** 当前编辑的画板（ADR-0108）：`null` 是主画布，其余是弹框 id。 */
+  /** 当前编辑的画板：`null` 是主画布，其余是弹框 id。 */
   get artboard(): string | null {
     return this.#designerState.session.artboard;
   }
@@ -388,7 +388,7 @@ export class BaseScreenDesignerElement extends ElementBase {
   }
 
   /**
-   * 流式落稿（ADR-0112 §2.5）：先提交骨架命令（全部几何），草案以「生成中」挂出、不可采纳；
+   * 流式落稿：先提交骨架命令（全部几何），草案以「生成中」挂出、不可采纳；
    * 之后用 `extendChangeProposal` 逐块追加内容，用 `finishChangeProposal` 结束。
    * 中途取消用 `discardPendingChange`。传输由宿主负责，引擎不感知。
    */
@@ -449,7 +449,7 @@ export class BaseScreenDesignerElement extends ElementBase {
   }
 
   /**
-   * 把组件（缺省为当前选区，连同后代）提取为分片组合（ADR-0100）：只读，不改文档。
+   * 把组件（缺省为当前选区，连同后代）提取为分片组合：只读，不改文档。
    * 结果可直接交给 `insertComponentFragment`，或补上 id / name / category 作为物料库分片保存。
    * 选区引用变量时失败关闭；被舍弃的条件样式、锁定 / 隐藏状态与跨出选区的关系以 warning 诊断告知。
    */
@@ -483,7 +483,7 @@ export class BaseScreenDesignerElement extends ElementBase {
   }
 
   /**
-   * 宿主设置/清除画布调色板（ADR-0048）：经 session 事务（update-canvas）提交，失败关闭零副作用。
+   * 宿主设置/清除画布调色板：经 session 事务（update-canvas）提交，失败关闭零副作用。
    */
   setCanvasBackground(
     background: ScreenCanvasBackground | null,
@@ -492,7 +492,7 @@ export class BaseScreenDesignerElement extends ElementBase {
   }
 
   /**
-   * 宿主设置/清除画布背景图片（ADR-0043）：经 session 事务（update-canvas）提交，失败关闭零副作用；
+   * 宿主设置/清除画布背景图片：经 session 事务（update-canvas）提交，失败关闭零副作用；
    * `backgroundImage` 为 `null` 时清除背景并同时清除 fit；设置时未传 `fit` 保留既有 fit（无则按 cover 渲染）。
    */
   setCanvasBackgroundImage(
@@ -507,7 +507,7 @@ export class BaseScreenDesignerElement extends ElementBase {
   }
 
   /**
-   * 宿主素材选择提交（ADR-0089）：会话守护（requestId 匹配且未过期）后写入画布背景或
+   * 宿主素材选择提交：会话守护（requestId 匹配且未过期）后写入画布背景或
    * legacy 组件 dataSource；成功消费会话，失败关闭零副作用。
    */
   commitHostResourceSelection(

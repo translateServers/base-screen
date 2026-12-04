@@ -1,5 +1,5 @@
 /**
- * 意图层 IR（ADR-0113 §2.2）：模型产出的「这屏讲什么、怎么分区、每块用什么」。
+ * 意图层 IR：模型产出的「这屏讲什么、怎么分区、每块用什么」。
  *
  * 宿主侧格式，不进 `contracts`，也没有版本字段：演进靠加可选键。IR 不含像素——几何由布局求解器
  * 按区域与顺序算出；数值只能是模型给的示例数据、或对宿主数据集的引用，不是画面上的真实数值。
@@ -17,7 +17,7 @@ export interface IntentKpiDelta {
 }
 
 /**
- * 指标卡读数据集的一个字段（ADR-0114 D4）。结果只能有一行：文本物料只读第一行。
+ * 指标卡读数据集的一个字段。结果只能有一行：文本物料只读第一行。
  * 有 `bind` 时模型不得写 `value` / `delta`——真实数值配示例增减量比整张示例卡更误导。
  */
 export interface IntentKpiBind {
@@ -27,7 +27,7 @@ export interface IntentKpiBind {
 }
 
 /**
- * 一条阈值状态（ADR-0115 D2 状态来源 threshold）：数值满足 `op value` 时切到 `tone` 的外观。
+ * 一条阈值状态（状态来源 threshold）：数值满足 `op value` 时切到 `tone` 的外观。
  * 规则按顺序判定、第一条命中即停，所以严重的写在前面。
  */
 export interface IntentStateRule {
@@ -39,7 +39,7 @@ export interface IntentStateRule {
 }
 
 /**
- * 指标卡的状态（ADR-0115 D1 / D2）：只对绑定了数据集字段的指标卡编译——示例数值不是真实数据，
+ * 指标卡的状态：只对绑定了数据集字段的指标卡编译——示例数值不是真实数据，
  * 按它判定阈值没有意义（`AGENT_STATE_NEEDS_DATA`）。
  */
 export interface IntentKpiStates {
@@ -47,15 +47,15 @@ export interface IntentKpiStates {
   /** 阈值是模型补的（用户没说具体数）：提案理由里提示用户核对（`INTENT_STATE_SUGGESTED`）。 */
   readonly suggested?: boolean;
   /**
-   * 状态来源（ADR-0115 D2）：缺省为 `threshold`（按 `rules` 判定）；`level-scale` 表示按宿主为该字段
-   * 声明的分级表生成（ADR-0110 §2.6.3 的同一套规则），此时 `rules` 为空。宿主没给分级表时不编译、
+   * 状态来源：缺省为 `threshold`（按 `rules` 判定）；`level-scale` 表示按宿主为该字段
+   * 声明的分级表生成（同一套规则），此时 `rules` 为空。宿主没给分级表时不编译、
    * 写进理由（`AGENT_STATE_LEVEL_SCALE_UNAVAILABLE`）。
    */
   readonly source?: 'threshold' | 'level-scale';
 }
 
 /**
- * 句柄（ADR-0115 D1）：模型给块 / 指标卡起的短名，联动按它（或按标题）指向组件。
+ * 句柄：模型给块 / 指标卡起的短名，联动按它（或按标题）指向组件。
  * 小写字母开头，字母、数字、连字符，至多 32 字符。
  */
 export type IntentKey = string;
@@ -104,7 +104,7 @@ export type IntentBind =
   | {
       readonly kind: 'dataset';
       readonly datasetId: string;
-      /** 角色 id → 字段 id（ADR-0114 D4）；缺省时编译器按列类型分配（阶段 2 的行为）。 */
+      /** 角色 id → 字段 id；缺省时编译器按列类型分配（阶段 2 的行为）。 */
       readonly fields?: Readonly<Record<string, readonly string[]>>;
       /** 查询参数；与数据集声明的默认值合并，取值须合法。 */
       readonly params?: Readonly<Record<string, string | number | boolean>>;
@@ -164,7 +164,7 @@ export interface IntentSplit {
 export type IntentRegion = IntentBand | IntentGrid | IntentSplit;
 
 /**
- * 联动（ADR-0115 D2）：一个块的事件驱动另一些块。`from` / `to` 写块或指标卡的 `key`，或它的标题。
+ * 联动：一个块的事件驱动另一些块。`from` / `to` 写块或指标卡的 `key`，或它的标题。
  *
  * - `filter`：点了来源块，把事件里的一个值写进目标块数据集的查询参数（只经数据集参数，不做前端过滤）。
  *   编译器推出一个变量承接这个值，目标实例的参数改为引用该变量；`field` 是来源行里的字段
@@ -179,7 +179,7 @@ export type IntentInteraction =
       readonly field?: string;
       readonly to: readonly string[];
       readonly param: string;
-      /** 再点同一项恢复原来的取值（ADR-0115 D2）：编译成蓝图条件分支。 */
+      /** 再点同一项恢复原来的取值：编译成蓝图条件分支。 */
       readonly reset?: true;
       readonly origin: string;
     }
@@ -193,7 +193,7 @@ export type IntentInteraction =
     }
   | {
       /**
-       * 设状态（ADR-0115 D2）：点来源 → 把目标指标切到它某个已声明的状态（按状态名或色调找），
+       * 设状态：点来源 → 把目标指标切到它某个已声明的状态（按状态名或色调找），
        * `reset` 表示恢复按判定显示。目标必须是本屏声明了 `states` 的指标。
        */
       readonly kind: 'state';
@@ -211,7 +211,7 @@ export interface ScreenIntent {
   readonly style?: string;
   /** 区域按从上到下的顺序。 */
   readonly regions: readonly IntentRegion[];
-  /** 联动（ADR-0115）；变量由编译器推出，模型不写。 */
+  /** 联动；变量由编译器推出，模型不写。 */
   readonly interactions?: readonly IntentInteraction[];
 }
 

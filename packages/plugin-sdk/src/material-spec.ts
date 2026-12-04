@@ -31,13 +31,13 @@ import {
 } from './material-template.js';
 
 /**
- * 物料规格（base-screen-docs ADR-0105 §2.2）：作者只写「这个组件有哪些可调项、读什么数据」，
+ * 物料规格：作者只写「这个组件有哪些可调项、读什么数据」，
  * Manifest、检查器描述符、数据契约与表格适配器都从这里派生。
  *
- * 范式内建为默认（ADR-0099 §2.7 预告的作者面辅助）：
+ * 范式内建为默认（预告的作者面辅助）：
  * - 字段按分区声明，分区决定落在 props 还是 style（§2.2 判据：会随告警 / 主题变化的视觉量进 style），
  *   分区顺序固定为 §2.4 的「读数格式 → 结构 → 文字 → 填充与描边 → 语义色（收起）→ 动效（仅全量）」；
- * - 字段不写控件，由 ADR-0102 的推导表决定；读数格式走通用配置组；
+ * - 字段不写控件，由 的推导表决定；读数格式走通用配置组；
  * - 数据只有三种形状（T2）：无数据、单值、多行（按角色绑定列）。
  *
  * 规格是 JSON 安全的纯数据，可存储、可回读编辑；它不包含渲染代码。
@@ -57,7 +57,7 @@ export interface BaseScreenMaterialSpecField {
   readonly key: string;
   readonly label: string;
   /**
-   * 分区 id：内置 6 项之一，或规格 `customSections` 中声明的自定义分区 id（ADR-0120 §4.1）。
+   * 分区 id：内置 6 项之一，或规格 `customSections` 中声明的自定义分区 id。
    */
   readonly section: string;
   readonly kind: BaseScreenMaterialSpecFieldKind;
@@ -67,7 +67,7 @@ export interface BaseScreenMaterialSpecField {
   readonly min?: number;
   readonly max?: number;
   readonly step?: number;
-  /** 仅 number：单位不写进标签（ADR-0099 R5）。 */
+  /** 仅 number：单位不写进标签。 */
   readonly unit?: string;
   /** 仅 choice：2–12 个取值。 */
   readonly options?: readonly string[];
@@ -116,33 +116,33 @@ export interface BaseScreenMaterialSpec {
   readonly defaultSize: ScreenSize;
   /** 是否允许旋转，缺省允许。原子物料不容纳子节点（L3 结构由容器承担）。 */
   readonly rotate?: boolean;
-  /** 开启读数格式配置组（ADR-0102 §11）；渲染函数用 `formatNumber` 读取。 */
+  /** 开启读数格式配置组；渲染函数用 `formatNumber` 读取。 */
   readonly numberFormat?: BaseScreenMaterialSpecNumberFormat;
   readonly fields: readonly BaseScreenMaterialSpecField[];
   readonly data: BaseScreenMaterialSpecData;
   /**
-   * L2 受限图元模板（ADR-0116）：给出时物料不需要渲染代码，在线包只有规格；
+   * L2 受限图元模板：给出时物料不需要渲染代码，在线包只有规格；
    * 与渲染函数互斥（`createBaseScreenSpecMaterialDefinition` 同时收到两者即失败）。
    */
   readonly template?: BaseScreenMaterialTemplate;
   /**
-   * L3 隔离代码物料（ADR-0117）：给出时渲染代码只在沙箱 iframe 里运行，由
+   * L3 隔离代码物料：给出时渲染代码只在沙箱 iframe 里运行，由
    * `createBaseScreenIsolatedMaterialDefinition` 注册。与 `template` 互斥，也不能交给
    * `createBaseScreenSpecMaterialDefinition`（同 realm 渲染函数）。
    */
   readonly isolated?: BaseScreenMaterialSpecIsolated;
-  /** 模板节点可派发的事件（ADR-0116 §2.6），进蓝图事件列表。 */
+  /** 模板节点可派发的事件，进蓝图事件列表。 */
   readonly events?: readonly BaseScreenMaterialSpecEvent[];
-  /** 状态外观预置会改写的样式字段（ADR-0115 D8），须是样式分区里声明的字段。 */
+  /** 状态外观预置会改写的样式字段，须是样式分区里声明的字段。 */
   readonly statePresetKeys?: readonly string[];
   /**
-   * 作者自定义分组（ADR-0120 §4.1）：内置 6 项之外、作者命名的检查器分区，最多 4 个。
+   * 作者自定义分组：内置 6 项之外、作者命名的检查器分区，最多 4 个。
    * `id` 与字段 `key` 同款校验（小写字母开头，仅字母数字），不得与内置 6 个 id 冲突。
    */
   readonly customSections?: readonly BaseScreenMaterialCustomSection[];
 }
 
-/** 自定义分组声明（ADR-0120 §4.1）：与内置分区同构，但 `id`/`label` 由作者指定。 */
+/** 自定义分组声明：与内置分区同构，但 `id`/`label` 由作者指定。 */
 export interface BaseScreenMaterialCustomSection {
   readonly id: string;
   readonly label: string;
@@ -152,7 +152,7 @@ export interface BaseScreenMaterialCustomSection {
 }
 
 export interface BaseScreenMaterialSpecIsolated {
-  /** 用到的宿主预置库名（如 `echarts`），最多 4 个、不重复；包不能自带依赖（ADR-0117 D9）。 */
+  /** 用到的宿主预置库名（如 `echarts`），最多 4 个、不重复；包不能自带依赖。 */
   readonly libraries?: readonly string[];
 }
 
@@ -215,7 +215,7 @@ const NUMBER_FORMAT_KEYS = new Set([
   'unit',
   'visibleWhen',
 ]);
-/** 读数格式配置组占用的 props 键：手写同名字段会和配置组冲突（ADR-0102 R14）。 */
+/** 读数格式配置组占用的 props 键：手写同名字段会和配置组冲突。 */
 const NUMBER_FORMAT_PROP_KEYS: ReadonlySet<string> = new Set([
   'decimals',
   'prefix',
@@ -225,7 +225,7 @@ const NUMBER_FORMAT_PROP_KEYS: ReadonlySet<string> = new Set([
 const KEY_PATTERN = /^[a-z][A-Za-z0-9]{0,39}$/;
 const MAX_FIELDS = 24;
 const MAX_KEYWORDS = 16;
-/** 自定义分组数量上限（ADR-0120 §7 第 1 条，2026-12-02 用户按建议值确认）。 */
+/** 自定义分组数量上限（第 1 条，2026-12-02 用户按建议值确认）。 */
 const MAX_CUSTOM_SECTIONS = 4;
 const MAX_ROLES = 6;
 const MAX_SAMPLE_ROWS = 200;
@@ -293,7 +293,7 @@ export function parseBaseScreenMaterialSpec(
   parseData(input.data, add);
   parseBaseScreenMaterialSpecEvents(input.events, add);
   if (input.statePresetKeys !== undefined) {
-    // 样式分区 = 内置 style 分区 + `target: 'style'` 的自定义分区（ADR-0120 §4.1「与内置分区同构」）。
+    // 样式分区 = 内置 style 分区 + `target: 'style'` 的自定义分区（「与内置分区同构」）。
     // 只认内置分区会让自定义 style 分组里声明的字段无法参与状态预置，与自定义分组的存在意义矛盾。
     const isStyleSection = (section: string): boolean =>
       BASE_SCREEN_MATERIAL_SPEC_SECTIONS.find((item) => item.id === section)?.target === 'style' ||
@@ -409,7 +409,7 @@ function parseNumberFormat(value: unknown, fields: readonly unknown[], add: AddD
 }
 
 /**
- * 自定义分组（ADR-0120 §4.1）：解析 `customSections`，返回合法 id 的集合供 `parseFields` 做
+ * 自定义分组：解析 `customSections`，返回合法 id 的集合供 `parseFields` 做
  * section 归属校验。数量超限或整体形状不对时不逐项展开（与 `fields` 超限时的处理方式一致）。
  */
 function parseCustomSections(
@@ -485,12 +485,12 @@ function parseFields(
     } else if (reserved.has(key)) {
       add(
         [...path, 'key'],
-        `${key} 是引擎保留样式（公共区统一提供），物料不再声明（ADR-0099 R6）。`,
+        `${key} 是引擎保留样式（公共区统一提供），物料不再声明。`,
       );
     } else if (NUMBER_FORMAT_PROP_KEYS.has(key)) {
       add(
         [...path, 'key'],
-        `${key} 属于读数格式配置组：开启 numberFormat，不要手写同名字段（ADR-0102 R14）。`,
+        `${key} 属于读数格式配置组：开启 numberFormat，不要手写同名字段。`,
       );
     }
     if (!isBaseScreenBoundedName(field.label, MAX_LABEL))
@@ -688,9 +688,9 @@ function parseData(data: unknown, add: AddDiagnostic): void {
 }
 
 export interface CompileBaseScreenMaterialSpecOptions {
-  /** 构建产物的标签名（ADR-0090 §5：随每次构建变化）。 */
+  /** 构建产物的标签名（随每次构建变化）。 */
   readonly tagName: string;
-  /** 软下架时为 false（ADR-0090 §6）。 */
+  /** 软下架时为 false。 */
   readonly libraryVisible?: boolean;
   readonly cover?: string;
 }
@@ -722,7 +722,7 @@ export function compileBaseScreenMaterialSpec(
     (target === 'props' ? defaultProps : defaultStyle)[field.key] = field.default;
   }
   const appearance: BaseScreenMaterialEditorSectionInput[] = [];
-  // 内置 6 项固定顺序在前，作者自定义分组（ADR-0120 §4.1）按声明顺序排在后面——两者都只是
+  // 内置 6 项固定顺序在前，作者自定义分组按声明顺序排在后面——两者都只是
   // editorDescriptor.appearance 的输入源，plugin-core/engine 本身早已接受任意 id/label 的分区。
   const sections: readonly {
     readonly id: string;
@@ -822,7 +822,7 @@ function formatFields(
 }
 
 /**
- * 分区 id → props/style 落点（ADR-0120 §4.1）：先查内置 6 项，再查规格自己的 `customSections`。
+ * 分区 id → props/style 落点：先查内置 6 项，再查规格自己的 `customSections`。
  * 导出给 `material-rendered-element.ts`、`material-template-audit.ts`、`material-spec-audit.ts`
  * 复用，不在各处各写一份硬编码映射。
  */
@@ -876,7 +876,7 @@ function editorField(
       : {
           when: [
             {
-              // 跨侧依赖显式写出（ADR-0105 P1）：同侧时省略，与手写描述符一致。
+              // 跨侧依赖显式写出（P1）：同侧时省略，与手写描述符一致。
               ...(conditionTarget !== undefined && conditionTarget !== target
                 ? { target: conditionTarget }
                 : {}),

@@ -30,7 +30,7 @@ export interface DesignerPopupPreviewCallbacks {
 const HIDE_DELAY_MS = 200;
 
 /**
- * 设计态的弹框预览（ADR-0108 §2.7，ADR-0109 沿用）。
+ * 设计态的弹框预览（沿用）。
  *
  * 设计器主渲染器是 design 模式，不建弹框浮层，主画布视图里弹框组件也被隐藏锁定。状态栏「事件」打开后，
  * 蓝图里的「打开弹框」在这里以预览模式另起一个渲染器呈现：只挂弹框里的组件、画布背景透明，

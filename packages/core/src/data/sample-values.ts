@@ -10,7 +10,7 @@ export interface ScreenSampleValueRef {
 }
 
 /**
- * 列出文档里全部带 `sample: true` 的 `inline` 取值（ADR-0112 §2.3）。
+ * 列出文档里全部带 `sample: true` 的 `inline` 取值。
  *
  * 只看取值引用的三个位置：组件 `dataValue`、数据源实例 `params`、变量 `value`。不深扫 props /
  * style——那里的任意 JSON 恰好长成 `{ kind: 'inline', sample: true }` 也不是取值引用。

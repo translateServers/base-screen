@@ -828,7 +828,7 @@
   cursor: pointer;
 }
 
-/* 主题色位（ADR-0098）：引用只对纯色有意义，渐变模式下整排隐藏；当前引用的色位带强调环。 */
+/* 主题色位：引用只对纯色有意义，渐变模式下整排隐藏；当前引用的色位带强调环。 */
 .designer-color-palette:not([data-color-palette-mode="solid"]) .designer-color-palette-theme {
   display: none;
 }

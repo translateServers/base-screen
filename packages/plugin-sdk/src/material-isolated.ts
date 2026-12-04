@@ -37,12 +37,12 @@ import {
 } from './material-state-view.js';
 
 /**
- * L3 隔离代码物料（base-screen-docs ADR-0117）：作者代码只在沙箱 iframe 里运行。
+ * L3 隔离代码物料：作者代码只在沙箱 iframe 里运行。
  *
  * - 外层是普通物料元素：renderer 照常 `new entry.constructor()`、写像素尺寸、赋 `model`；
  * - 同一文档里同一个包（同 tagName）的全部实例共用一个 `srcdoc` iframe，只给 `allow-scripts`
  *   （不透明源），CSP `default-src 'none'`、脚本按内容哈希放行（不用 nonce：动态 `import()` 会继承
- *   nonce，ADR-0117 §3.3）；
+ * nonce）；
  * - iframe 里画 canvas，画面拷成位图转移回来，宿主用 `bitmaprenderer` 显示；每实例限帧；
  * - 宿主下发时钟（每包每帧一条 `tick`），iframe 不依赖自己的 rAF；
  * - 只认握手交出的私有端口；入站消息类型白名单、字段精确匹配、限长；事件名必须在 Manifest 里，
@@ -65,10 +65,10 @@ export type BaseScreenIsolatedMaterialAuditKind = 'csp' | 'error' | 'protocol' |
 /**
  * 熔断的原因（只在 `kind: 'circuit'` 上出现，便于宿主分类展示与上报）：
  * - `host-csp`：沙箱文档加载完了，但宿主页面连最小的探针沙箱脚本都跑不起来——srcdoc 沙箱继承了
- *   宿主页面自己的 CSP（ADR-0117 §9.7 / §9.8）；
+ * 宿主页面自己的 CSP；
  * - `startup`：沙箱文档一直没有加载完——组件代码或预置库在加载阶段没有结束（顶层死循环、执行过久）；
  * - `handshake`：加载完了、宿主也能跑沙箱脚本，但引导没有回应握手；
- * - `sandbox-route`：配置了沙箱路由（ADR-0118），但宿主没能把文档交给路由（`resolve` 失败或返回的地址不可用）；
+ * - `sandbox-route`：配置了沙箱路由，但宿主没能把文档交给路由（`resolve` 失败或返回的地址不可用）；
  * - `stall` / `errors` / `protocol`：运行中卡死、连续出错、消息格式反复不合法。
  *
  * 配置了沙箱路由时，`host-csp` 指宿主页面的 CSP 没有放行沙箱路由（`frame-src`）。
@@ -90,7 +90,7 @@ export interface BaseScreenIsolatedMaterialAuditRecord {
   readonly cause?: BaseScreenIsolatedMaterialCircuitCause;
 }
 
-/** 一个包的沙箱文档（ADR-0118 §3.1）：同一个包恒定，可以按 `hash` 寻址与长期缓存。 */
+/** 一个包的沙箱文档：同一个包恒定，可以按 `hash` 寻址与长期缓存。 */
 export interface BaseScreenIsolatedSandboxDocument {
   readonly html: string;
   /** `sha256(html)` 的小写十六进制。 */
@@ -100,7 +100,7 @@ export interface BaseScreenIsolatedSandboxDocument {
 }
 
 /**
- * 沙箱宿主端口（ADR-0118 D1）：宿主把文档交给自己的沙箱路由，返回可以导航过去的 http(s) 地址。
+ * 沙箱宿主端口：宿主把文档交给自己的沙箱路由，返回可以导航过去的 http(s) 地址。
  * 配置了它，沙箱 iframe 用 `src` 加载这个地址，文档只受路由响应头里的 CSP 约束，不再继承宿主页面的
  * CSP；没配就照旧用 `srcdoc`。Base Screen 自己不发请求。
  */
@@ -118,13 +118,13 @@ export interface CreateBaseScreenIsolatedMaterialDefinitionOptions {
   readonly libraries?: readonly BaseScreenIsolatedMaterialLibrary[];
   readonly libraryVisible?: boolean;
   readonly cover?: string;
-  /** 每实例每秒最多回传几帧，默认 60（ADR-0117 §3.4）。 */
+  /** 每实例每秒最多回传几帧，默认 60。 */
   readonly maxFps?: number;
-  /** 违规与异常的审计记录（ADR-0117 §3.8）。 */
+  /** 违规与异常的审计记录。 */
   readonly onAudit?: (record: BaseScreenIsolatedMaterialAuditRecord) => void;
   /** 每画出一帧（宿主收到一张位图）调用一次；截图就绪判断与测量用。 */
   readonly onFrame?: (componentId: string) => void;
-  /** 沙箱路由（ADR-0118）；省略时用 `srcdoc`。 */
+  /** 沙箱路由；省略时用 `srcdoc`。 */
   readonly sandbox?: BaseScreenIsolatedSandboxHost;
 }
 
@@ -425,7 +425,7 @@ const ROUTE_HANDSHAKE_MESSAGE =
   '沙箱握手超时：沙箱路由可能没有返回这份文档，或响应头里的 CSP 挡住了脚本。';
 
 /**
- * 一个包的代码与库 → 沙箱文档。文档对同一个包恒定（ADR-0118 D2：握手口令不进文档），只生成一次。
+ * 一个包的代码与库 → 沙箱文档。文档对同一个包恒定（握手口令不进文档），只生成一次。
  * 引导是第一段脚本：它最先读取并清空 `window.name` 里的口令，预置库与作者代码都在它之后运行。
  */
 class PackageBundle {
@@ -652,7 +652,7 @@ class PackagePool {
   #lastFrame = 0;
   /** 沙箱文档的 load 事件是否已到（作者模块顶层卡住时 load 不会到）。 */
   #loaded = false;
-  /** 网络导航模式（ADR-0118）的沙箱地址；srcdoc 模式为 undefined。 */
+  /** 网络导航模式的沙箱地址；srcdoc 模式为 undefined。 */
   #sandboxUrl: URL | undefined;
   #stopWatchingFrames: (() => void) | undefined;
   #protocolViolations = 0;
@@ -705,7 +705,7 @@ class PackagePool {
     // 留在视口内、不可见：display:none / visibility:hidden 的跨源 iframe 会被节流。
     iframe.style.cssText =
       'position:fixed;left:0;top:0;width:1px;height:1px;border:0;opacity:0;pointer-events:none';
-    // 口令走 name 属性（ADR-0118 D2）：要在挂进文档、创建浏览上下文之前设好。
+    // 口令走 name 属性：要在挂进文档、创建浏览上下文之前设好。
     iframe.name = token;
     if (this.#sandboxUrl !== undefined) {
       this.#watchFrameViolations(this.#sandboxUrl);
@@ -729,7 +729,7 @@ class PackagePool {
   }
 
   /**
-   * 握手超时的诊断（ADR-0117 §9.8）：
+   * 握手超时的诊断：
    * - 文档没加载完 → 组件代码或预置库在加载阶段没有结束；
    * - 加载完了 → 用最小探针沙箱试一次：探针也跑不起来就是宿主页面的 CSP 挡住了（srcdoc 继承）；
    *   探针能跑就是引导本身没有回应。
@@ -767,7 +767,7 @@ class PackagePool {
   }
 
   /**
-   * 握手完成前监听宿主文档的 `frame-src` 违规（ADR-0118 §3.6）：被拦的正是这个沙箱地址，就是宿主页面
+   * 握手完成前监听宿主文档的 `frame-src` 违规：被拦的正是这个沙箱地址，就是宿主页面
    * 的 CSP 没有放行沙箱路由，当场熔断并写明要放行的来源，不必等握手超时。
    */
   #watchFrameViolations(target: URL): void {
@@ -1296,7 +1296,7 @@ function createIsolatedMaterialElement(config: ElementConfig): BaseScreenMateria
     }
   }
 
-  // configurable：宿主「仅更新清单」需要把新 Manifest 挂回同一个构造器（ADR-0090 兼容矩阵）。
+  // configurable：宿主「仅更新清单」需要把新 Manifest 挂回同一个构造器（兼容矩阵）。
   Object.defineProperty(IsolatedMaterialElement, 'manifest', {
     value: config.manifest,
     configurable: true,

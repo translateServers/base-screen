@@ -1,5 +1,5 @@
 /**
- * 推送式数据源（ADR-0104）：宿主订阅端口的事件、连接状态与能力声明。
+ * 推送式数据源：宿主订阅端口的事件、连接状态与能力声明。
  *
  * 这些类型只描述「宿主 → 基座」的运行期事件与宿主侧能力，全部 JSON-safe，
  * 不携带任何传输细节（地址、主题、子协议、凭证）。文档里只出现 `updatePolicy.mode: 'push'`。
@@ -72,7 +72,7 @@ export interface ScreenSourceDelivery {
   };
 }
 
-/** 等级色调：映射到文档状态色位（ADR-0110 §2.6.4）。 */
+/** 等级色调：映射到文档状态色位。 */
 export type ScreenLevelTone = 'danger' | 'warning' | 'info' | 'success';
 
 export interface ScreenLevelScaleLevel {
@@ -84,7 +84,7 @@ export interface ScreenLevelScaleLevel {
 }
 
 /**
- * 宿主分级表（ADR-0110 §2.6.2）：只有等级，没有样式。只在作者面使用，文档不保存，运行时不读。
+ * 宿主分级表：只有等级，没有样式。只在作者面使用，文档不保存，运行时不读。
  * 资源类型贡献（`dataResourceType.levelScales`）与来源目录项（`ScreenHostCatalogDescriptor.levelScales`）同形。
  */
 export interface ScreenLevelScale {
