@@ -916,7 +916,7 @@ async function main() {
       fail(`G: 内置测试文案不对：${builtinTestText}`);
     }
 
-    // ---------- H. REST 闭环（A28） ----------
+    // ---------- H. REST 闭环 ----------
     await page.locator('[data-ds-create]').click();
     await page.waitForSelector('[data-ds-form]', { timeout: 15_000 });
     await page.locator('[data-ds-field="name"]').fill('冒烟 REST');
@@ -1154,7 +1154,7 @@ async function main() {
     }
     await dsCloseDrawer();
 
-    // ---------- K. 删除保护（A33） ----------
+    // ---------- K. 删除保护 ----------
     await dsGotoList();
     await dsRow(sqliteItem.datasetId).locator('[data-ds-action="delete"]').click();
     await page.waitForSelector('[data-ds-dialog="delete-blocked"]', { timeout: 20_000 });

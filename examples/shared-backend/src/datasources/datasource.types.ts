@@ -14,7 +14,7 @@ export type { DatasetFieldDefinition, DatasetParameterDefinition, DatasetValueTy
  * 1. 自建字段一律 `nullable: true`——SQLite 是动态类型且允许 NULL，声明 `nullable:false`
  *    会让契约解析器在遇到一个 null 单元格时把整份响应判非法（`HOST_DATASET_INVALID`）。
  * 2. 单元格只允许标量（`string | number | boolean | null`）：嵌套对象/数组在 REST 侧
- *    降级成 JSON 字符串，在静态侧直接拒绝（PRD Q5）。
+ *    降级成 JSON 字符串，在静态侧直接拒绝。
  * 3. `config` 带版本号 `v`，读取侧只接受已知版本（失败关闭，不做猜测性迁移）。
  */
 
@@ -30,7 +30,7 @@ export const STORED_DATASOURCE_TYPES: readonly StoredDataSourceType[] = [
   'static',
 ];
 
-/** 列表页 `?type=` 的取值域（PRD 9.1 #1）。 */
+/** 列表页 `?type=` 的取值域。 */
 export const DATASOURCE_TYPE_FILTERS: readonly (DataSourceType | 'all')[] = [
   'all',
   'builtin',
@@ -61,7 +61,7 @@ export const DATASOURCE_CONFIG_VERSION = 1;
 /** 参数名（不含冒号）：也是 SQL 里 `:name` 的合法名字。 */
 export const PARAMETER_NAME_PATTERN: RegExp = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/;
 
-/** 参数值类型（PRD 8.5：只允许 string / number，布尔在本轮不暴露给 SQL 参数）。 */
+/** 参数值类型（只允许 string / number，布尔在本轮不暴露给 SQL 参数）。 */
 export type ParameterValueType = 'string' | 'number';
 
 /** 单元格：契约里 tabular 的单元格只允许标量与 null。 */
@@ -78,11 +78,11 @@ export const MAX_REST_HEADERS = 10;
 export const MAX_STATIC_ROWS = 200;
 export const MAX_STATIC_BYTES = 64 * 1024;
 export const MAX_DATASET_FIELDS = 256;
-/** 单次取数最多返回 500 行（PRD S3）；执行器多读一行用于判断截断。 */
+/** 单次取数最多返回 500 行；执行器多读一行用于判断截断。 */
 export const MAX_RESULT_ROWS = 500;
 /** 预览只显示前 20 行，但 `rowCount` 仍是真实取值行数（上限 500）。 */
 export const MAX_PREVIEW_ROWS = 20;
-/** 单次结果内存上限 1 MiB（PRD S7），与契约整包上限一致。 */
+/** 单次结果内存上限 1 MiB，与契约整包上限一致。 */
 export const MAX_RESULT_BYTES = 1024 * 1024;
 export const DEFAULT_SQLITE_TIMEOUT_MS = 3000;
 export const DEFAULT_REST_TIMEOUT_MS = 8000;
@@ -110,7 +110,7 @@ export interface SelectedColumn {
   readonly declaredType: string;
 }
 
-/** 表模式过滤条件：只做等值 `列 = :参数名`（PRD Q4）。 */
+/** 表模式过滤条件：只做等值 `列 = :参数名`。 */
 export interface TableFilter {
   readonly column: string;
   readonly param: string;
@@ -136,7 +136,7 @@ export interface SqliteSqlConfig {
   readonly v: typeof DATASOURCE_CONFIG_VERSION;
   readonly mode: 'sql';
   readonly file: string;
-  /** 单条 SELECT / WITH（保存与执行前都要重新过词法检查，PRD R4）。 */
+  /** 单条 SELECT / WITH（保存与执行前都要重新过词法检查）。 */
   readonly sql: string;
   readonly params: readonly ParameterDeclaration[];
 }

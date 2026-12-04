@@ -9,7 +9,7 @@ import type { CellScalar, DatasourceRow, SelectedColumn } from '../datasources/d
  *    会让契约的 `parseRows` 在遇到一个 null 单元格时判整份响应非法（`HOST_DATASET_INVALID`），
  *    而「某行某列恰好是 null」在真实库里是常态。
  * 2. **`query` 用落库字段投影**（`projectRows`），不是重新推断：`describe.fields` 与
- *    `query.fields` 的逐字段一致由构造保证（A3/A24），并逐格 `coerceCell` 强制类型，
+ *    `query.fields` 的逐字段一致由构造保证，并逐格 `coerceCell` 强制类型，
  *    保证契约的 `validCell` 永远通过。
  *
  * `coerceCell` 在 `src/sqlite/sqlite-runner.cjs` 里有一份**规则相同**的 JS 实现（执行器

@@ -838,7 +838,7 @@ export type ScreenDocumentCommand = {
     readonly variables: readonly ScreenVariableEntry[];
 }
 /**
-* 整体替换从画布集合（ADR-0109）；空数组删除字段。`startCanvasId`：缺省保持原值，`null` 删除。
+* 整体替换从画布集合；空数组删除字段。`startCanvasId`：缺省保持原值，`null` 删除。
 * 组件归属、起始页与蓝图引用由文档校验把关。
 */
 | {
@@ -847,7 +847,7 @@ export type ScreenDocumentCommand = {
     readonly startCanvasId?: string | null;
 }
 /**
-* 把根组件移到另一块画布（`null` = 主画布，ADR-0109）：写 / 删 `canvasId`、移出主画布时去掉
+* 把根组件移到另一块画布（`null` = 主画布）：写 / 删 `canvasId`、移出主画布时去掉
 * `belowSubCanvas`、移入弹框时把位置夹进面板范围。子组件随根组件移动，不能单独移动。
 */
 | {
@@ -863,7 +863,7 @@ export type ScreenDocumentCommand = {
     readonly patch: ScreenThemePatch;
 }
 /**
-* 按 id 的文档级集合局部命令（ADR-0115 D4）：只动点名的项，其余原样保留，
+* 按 id 的文档级集合局部命令：只动点名的项，其余原样保留，
 * 一份提案里的多组改动因此可以各自独立采纳。新增遇到已有 id、删除 / 更新遇到不存在的 id 都失败。
 */
 | {

@@ -57,7 +57,7 @@ describe('buildCustomDatasetId', () => {
 });
 
 describe('suggestDatasetId', () => {
-  it('suggests a suffixed name without adopting it automatically (P8)', () => {
+  it('suggests a suffixed name without adopting it automatically', () => {
     const taken = new Set(['custom.press-line-a', 'custom.press-line-a-2']);
     const suggestion = suggestDatasetId('custom.press-line-a', (id) => taken.has(id));
     expect(suggestion).toBe('custom.press-line-a-3');

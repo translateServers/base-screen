@@ -20,7 +20,7 @@ import {
 } from './support/temp-dir';
 
 /**
- * 数据源管理与 SQL 安全边界的 HTTP 层验收（PRD A1 / A5–A8 / A11 / A13–A22）。
+ * 数据源管理与 SQL 安全边界的 HTTP 层验收。
  *
  * 为什么全部走真实 AppModule + 真实 HTTP：A20/A21 的价值在于「词法守卫 → 执行器 →
  * 文件真的没变」这条完整链路；A5/A8/A13 需要真实的上游 HTTP（本地起一个 127.0.0.1
@@ -34,7 +34,7 @@ const PRESS_ROWS = Array.from({ length: 12 }, (_unused, index) => ({
   value: 70 + index / 10,
 }));
 
-/** 上游按 pathname 分派；`hits` 用于断言「空 URL 不发请求」（A5）。 */
+/** 上游按 pathname 分派；`hits` 用于断言「空 URL 不发请求」。 */
 const hits = new Map<string, number>();
 
 /** 上游最后一次收到的请求头（按 pathname）。用于断言 header 注入没有真的发出去。 */
@@ -833,7 +833,7 @@ describe('A20 · 只读（HTTP 两条路径 + 文件不变）', () => {
   it('rejects a stored write statement on the /api/datasets query path too', async () => {
     const file = join(directory, 'workshop.db');
     const before = snapshot(file);
-    // 直接写库模拟"绕过保存校验"的行（R4：执行前必须重新过词法检查）
+    // 直接写库模拟"绕过保存校验"的行（执行前必须重新过词法检查）
     await prisma.dataSource.create({
       data: {
         datasetId: 'custom.write-attempt',
@@ -924,7 +924,7 @@ describe('A23 · 超时的 HTTP 映射', () => {
     expect(contract.body).toMatchObject({ error: 'QUERY_TIMEOUT' });
     expect(String((contract.body as { message: string }).message)).toContain('查询超时');
 
-    // 三条路由的口径（PRD 修订）：
+    // 三条路由的口径：
     //   契约 `/datasets/:id/query` → 500；`/datasources/preview` → 200 + ok:false；
     //   `/datasources/:id/test`（已存配置）→ 200 + ok:false
     const storedTest = await request(app.getHttpServer())
@@ -973,7 +973,7 @@ describe('A22 · 截断（管理与契约两条路径）', () => {
   }, 30_000);
 });
 
-describe('S5 附加 · header 注入（PRD 未写，按失败关闭评估）', () => {
+describe('S5 附加 · header 注入', () => {
   it('rejects CRLF in a header name as INVALID_REQUEST without calling upstream', async () => {
     const before = hitsOf('/ok');
     const response = await request(app.getHttpServer())

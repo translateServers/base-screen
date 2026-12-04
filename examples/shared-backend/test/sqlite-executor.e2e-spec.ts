@@ -155,7 +155,7 @@ describe('workshop.db（演示库）', () => {
 });
 
 describe('describe（表结构）', () => {
-  it('lists tables and views, and marks BLOB columns unsupported (A18)', async () => {
+  it('lists tables and views, and marks BLOB columns unsupported', async () => {
     const schema = await executor.describe(databaseFile);
     expect(schema.tables.map((table) => table.name)).toEqual([
       'device_photos',

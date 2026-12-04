@@ -102,9 +102,9 @@ export interface SqliteQueryRequest {
   readonly file: string;
   readonly sql: string;
   readonly params?: Readonly<Record<string, string | number>>;
-  /** 返回行数上限，默认 500（PRD S3）。 */
+  /** 返回行数上限，默认 500。 */
   readonly maxRows?: number;
-  /** 结果字节预算（PRD S7），默认 1 MiB。 */
+  /** 结果字节预算，默认 1 MiB。 */
   readonly maxBytes?: number;
   /** 落库字段的 valueType：给了就按它强制类型，保证契约 validCell 通过。 */
   readonly fieldTypes?: Readonly<Record<string, DatasetValueType>>;
@@ -200,7 +200,7 @@ export class SqliteExecutorService implements OnModuleInit, OnModuleDestroy {
     return this.queryTimeoutMs;
   }
 
-  /** 启动自检：`op:'ping'` 验证 `node:sqlite` 与所需 API 都在（R1），缺失即启动失败。 */
+  /** 启动自检：`op:'ping'` 验证 `node:sqlite` 与所需 API 都在，缺失即启动失败。 */
   async onModuleInit(): Promise<void> {
     await this.ping();
   }

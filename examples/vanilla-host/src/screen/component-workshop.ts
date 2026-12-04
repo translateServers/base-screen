@@ -3294,7 +3294,7 @@ export async function draftTemplateMaterialWithAgent(input: {
 /**
  * 智能体草稿的失败关闭检查（威胁表、验收标准）：F 级框架源码产物只属于宿主作者
  * 手工新建的组件，模型输出里一旦出现这三个字段就整份拒绝。不做静默丢弃——静默丢弃会让"模型以为
- * 交了 F 级方案、实际被悄悄降级"变成不可见的认知偏差，而这正是 ADR 要求失败关闭的原因。
+ * 交了 F 级方案、实际被悄悄降级"变成不可见的认知偏差，因此这里必须失败关闭而不是静默降级。
  */
 const AGENT_FORBIDDEN_FRAMEWORK_KEYS = [
   'authoringSource',

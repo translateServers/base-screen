@@ -12,7 +12,7 @@ import { AllExceptionsFilter } from '../src/common/filters/all-exceptions.filter
  *
  * 早先的实现只保留 `{error, message}`，于是 `DATASOURCE_IN_USE` 挂上去的 `refScreens`
  * 在 HTTP 层被静默丢掉：删除保护弹层只能显示「被 1 张大屏使用」，列不出是哪一张，
- * 「去解绑」入口也就无从渲染（PRD A10 / A33）。
+ * 「去解绑」入口也就无从渲染。
  */
 
 interface CapturedResponse {
@@ -123,7 +123,7 @@ describe('AllExceptionsFilter', () => {
       error: 'INTERNAL_ERROR',
       message: 'Unexpected server error.',
     });
-    // 原始 message 不外泄（可能带绝对路径，PRD A17）。
+    // 原始 message 不外泄（可能带绝对路径）。
     expect(JSON.stringify(result.body)).not.toContain('boom');
   });
 });

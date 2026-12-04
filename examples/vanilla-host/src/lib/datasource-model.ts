@@ -172,7 +172,7 @@ export function slugify(name: string): string {
 }
 
 /**
- * datasetId 实时预览（PRD 10.3：抽屉里灰色只读、随名称变化）。
+ * datasetId 实时预览（抽屉里灰色只读、随名称变化）。
  *
  * @param name 当前名称输入框的值。
  * @param nextSequence 后端会用的序号（当前自建数 + 1）；纯中文名称时用它拼 `custom.ds-<n>`。
@@ -687,7 +687,7 @@ export function cellText(cell: DatasourceCell | undefined): string {
 /**
  * 编辑文本 → 单元格标量：`true/false` → boolean，纯数字 → number，空串 → null。
  *
- * 只允许标量（PRD Q5）：用户即使在单元格里敲 `{"a":1}`，也只会被当成那段文本，
+ * 只允许标量：用户即使在单元格里敲 `{"a":1}`，也只会被当成那段文本，
  * 不会被解析成嵌套对象——这样「嵌套值非法」在 UI 层根本不可能发生。
  */
 export function parseCellText(text: string): DatasourceCell {

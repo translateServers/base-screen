@@ -82,7 +82,7 @@ function mappingSummary(options: DesignerDatasetConfigurationOptions): string {
   return parts.length === 0 ? DESIGNER_UI_TEXT.data.groups.mappingEmpty : parts.join(' \u00b7 ');
 }
 
-/** 参数位的取值文案用设计稿的「固定值」，与数据集/变量术语区分。 */
+/** 参数位的取值文案用「固定值」，与数据集/变量术语区分。 */
 const PARAMETER_REF_TEXT = {
   ...DESIGNER_UI_TEXT.data.ref,
   tab: { ...DESIGNER_UI_TEXT.data.ref.tab, inline: DESIGNER_UI_TEXT.dataset.literal },
@@ -190,7 +190,7 @@ function renderDatasetSummary(
   summary.tabIndex = -1;
   const header = ownerDocument.createElement('div');
   header.className = 'designer-dataset-summary-header';
-  // 设计稿的标识块：图标 → 名称 + 类型徽标 → key。三行的信息量比「只有名字 + 更换」多，
+  // 标识块：图标 → 名称 + 类型徽标 → key。三行的信息量比「只有名字 + 更换」多，
   // 但占的是同一块高度（图标列与右侧动作列夹住中间两行文案）。
   const mark = ownerDocument.createElement('span');
   mark.className = 'designer-dataset-summary-mark';
@@ -228,7 +228,7 @@ function renderDatasetSummary(
     header.setAttribute('aria-description', descriptor.description);
   }
   appendInstancePicker(ownerDocument, summary, options);
-  // 检查器把三颗灯放在卡片里（设计稿 `.health`）：它就是「这份来源现在通不通」的答案，
+  // 检查器把三颗灯放在卡片里：它就是「这份来源现在通不通」的答案，
   // 与卡片内的名称/描述属于同一块信息。工作台另有诊断列（带失败诊断码），这里不再重复。
   if (options.surface === 'inspector') {
     summary.appendChild(renderHostHealth(ownerDocument, options.link));
@@ -516,7 +516,7 @@ function renderBindingRole(
   const roleSection = ownerDocument.createElement('div');
   roleSection.className = 'designer-dataset-binding-role';
   roleSection.dataset.datasetBindingRole = role.id;
-  // 设计稿的映射行是**一行**：左侧角色名，右侧字段触发器。旧形态把角色名与「已选 n 项」
+  // 映射行是**一行**：左侧角色名，右侧字段触发器。旧形态把角色名与「已选 n 项」
   // 摊成一行、触发器再占一行，两行说的是同一件事——组头摘要已经写了映射结果，
   // 行内再报一次计数只是噪声，还把三段映射撑成 200px 高。
   const roleName = ownerDocument.createElement('strong');

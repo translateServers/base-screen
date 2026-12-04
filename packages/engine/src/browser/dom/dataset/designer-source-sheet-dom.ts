@@ -13,10 +13,10 @@ import type {
 } from './designer-dataset-types.js';
 
 /**
- * 来源选择浮层（v7 设计稿的 `.source-sheet`）：数据集 / 变量 / 固定值三个页签。
+ * 来源选择浮层（v7 `.source-sheet`）：数据集 / 变量 / 固定值三个页签。
  *
  * 为什么是浮层而不是把三份内容并进面板流：
- * 1. 设计稿的交互模型是「更换来源 → 选完就回到面板」，浮层是这次选择的**唯一现场**；
+ * 1. 交互模型是「更换来源 → 选完就回到面板」，浮层是这次选择的**唯一现场**；
  * 2. 它必须盖住面板（含底部状态条），否则底下那份「已同步 / 刷新数据」会与浮层抢焦点；
  * 3. 浮层内容全部复用既有渲染器（目录结果区、变量列表、固定值 JSON），不新增第二条数据路径。
  *
@@ -187,7 +187,7 @@ function renderVariableList(options: DesignerDataSourcePanelOptions): HTMLElemen
 /**
  * 固定值页签的初始内容。
  *
- * 已有的固定值草稿优先；没有草稿时**用当前响应里的记录数组做种子**（设计稿同款）——
+ * 已有的固定值草稿优先；没有草稿时**用当前响应里的记录数组做种子**——
  * 从 `null` 开始改，等于让人手打一份 JSON 才能看见成果，而这份数据刚刚就在面板上显示过。
  */
 function seedFixedDraft(options: DesignerDataSourcePanelOptions): string {
@@ -229,7 +229,7 @@ function renderFixedEditor(ownerDocument: Document, draft: string): HTMLElement 
   });
   area.dataset.sourceSheetFixed = 'true';
   area.spellcheck = false;
-  // 错误与有效性一律写在浮层脚注里（设计稿 `.foot-note.is-error`）：文本域下方再挂一条，
+  // 错误与有效性一律写在浮层脚注里：文本域下方再挂一条，
   // 会让可选区高度随错字抖动，而脚注本来就一直在。
   wrap.append(toolbar, area);
   return wrap;

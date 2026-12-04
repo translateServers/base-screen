@@ -11,7 +11,7 @@ import type { ScreenDataBindingRole } from '@base-screen/core';
 import type { BaseScreenMaterialStaticDataDescriptor } from '@base-screen/plugin-core';
 import type { DesignerDataStateView } from './designer-data-state.js';
 
-/** 来源选择浮层的三个页签（v7 设计稿）：数据集 / 变量 / 固定值。 */
+/** 来源选择浮层的三个页签（v7 ）：数据集 / 变量 / 固定值。 */
 export type DesignerSourcePickerTab = 'dataset' | 'variable' | 'fixed';
 
 export type DesignerDataSourceMode = 'none' | 'static' | 'variable' | 'dataset' | 'host-resource';

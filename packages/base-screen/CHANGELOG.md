@@ -4,14 +4,14 @@
 
 ### Minor Changes
 
-- 5e27baa: 生成产物的版面硬校验（ADR-0112 S1）：
+- 5e27baa: 生成产物的版面硬校验：
 
   - contracts 新增 4 个诊断码 `LAYOUT_FONT_TOO_SMALL`、`LAYOUT_OUT_OF_BOUNDS`、`LAYOUT_OVERLAP`、`LAYOUT_CONTRAST_LOW`。
   - core 新增纯函数 `auditScreenLayout(document, options)`：字号下限、越界（含弹框从画布）、同级部分重叠（完整包住视为有意叠放）、能静态确定背景时的对比度；可按组件子集审计，严重级别默认 `error`。
   - `computeMinimumLegibleFontPx` 从 engine 下沉到 core，新增 `resolveScreenFontFloorPx`（无目标屏参数时 1920 宽 16px 等比换算）；engine 改为从 core 导入。
   - 渲染探针的字号检查默认开启，与静态审计同一口径。
 
-- 7bfdce9: 智能体提案评审收口（ADR-0111）：
+- 7bfdce9: 智能体提案评审收口：
 
   - 契约新增 5 个诊断码 `CHANGE_DOCUMENT_UNAVAILABLE`、`CHANGE_PROPOSAL_EMPTY`、`CHANGE_PROPOSAL_NO_EFFECT`、`CHANGE_DRAFT_PENDING`、`CHANGE_PREVIEW_UNAVAILABLE`；`submitChangeProposal` 拒绝时至少带一条诊断。
   - core `diffScreenDocuments` 的组件差异新增 `type`、`parentId`、`status`、`dataBinding`、`canvasId`、`belowSubCanvas` 六个字段；改了这些字段的组件此前不出现在差异里。
@@ -19,38 +19,38 @@
   - 草案层不透明：受影响的旧组件（含只读了被改数据源的组件）在草案期间隐藏，被移除的组件原位留虚线轮廓与「将移除」标记；整屏替换不画逐组件轮廓；画布级变化整份预览。
   - 草案条「对比旧版 / 退出对比」改为「查看旧版 / 返回草案」两态切换。
 
-- 6deb116: 流式落稿的引擎侧（ADR-0112 S5）：
+- 6deb116: 流式落稿的引擎侧：
 
   - 设计器新增 `beginChangeProposal` / `extendChangeProposal` / `finishChangeProposal`：骨架命令先挂成「草案 · 生成中」，生成中不可采纳、只能取消；追加命令整批重算，失败时保留上一版草案；追加的命令若改变已出现组件的位置或尺寸，按协议错误拒绝。
   - 契约新增诊断码 `CHANGE_STREAM_NOT_ACTIVE`、`CHANGE_STREAM_GEOMETRY_CHANGED`。
   - `readPendingChange()` 的摘要在生成中带 `streaming: true`。
 
-- 1d6b802: 示例数据标记（ADR-0112 S2 契约部分）：
+- 1d6b802: 示例数据标记（S2 契约部分）：
 
   - contracts：`ScreenValueRef` 的 `inline` 分支新增可选 `sample?: true`，只能写 `true`，缺省即普通常量；JSON Schema 黄金产物同步。新增诊断码 `PUBLISH_SAMPLE_DATA_PRESENT`。
   - core：新增 `listSampleValueRefs(document)`，按文档顺序列出组件 `dataValue`、数据源参数、变量值三处带标记的取值，不深扫 props / style。
 
-- 6024825: `finishChangeProposal(id, { rationale })`：结束流式生成时可换上最终理由（ADR-0112 §2.5）。降级告警这类信息只有整份结果到齐才知道，骨架挂出时的理由只能写「生成中」；只换理由、不改命令，几何与内容都不动。
-- 3d0f236: 蓝图级联模拟下沉 `core`（ADR-0115 D6）。
+- 6024825: `finishChangeProposal(id, { rationale })`：结束流式生成时可换上最终理由。降级告警这类信息只有整份结果到齐才知道，骨架挂出时的理由只能写「生成中」；只换理由、不改命令，几何与内容都不动。
+- 3d0f236: 蓝图级联模拟下沉 `core`。
 
   - `core` 新增 `simulateScreenBlueprint(document, event, options)` 与 `SCREEN_BLUEPRINT_SIMULATION_MAX_DEPTH`：从一个事件出发逐次分派，变量值改变后分派它的 `data-updated`，从画布开合与页面导航按查看器的顺序级联；请求类动作只登记。结果给出每次分派的轨迹、级联超限或求值失败，以及模拟结束时变了的变量、显隐变了的组件、引用变量且求值结果变了的数据源参数。纯函数，不取数、不调宿主动作。
   - `engine`：蓝图工作台的「模拟」改用它，轨迹与原先一致。
   - `host-kit`：筛选联动采纳前，按画像样本逐个取值造来源事件交给 `simulateScreenBlueprint`，看目标实例参数会不会变成不同的合法取值；页签（`tabChange.value`）与数值类（`valueClick.value`）负载也纳入模拟，不再记「未模拟」。
 
-- cb20d1f: 文档级集合的按 id 局部命令与提案单元分组提示（ADR-0115 D4、D5）。
+- cb20d1f: 文档级集合的按 id 局部命令与提案单元分组提示。
 
   - `core` 新增六条命令：`add-data-sources`、`update-data-source-params`（合并参数，`null` 删除）、`add-variables`、`remove-variables`、`add-blueprint-elements`、`remove-blueprint-elements`（删节点连带删掉接在它上面的连线与布局位置）。只动点名的项，其余原样保留；新增遇到已有 id、删除 / 更新遇到不存在的 id 都失败；引用完整性仍由文档校验把关。整体替换命令不变。
   - `engine`：`DesignerChangeProposalInput.groups` 可选分组提示（`label`、`commandIndexes`、`notes`），按它拆采纳单元；分组须恰好覆盖全部命令、互不重叠、每组能单独成立，否则忽略提示走默认拆分，整屏替换仍不拆。单元新增 `notes`，评审面逐行列出（文档级变化没有组件差异行时靠它说明）。新增 `remainingChangeProposalInput`，采纳 / 忽略一个单元后分组下标随剩余命令重排。
   - `host-kit`：`editIntent` 改用上述局部命令写联动（不再整体替换变量、数据源与蓝图），版面与联动都变了时返回 `groups`（「版面与内容」「联动」，联动组带新增 / 去掉的说明）。`IntentEditCommand` 去掉三条整体替换命令，新增六条局部命令；新增 `IntentEditGroup`。
 
-- 82cdf39: 状态外观预置下沉 `core`，MCP 补行为工具（ADR-0115 D8、D10）。
+- 82cdf39: 状态外观预置下沉 `core`，MCP 补行为工具。
 
   - `core` 新增 `screenStatePresetStyle(source, tone)` 与 `ScreenStatePresetSource`：给语义色调算出状态要覆盖的样式键（清单声明的 `statePresetKeys` 优先，否则推断主色、描边色与 `danger` 时的发光），规则与原先 engine 的一致。
   - `engine`：`designerStatePresetStyle` 改用 core 的规则；新增公开的 `readDesignerStatePresetSource(manifest)`，从外观区读出键表。
   - `host-kit`：`IntentCatalogMaterial.statePreset` 可选；阈值状态按它生成外观，与设计器「按分级生成状态」一致，缺省退回只换文字色。三端示例宿主的目录摘要带上键表。
   - `tooling/screen-mcp-server`：`compile_screen_intent` 接受 `capabilities` 与数据集样本 `values`，返回编译出的 `behaviors`，说明里写明联动、阈值状态与 `gaps`；新增 `simulate_blueprint`（一个事件及其级联的模拟，返回各层触发的规则与结束时变了的变量、显隐、数据源参数）。冒烟检查更新为 17 个工具。
 
-- 2dd17d3: 行为生成补齐 ADR-0115 D2 推迟项，修复浏览器核对中发现的问题。
+- 2dd17d3: 行为生成补齐  D2 推迟项，修复浏览器核对中发现的问题。
 
   - `host-kit`：
     - 筛选联动支持 `reset: true`（再点同一项恢复原值，编译成蓝图条件分支）；
@@ -60,7 +60,7 @@
     - 局部修改里指标阈值的简写（`rules` / `suggested` 写在 set 顶层、`states` 写成数组）折成 `states`。
   - `engine`：草案层渲染时带上变量取值（画布已有的沿用当前值，草案新增的取初值），智能体生成的联动参数在草案上不再报「变量没有值」。
 
-- e6e049d: `host-kit` 意图层能生成行为：联动与阈值状态（ADR-0115）。
+- e6e049d: `host-kit` 意图层能生成行为：联动与阈值状态。
 
   - IR：块与指标卡可带 `key`（联动引用的句柄）；根上的 `interactions` 不再是预留键，支持两种模板——`filter`（来源事件的值写进目标块数据集的查询参数）与 `show`（来源事件显示 / 隐藏 / 切换目标块）；绑了数据集字段的指标卡可带 `states`（阈值规则，`suggested` 标记模型补的阈值）。变量与蓝图由编译器推出，模型不写。
   - 编译：`compileScreenIntent` 编出静态变量、目标实例参数改为引用变量、蓝图节点与连线、组件状态（按结果第一行判定，命中时文字色换成语义色位）；`show` 模式的目标初始隐藏。新增 `capabilities` 入参：给了已授权的蓝图能力表时，缺能力的联动不编译并记 `AGENT_INTERACTION_CAPABILITY_MISSING`。编译结果新增 `behaviors` 摘要。
@@ -69,7 +69,7 @@
   - 多轮：`editIntent` 支持 `link` / `unlink` 操作与指标卡的 `states` 修改；删除块时连带去掉以它为来源的联动。联动变化只换智能体生成的那部分变量（`agent-var-*`）与连线（`agent:*` 节点、`agent-edge-*` 连线），用户自己连的不动；命令按「变量扩成并集 → 数据源 → 组件 → 变量收拢 → 蓝图」排序。基线新增可选的 `variables` / `blueprint`。`describeSession` 带出句柄与当前联动。
   - 官方物料的编辑器描述符补上事件负载声明（`payloadSchema`）：表格与滚动表 `rowClick`、表格 `cellClick`、图表 `pointClick`、页签 `tabChange`、翻牌器与水位图 `valueClick`。
 
-- 59747d6: `host-kit` 新增智能体意图层的确定性编译器（ADR-0113 S2），自示例后端 `agent-compose.ts` 行为等价迁入：
+- 59747d6: `host-kit` 新增智能体意图层的确定性编译器，自示例后端 `agent-compose.ts` 行为等价迁入：
 
   - `compileScreenIntent({ intent, catalog, references?, mode?, stream? })`：目录驱动，把 `ScreenIntent` 编成文档草稿。类型一律来自目录，样式起点是物料默认样式、只叠加设计令牌，表格写示例数据标记 + 绑定角色，素材与数据集落成数据源实例。字号不低于 core 的可读下限。
   - 来源表：随产物返回「组件 id → 模型原文路径」，供修复回环把文档诊断翻译回模型写的那一处；组件 id 与层级仍按位置分段，流式帧之间不漂移。
@@ -79,14 +79,14 @@
   - 依赖：`host-kit` 新增对 `@base-screen/core` 的依赖（仅取可读字号下限），对外发布面不变——单包 `base-screen` 构建期内联。
   - 目前只编译「一条指标带 + 一条栅格」；`split` 与其他区域顺序返回 `INTENT_LAYOUT_UNSUPPORTED`，待布局求解器接手。
 
-- 1b34cf4: `host-kit` 的意图层编译器输出「外壳 + 原子物料」的组合（ADR-0113 S4）：
+- 1b34cf4: `host-kit` 的意图层编译器输出「外壳 + 原子物料」的组合：
 
   - 一张指标卡、一个块各编成一个外壳（目录里声明了 `children` 的容器物料）加上它的底板、标题、说明、主体；外壳是整体移动、复制、删除的把手，图层里是一个可折叠的组。子组件的 `parentId` 指向外壳，位置仍是画布绝对坐标。
   - 目录形状 `IntentCatalogMaterial` 增加可选的 `children`。外壳是编译器的组合手段：解析会拒绝把它当块类型，底板挑选也会排除它。
   - 目录里没有可用外壳时退回平铺，并在产物的告警里写 `INTENT_SHELL_UNAVAILABLE`，不静默降级。
   - 组件 id 不变：外壳占该来源的第 0 个，其后是底板与文字（`agent-kpi-0-0` 是外壳，`agent-kpi-0-1` 是底板）；流式落稿时外壳与底板先到、内容后补，已有组件的 id 与几何不变。
 
-- 202ad20: `host-kit` 新增智能体意图层的类型与解析（ADR-0113 S1）：
+- 202ad20: `host-kit` 新增智能体意图层的类型与解析：
 
   - `ScreenIntent`：模型产出的「这屏讲什么、怎么分区、每块用什么」。区域分 `band`（指标条）、`grid`（四列栅格）、`split`（主区 + 侧栏），块的取值归一成 `table / dataset / text / asset / none` 的判别联合。没有版本字段，演进靠加可选键。
   - `parseScreenIntent(input, { catalog })`：宽容解析，认区域写法与平铺的 `kpis + blocks` 写法。单项瑕疵只降级该项（裁行、丢未声明的参数、截断文案、丢弃坏块），整份不可用才返回 `intent: undefined`；`panels`、两种写法混用一律拒绝；`pages / facts / variables / interactions / states` 为预留键，出现时只提醒并忽略。
@@ -94,7 +94,7 @@
   - 每个指标与块带 `origin`（它在模型原文里的路径），丢弃坏项之后修复提示仍能指回模型自己写的那一处。
   - `IntentCatalog`：意图层看到的纯 JSON 组件目录，`host-kit` 不依赖物料契约。
 
-- bc7613e: `host-kit` 新增智能体意图层的布局求解器与区域编译（ADR-0113 S3）：
+- bc7613e: `host-kit` 新增智能体意图层的布局求解器与区域编译：
 
   - `solveLayout(regions)`：纯函数，区域序列 + 每格的内容量（指标个数、每块占几列、是不是数据型）→ 像素矩形，或容量冲突。区域三种：`band`（一排等宽指标卡）、`grid`（四列栅格，行内 span 补齐）、`split`（主区 + 侧栏，比例 `wide-narrow` / `even`，侧栏可在左在右，纵向堆叠）。区域之间从上到下排，指标带固定高度，其余按内容权重分剩余高度。
   - 装不下返回 `LAYOUT_CAPACITY_EXCEEDED`（带区域在模型原文里的路径、需要与可用的像素），不硬塞；指标带的卡片不得窄于 240px。
@@ -102,7 +102,7 @@
   - 流式骨架改为区域序列（`IntentSkeleton`），平铺写法用 `flatSkeleton(kpis, blocks)` 构造；流式帧按位置路径给内容（`IntentStreamFrame.kpis` / `.blocks`）。
   - 区域类型 `IntentBand` / `IntentGrid` / `IntentSplit` 增加 `origin`（区域在模型原文里的路径）。
 
-- f85f1ad: `host-kit` 意图层补齐宿主前端整条链（ADR-0113 S5）：
+- f85f1ad: `host-kit` 意图层补齐宿主前端整条链：
 
   - `prepareIntent({ output, catalog, references?, mode })`：模型原文 → 解析 + 编译，一并给出值得请模型修的诊断（解析丢掉的项、版面放不下的 `LAYOUT_CAPACITY_EXCEEDED`、列满足不了绑定角色的空图，按模型原文路径）、告警，以及「问题只在个别项、其余可用」的 `deliverable`。
   - `mapDocumentIssues` 把版面审计 / 引擎拒绝的文档诊断按来源表翻回模型原文路径；`repairKey` 判断同一组诊断是否原地打转。
@@ -110,11 +110,11 @@
   - `parseScreenIntent` 增加 `placeholders` 选项（确定性兜底允许指标值为 `null` 占位）；`parseIntentKpi` 同步。
   - 编译期把模型写明的 `substituteFor` 作为 `INTENT_BLOCK_SUBSTITUTED` 告警带出（`IntentDiagnostic.detail` 给出 `wanted` / `used`），不静默降级。
   - 文本长度上限按字符宽度算：含中日韩字符按原字数，纯西文放宽一倍，英文标题不再被截在词中间（`clampText`）。
-  - 多轮迭代的库层（ADR-0113 S6 前半）：`createIntentSession` 持有 IR；`applyIntentOps` 把 `change / swap / delete / add` 依次应用到 IR（要么全部成功要么一个都不应用，`rebind` 暂返回 `INTENT_OP_NOT_SUPPORTED`）；`editIntent` 重编译后与上一次产物做差，只给变化组件的命令——未变组件的 id 与几何不动，删一块后后面的块上移但 id 不漂（`ident` 稳定标识），用户改过的组件不被覆盖并列在 `keptForUser`，新增组件层级抬到现有最高层之上，数据源冲突时换 id 并改写引用。
+  - 多轮迭代的库层（S6 前半）：`createIntentSession` 持有 IR；`applyIntentOps` 把 `change / swap / delete / add` 依次应用到 IR（要么全部成功要么一个都不应用，`rebind` 暂返回 `INTENT_OP_NOT_SUPPORTED`）；`editIntent` 重编译后与上一次产物做差，只给变化组件的命令——未变组件的 id 与几何不动，删一块后后面的块上移但 id 不漂（`ident` 稳定标识），用户改过的组件不被覆盖并列在 `keptForUser`，新增组件层级抬到现有最高层之上，数据源冲突时换 id 并改写引用。
   - 文本长度上限按字符宽度算：含中日韩字符按原字数，纯西文放宽一倍，英文标题不再被截在词中间（`clampText`）。
-  - 多轮迭代的库层（ADR-0113 S6 前半）：`createIntentSession` 持有 IR；`applyIntentOps` 把 `change / swap / delete / add` 依次应用到 IR（要么全部成功要么一个都不应用，`rebind` 暂返回 `INTENT_OP_NOT_SUPPORTED`）；`editIntent` 重编译后与上一次产物做差，只给变化组件的命令——未变组件的 id 与几何不动，删一块后后面的块上移但 id 不漂（`IntentBlock.ident` / `IntentKpi.ident` 稳定标识），用户改过的组件不被覆盖并在 `keptForUser` 里列出，新增组件层级抬到现有最高层之上，数据源冲突时换 id 并改写引用。
+  - 多轮迭代的库层（S6 前半）：`createIntentSession` 持有 IR；`applyIntentOps` 把 `change / swap / delete / add` 依次应用到 IR（要么全部成功要么一个都不应用，`rebind` 暂返回 `INTENT_OP_NOT_SUPPORTED`）；`editIntent` 重编译后与上一次产物做差，只给变化组件的命令——未变组件的 id 与几何不动，删一块后后面的块上移但 id 不漂（`IntentBlock.ident` / `IntentKpi.ident` 稳定标识），用户改过的组件不被覆盖并在 `keptForUser` 里列出，新增组件层级抬到现有最高层之上，数据源冲突时换 id 并改写引用。
 
-- 20054a5: `host-kit` 意图层补齐多轮迭代与几处显示问题（ADR-0113 S6、S7）：
+- 20054a5: `host-kit` 意图层补齐多轮迭代与几处显示问题：
 
   - `pickSession(candidates, baseline)`：在宿主留着的几份会话里挑出与活文档对得上的那份（提案被采纳 / 被拒绝都能对上；整屏换了别的内容或画布改了尺寸则返回 undefined）。
   - `describeSession(session)`：把会话压成发给后端的摘要（标题、区域路径、每个指标 / 块的稳定标识与当前文字），供模型输出对 IR 的操作列表。
@@ -122,7 +122,7 @@
   - 指标格式化：单位自带数量级（「万元」「亿元」「K」「M」）时不再折算（修复「28.6 万万元」）；四舍五入为零的增减量不带符号、用中性色；英文屏（标题副标题无中日韩字符）用 K / M / B 与 `pp`，页脚文案也跟随语言。新增 `detectIntentLanguage`。
   - 编译期告警的说明文字统一为英文开发者文案（用户可读文案由宿主按码映射），数据集不在引用里时的说明与实际行为（该块被跳过）一致。
 
-- e0fa844: 新增 L3 隔离代码物料（ADR-0117 S1）：作者代码只在沙箱 iframe 里运行，宿主 realm 不执行任何作者代码。
+- e0fa844: 新增 L3 隔离代码物料：作者代码只在沙箱 iframe 里运行，宿主 realm 不执行任何作者代码。
 
   - `createBaseScreenIsolatedMaterialDefinition({ spec, source, tagName, libraries })`：产出普通物料构造器，Engine / renderer 无感；Manifest 与表格适配器从规格派生；
   - 同一文档里同一个包的实例共用一个 `srcdoc` iframe（只给 `allow-scripts`），CSP `default-src 'none'`、脚本按内容哈希放行（不用 nonce），无网络能力；
@@ -130,10 +130,10 @@
   - 桥协议只认握手交出的私有端口，入站消息类型白名单、字段精确匹配、64 KiB 上限；事件名须在 Manifest 里、每实例每秒最多 20 条；连续出错、握手超时与卡死触发熔断，整个包换成错误视图，`onAudit` 上报；
   - 规格新增 `isolated: { libraries? }`（宿主预置库名），与 `template` 互斥；带 `isolated` 的规格不能交给 `createBaseScreenSpecMaterialDefinition`；
   - 没有 `crypto.subtle`（非安全上下文）时用内置 `sha256` 计算 CSP 哈希。
-  - 握手超时会先诊断再熔断（ADR-0117 §9.8）：沙箱文档没加载完记为 `startup`（组件代码在加载阶段没有结束）；加载完了就用最小探针沙箱试一次，探针也跑不起来记为 `host-csp`（srcdoc 沙箱继承了宿主页面的 CSP），错误视图直接写明原因；审计记录新增可选 `cause` 字段（`BaseScreenIsolatedMaterialCircuitCause`）。
-  - 沙箱文档改走网络导航（ADR-0118 N1）：新增可选的沙箱宿主端口 `sandbox.resolve(document)`，配置后沙箱 iframe 用宿主路由返回的 http(s) 地址加载，文档只受路由响应头里的 CSP 约束，不再继承宿主页面的 CSP；未配置时照旧用 `srcdoc`。握手口令改由 iframe 的 `name` 属性带入（引导读完即清空），沙箱文档因此每包恒定，可按内容哈希寻址；新增 `buildBaseScreenIsolatedSandboxDocument`、`BaseScreenIsolatedSandboxDocument` / `BaseScreenIsolatedSandboxHost`，以及无依赖的 `material-isolated-csp`（`buildBaseScreenIsolatedSandboxCsp` 只采纳严格校验过的脚本哈希，其余指令写死并带 `sandbox allow-scripts`）。网络导航模式下监听宿主的 `frame-src` 违规，熔断原因新增 `sandbox-route`。
+  - 握手超时会先诊断再熔断：沙箱文档没加载完记为 `startup`（组件代码在加载阶段没有结束）；加载完了就用最小探针沙箱试一次，探针也跑不起来记为 `host-csp`（srcdoc 沙箱继承了宿主页面的 CSP），错误视图直接写明原因；审计记录新增可选 `cause` 字段（`BaseScreenIsolatedMaterialCircuitCause`）。
+  - 沙箱文档改走网络导航：新增可选的沙箱宿主端口 `sandbox.resolve(document)`，配置后沙箱 iframe 用宿主路由返回的 http(s) 地址加载，文档只受路由响应头里的 CSP 约束，不再继承宿主页面的 CSP；未配置时照旧用 `srcdoc`。握手口令改由 iframe 的 `name` 属性带入（引导读完即清空），沙箱文档因此每包恒定，可按内容哈希寻址；新增 `buildBaseScreenIsolatedSandboxDocument`、`BaseScreenIsolatedSandboxDocument` / `BaseScreenIsolatedSandboxHost`，以及无依赖的 `material-isolated-csp`（`buildBaseScreenIsolatedSandboxCsp` 只采纳严格校验过的脚本哈希，其余指令写死并带 `sandbox allow-scripts`）。网络导航模式下监听宿主的 `frame-src` 违规，熔断原因新增 `sandbox-route`。
 
-- f006a00: 物料规格新增 L2 受限图元模板 `template`（ADR-0116）：只有数据、没有渲染代码的物料。
+- f006a00: 物料规格新增 L2 受限图元模板 `template`：只有数据、没有渲染代码的物料。
 
   - `material-template-expression`：自研非图灵完备绑定表达式（白名单引用、闭集函数、深度 / 节点 / 步数上限，不用 eval）；
   - `material-template`：模板解析与编译（14 种节点、渐变、`repeat` / `when` / `clip`、事件绑定、循环与读数过渡动画），颜色与字号写法受限，文字必须声明底板；
@@ -145,12 +145,12 @@
 ### Patch Changes
 
 - 数据面板参数切换变量时的浮层稳定性：blur/change 再入不再重建承载浮层的段；可见变量入口同步 aria-expanded，关闭后恢复焦点。
-- d90e53e: 示例数据的另外两个入口（ADR-0112 §2.3）：
+- d90e53e: 示例数据的另外两个入口：
 
   - 检查器数据段：选中组件的取值是智能体给的示例数据时，在数据面板顶部说明，并给出「绑定数据集」（打开来源浮层）与「保留为常量」（一次事务、可撤销）两个入口。
   - 发布被 `PUBLISH_SAMPLE_DATA_PRESENT` 拦截时，除通知外弹出逐项列表：列出还带示例数据的组件，点一项关闭弹窗并定位到画布上的组件；数据源参数与变量上的示例值只计数。不提供强制发布。
 
-- d90e53e: 拖动吸附与间距标注在密集场景下收敛（ADR-0103 §2.8、§2.9）：
+- d90e53e: 拖动吸附与间距标注在密集场景下收敛：
 
   - **吸附参数随组件密度自适应**：选区周围（约一屏可见区）的组件数超过 4 个后，捕获阈值从 6px 连续收紧到 3.6px、邻近范围从 180px 收紧到 81px（4–14 个平滑过渡）；稀疏布局保持原值。拖过不同密度的区域时参数跟着变，参考线与等间距只考虑附近的组件。
   - **间距只认空档**：等间距候选只取相邻组件之间的真实空隙；中间夹着同排组件的跨度不再算间距，一列 16px 组件不再同时产出 32 / 48 / 64 这类伪间距。
@@ -158,13 +158,13 @@
   - **对齐轨道间距改为四侧最近邻**：选区左 / 右 / 上 / 下各取一段最近间距（总计 ≤ 4），位置取两侧共享跨度的中心，不再沿三条轨道标出每一对相邻组件。
   - **读数放不下就不画数字**：间距的屏幕长度不足一行读数（14px）时只画虚线与端点，缩小时不再叠字。
 
-- f85f1ad: `tooling/screen-mcp-server` 新增两个无状态工具（ADR-0113 S8）：`compile_screen_intent`（模型原文或 IR + 目录 → 文档候选、来源表、按模型路径整理的修复诊断与告警，与设计器宿主前端同一份实现）与 `solve_layout`（区域序列 → 像素矩形，装不下返回 `LAYOUT_CAPACITY_EXCEEDED` 与差额）。冒烟检查更新为 14 个工具。
+- f85f1ad: `tooling/screen-mcp-server` 新增两个无状态工具：`compile_screen_intent`（模型原文或 IR + 目录 → 文档候选、来源表、按模型路径整理的修复诊断与告警，与设计器宿主前端同一份实现）与 `solve_layout`（区域序列 → 像素矩形，装不下返回 `LAYOUT_CAPACITY_EXCEEDED` 与差额）。冒烟检查更新为 14 个工具。
 
 ## 0.3.0
 
 ### Minor Changes
 
-- 591d730: 蓝图改为节点图模型，蓝图工作台按节点图交互重做（ADR-0107）。
+- 591d730: 蓝图改为节点图模型，蓝图工作台按节点图交互重做。
 
   **破坏性变更（文档契约）**
 
@@ -204,7 +204,7 @@
   - 分片的 `relations` 改为 `blueprint: { nodes, edges }`（`BaseScreenFragmentBlueprint`），`parseScreenBlueprintRelation`
     改为 `parseScreenBlueprintGraph`；插入结果的 `relationIds` 改为 `edgeIds`。
 
-- 314eda0: 组件状态（ADR-0110，取代 ADR-0058 条件样式与 ADR-0059 宿主条件样式；`styleRules` 直接删除，不写迁移，带
+- 314eda0: 组件状态（取代原有条件样式与宿主条件样式；`styleRules` 直接删除，不写迁移，带
   `styleRules` 的文档按未知字段失败关闭）。
 
   - contracts：根组件新增 `states { items, judge? }`：每个状态是一组外观覆盖，「默认」是组件本身。判定取值可选组件数据、
@@ -223,7 +223,7 @@
     「按分级生成状态」、主题色板「状态色」；蓝图连线检查器「目标状态」。删除「条件样式」「业务条件样式」两段与
     `conditionalStylePort`、`hostConditionalStyleAuthoring`、`refreshConditionalStyles()`。
 
-- 7b9d601: 组合分片正式化第一阶段（ADR-0100）：
+- 7b9d601: 组合分片正式化第一阶段：
 
   - `plugin-core` 成为分片形状契约的唯一所有者：新增 `BaseScreenFragmentDefinition`（物料库展示信息 + 外壳 / 节点组合）、
     `parseBaseScreenFragmentDefinition` 与 `isBaseScreenBoundedName`；`parseBaseScreenComponentFragmentInsertionIntent`
@@ -236,7 +236,7 @@
 
   物料库展示、catalog 一致性试运行与示例分片属于第一阶段后半段，尚未包含在本次变更中。
 
-- 8c0cb72: 组合分片正式化第一阶段 1b（ADR-0100）：物料库展示组合分片。
+- 8c0cb72: 组合分片正式化第一阶段 1b：物料库展示组合分片。
 
   - 设计器新增 `materialLibraryFragments`（`configure` 选项与元素属性）：宿主声明的 `BaseScreenFragmentDefinition[]`，
     形状错误失败关闭。它与 `materialLibraryItems` 相互独立——后者须覆盖全部可见物料，分片不受这条约束。
@@ -249,7 +249,7 @@
   - 宿主分组新增 `fragmentIds`：分组内排在本组物料之后；未被任何分组引用的分片在「全部」视图末尾出现。
     分组导航计数同时计入物料与分片。
 
-- 7b9d601: 组合分片第二阶段（ADR-0100）：共享数据、分片内联动与「存为组合」。
+- 7b9d601: 组合分片第二阶段：共享数据、分片内联动与「存为组合」。
 
   - `contracts` 新增文档片段的独立解析入口：`parseScreenValueRef`、`parseScreenDataBinding`、
     `parseScreenDataSourceInstance`（文档级数据源实例）、`parseScreenBlueprintRelation`。复用文档校验里对应位置的
@@ -282,7 +282,7 @@
   - 定义某条边的子项在这条边上正被渲染测量改写（自适应宽度文本的右边界）时，这条边照旧跟随，
     渲染宽度变短后组壳仍会收回。已知代价：卡片里最宽的子项若开启自适应宽度，卡片右侧内边距会被它吃掉。
 
-- 7b9d601: 检查器配置表单范式（base-screen-docs ADR-0102 D1–D3）。
+- 7b9d601: 检查器配置表单范式（D1–D3）。
 
   - **控件按语义推导**：描述符字段的 `control` 可以省略，解析时按字段语义补齐（新导出
     `inferBaseScreenMaterialEditorControl`）：小整数计数（props、无单位、跨度 ≤ 24）→ 步进器，有界数值 → 滑杆 + 读数
@@ -301,7 +301,7 @@
   - **文档键变更**：`board.digital-flop` 的 `props.suffix` 改名为 `props.unit`。开关标签改为正向表述（「显示图例」
     「显示提示框」「显示千分位」「启用发光」等），「填充」改为「填充色」。
 
-- 591d730: 主画布与从画布（ADR-0109，取代 ADR-0108 的 `popups` / `popupId`，未发布过，不写迁移）：文档新增 `subCanvases`
+- 591d730: 主画布与从画布（取代原有 `popups` / `popupId`，未发布过，不写迁移）：文档新增 `subCanvases`
   （`display: 'page' | 'popup'`）、`startCanvasId`，根组件新增 `canvasId` 与 `belowSubCanvas`；`resolveScreenStartPageId()`。
   蓝图新增 `sub-canvas` 节点（open / close / toggle，opened / closed，与显示方式无关）与 `main-canvas` 单例节点
   （previous / next / back，page-changed），能力 `blueprint.trigger.canvas-event`、`blueprint.trigger.page-changed`、
@@ -312,7 +312,7 @@
   `closeCanvas()`、配置 `initialPageId` 与事件 `base-screen-canvas-change`。弹框行为（遮罩、Esc、焦点、九宫格位置、打开参数）沿用。
   设计器以画布底部标签条取代「画板」下拉：新建页面 / 弹框、参照底图（32%）、检查器「从画布」段（显示方式、页面背景、起始页、
   弹框设置、复制、删除）、右键「移到…」与「置于从画布下方」；状态栏「事件」打开时蓝图切页即切到该页画板。
-- 7b9d601: 新建组件的颜色可以跟随文档主题（ADR-0101）。
+- 7b9d601: 新建组件的颜色可以跟随文档主题。
 
   - 物料 manifest 新增可选字段 `themeStyle`（样式键 → 主题色位）。键必须是 `styleSchema` 里的字符串样式键，值必须是
     六个固定色位之一，最多 32 项；校验失败按 `PLUGIN_CORE_MANIFEST_FIELD_INVALID` 拒绝。
@@ -322,7 +322,7 @@
   - 设计器所有按默认值新建组件的路径（物料库点击 / 拖放、工具绘制、成组外壳、`insertComponent`、组合分片）都改用这个函数。
     组合分片里节点显式写的样式键以分片为准；物料库条目覆盖了的键不再跟随主题。
 
-- 620c2b7: 官方物料检查器迁移到 `editorDescriptor`（ADR-0099 §2.4 待决项结案）：
+- 620c2b7: 官方物料检查器迁移到 `editorDescriptor`：
 
   - 文本、矩形、椭圆、容器、分割线、图片、图表、表格的外观区按「结构 → 文字 → 填充与描边 → 阴影」分区；
     矩形与椭圆的阴影四项默认收起，椭圆不出现「结构」（圆角由形状固定）。字段、标签与渐变开关与扁平面板逐项一致，
@@ -333,7 +333,7 @@
     （例如滚动字幕字号）随之恢复迁移前的滑杆形态。
   - 描述符写入顶层 props/style 键时沿用扁平面板的提交语义：清空可选数值即删除该键；改边框颜色时自动启用零宽边框。
 
-- aa547bf: 长连接数据源契约（ADR-0104 切片 1）。只有契约与校验，运行时订阅在后续切片实现。
+- aa547bf: 长连接数据源契约。只有契约与校验，运行时订阅在后续切片实现。
 
   - 文档：`updatePolicy.mode` 新增 `'push'`，可带 `fallbackIntervalSeconds`（断线回退轮询，1..86400 秒）
     与 `retain: { rows?, seconds?, timeField? }`（保留窗口；`seconds` 与 `timeField` 必须成对）。这两个字段只属于 `push`；
@@ -350,7 +350,7 @@
     `subscribed` / `unsubscribed` / `pushed` / `connection` / `resync` 及可选 `cursor`、`connection` 字段。
   - engine：数据源实例视图的 `updatePolicy` 改用契约类型 `ScreenUpdatePolicy`。
 
-- 15666a6: 设计器与查看器的推送数据源作者面（ADR-0104 切片 5）。
+- 15666a6: 设计器与查看器的推送数据源作者面。
 
   - 工作台「更新方式」新增「实时推送」：只在实例来源能推送时出现——`host-resource` 要求资源类型贡献声明
     `delivery.push` 且宿主资源端口实现了 `subscribe`，`host-catalog` 要求宿主目录端口实现了 `subscribe`；
@@ -371,7 +371,7 @@
     带上已选的「只请求一次 / 自动更新」）；宿主标 `readOnly` 的实例（提示并退回文档策略）；来源不能推送却选了
     「实时推送」（报 `DATA_SOURCE_UPDATE_POLICY_INVALID`）。撤销 / 重做后工作台按文档回显。
 
-- d7c48f6: 推送式数据源运行时（ADR-0104 切片 2）。
+- d7c48f6: 推送式数据源运行时。
 
   - `updatePolicy.mode: 'push'` 的实例在 Viewer / 预览态经宿主端口 `subscribe` 订阅；设计态（`mode: 'design'`）
     不订阅，只做一次拉取。订阅身份与请求键一致：参数或来源变化即退订并重新订阅，`refreshData` 重新订阅、
@@ -393,7 +393,7 @@
   `BASE_SCREEN_GUARD_CHANGE_EVENT`（`base-screen-guard-change` 事件不再派发）、`DesignerGuardSnapshot`、
   `DesignerContrastIssue`；度量事件名去掉 `guard_fail`、`fix_preview`、`fix_apply`。core 的对比度计算函数保留
   （大屏截图探针与示例后端仍在使用）。
-- 591d730: 移除场景切换（ADR-0092 §4，2026-11-23）。
+- 591d730: 移除场景切换。
 
   **破坏性变更**
 
@@ -403,7 +403,7 @@
     `DesignerScenePreview`、`DesignerSceneRequest`、`prepareDesignerScenePreview`。
   - 左栏顶部场景区与画布「场景预览 · 未写入」条随之移除；度量事件不再有 `scene_preview` / `scene_apply`。
 
-  同屏内容切换请改用弹框画板（ADR-0108）或蓝图显隐与变量。
+  同屏内容切换请改用弹框画板或蓝图显隐与变量。
 
 - c213715: 检查器作者面与智能体提示词三项增强：
 
@@ -414,14 +414,14 @@
 - 6405a3d: Manifest Editor Descriptor 新增 `spacing` 控件：四个边距用一个对象值承载（`top` / `right` / `bottom` / `left`），
   检查器按控件容器的实际宽度在一行四格与两行两列之间自适应；四边相等时收成一个输入，标签旁的链图标可统一四边（以上边距为准）或分开设置；单位只声明一次；缺任一边或非数字时校验失败关闭。
 - 591d730: 官方文本物料 `base.text` 的 `dataCapabilities` 增加 `host-resource`：读数文本可以直接读宿主资源实例（含推送式
-  数据源，ADR-0104），不必再借数据集或变量中转。宿主资源选择入口（`hostResourceSelection`）仍只对图片物料开放。
+  数据源），不必再借数据集或变量中转。宿主资源选择入口（`hostResourceSelection`）仍只对图片物料开放。
 - c213715: 批 2：通用视觉层与文档级主题、实例级触发器。
 
   - 保留样式键扩展为行为/滤镜通用层：`passThrough`（事件穿透）、`hoverPointer`（悬浮小手）、
     `clip`（裁切超出）、`blend`（混合模式）、`filterBlur/filterBrightness/filterContrast/filterSaturate/filterHueRotate`。
     渲染器几何帧统一消费；检查器新增引擎自建「行为」「滤镜」分区（滤镜默认折叠），
     不依赖物料申报。overflow 仍归物料，3D 旋转/倾斜/缩放不做。
-  - 文档级主题色板（ADR-0098）：`ScreenDocument.theme` 六个固定语义槽；组件 style 颜色值可写
+  - 文档级主题色板：`ScreenDocument.theme` 六个固定语义槽；组件 style 颜色值可写
     `theme:<slot>` 引用，渲染器确定性解析、悬空引用失败关闭；core 新增 `update-theme` 命令；
     画布配置新增「主题色板」分区。预设库与换肤策略归宿主。
   - 蓝图新增 `lifecycle` 触发器（`ready`，文档装载/替换后就绪一次，编辑重渲染不重发）与
@@ -437,7 +437,7 @@
 
 - 4f0656c: 切换画布不再卡顿：画板外组件的「隐藏且锁定」副本与参照底图的组件副本按原组件缓存复用；渲染器的 model 重赋值守卫按宿主输入的组件判定（解析克隆不再让新组件在下一次渲染被重写一遍），只改显隐的组件只切 `display`、不重写 model（上次写入时隐藏的组件重新显示仍完整重写）。示例页每次切换由约 60ms 降到约 27ms，未变组件零重写。
 - e2d7c76: 画布标签条放不下时可横向滚动：滚轮 / 触控板横滚标签条、溢出一侧渐隐，切换画布后保留滚动位置并把当前标签滚进可视区。页面在标签条、蓝图节点与蓝图库里改用折角文档图标，与容器的空矩形区分开。
-- d161254: 检查器公共区的不透明度控件改为对所有物料显示（ADR-0099 §2.3）：不透明度是引擎级保留样式，Renderer 几何帧本就对所有物料统一写入，
+- d161254: 检查器公共区的不透明度控件改为对所有物料显示：不透明度是引擎级保留样式，Renderer 几何帧本就对所有物料统一写入，
   此前公共区却只在物料 `styleSchema` 申报了 `opacity` 时才出现，未申报的物料（如全部大屏插件物料）因此没有入口。
   物料申报的 schema 仍用于收窄取值。官方形状、容器、分割线与图片物料移除了 `stylePanel` 中不生效的 `opacity` 项，
   并不再在渲染路径自行写宿主元素的 `opacity`；文档中的 `opacity` 值与渲染结果不变。
@@ -455,7 +455,7 @@
     `clickComponentAt`（按该位置实际最上层的元素依次派发 pointerdown / pointerup / click / dblclick），文本编辑的两处双击
     改用它，组合插入用例新增「单击选中外壳 → 在子组件位置双击 → 选中子组件」断言。
 
-- 8c0cb72: 修复组合分片插入后的两处交互问题（ADR-0100）。
+- 8c0cb72: 修复组合分片插入后的两处交互问题。
 
   - 插入后只选中分片的根节点（有外壳时只选外壳），不再把外壳与其子节点一起选中。此前混选的选区不满足画布拖动
     「同一父级」的前提，新插入的整片拖不动，必须重新点选才能移动。`insertComponentFragment` 同此语义。
@@ -497,7 +497,7 @@
 - 设计器入口按作者面拆分为按需加载的异步 chunk，首屏只保留默认工作台路径：
 
   - 右侧「数据源」面板的实现移入独立 chunk，首次切到数据源页签或调用数据源相关方法时才加载。加载完成前的模式请求排队合并、命令缓存按序重放，占位盒与最终面板同尺寸，不产生布局位移。
-  - 事件 Blueprint 工作台（面板、图投影与默认中央画布）移入独立 chunk，仅在宿主提供中央画布、声明 `initialWorkbenchMode: 'blueprint'`、点击蓝图页签或从变量面板加入节点时加载。加载前 `setWorkbenchMode`、画布 slot 与命令事件都有确定行为：非法参数同步失败、模式请求只保留最后一次、画布命令有界缓存并在桥接连接后原序重放、加载失败降级为可识别诊断且不重试。ADR-0091 的一体化工作台边界与公开 slot/command/state 协议保持不变。
+  - 事件 Blueprint 工作台（面板、图投影与默认中央画布）移入独立 chunk，仅在宿主提供中央画布、声明 `initialWorkbenchMode: 'blueprint'`、点击蓝图页签或从变量面板加入节点时加载。加载前 `setWorkbenchMode`、画布 slot 与命令事件都有确定行为：非法参数同步失败、模式请求只保留最后一次、画布命令有界缓存并在桥接连接后原序重放、加载失败降级为可识别诊断且不重试。 的一体化工作台边界与公开 slot/command/state 协议保持不变。
   - 外围 `plugin-materials` 的 ECharts 渲染改为动态 import，图表实例首次渲染时才加载 ECharts 运行时。
 
   实测设计器首屏 eager 从拆分前约 407 KB gz 降到 346.26 KB gz：数据源面板约 -33 KB，事件工作台 -27.35 KB，两个异步 chunk 合计 69.50 KB gz。

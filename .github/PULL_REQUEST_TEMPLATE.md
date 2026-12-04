@@ -1,6 +1,6 @@
 ### 变更说明
 
-<!-- 做了什么、为什么。涉及契约、包边界或长期决策时，给出对应 ADR/Spec 依据。 -->
+<!-- 做了什么、为什么。涉及契约或包边界变更时，说明约束依据与验证方式。 -->
 
 ### 变更类型
 
@@ -11,7 +11,9 @@
 
 ### 自查清单
 
-- [ ] `pnpm verify:m0` 通过（或日常改动至少 `pnpm verify:fast`）
-- [ ] 影响公共 API 时已运行 `pnpm api:report` 并补充 Changeset
-- [ ] 涉及架构决策 / 包边界 / 多阶段迁移时已在变更说明中写明取舍
+- [ ] `pnpm verify:fast` 通过（CI 会跑完整验证）
+- [ ] 影响公共 API 时已补充 Changeset（`pnpm changeset`）
+- [ ] 涉及包边界或宿主职责变化时已在变更说明中写明取舍与验证方式
 - [ ] 已在 browser-harness 中查看受影响的专项案例
+
+环境搭建、验证命令与代码组织约定见 [CONTRIBUTING.md](../CONTRIBUTING.md)。

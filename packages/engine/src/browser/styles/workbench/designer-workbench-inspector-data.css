@@ -693,8 +693,8 @@
   font-size: var(--designer-font-size-xs);
 }
 
-/* v7：组内容**不缩进**。设计稿的组内容容器左缘与 chevron 对齐（标题在 chevron 右侧），
-   卡片/表格/输入框因此比标题向左多出 16px——这是设计稿刻意的"内容宽、标题窄"，
+/* v7：组内容**不缩进**。组内容容器左缘与 chevron 对齐（标题在 chevron 右侧），
+   卡片/表格/输入框因此比标题向左多出 16px——这是刻意的"内容宽、标题窄"，
    与 v6 的"内容对齐标题"相反。改回来会少 16px 可用宽度（335 面板里是 5%）。 */
 .properties .designer-data-group-content {
   padding-bottom: var(--designer-space-5);
@@ -1069,7 +1069,7 @@
 }
 
 .properties .designer-data-preview-tabs button {
-  /* 设计稿 .subtab：高 30、页签间距 14、下划线紧贴文字块底部（不再留 8px 空档）。 */
+  /* .subtab：高 30、页签间距 14、下划线紧贴文字块底部（不再留 8px 空档）。 */
   min-height: 30px;
   padding: 0;
   margin-right: calc(var(--designer-space-5) + var(--designer-space-1));
@@ -1274,7 +1274,7 @@
 
 /* ---- v7 样式细节：更安静的层级与更紧的映射表 ---- */
 
-/* 与设计稿面板主体一致：外层只留 2px，首个分块自己带 11px（合起来 13px 到组头），
+/* 与面板主体一致：外层只留 2px，首个分块自己带 11px（合起来 13px 到组头），
    左右 14px，底部 0——状态条在流内 sticky，多给 padding 会让它悬空。 */
 .properties .designer-inspector-data-flow-content {
   padding: calc(var(--designer-space-5) + 1px) calc(var(--designer-space-5) + 1px) 0;
@@ -1302,7 +1302,7 @@
 }
 
 /* 字段映射压成「角色列 + 控件列」的两列表格；全选/清空收进弹层。 */
-/* 映射行：列宽 62 / 间距 8 / 行高 40 / 上下 5——设计稿 `.mapping-row` 的四个值。
+/* 映射行：列宽 62 / 间距 8 / 行高 40 / 上下 5——`.mapping-row` 的四个值。
    行高必须给死（min-height），否则单选行（30px 控件）与多选行（芯片更高）会一高一矮。 */
 .properties .designer-data-group[data-details-group="mapping"] .designer-dataset-binding-role {
   display: grid;
@@ -1368,7 +1368,7 @@
 }
 
 /* 响应空态：从虚线占位框改成一块安静的控制面。 */
-/* 响应空态（设计稿 .resp-empty）：图标 + 结论 + 说明 + 参数摘要。
+/* 响应空态：图标 + 结论 + 说明 + 参数摘要。
    它不再是"一个句子的占位框"——「尚未请求」本身就是一条结论，下面那行参数是它的依据。 */
 .properties .designer-data-preview-empty {
   display: grid;
@@ -1853,7 +1853,7 @@
   min-width: 0;
 }
 
-/* ---- 来源选择浮层（v7 设计稿 .modal-layer / .source-sheet） ---- */
+/* ---- 来源选择浮层（v7 .modal-layer / .source-sheet） ---- */
 
 .properties > .designer-source-sheet-layer {
   position: absolute;
@@ -2199,7 +2199,7 @@
   cursor: not-allowed;
 }
 
-/* 目录项（设计稿 .catalog-item）：图标列 + 名称/ key / 描述 + 右侧动作。 */
+/* 目录项：图标列 + 名称/ key / 描述 + 右侧动作。 */
 .properties .designer-dataset-list .designer-dataset-item {
   display: flex;
   min-height: 46px;
@@ -2302,20 +2302,20 @@
  *
  * 之前组的间距靠容器 gap（同一段 8px、跨段 0 或 29px），折叠态下会出现
  * 「请求参数」与「数据响应」贴死、而「数据响应」与「高级设置」隔 29px 的错位。
- * 设计稿的模型是每个分块 `padding: 12px 0 13px` + 顶部一条发丝线：
+ * 模型是每个分块 `padding: 12px 0 13px` + 顶部一条发丝线：
  * 折叠态组头之间是 12+13+1=26px，展开态是 组头 24 + 8 + 内容 + 13。 */
 .properties .designer-data-group {
   padding: var(--designer-space-5) 0 calc(var(--designer-space-5) + 1px);
   border-top: 1px solid var(--designer-border-subtle);
 }
 
-/* 首组：段本身已经划了分隔，不再叠一条线，顶部按设计稿收 11px。 */
+/* 首组：段本身已经划了分隔，不再叠一条线，顶部按收 11px。 */
 .properties .designer-dataset-descriptor > .designer-data-group:first-child {
   padding-top: calc(var(--designer-space-4) + var(--designer-space-1) + 1px);
   border-top: 0;
 }
 
-/* 组头与内容之间 8px（设计稿组内容容器的 padding-top）。 */
+/* 组头与内容之间 8px。 */
 .properties .designer-data-group-content {
   padding-top: var(--designer-space-4);
   padding-bottom: 0;

@@ -226,7 +226,7 @@ describe('readConfig · REST', () => {
   });
 });
 
-describe('readConfig · 静态 JSON（A15）', () => {
+describe('readConfig · 静态 JSON', () => {
   it('accepts scalar cells and rejects nested ones', () => {
     const ok = readConfig('static', {
       v: 1,
@@ -387,7 +387,7 @@ describe('isSameConfig（保存时跳过无谓取数的判据）', () => {
   });
 });
 
-describe('datasetId 规则（与三端 datasource-model.ts 同一张 fixture，A12）', () => {
+describe('datasetId 规则（与三端 datasource-model.ts 同一张 fixture）', () => {
   const cases: readonly { readonly name: string; readonly slug: string }[] = [
     { name: 'Press Line A', slug: 'press-line-a' },
     { name: 'press line a', slug: 'press-line-a' },
@@ -411,7 +411,7 @@ describe('datasetId 规则（与三端 datasource-model.ts 同一张 fixture，A
     expect(buildCustomDatasetId('空压机', 2)).toBe('custom.ds-2');
   });
 
-  it('suggests a free suffixed id without adopting it (P8)', () => {
+  it('suggests a free suffixed id without adopting it', () => {
     const taken = new Set(['custom.press-line-a', 'custom.press-line-a-2']);
     expect(suggestDatasetId('custom.press-line-a', (id) => taken.has(id))).toBe(
       'custom.press-line-a-3',

@@ -42,7 +42,7 @@ function errorMessage(error: unknown): string {
  * 把 Vue SFC 源码编译成零裸导入的模块文本。要求 `<script setup>` + `<template>`；
  * `<style>` / `<style scoped>` 由 `@vue/compiler-sfc` 的 `compileStyle` 编译成 CSS 文本，
  * 随组件定义一起交给挂载元素注入 shadow root（作用域样式是适配器职责）。
- * `<style module>`（CSS Modules）不在 ADR 的非目标之外被承诺，明确拒绝。
+ * `<style module>`（CSS Modules）不属于支持范围，明确拒绝。
  */
 export function compileVueSfcToModule(
   source: string,

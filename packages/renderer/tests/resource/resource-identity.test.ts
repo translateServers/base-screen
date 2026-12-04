@@ -23,7 +23,7 @@ describe('canonical resource identity', () => {
     expect(requestKeyOf('orders', source, { limit: 5, region: 'north' })).toBe(
       requestKeyOf('orders', source, { region: 'north', limit: 5 }),
     );
-    // 同一参数、不同实例 = 两次请求（不自动合并两个实例，PRD 明确）。
+    // 同一参数、不同实例 = 两次请求（不自动合并两个实例，明确）。
     expect(requestKeyOf('orders', source, { limit: 5 })).not.toBe(
       requestKeyOf('orders-2', source, { limit: 5 }),
     );

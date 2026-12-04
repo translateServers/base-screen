@@ -49,7 +49,7 @@
 ## 插件贡献词汇
 
 - **贡献类型描述符（Contribution Kind Descriptor）**  
-  贡献词汇（ADR-0084）在 `@base-screen/plugin-core` 内的唯一实现落点。逐 kind 声明：字段白名单、身份串形态、
+  贡献词汇在 `@base-screen/plugin-core` 内的唯一实现落点。逐 kind 声明：字段白名单、身份串形态、
   id 词法、专属校验、运行时 handler 字段。**描述符表本身是包内实现细节**，对外只暴露窄行为接口：
   `BaseScreenPluginContributionKind`、`BaseScreenPluginContributionHandlerField`、
   `contributionHandlerField`、`declaredContributionIds`、`listContributionHandlerKinds`、
@@ -108,14 +108,14 @@
   `commitHostResourceSelection`。它只传 request/commit，不持有素材目录、搜索、缓存或网络客户端；
   组件图片只存 `host-resource` 身份，画布背景 URL 是唯一例外。组件提交只写 legacy `dataSource`，
   只接受没有 `dataValue` 键的组件。入口只有同时声明 `hostResourceSelection: true` 与
-  `host-resource` 能力的物料才显示。唯一落点是 `engine`（ADR-0089）；示例后端与三端宿主已提供
+  `host-resource` 能力的物料才显示。唯一落点是 `engine`；示例后端与三端宿主已提供
   上传、列表、插入/替换/背景、选择器与删除保护。
 
 - **Catalog 热刷新（Catalog Refresh，已实现）**
   Designer 初始化后更新物料目录的唯一入口 `refreshCatalog()`；差异按 type 与 Manifest/constructor/tagName
   比较，全有或全无。constructor/tagName/adapter 变化由 renderer 重挂载；Manifest-only 变化保留元素、只重算
   model 与面板；未变类型保留 applied key。被引用移除拒绝，下架先 `libraryVisible: false` 软退。物料 type
-  跨构建稳定，tagName 是构建产物（ADR-0090）。示例后端持久化 `MaterialPackage`，三端宿主提供
+  跨构建稳定，tagName 是构建产物。示例后端持久化 `MaterialPackage`，三端宿主提供
   「在线物料」面板，发布代码/仅更新清单/上下架后对运行中的设计器热刷新。
 
 ## 设计系统

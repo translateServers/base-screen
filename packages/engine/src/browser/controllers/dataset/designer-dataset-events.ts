@@ -459,7 +459,7 @@ function openSourceSheet(context: DesignerDatasetControllerContext): void {
 }
 
 /**
- * 变量页签选中一枚变量：**选完立即落库**（设计稿「选择后立即应用」）。
+ * 变量页签选中一枚变量：**选完立即落库**。
  *
  * 落库仍走同一条 `applyDatasetDraft`：这里只把模式与选中项摆好，事务构造与校验不在这里复制。
  */

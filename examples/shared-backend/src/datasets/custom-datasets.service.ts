@@ -67,7 +67,7 @@ export class CustomDatasetsService {
   /**
    * 目录条目：`ready` 且字段非空的最近 N 条（`updatedAt` desc）。
    *
-   * `limit` 由调用方按「目录总上限 50 - 内置条数」算（Q2：内置 4 + 最近 46 条）。
+   * `limit` 由调用方按「目录总上限 50 - 内置条数」算（内置 4 + 最近 46 条）。
    */
   async listReady(limit: number): Promise<readonly CustomCatalogEntry[]> {
     if (limit <= 0) return [];
@@ -107,7 +107,7 @@ export class CustomDatasetsService {
   /**
    * 执行查询并按**落库字段**投影。
    *
-   * 响应键集由调用方收口成 `{fields, rows, totalRowCount}`（契约严格三键，A24）；
+   * 响应键集由调用方收口成 `{fields, rows, totalRowCount}`（契约严格三键）；
    * 截断信息只走管理侧的预览接口。
    */
   async query(

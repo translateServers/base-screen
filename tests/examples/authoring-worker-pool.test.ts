@@ -99,7 +99,7 @@ describe('online authoring worker pool', () => {
     pool.dispose();
   });
 
-  it('keeps the ADR defaults at 3s timeout and 30s idle', () => {
+  it('keeps the defaults at 3s timeout and 30s idle', () => {
     expect(ONLINE_AUTHORING_COMPILE_TIMEOUT_MS).toBe(3000);
     expect(ONLINE_AUTHORING_WORKER_IDLE_MS).toBe(30_000);
   });

@@ -15,7 +15,7 @@ Viewer、Designer、物料与插件的产品级组合入口。只组合各包公
 | `base-screen/{contracts,core,renderer,engine,plugins,plugin-core,material}` | 转发对应包的公共导出 |
 | `base-screen/host-kit` | 宿主接入辅助（REST 项目适配器与数据集端口） |
 | `base-screen/react`、`base-screen/vue` | 框架桥接入口；也可单独安装 `@base-screen/react` / `@base-screen/vue` |
-| `base-screen/host-tokens.css` | 宿主面板设计令牌（唯一公共样式面，ADR-0095） |
+| `base-screen/host-tokens.css` | 宿主面板设计令牌（唯一公共样式面） |
 | `*/auto-register` | 副作用入口：导入即注册元素 |
 
 仅支持 ESM 与浏览器 DOM，不支持 CJS `require` 或 SSR。

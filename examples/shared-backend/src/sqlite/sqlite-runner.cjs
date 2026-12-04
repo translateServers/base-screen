@@ -27,7 +27,7 @@ const path = require('node:path');
 
 /** 默认返回上限；执行器会多读一行用于判断 truncated。 */
 const DEFAULT_MAX_ROWS = 500;
-/** 单次结果内存上限（PRD S7），与契约整包上限一致。 */
+/** 单次结果内存上限，与契约整包上限一致。 */
 const DEFAULT_MAX_BYTES = 1024 * 1024;
 /** 连接缓存条数（LRU）：示例里同时只会用到一两个库文件。 */
 const CONNECTION_CACHE_LIMIT = 2;
@@ -36,7 +36,7 @@ const CONNECTION_CACHE_LIMIT = 2;
  * 面向用户的中文文案（白名单）。
  *
  * **绝不直出 `err.message`**：SQLite 的引擎文本会带绝对路径与库内部结构
- * （`unable to open database file: C:\...`），而 PRD A17 要求响应体与错误信息里
+ * （`unable to open database file: C:\...`），而 A17 要求响应体与错误信息里
  * 不出现任何绝对路径。
  */
 const MESSAGES = {
@@ -64,7 +64,7 @@ class RunnerError extends Error {
 }
 
 // ---------------------------------------------------------------------------
-// node:sqlite 的懒加载与能力自检（R1：实验性 API，缺失要报明确错误而不是 undefined）
+// node:sqlite 的懒加载与能力自检（实验性 API，缺失要报明确错误而不是 undefined）
 // ---------------------------------------------------------------------------
 
 /** @type {null | Record<string, unknown>} */
@@ -624,7 +624,7 @@ function seedAirQuality(request) {
 // ---------------------------------------------------------------------------
 
 const DEVICE_COUNT = 24;
-/** 8 个一周期的状态序列，含 2 个 fault → 24 行恰好 6 个 fault（A19：≥1 且 < 24）。 */
+/** 8 个一周期的状态序列，含 2 个 fault → 24 行恰好 6 个 fault（≥1 且 < 24）。 */
 const DEVICE_STATUS_CYCLE = [
   'running',
   'running',
@@ -734,7 +734,7 @@ function insertDevicePhotos(db) {
  * 这是两个以写模式打开 SQLite 的种子函数之一（另一个是 `seedAirQuality`），且只在
  * 「文件缺失 + 启动时」发生一次。
  * 故意用默认 journal 模式（DELETE）而**不是 WAL**：只读打开 WAL 库在缺 `-shm` 时
- * 可能失败（R3），演示库不该自带这个坑。
+ * 可能失败，演示库不该自带这个坑。
  */
 function seedWorkshop(request) {
   const file = request.file;

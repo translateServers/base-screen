@@ -14,7 +14,7 @@
 
 ### Minor Changes
 
-- 591d730: 蓝图改为节点图模型，蓝图工作台按节点图交互重做（ADR-0107）。
+- 591d730: 蓝图改为节点图模型，蓝图工作台按节点图交互重做。
 
   **破坏性变更（文档契约）**
 
@@ -54,7 +54,7 @@
   - 分片的 `relations` 改为 `blueprint: { nodes, edges }`（`BaseScreenFragmentBlueprint`），`parseScreenBlueprintRelation`
     改为 `parseScreenBlueprintGraph`；插入结果的 `relationIds` 改为 `edgeIds`。
 
-- 314eda0: 组件状态（ADR-0110，取代 ADR-0058 条件样式与 ADR-0059 宿主条件样式；`styleRules` 直接删除，不写迁移，带
+- 314eda0: 组件状态（取代原有条件样式与宿主条件样式；`styleRules` 直接删除，不写迁移，带
   `styleRules` 的文档按未知字段失败关闭）。
 
   - contracts：根组件新增 `states { items, judge? }`：每个状态是一组外观覆盖，「默认」是组件本身。判定取值可选组件数据、
@@ -73,8 +73,8 @@
     「按分级生成状态」、主题色板「状态色」；蓝图连线检查器「目标状态」。删除「条件样式」「业务条件样式」两段与
     `conditionalStylePort`、`hostConditionalStyleAuthoring`、`refreshConditionalStyles()`。
 
-- 1b328e6: 描述符条件新增可选 `target: 'props' | 'style'`：style 字段可以跟随 props 开关显示（例如读数色跟随「显示读数」）。省略时与字段同侧，存量描述符不变（base-screen-docs ADR-0105 P1）。
-- 7b9d601: 组合分片正式化第一阶段（ADR-0100）：
+- 1b328e6: 描述符条件新增可选 `target: 'props' | 'style'`：style 字段可以跟随 props 开关显示（例如读数色跟随「显示读数」）。省略时与字段同侧，存量描述符不变（P1）。
+- 7b9d601: 组合分片正式化第一阶段：
 
   - `plugin-core` 成为分片形状契约的唯一所有者：新增 `BaseScreenFragmentDefinition`（物料库展示信息 + 外壳 / 节点组合）、
     `parseBaseScreenFragmentDefinition` 与 `isBaseScreenBoundedName`；`parseBaseScreenComponentFragmentInsertionIntent`
@@ -87,7 +87,7 @@
 
   物料库展示、catalog 一致性试运行与示例分片属于第一阶段后半段，尚未包含在本次变更中。
 
-- 7b9d601: 组合分片第二阶段（ADR-0100）：共享数据、分片内联动与「存为组合」。
+- 7b9d601: 组合分片第二阶段：共享数据、分片内联动与「存为组合」。
 
   - `contracts` 新增文档片段的独立解析入口：`parseScreenValueRef`、`parseScreenDataBinding`、
     `parseScreenDataSourceInstance`（文档级数据源实例）、`parseScreenBlueprintRelation`。复用文档校验里对应位置的
@@ -109,7 +109,7 @@
     `BaseScreenFragmentSaveRequestEventDetail`），命名、归类与存储归宿主。`base-screen/designer` 同步转发该事件、
     详情类型与 1b 遗漏的 `parseBaseScreenMaterialLibraryFragments`。
 
-- 7b9d601: 检查器配置表单范式（base-screen-docs ADR-0102 D1–D3）。
+- 7b9d601: 检查器配置表单范式（D1–D3）。
 
   - **控件按语义推导**：描述符字段的 `control` 可以省略，解析时按字段语义补齐（新导出
     `inferBaseScreenMaterialEditorControl`）：小整数计数（props、无单位、跨度 ≤ 24）→ 步进器，有界数值 → 滑杆 + 读数
@@ -128,7 +128,7 @@
   - **文档键变更**：`board.digital-flop` 的 `props.suffix` 改名为 `props.unit`。开关标签改为正向表述（「显示图例」
     「显示提示框」「显示千分位」「启用发光」等），「填充」改为「填充色」。
 
-- 7b9d601: 新建组件的颜色可以跟随文档主题（ADR-0101）。
+- 7b9d601: 新建组件的颜色可以跟随文档主题。
 
   - 物料 manifest 新增可选字段 `themeStyle`（样式键 → 主题色位）。键必须是 `styleSchema` 里的字符串样式键，值必须是
     六个固定色位之一，最多 32 项；校验失败按 `PLUGIN_CORE_MANIFEST_FIELD_INVALID` 拒绝。
@@ -138,7 +138,7 @@
   - 设计器所有按默认值新建组件的路径（物料库点击 / 拖放、工具绘制、成组外壳、`insertComponent`、组合分片）都改用这个函数。
     组合分片里节点显式写的样式键以分片为准；物料库条目覆盖了的键不再跟随主题。
 
-- aa547bf: 长连接数据源契约（ADR-0104 切片 1）。只有契约与校验，运行时订阅在后续切片实现。
+- aa547bf: 长连接数据源契约。只有契约与校验，运行时订阅在后续切片实现。
 
   - 文档：`updatePolicy.mode` 新增 `'push'`，可带 `fallbackIntervalSeconds`（断线回退轮询，1..86400 秒）
     与 `retain: { rows?, seconds?, timeField? }`（保留窗口；`seconds` 与 `timeField` 必须成对）。这两个字段只属于 `push`；
@@ -189,7 +189,7 @@
   as `control: 'stepper'` (requires a bounded number field), and a date field (input + anchored
   calendar popover) used by dataset parameters of type `date`. The data workbench's limited
   multi-field binding gets the chip trigger and type-tagged popover from the prototype.
-- e12e6cb: Add host material catalog hot refresh per ADR-0090: `plugin-core` compares two catalogs by type and
+- e12e6cb: Add host material catalog hot refresh per : `plugin-core` compares two catalogs by type and
   separates manifest-only changes from constructor/tagName/adapter changes; `renderer` validates a
   candidate catalog against the current document and swaps it without disposing the runtime, remounting
   only changed implementations and preserving data-source state for unchanged types; the Designer gains
@@ -199,7 +199,7 @@
 
   ### plugin-runtime-contributions
 
-  Let plugins contribute runtime behaviour, not just interfaces (ADR-0076).
+  Let plugins contribute runtime behaviour, not just interfaces.
 
   Until now every contribution kind landed on the **authoring surface** (material, panel,
   inspectorControl) or on **resource types** (dataResourceType). A plugin could add a widget
@@ -225,8 +225,8 @@
 
   No document-contract change was needed: `processorId` and `actionId` were already opaque
   strings under the existing id patterns, so the screen schema, golden artifact and parser are
-  untouched. Plugins remain same-realm trusted code (ADR-0004) — this adds no user-authored
-  script execution and no sandbox, and processing stays the host's responsibility (ADR-0027).
+  untouched. Plugins remain same-realm trusted code — this adds no user-authored
+  script execution and no sandbox, and processing stays the host's responsibility.
 
   Also adds `@base-screen/plugin-pipeline`, the first plugin whose contributions are purely
   runtime: a `topBy` processor and a `spotlight` action, with no UI element at all.

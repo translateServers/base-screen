@@ -146,7 +146,7 @@ export async function assertAuthoringSelection(page, designer) {
     (count) => window.baseScreenHarness.designer.document.components.length === count,
     countBeforePaste,
   );
-  // Ctrl/Cmd+A 是「选中当前层级」（ADR：select-all-current-level）：只选根级组件，
+  // Ctrl/Cmd+A 是「选中当前层级」（select-all-current-level）：只选根级组件，
   // 容器/组合内的子组件不在选区里。因此期望值必须按 parentId === null 计数。
   const rootCount = await page.evaluate(
     () =>

@@ -8,7 +8,7 @@ import { inspectSql, SQL_GUARD_MESSAGES } from '../src/sqlite/sqlite-sql-guard';
  * 在 `sqlite-executor.e2e-spec.ts` 里用真实库文件断言。
  */
 
-/** A20 的六种写语句（PRD 逐条列举）。 */
+/** A20 的六种写语句。 */
 const WRITE_STATEMENTS: readonly string[] = [
   "UPDATE devices SET name='x'",
   'DELETE FROM devices',
@@ -18,7 +18,7 @@ const WRITE_STATEMENTS: readonly string[] = [
   'WITH x AS (SELECT 1) DELETE FROM devices',
 ];
 
-/** PRD S1 里其余需要拒绝的关键字（黑名单完整性）。 */
+/** S1 里其余需要拒绝的关键字（黑名单完整性）。 */
 const OTHER_WRITE_STATEMENTS: readonly string[] = [
   "INSERT INTO devices (id) VALUES ('D-999')",
   "REPLACE INTO devices (id) VALUES ('D-999')",
@@ -35,7 +35,7 @@ const OTHER_WRITE_STATEMENTS: readonly string[] = [
   'TRANSACTION',
 ];
 
-describe('inspectSql · 只读（A20）', () => {
+describe('inspectSql · 只读', () => {
   it.each(WRITE_STATEMENTS)('rejects %s', (sql) => {
     const result = inspectSql({ sql });
     expect(result.ok).toBe(false);
@@ -86,7 +86,7 @@ describe('inspectSql · 只读（A20）', () => {
   });
 });
 
-describe('inspectSql · 单语句（A21）', () => {
+describe('inspectSql · 单语句', () => {
   it('rejects a second statement', () => {
     const result = inspectSql({ sql: 'SELECT 1; DROP TABLE devices' });
     expect(result.ok).toBe(false);
@@ -117,7 +117,7 @@ describe('inspectSql · 单语句（A21）', () => {
     expect(result.statement).toBe("SELECT ';' AS x");
   });
 
-  it('does not count a semicolon inside a line comment (A21)', () => {
+  it('does not count a semicolon inside a line comment ', () => {
     const result = inspectSql({ sql: 'SELECT 1 -- ; DROP' });
     expect(result.ok).toBe(true);
     if (result.ok === false) return;

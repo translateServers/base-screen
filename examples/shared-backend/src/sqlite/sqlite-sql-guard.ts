@@ -69,7 +69,7 @@ export function undeclaredParameterMessage(name: string): string {
 /**
  * 只读关键字黑名单（`normal` 态的整词 token，大小写不敏感）。
  *
- * 覆盖 PRD S1 列举的全部；`WITH … DELETE/UPDATE/INSERT` 因为 `WITH` 之后仍会命中
+ * 覆盖 S1 列举的全部；`WITH … DELETE/UPDATE/INSERT` 因为 `WITH` 之后仍会命中
  * `DELETE`/`UPDATE`/`INSERT` 而被拒。`REPLACE` 有例外：紧跟 `(` 时是字符串函数
  * （`replace(a, b, c)`），放行。
  */

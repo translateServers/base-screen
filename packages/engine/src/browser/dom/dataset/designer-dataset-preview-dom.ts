@@ -188,7 +188,7 @@ function previewParamSummary(options: DesignerDataSourcePanelOptions): string {
     .join(' \u00b7 ');
 }
 
-/** 请求中：骨架行，不遮挡面板（设计稿 .skeleton-list）。 */
+/** 请求中：骨架行，不遮挡面板。 */
 function previewSkeleton(ownerDocument: Document): HTMLElement {
   const list = ownerDocument.createElement('div');
   list.className = 'designer-data-preview-skeleton';
@@ -236,7 +236,7 @@ function renderPreviewValue(
   const sample = rows.slice(0, 20);
   const head = ownerDocument.createElement('thead');
   const headRow = ownerDocument.createElement('tr');
-  // 序号列：设计稿靠它把「第几行」从数据里分离出来；没有它，第一列字段值会被读成行号。
+  // 序号列：靠它把「第几行」从数据里分离出来；没有它，第一列字段值会被读成行号。
   const indexHead = ownerDocument.createElement('th');
   indexHead.className = 'designer-data-preview-index';
   indexHead.scope = 'col';

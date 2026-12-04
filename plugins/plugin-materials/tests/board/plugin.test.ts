@@ -699,7 +699,7 @@ describe('plugin-materials component fragments', () => {
     }
   });
 
-  // 调研结论：卡片是 1920×1080 设计稿上的一块（DataEase 600×300、GoView 500×300），不是半屏。
+  // 调研结论：卡片是 1920×1080 上的一块（DataEase 600×300、GoView 500×300），不是半屏。
   it('sizes the cards as a card, not as half of the canvas', () => {
     for (const { shell } of PLUGIN_BOARD_DEVICE_FRAGMENTS) {
       expect(shell!.size!.width).toBeLessThanOrEqual(480);

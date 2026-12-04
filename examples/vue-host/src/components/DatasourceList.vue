@@ -343,7 +343,7 @@ watch([type, query], async () => {
                 </button>
               </template>
               <template v-else>
-                <!-- 内置只读：没有编辑/删除，但「测试连接」要能点（A34） -->
+                <!-- 内置只读：没有编辑/删除，但「测试连接」要能点 -->
                 <button
                   type="button"
                   class="button ds-action"

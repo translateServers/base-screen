@@ -4,7 +4,7 @@
 
 ### Minor Changes
 
-- e0fa844: 新增 L3 隔离代码物料（ADR-0117 S1）：作者代码只在沙箱 iframe 里运行，宿主 realm 不执行任何作者代码。
+- e0fa844: 新增 L3 隔离代码物料：作者代码只在沙箱 iframe 里运行，宿主 realm 不执行任何作者代码。
 
   - `createBaseScreenIsolatedMaterialDefinition({ spec, source, tagName, libraries })`：产出普通物料构造器，Engine / renderer 无感；Manifest 与表格适配器从规格派生；
   - 同一文档里同一个包的实例共用一个 `srcdoc` iframe（只给 `allow-scripts`），CSP `default-src 'none'`、脚本按内容哈希放行（不用 nonce），无网络能力；
@@ -12,10 +12,10 @@
   - 桥协议只认握手交出的私有端口，入站消息类型白名单、字段精确匹配、64 KiB 上限；事件名须在 Manifest 里、每实例每秒最多 20 条；连续出错、握手超时与卡死触发熔断，整个包换成错误视图，`onAudit` 上报；
   - 规格新增 `isolated: { libraries? }`（宿主预置库名），与 `template` 互斥；带 `isolated` 的规格不能交给 `createBaseScreenSpecMaterialDefinition`；
   - 没有 `crypto.subtle`（非安全上下文）时用内置 `sha256` 计算 CSP 哈希。
-  - 握手超时会先诊断再熔断（ADR-0117 §9.8）：沙箱文档没加载完记为 `startup`（组件代码在加载阶段没有结束）；加载完了就用最小探针沙箱试一次，探针也跑不起来记为 `host-csp`（srcdoc 沙箱继承了宿主页面的 CSP），错误视图直接写明原因；审计记录新增可选 `cause` 字段（`BaseScreenIsolatedMaterialCircuitCause`）。
-  - 沙箱文档改走网络导航（ADR-0118 N1）：新增可选的沙箱宿主端口 `sandbox.resolve(document)`，配置后沙箱 iframe 用宿主路由返回的 http(s) 地址加载，文档只受路由响应头里的 CSP 约束，不再继承宿主页面的 CSP；未配置时照旧用 `srcdoc`。握手口令改由 iframe 的 `name` 属性带入（引导读完即清空），沙箱文档因此每包恒定，可按内容哈希寻址；新增 `buildBaseScreenIsolatedSandboxDocument`、`BaseScreenIsolatedSandboxDocument` / `BaseScreenIsolatedSandboxHost`，以及无依赖的 `material-isolated-csp`（`buildBaseScreenIsolatedSandboxCsp` 只采纳严格校验过的脚本哈希，其余指令写死并带 `sandbox allow-scripts`）。网络导航模式下监听宿主的 `frame-src` 违规，熔断原因新增 `sandbox-route`。
+  - 握手超时会先诊断再熔断：沙箱文档没加载完记为 `startup`（组件代码在加载阶段没有结束）；加载完了就用最小探针沙箱试一次，探针也跑不起来记为 `host-csp`（srcdoc 沙箱继承了宿主页面的 CSP），错误视图直接写明原因；审计记录新增可选 `cause` 字段（`BaseScreenIsolatedMaterialCircuitCause`）。
+  - 沙箱文档改走网络导航：新增可选的沙箱宿主端口 `sandbox.resolve(document)`，配置后沙箱 iframe 用宿主路由返回的 http(s) 地址加载，文档只受路由响应头里的 CSP 约束，不再继承宿主页面的 CSP；未配置时照旧用 `srcdoc`。握手口令改由 iframe 的 `name` 属性带入（引导读完即清空），沙箱文档因此每包恒定，可按内容哈希寻址；新增 `buildBaseScreenIsolatedSandboxDocument`、`BaseScreenIsolatedSandboxDocument` / `BaseScreenIsolatedSandboxHost`，以及无依赖的 `material-isolated-csp`（`buildBaseScreenIsolatedSandboxCsp` 只采纳严格校验过的脚本哈希，其余指令写死并带 `sandbox allow-scripts`）。网络导航模式下监听宿主的 `frame-src` 违规，熔断原因新增 `sandbox-route`。
 
-- f006a00: 物料规格新增 L2 受限图元模板 `template`（ADR-0116）：只有数据、没有渲染代码的物料。
+- f006a00: 物料规格新增 L2 受限图元模板 `template`：只有数据、没有渲染代码的物料。
 
   - `material-template-expression`：自研非图灵完备绑定表达式（白名单引用、闭集函数、深度 / 节点 / 步数上限，不用 eval）；
   - `material-template`：模板解析与编译（14 种节点、渐变、`repeat` / `when` / `clip`、事件绑定、循环与读数过渡动画），颜色与字号写法受限，文字必须声明底板；
@@ -41,7 +41,7 @@
 
 ### Minor Changes
 
-- 9eec106: 在线作者面（base-screen-docs ADR-0105）：
+- 9eec106: 在线作者面：
 
   - 物料规格 `BaseScreenMaterialSpec` 与 `parseBaseScreenMaterialSpec` / `compileBaseScreenMaterialSpec`：字段按分区声明（分区决定 props / style 与检查器分段），控件由推导决定，读数格式走配置组，数据形状为无 / 单值 / 多行（按角色）；派生 `createBaseScreenMaterialSpecDataAdapter`、`normalizeBaseScreenMaterialSpecValue`、`createBaseScreenMaterialSpecSampleDataset`。
   - 渲染函数物料：`createBaseScreenRenderedMaterialPresenter`、`createBaseScreenRenderedMaterialElement`、`createBaseScreenSpecMaterialDefinition`、`formatBaseScreenMaterialNumber`。骨架统一四态、重绘与失败隔离，作者只写数据就绪时的绘制。
@@ -49,7 +49,7 @@
   - 样式键词典运行时副本 `BASE_SCREEN_STYLE_KEY_DICTIONARY` / `BASE_SCREEN_REGISTERED_STYLE_KEYS` / `BASE_SCREEN_DESCRIPTIVE_TEXT_KEYS`；词典新增趋势语义色 `positiveColor` / `negativeColor`。
   - 读数格式配置组的 `prefix` / `unit` 接受字符串作为默认值。
 
-- 7b9d601: 组合分片正式化第一阶段（ADR-0100）：
+- 7b9d601: 组合分片正式化第一阶段：
 
   - `plugin-core` 成为分片形状契约的唯一所有者：新增 `BaseScreenFragmentDefinition`（物料库展示信息 + 外壳 / 节点组合）、
     `parseBaseScreenFragmentDefinition` 与 `isBaseScreenBoundedName`；`parseBaseScreenComponentFragmentInsertionIntent`
@@ -62,7 +62,7 @@
 
   物料库展示、catalog 一致性试运行与示例分片属于第一阶段后半段，尚未包含在本次变更中。
 
-- cbb7022: 检查器「基础 / 全量」三层规则（base-screen-docs ADR-0102 §7.1）。
+- cbb7022: 检查器「基础 / 全量」三层规则（§7.1）。
 
   - 基础模式只隐藏整段的效果类设置（滤镜、物料的「动效」分区）；层级、多选的编组 / 锁定 / 隐藏 / 旋转改为基础可见。
   - 基础模式面板底部显示「已隐藏 N 项 · 显示全量」，点击切到全量。
@@ -70,7 +70,7 @@
   - `auditBaseScreenMaterialEditorForm` 新增 R15：字段不能单独标 `advanced`；物料分区里只有「动效」（`motion`）仅全量可见且必须标 `advanced`。
   - `board.pipeline` 的连接线色与粗细移入默认收起的「连接线」分区。
 
-- 7b9d601: 检查器配置表单范式（base-screen-docs ADR-0102 D1–D3）。
+- 7b9d601: 检查器配置表单范式（D1–D3）。
 
   - **控件按语义推导**：描述符字段的 `control` 可以省略，解析时按字段语义补齐（新导出
     `inferBaseScreenMaterialEditorControl`）：小整数计数（props、无单位、跨度 ≤ 24）→ 步进器，有界数值 → 滑杆 + 读数
@@ -115,7 +115,7 @@
 
   ### plugin-runtime-contributions
 
-  Let plugins contribute runtime behaviour, not just interfaces (ADR-0076).
+  Let plugins contribute runtime behaviour, not just interfaces.
 
   Until now every contribution kind landed on the **authoring surface** (material, panel,
   inspectorControl) or on **resource types** (dataResourceType). A plugin could add a widget
@@ -141,8 +141,8 @@
 
   No document-contract change was needed: `processorId` and `actionId` were already opaque
   strings under the existing id patterns, so the screen schema, golden artifact and parser are
-  untouched. Plugins remain same-realm trusted code (ADR-0004) — this adds no user-authored
-  script execution and no sandbox, and processing stays the host's responsibility (ADR-0027).
+  untouched. Plugins remain same-realm trusted code — this adds no user-authored
+  script execution and no sandbox, and processing stays the host's responsibility.
 
   Also adds `@base-screen/plugin-pipeline`, the first plugin whose contributions are purely
   runtime: a `topBy` processor and a `spotlight` action, with no UI element at all.

@@ -447,7 +447,7 @@ export function setDatasetParameterValueRef(
 ): void {
   if (name === '' || context.state.draft === undefined) return;
   const current = context.state.draft.params[name];
-  // 切走前记住最后一个常量，切回来时原样恢复（与设计稿的 lastFixed 一致）。
+  // 切走前记住最后一个常量，切回来时原样恢复（与lastFixed 一致）。
   if (current?.kind === 'inline') context.state.parameterInlineMemory.set(name, current.value);
   const remembered = context.state.parameterInlineMemory.get(name);
   const next: ScreenValueRef =
@@ -463,7 +463,7 @@ export function setDatasetParameterValueRef(
   if (sameRef(current, next)) return;
   context.state.draft = setDesignerDatasetParameter(context.state.draft, name, next);
   markDatasetDraftChanged(context, ['source', 'preview'], () =>
-    // 切回固定值后光标应落在值编辑器里（与设计稿一致）；变量形态则回到变量芯片。
+    // 切回固定值后光标应落在值编辑器里（与一致）；变量形态则回到变量芯片。
     restoreDatasetControlFocus(
       context,
       next.kind === 'inline'

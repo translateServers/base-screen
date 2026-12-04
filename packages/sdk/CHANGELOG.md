@@ -30,7 +30,7 @@
 
 ### Minor Changes
 
-- aa547bf: 长连接数据源契约（ADR-0104 切片 1）。只有契约与校验，运行时订阅在后续切片实现。
+- aa547bf: 长连接数据源契约。只有契约与校验，运行时订阅在后续切片实现。
 
   - 文档：`updatePolicy.mode` 新增 `'push'`，可带 `fallbackIntervalSeconds`（断线回退轮询，1..86400 秒）
     与 `retain: { rows?, seconds?, timeField? }`（保留窗口；`seconds` 与 `timeField` 必须成对）。这两个字段只属于 `push`；
@@ -47,12 +47,12 @@
     `subscribed` / `unsubscribed` / `pushed` / `connection` / `resync` 及可选 `cursor`、`connection` 字段。
   - engine：数据源实例视图的 `updatePolicy` 改用契约类型 `ScreenUpdatePolicy`。
 
-- 15666a6: `refreshCatalog(catalog, { materialLibraryGrouping })`：配置了物料库分组的宿主新增或下架物料时，分组随 catalog 一起交换并按新 catalog 校验，二者同一次全有或全无；新增公共类型 `BaseScreenMaterialCatalogRefreshOptions`（base-screen-docs ADR-0105 P2）。
+- 15666a6: `refreshCatalog(catalog, { materialLibraryGrouping })`：配置了物料库分组的宿主新增或下架物料时，分组随 catalog 一起交换并按新 catalog 校验，二者同一次全有或全无；新增公共类型 `BaseScreenMaterialCatalogRefreshOptions`（P2）。
 - 9831915: 移除设计器的对比度守卫：底栏「对比度」条目与详情弹层、画布文本对比度测量与修复预览一并删除。公开 API 去掉
   `BASE_SCREEN_GUARD_CHANGE_EVENT`（`base-screen-guard-change` 事件不再派发）、`DesignerGuardSnapshot`、
   `DesignerContrastIssue`；度量事件名去掉 `guard_fail`、`fix_preview`、`fix_apply`。core 的对比度计算函数保留
   （大屏截图探针与示例后端仍在使用）。
-- 591d730: 移除场景切换（ADR-0092 §4，2026-11-23）。
+- 591d730: 移除场景切换。
 
   **破坏性变更**
 
@@ -62,7 +62,7 @@
     `DesignerScenePreview`、`DesignerSceneRequest`、`prepareDesignerScenePreview`。
   - 左栏顶部场景区与画布「场景预览 · 未写入」条随之移除；度量事件不再有 `scene_preview` / `scene_apply`。
 
-  同屏内容切换请改用弹框画板（ADR-0108）或蓝图显隐与变量。
+  同屏内容切换请改用弹框画板或蓝图显隐与变量。
 
 ### Patch Changes
 
@@ -173,7 +173,7 @@
   Resource discovery, permissions, previews, signing, and lifecycle remain host-owned.
 
 - e12e6cb: Replace the canvas-specific background image host protocol with the unified host resource selection
-  bridge per ADR-0089. `requestHostResourceSelection` dispatches a single request event for either the
+  bridge per the resource contract. `requestHostResourceSelection` dispatches a single request event for either the
   canvas background or a legacy image component; `commitHostResourceSelection` validates the pending
   session and writes one Core transaction (no URL, token, or header is stored). The old
   `requestCanvasBackgroundImage` / `commitCanvasBackgroundImage` methods, their event and request types,

@@ -244,7 +244,7 @@ describe('A4 · 动态参数', () => {
     expect((ok.body.rows as unknown[]).length).toBe(5);
   });
 
-  it('saves a required-parameter source as error instead of blocking the save (R1)', async () => {
+  it('saves a required-parameter source as error instead of blocking the save', async () => {
     const created = await post({
       name: 'A4 Required',
       type: 'sqlite',
