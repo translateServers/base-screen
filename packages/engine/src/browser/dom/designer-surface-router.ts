@@ -53,7 +53,7 @@ export class DesignerSurfaceRouter {
     this.#connected = true;
     const add = (type: string, listener: EventListener, options?: AddEventListenerOptions) => {
       const guardedListener: EventListener = (event) => {
-        //：宿主命名 slot 的 light DOM 事件只属于宿主。事件仍正常冒泡，
+        // 宿主命名 slot 的 light DOM 事件只属于宿主。事件仍正常冒泡，
         // 但不得被 Designer 内部 data-* 路由、快捷键或手势处理器误识别。
         if (isHostSlottedEvent(event)) return;
         listener(event);

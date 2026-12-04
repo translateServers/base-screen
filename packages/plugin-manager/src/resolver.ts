@@ -20,7 +20,7 @@ export interface PluginCapabilityDescriptor {
 export const PLUGIN_CAPABILITY_DESCRIPTORS: readonly PluginCapabilityDescriptor[] = Object.freeze([
   { id: 'command.execute', port: 'command' },
   { id: 'design.read', port: 'design' },
-  //：插件参与文档的运行时语义。这两项都是**宿主 →插件**方向（宿主/引擎发起请求，
+  // 插件参与文档的运行时语义。这两项都是**宿主 →插件**方向（宿主/引擎发起请求，
   // manager 路由到插件自己的 handler），不要求宿主为插件提供任何端口，因此无工厂——
   // 它们只标记"该插件声明的处理器/动作可被执行"。
   { id: 'data.process' },

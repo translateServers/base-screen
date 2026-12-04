@@ -4,7 +4,7 @@ import { createDesignerButton } from '../designer-ui-primitives.js';
 import type { DesignerDataStateView } from './designer-data-state.js';
 
 /**
- * 数据面板顶部的行内提示区（架构 §5.3 的七态落地方式之一）。
+ * 数据面板顶部的行内提示区（七态落地方式之一）。
  *
  * 七态**不再**压成一个常驻徽标（"已就绪"配着未应用草稿是必然的谎）；
  * 面板级提示条只承担三件事：只读、失败、不可用。就绪 / 加载中 / 无数据

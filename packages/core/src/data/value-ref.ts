@@ -26,7 +26,7 @@ export interface ScreenDataBindingValidation {
   readonly fields: Readonly<Record<string, readonly ScreenDatasetField[]>>;
 }
 
-/** 旧参数位求值结果（T02c 删除）。 */
+/** 旧参数位求值结果（已删除）。 */
 export interface ScreenHostResourceParameterEvaluation {
   readonly params: ScreenJsonObject;
   readonly dependencies: readonly string[];
@@ -54,7 +54,7 @@ export type ScreenValueRefFailureReason =
  * 一次求值的结果。
  *
  * - `value`：已求值。`undefined` 只出现在「实例有结果、但 `path` 指向的字段不存在」——
- *   字段缺失是可接受的空值，不是错误（PRD：字段映射允许该字段本轮没有数据）。
+ *   字段缺失是可接受的空值，不是错误（字段映射允许该字段本轮没有数据）。
  * - `pending`：所引用的实例还没有结果，调用方应保持上一帧或等待。
  * - `failed`：失败已确定（变量缺值 / 实例报错 / 取值非法），调用方应进入错误态。
  */
@@ -254,7 +254,7 @@ function bindingFailure<T>(path: readonly (string | number)[]): ScreenParseResul
 }
 
 // ---------------------------------------------------------------------------
-// 旧参数位求值（`ScreenHostResourceParameter`）：随旧数据源形态一起在 T02c 删除。
+// 旧参数位求值（`ScreenHostResourceParameter`）：随旧数据源形态一起删除。
 // 放在这里是为了让 `host-dataset.ts` 只剩 re-export，避免两份求值实现并存。
 // ---------------------------------------------------------------------------
 

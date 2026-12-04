@@ -15,7 +15,7 @@ const MAX_ANCESTOR_DEPTH = 256;
  * Contracts is responsible for structural validation (fields, primitives, JSON
  * boundary, resource limits, id uniqueness, parent existence, self-reference,
  * parent cycles, and canonical numeric ranges). Core only verifies the
- * additional domain invariants listed in Spec §10:
+ * additional domain invariants:
  *
  * - No component has an ancestor chain deeper than 256.
  * - Every component's rotated bounds are finite with positive width and height.

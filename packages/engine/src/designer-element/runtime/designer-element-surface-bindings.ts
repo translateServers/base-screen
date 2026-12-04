@@ -58,7 +58,7 @@ export function initializeDesignerElementSurfaceBindings(
       },
     ],
     contextMenu: (target, event) => {
-      // 手势激活期间阻止浏览器右键菜单（R3）。
+      // 手势激活期间阻止浏览器右键菜单。
       if (state.gestureController.active) {
         event.preventDefault();
         return true;

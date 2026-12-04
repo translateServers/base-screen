@@ -177,7 +177,7 @@ export interface ScreenAbortSignal {
 
 export interface ScreenHostResourceResolveOptions {
   readonly signal: ScreenAbortSignal;
-  /** 非持久化执行上下文（DRH-R8）：按次解析提供，不写入 ScreenDocument。 */
+  /** 非持久化执行上下文：按次解析提供，不写入 ScreenDocument。 */
   readonly context?: ScreenResourceExecutionContext;
 }
 

@@ -91,11 +91,11 @@ export function updateColorPaletteStop(
 }
 
 /**
- * 切换调色板模式并共享状态（双向： 派生 + 反向共享）：
+ * 切换调色板模式并共享状态（双向：派生 + 反向共享）：
  * - 单色 -> 渐变且色标还是未定制的内置默认时，按单色色系派生色标；
  *   已定制色标（非默认）原样保留。
  * - 渐变 -> 单色时，把选中色标的完整色值（含 alpha）同步为单色（反向
- *   共享，见 unified-color-palette spec 第 6 节）；选中色标为 transparent/非法色值时保持原单色。
+ *   共享，见色板统一说明）；选中色标为 transparent/非法色值时保持原单色。
  * `previousMode` 是切换前的面板模式（mode radio 的 change 触发时其 checked 已是新值，
  * 需从记录面板模式的 dataset 读取上一次模式）；`selectedStopIndex` 为渐变侧选中
  * 色标索引（越界由 `solidFromColorPaletteStops` 回夹）。

@@ -191,7 +191,7 @@
 
 .designer-data-workbench-steps button:disabled {
   cursor: default;
-  /* 换色不换透明度（R2 对比度契约）。 */
+  /* 换色不换透明度（对比度契约）。 */
   color: var(--designer-text-disabled);
 }
 

@@ -17,7 +17,7 @@ export interface ScreenHostCatalogSummary {
 export interface ScreenHostCatalogDescriptor extends ScreenHostCatalogSummary {
   /** 该目录项可接受的参数；无参来源为空数组。 */
   readonly parameters: readonly ScreenDatasetParameterDefinition[];
-  /** 宿主声明该来源只读（D5 的第二个只读来源）。 */
+  /** 宿主声明该来源只读（第二个只读来源）。 */
   readonly readOnly?: boolean;
   readonly previewable: boolean;
   /** 宿主声明该来源支持推送；缺省视为只支持拉取。 */

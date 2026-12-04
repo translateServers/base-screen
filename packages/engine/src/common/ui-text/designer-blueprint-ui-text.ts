@@ -406,7 +406,7 @@ export const DESIGNER_BLUEPRINT_UI_TEXT = {
       'main-canvas': '页面导航',
     },
     subCanvasKinds: { page: '页面', popup: '弹框' },
-    /** 从画布节点锚点：id 与显示方式无关（D2），文案按页面 / 弹框区分。 */
+    /** 从画布节点锚点：id 与显示方式无关，文案按页面 / 弹框区分。 */
     subCanvasPorts: {
       page: {
         open: '进入',

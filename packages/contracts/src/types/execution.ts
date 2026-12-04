@@ -2,7 +2,7 @@ import type { ScreenPushCursor, ScreenSourceConnectionStatus } from './push.js';
 
 /**
  * 按次解析提供的非持久化执行上下文与生命周期观察事件（Data Runtime
- * Hardening / DRH-R8）。上下文绝不写入 ScreenDocument；观察事件绝不携带
+ * Hardening）。上下文绝不写入 ScreenDocument；观察事件绝不携带
  * 参数值、数据集载荷或敏感消息；观察者异常被隔离。
  */
 

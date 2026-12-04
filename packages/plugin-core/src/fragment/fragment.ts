@@ -58,7 +58,7 @@ const DATA_SOURCE_FIELDS = new Set([
   'updatePolicy',
   'processorId',
 ]);
-/** 分片自带的文档级数据源与蓝图节点 / 连线上限：分片是一张卡片级的组合，不是页面模板（F6）。 */
+/** 分片自带的文档级数据源与蓝图节点 / 连线上限：分片是一张卡片级的组合，不是页面模板。 */
 const MAX_FRAGMENT_DATA_SOURCES = 16;
 const MAX_FRAGMENT_BLUEPRINT_NODES = 32;
 const MAX_FRAGMENT_BLUEPRINT_EDGES = 32;

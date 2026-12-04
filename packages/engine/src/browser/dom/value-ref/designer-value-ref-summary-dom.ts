@@ -9,7 +9,7 @@ import {
 /**
  * 取值引用的摘要行：`类型徽标 + 名称`。
  *
- * 触发器与 T03b 的取值段共用这一个渲染器，保证「同一个引用在哪里看起来都一样」。
+ * 触发器与取值段共用这一个渲染器，保证「同一个引用在哪里看起来都一样」。
  */
 export function renderValueRefSummary(
   ownerDocument: Document,

@@ -44,7 +44,7 @@ const MAX_COLUMN_LABEL = 12;
 const MAX_PROPS = 8;
 const MAX_PROP_TEXT = 80;
 
-/** 平铺写法沿用阶段 1 的上限；区域写法放宽，容量判断归布局求解器（S3）。 */
+/** 平铺写法沿用阶段 1 的上限；区域写法放宽，容量判断归布局求解器。 */
 const FLAT_MAX_KPIS = 5;
 const FLAT_MAX_BLOCKS = 4;
 const REGION_MAX_REGIONS = 6;

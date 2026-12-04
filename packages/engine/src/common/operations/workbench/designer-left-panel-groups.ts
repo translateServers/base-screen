@@ -1,4 +1,4 @@
-// 宿主左侧业务分组契约（见 AGENTS.md 事件 Blueprint 工作台边界）：分组声明的
+// 宿主左侧业务分组契约（见事件 Blueprint 工作台边界）：分组声明的
 // 失败关闭解析；workbenchModes 决定分组用于 Canvas/Blueprint/两者，宿主 light DOM
 // 不随模式切换重挂载，公开命名 slot/tabpanel 由 BASE_SCREEN_DESIGNER_LEFT_PANEL_SLOT_PREFIX 派生。
 

@@ -75,7 +75,7 @@ export function createBoardColumnsAdapter(roleId: string): BaseScreenMaterialTab
  *
  * 与 `createBoardColumnsAdapter`（保留整张表）不同，这两个物料只需要"按位置取三列"：
  * 第 1 列 = 标签、第 2 列 = 状态、第 3 列（可选）= 数值。行顺序**必须原样保留**——
- * 工序链的顺序就是工序顺序，服务端保序，物料不排序（架构 §8.4）。
+ * 工序链的顺序就是工序顺序，服务端保序，物料不排序。
  */
 export interface BoardStateRow {
   readonly name: string;

@@ -417,7 +417,7 @@ class PluginManager implements BaseScreenPluginManager {
       request.actionId,
     );
     if (entry === undefined) {
-      //：未声明的 actionId 失败关闭，不再落到宿主任意解释。
+      // 未声明的 actionId 失败关闭，不再落到宿主任意解释。
       return failure(
         'PLUGIN_CORE_CONTRIBUTION_UNKNOWN',
         ['actionId'],
@@ -573,7 +573,7 @@ class PluginManager implements BaseScreenPluginManager {
  * eager 与懒激活共用这一份实现，失败按发生阶段归因：会话装配只可能因宿主注入的端口工厂
  * 或管理器的端口校验抛错，此时插件代码尚未运行；钩子失败则必然发生在插件自己的 `activate`
  * 内。输出走同一条最小披露归一化路径——稳定 code/path 与固定文案，被捕获 error 的
- * message、name、stack 一律不回显（诊断最小披露：plugin-manager-runtime R10）。
+ * message、name、stack 一律不回显（诊断最小披露）。
  */
 async function attemptActivation(plugin: PlannedPlugin): Promise<ActivationAttempt> {
   let session: ActivationSession;

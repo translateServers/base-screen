@@ -19,7 +19,7 @@ import {
 /**
  * 取值选择器：触发器 + 浮层。
  *
- * 结构约定（探针与 T03b 都依赖）：
+ * 结构约定（探针与用例都依赖）：
  * - 触发器 `[data-value-ref-trigger="<controlKey>"]`，`aria-haspopup="dialog"`；
  * - 浮层 `role="dialog"`，挂在 `popoverHost`（段之外），不随段 diff 重建；
  * - 分段 `[role="tablist"]`（只剩一种形态时不显示）；

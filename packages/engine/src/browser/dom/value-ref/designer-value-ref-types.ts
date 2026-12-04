@@ -27,7 +27,7 @@ export interface DesignerValueRefText {
   readonly selected: (name: string) => string;
   readonly stale: string;
   readonly staleHint: string;
-  /** 空态里的「新建变量」动作标签（PRD §6.6 未单列，随选择器一并引入）。 */
+  /** 空态里的「新建变量」动作标签（未单列，随选择器一并引入）。 */
   readonly createVariable: string;
 }
 
@@ -45,7 +45,7 @@ export interface DesignerValueRefVariableView {
   readonly name: string;
 }
 
-/** 数据源实例输出（T03b 开放 `data-source-field` 后由参数位传进来）。 */
+/** 数据源实例输出（开放 `data-source-field` 后由参数位传进来）。 */
 export interface DesignerValueRefFieldView {
   readonly dataSourceId: string;
   readonly label: string;
@@ -63,7 +63,7 @@ export interface DesignerValueRefPickerInput {
    * 允许的形态。
    *
    * 阶段性约束：参数位本轮只用 `inline | variable`。`data-source-field` 要等数据源事务切到
-   * `replace-data-sources` + 组件 `dataValue`（T03b）之后再开放——旧 `component.dataSource`
+   * `replace-data-sources` + 组件 `dataValue` 之后再开放——旧 `component.dataSource`
    * 形态表达不了「参数引用另一个实例的输出」，提前放开会产出一条无法落库的引用。
    */
   readonly allowedKinds: readonly DesignerValueRefKind[];
@@ -71,7 +71,7 @@ export interface DesignerValueRefPickerInput {
   readonly variables: readonly DesignerValueRefVariableView[];
   readonly inlineViews?: readonly DesignerValueRefInlineView[];
   readonly fields?: readonly DesignerValueRefFieldView[];
-  /** 引用自身实例时要排除（自引用参数），为 T03b 留位。 */
+  /** 引用自身实例时要排除（自引用参数），为后续留位。 */
   readonly excludedDataSourceIds?: readonly string[];
 }
 

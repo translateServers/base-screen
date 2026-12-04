@@ -7,7 +7,7 @@ import type {
 } from '@base-screen/contracts';
 
 /**
- * 仅实例内、仅 in-flight 的宿主请求协调（Data Runtime Hardening / DRH-R2/R3）。
+ * 仅实例内、仅 in-flight 的宿主请求协调（Data Runtime Hardening）。
  *
  * - raw query identity 完全相同的可共享请求合并为一次宿主 resolve；
  *   `componentId` 仅审计、不进 key。

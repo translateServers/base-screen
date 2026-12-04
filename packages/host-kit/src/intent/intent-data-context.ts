@@ -20,10 +20,10 @@ import type { IntentDiagnostic } from './intent-types.js';
  * 从数据出发生成的数据上下文：宿主前端按本轮引用的数据集
  * describe → 用默认参数取一份样本 → `core` 画像 → 枚举候选，把结果交给提示词与编译器。
  *
- * - 取数只经宿主的数据集端口，Base Screen 不直连数据源（上位设计 §2）；
+ * - 取数只经宿主的数据集端口，Base Screen 不直连数据源；
  * - 必填又没有默认值的数据集不取样（运行时也取不到），画像只有 describe 部分，候选只剩明细；
  * - 单个数据集取样超时或失败不影响其他数据集，退为只有 describe 的画像并记 warning；
- * - 原始行不出这个函数：交给提示词的只有画像统计（D2）。
+ * - 原始行不出这个函数：交给提示词的只有画像统计。
  */
 
 export interface IntentDataContext {
@@ -34,7 +34,7 @@ export interface IntentDataContext {
   readonly references: readonly IntentReferenceDataset[];
   /**
    * 画像时取到的样本，键为 `intentDatasetQueryKey(datasetId, params)`。只留在宿主里：采纳前的样例验证
-   * （`validateIntentData`）遇到同一组参数的实例直接复用，不再查一次；不进提示词，也不上送后端（D2）。
+   * （`validateIntentData`）遇到同一组参数的实例直接复用，不再查一次；不进提示词，也不上送后端。
    */
   readonly samples: ReadonlyMap<string, ScreenTabularDataset>;
   readonly warnings: readonly IntentDiagnostic[];
@@ -276,7 +276,7 @@ function toReference(
 }
 
 /**
- * 随数据集引用上送给后端写提示词的摘要（S4）：只有画像统计与候选，没有原始行（D2）。
+ * 随数据集引用上送给后端写提示词的摘要：只有画像统计与候选，没有原始行。
  * 宿主把它挂在对应的数据集引用上（`profile` / `candidates`），修复请求沿用同一份引用。
  */
 export interface IntentDatasetPromptSummary {

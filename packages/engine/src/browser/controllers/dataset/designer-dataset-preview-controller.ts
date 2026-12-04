@@ -323,7 +323,7 @@ export async function copyPreviewData(context: DesignerDatasetControllerContext)
  * 宿主请求身份：文档级数据源实例 id。
  *
  * 过渡桥：草稿还没有绑定实例时退回组件 id，行为与改造前一致。
- * T03 换成文档级实例 id 后删除此函数。
+ * 换成文档级实例 id 后删除此函数。
  */
 function dataSourceIdOf(component: ScreenComponentNode): string {
   const ref = readScreenComponentValueRef(component);

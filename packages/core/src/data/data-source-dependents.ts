@@ -5,7 +5,7 @@ import type { ScreenDocument } from '@base-screen/contracts';
  *
  * 实例结果变化时，读它的组件必须重投影：值不在组件上，而在「实例 + 取值引用」这条链上，
  * 因此「组件被 patch」不是唯一的重绘判据。这里只读组件 `dataValue`：旧 `dataSource`
- * 四形态没有文档级实例，随 T05 消失。
+ * 四形态没有文档级实例，随之消失。
  *
  * @param document 读取哪份文档的组件（通常取命令执行后的文档）。
  * @param dataSourceIds 本次发生变化的实例 id。
