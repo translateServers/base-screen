@@ -8,7 +8,7 @@ import { validateScreenDocumentInput } from './screen-document-guard';
 /**
  * 城市空气质量监测大屏：真实数据案例，1920×1080。
  *
- * 版式按 OpenDesign 评审稿重排（深海青「环境监测指挥台」）：
+ * 版式按评审结论重排（深海青「环境监测指挥台」）：
  * - 左栏是一条 8 城 AQI 榜单，同时承担排名与城市选择；
  * - 右侧第一落点是当前城市主视觉（AQI + 等级 + 首要污染物 + PM2.5 标准比 + 24h 优良率 + 健康提示）；
  * - 当前城市下方是六项污染物横条，再下方是 AQI / 颗粒物双趋势；
@@ -22,7 +22,7 @@ import { validateScreenDocumentInput } from './screen-document-guard';
  * 因此切城市只发一次 live + 一次 trend；不要退回每个组件各写 `dataSource` 的旧形态，
  * 那会为每个组件合成独立实例（请求身份=实例），导致相同查询被放大。
  *
- * 已知物料边界（评审稿里已标注）：
+ * 已知物料边界（评审结论里已标注）：
  * - scroll-board 的列只能等宽、状态色板只有 critical/warning/info/default 四个键，
  *   因此榜单保留完整的中文等级文字，等级色条用 default 青色；等级颜色语义由
  *   主视觉/图例承担。

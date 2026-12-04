@@ -1,4 +1,4 @@
-/* 设计基座：Vercel 令牌体系（自 OpenDesign 工作台原型移植，原型 index.html 的 :root 别名层）。
+/* 设计基座：Vercel 令牌体系（自 工作台原型移植，原型 index.html 的 :root 别名层）。
    默认黑夜、light 主题属性显式切回浅色；公共令牌保留 `--base-screen-designer-*`
    覆盖位，宿主换单值即可调色。对比度契约（tests/browser/styles 的 R2 用例）消费的令牌
    必须以可解析字面量收尾，故把原型 color-mix/oklch 的解析值直接烘焙进来，而不是链式派生。

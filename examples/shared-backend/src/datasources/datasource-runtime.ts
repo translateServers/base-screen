@@ -38,7 +38,7 @@ export interface RuntimeRequest {
   readonly config: StoredDataSourceConfig;
   /** 已解析的参数值；缺省即"没有值"。 */
   readonly values: Readonly<Record<string, string | number>>;
-  /** 返回行数上限，默认 500（PRD S3）。 */
+  /** 返回行数上限，默认 500。 */
   readonly maxRows?: number;
   /**
    * 是否把「0 行」当失败，默认 `true`（失败关闭）。

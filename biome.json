@@ -3,6 +3,7 @@
   "files": {
     "includes": [
       "**",
+      "!docs",
       "!**/node_modules",
       "!**/.pnpm-store",
       "!**/.turbo",

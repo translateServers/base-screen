@@ -13,7 +13,7 @@ import { SqliteExecutorService } from './sqlite-executor.service';
  *
  * 为什么放在 `onModuleInit` 而不是「迁移之后跑个脚本」：`pnpm dev` / `pnpm start` /
  * 三端冒烟的 `node dist/main.js` / e2e 四条入口都要能拿到演示库，任何"手工一步"都会
- * 让「开箱可演示」这条需求失效（PRD P0-13：零手工步骤）。
+ * 让「开箱可演示」这条需求失效（零手工步骤）。
  *
  * 幂等：文件存在就跳过（**不覆盖、不校验内容**）——用户可能在里面加了自己的表/数据。
  * 生成动作本身在子进程里完成（唯一以写模式打开 SQLite 的地方），主进程从不写库。

@@ -4,14 +4,14 @@
 
 ### Minor Changes
 
-- 5e27baa: 生成产物的版面硬校验（ADR-0112 S1）：
+- 5e27baa: 生成产物的版面硬校验：
 
   - contracts 新增 4 个诊断码 `LAYOUT_FONT_TOO_SMALL`、`LAYOUT_OUT_OF_BOUNDS`、`LAYOUT_OVERLAP`、`LAYOUT_CONTRAST_LOW`。
   - core 新增纯函数 `auditScreenLayout(document, options)`：字号下限、越界（含弹框从画布）、同级部分重叠（完整包住视为有意叠放）、能静态确定背景时的对比度；可按组件子集审计，严重级别默认 `error`。
   - `computeMinimumLegibleFontPx` 从 engine 下沉到 core，新增 `resolveScreenFontFloorPx`（无目标屏参数时 1920 宽 16px 等比换算）；engine 改为从 core 导入。
   - 渲染探针的字号检查默认开启，与静态审计同一口径。
 
-- 7bfdce9: 智能体提案评审收口（ADR-0111）：
+- 7bfdce9: 智能体提案评审收口：
 
   - 契约新增 5 个诊断码 `CHANGE_DOCUMENT_UNAVAILABLE`、`CHANGE_PROPOSAL_EMPTY`、`CHANGE_PROPOSAL_NO_EFFECT`、`CHANGE_DRAFT_PENDING`、`CHANGE_PREVIEW_UNAVAILABLE`；`submitChangeProposal` 拒绝时至少带一条诊断。
   - core `diffScreenDocuments` 的组件差异新增 `type`、`parentId`、`status`、`dataBinding`、`canvasId`、`belowSubCanvas` 六个字段；改了这些字段的组件此前不出现在差异里。
@@ -19,13 +19,13 @@
   - 草案层不透明：受影响的旧组件（含只读了被改数据源的组件）在草案期间隐藏，被移除的组件原位留虚线轮廓与「将移除」标记；整屏替换不画逐组件轮廓；画布级变化整份预览。
   - 草案条「对比旧版 / 退出对比」改为「查看旧版 / 返回草案」两态切换。
 
-- 6deb116: 流式落稿的引擎侧（ADR-0112 S5）：
+- 6deb116: 流式落稿的引擎侧：
 
   - 设计器新增 `beginChangeProposal` / `extendChangeProposal` / `finishChangeProposal`：骨架命令先挂成「草案 · 生成中」，生成中不可采纳、只能取消；追加命令整批重算，失败时保留上一版草案；追加的命令若改变已出现组件的位置或尺寸，按协议错误拒绝。
   - 契约新增诊断码 `CHANGE_STREAM_NOT_ACTIVE`、`CHANGE_STREAM_GEOMETRY_CHANGED`。
   - `readPendingChange()` 的摘要在生成中带 `streaming: true`。
 
-- 1d6b802: 示例数据标记（ADR-0112 S2 契约部分）：
+- 1d6b802: 示例数据标记：
 
   - contracts：`ScreenValueRef` 的 `inline` 分支新增可选 `sample?: true`，只能写 `true`，缺省即普通常量；JSON Schema 黄金产物同步。新增诊断码 `PUBLISH_SAMPLE_DATA_PRESENT`。
   - core：新增 `listSampleValueRefs(document)`，按文档顺序列出组件 `dataValue`、数据源参数、变量值三处带标记的取值，不深扫 props / style。
@@ -34,7 +34,7 @@
 
 ### Minor Changes
 
-- 591d730: 蓝图改为节点图模型，蓝图工作台按节点图交互重做（ADR-0107）。
+- 591d730: 蓝图改为节点图模型，蓝图工作台按节点图交互重做。
 
   **破坏性变更（文档契约）**
 
@@ -74,7 +74,7 @@
   - 分片的 `relations` 改为 `blueprint: { nodes, edges }`（`BaseScreenFragmentBlueprint`），`parseScreenBlueprintRelation`
     改为 `parseScreenBlueprintGraph`；插入结果的 `relationIds` 改为 `edgeIds`。
 
-- 314eda0: 组件状态（ADR-0110，取代 ADR-0058 条件样式与 ADR-0059 宿主条件样式；`styleRules` 直接删除，不写迁移，带
+- 314eda0: 组件状态（取代原有条件样式与宿主条件样式；`styleRules` 直接删除，不写迁移，带
   `styleRules` 的文档按未知字段失败关闭）。
 
   - contracts：根组件新增 `states { items, judge? }`：每个状态是一组外观覆盖，「默认」是组件本身。判定取值可选组件数据、
@@ -93,7 +93,7 @@
     「按分级生成状态」、主题色板「状态色」；蓝图连线检查器「目标状态」。删除「条件样式」「业务条件样式」两段与
     `conditionalStylePort`、`hostConditionalStyleAuthoring`、`refreshConditionalStyles()`。
 
-- 7b9d601: 组合分片第二阶段（ADR-0100）：共享数据、分片内联动与「存为组合」。
+- 7b9d601: 组合分片第二阶段：共享数据、分片内联动与「存为组合」。
 
   - `contracts` 新增文档片段的独立解析入口：`parseScreenValueRef`、`parseScreenDataBinding`、
     `parseScreenDataSourceInstance`（文档级数据源实例）、`parseScreenBlueprintRelation`。复用文档校验里对应位置的
@@ -115,7 +115,7 @@
     `BaseScreenFragmentSaveRequestEventDetail`），命名、归类与存储归宿主。`base-screen/designer` 同步转发该事件、
     详情类型与 1b 遗漏的 `parseBaseScreenMaterialLibraryFragments`。
 
-- 591d730: 主画布与从画布（ADR-0109，取代 ADR-0108 的 `popups` / `popupId`，未发布过，不写迁移）：文档新增 `subCanvases`
+- 591d730: 主画布与从画布（取代原有 `popups` / `popupId`，未发布过，不写迁移）：文档新增 `subCanvases`
   （`display: 'page' | 'popup'`）、`startCanvasId`，根组件新增 `canvasId` 与 `belowSubCanvas`；`resolveScreenStartPageId()`。
   蓝图新增 `sub-canvas` 节点（open / close / toggle，opened / closed，与显示方式无关）与 `main-canvas` 单例节点
   （previous / next / back，page-changed），能力 `blueprint.trigger.canvas-event`、`blueprint.trigger.page-changed`、
@@ -126,7 +126,7 @@
   `closeCanvas()`、配置 `initialPageId` 与事件 `base-screen-canvas-change`。弹框行为（遮罩、Esc、焦点、九宫格位置、打开参数）沿用。
   设计器以画布底部标签条取代「画板」下拉：新建页面 / 弹框、参照底图（32%）、检查器「从画布」段（显示方式、页面背景、起始页、
   弹框设置、复制、删除）、右键「移到…」与「置于从画布下方」；状态栏「事件」打开时蓝图切页即切到该页画板。
-- aa547bf: 长连接数据源契约（ADR-0104 切片 1）。只有契约与校验，运行时订阅在后续切片实现。
+- aa547bf: 长连接数据源契约。只有契约与校验，运行时订阅在后续切片实现。
 
   - 文档：`updatePolicy.mode` 新增 `'push'`，可带 `fallbackIntervalSeconds`（断线回退轮询，1..86400 秒）
     与 `retain: { rows?, seconds?, timeField? }`（保留窗口；`seconds` 与 `timeField` 必须成对）。这两个字段只属于 `push`；
@@ -149,7 +149,7 @@
     `clip`（裁切超出）、`blend`（混合模式）、`filterBlur/filterBrightness/filterContrast/filterSaturate/filterHueRotate`。
     渲染器几何帧统一消费；检查器新增引擎自建「行为」「滤镜」分区（滤镜默认折叠），
     不依赖物料申报。overflow 仍归物料，3D 旋转/倾斜/缩放不做。
-  - 文档级主题色板（ADR-0098）：`ScreenDocument.theme` 六个固定语义槽；组件 style 颜色值可写
+  - 文档级主题色板：`ScreenDocument.theme` 六个固定语义槽；组件 style 颜色值可写
     `theme:<slot>` 引用，渲染器确定性解析、悬空引用失败关闭；core 新增 `update-theme` 命令；
     画布配置新增「主题色板」分区。预设库与换肤策略归宿主。
   - 蓝图新增 `lifecycle` 触发器（`ready`，文档装载/替换后就绪一次，编辑重渲染不重发）与
@@ -195,7 +195,7 @@
 
   ### plugin-runtime-contributions
 
-  Let plugins contribute runtime behaviour, not just interfaces (ADR-0076).
+  Let plugins contribute runtime behaviour, not just interfaces.
 
   Until now every contribution kind landed on the **authoring surface** (material, panel,
   inspectorControl) or on **resource types** (dataResourceType). A plugin could add a widget
@@ -221,8 +221,8 @@
 
   No document-contract change was needed: `processorId` and `actionId` were already opaque
   strings under the existing id patterns, so the screen schema, golden artifact and parser are
-  untouched. Plugins remain same-realm trusted code (ADR-0004) — this adds no user-authored
-  script execution and no sandbox, and processing stays the host's responsibility (ADR-0027).
+  untouched. Plugins remain same-realm trusted code — this adds no user-authored
+  script execution and no sandbox, and processing stays the host's responsibility.
 
   Also adds `@base-screen/plugin-pipeline`, the first plugin whose contributions are purely
   runtime: a `topBy` processor and a `spotlight` action, with no UI element at all.

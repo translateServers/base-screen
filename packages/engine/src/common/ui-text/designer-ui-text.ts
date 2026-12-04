@@ -784,7 +784,7 @@ export const DESIGNER_UI_TEXT = {
     requestTitle: '请求参数',
     sourceBinding: '绑定方式',
     sourceChange: '更换来源',
-    /** 来源选择浮层（v7 设计稿 `.source-sheet`）：标题、三页签、搜索与底部动作。 */
+    /** 来源选择浮层（v7 `.source-sheet`）：标题、三页签、搜索与底部动作。 */
     pickerTitle: '更换数据来源',
     pickerClose: '关闭来源选择器',
     pickerCloseAction: '关闭',
@@ -1514,7 +1514,7 @@ export const DESIGNER_UI_TEXT = {
     instance: '共享实例',
     instanceAuto: '自动（同参数复用）',
     instanceHint: '多个组件选择同一实例时共用一次请求。',
-    /** 目录项上的「当前」小标（设计稿 .current-tag）。 */
+    /** 目录项上的「当前」小标。 */
     currentTag: '当前',
     /** 当前来源卡片的类型徽标：数据集按表格消费，业务资源才走自定义形态。 */
     kindBadge: 'TABLE',

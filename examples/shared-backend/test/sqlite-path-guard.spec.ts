@@ -14,7 +14,7 @@ import {
  *
  * 断言分两类：
  * 1. **拒绝**：`../`、绝对路径、盘符、URL 编码、符号链接出目录、宿主库名、非 `.db`；
- * 2. **不泄露**：所有错误文案里都不出现任何绝对路径（PRD A17/A35 用字符串断言）。
+ * 2. **不泄露**：所有错误文案里都不出现任何绝对路径。
  */
 
 jest.setTimeout(20_000);
@@ -58,7 +58,7 @@ describe('resolveDatabaseFile · 拒绝越界', () => {
   });
 
   it('rejects an over-long basename and control characters as PATH_NOT_ALLOWED', () => {
-    // 129 字符：早先会走到 existsSync 变成 INVALID_SHAPE，A17 要求越权路径一律 PATH_NOT_ALLOWED
+    // 129 字符：早先会走到 existsSync 变成 INVALID_SHAPE，要求越权路径一律 PATH_NOT_ALLOWED
     const tooLong = `${'a'.repeat(126)}.db`;
     expect(tooLong).toHaveLength(129);
     const longResult = resolveDatabaseFile(tooLong, directory);
@@ -78,7 +78,7 @@ describe('resolveDatabaseFile · 拒绝越界', () => {
     if (result.ok === false) expect(result.code).toBe('INVALID_SHAPE');
   });
 
-  it('rejects host database names even when they are valid file names (A16/A17)', () => {
+  it('rejects host database names even when they are valid file names ', () => {
     writeFileSync(join(directory, 'screens.db'), 'placeholder');
     try {
       for (const name of [
@@ -98,7 +98,7 @@ describe('resolveDatabaseFile · 拒绝越界', () => {
     }
   });
 
-  it('rejects an over-long or control-character basename as PATH_NOT_ALLOWED (A17)', () => {
+  it('rejects an over-long or control-character basename as PATH_NOT_ALLOWED ', () => {
     // 长度 > 128 与含控制字符都属于「路径不合法」，不能落到 existsSync 之后变成 INVALID_SHAPE
     for (const name of [`${'a'.repeat(297)}.db`, 'bad\u0000name.db', 'tab\tname.db']) {
       const result = resolveDatabaseFile(name, directory);
@@ -179,7 +179,7 @@ describe('resolveDatabaseFile · 接受受管目录内的文件', () => {
 });
 
 describe('listDatabaseFiles', () => {
-  it('lists only .db files in the managed directory, sorted by name (A16)', () => {
+  it('lists only .db files in the managed directory, sorted by name ', () => {
     const nested = join(directory, 'nested');
     mkdirSync(nested, { recursive: true });
     writeFileSync(join(directory, 'workshop.db'), 'x');
@@ -201,7 +201,7 @@ describe('listDatabaseFiles', () => {
   });
 });
 
-describe('受管目录恒等断言（F10）', () => {
+describe('受管目录恒等断言', () => {
   it('refuses the host data/ directory as the managed directory', () => {
     expect(() => {
       assertManagedDirIsolated(hostDataDir());

@@ -15,7 +15,7 @@
 
 ### Minor Changes
 
-- 7b9d601: 组合分片正式化第一阶段（ADR-0100）：
+- 7b9d601: 组合分片正式化第一阶段：
 
   - `plugin-core` 成为分片形状契约的唯一所有者：新增 `BaseScreenFragmentDefinition`（物料库展示信息 + 外壳 / 节点组合）、
     `parseBaseScreenFragmentDefinition` 与 `isBaseScreenBoundedName`；`parseBaseScreenComponentFragmentInsertionIntent`
@@ -54,7 +54,7 @@
 
   ### plugin-runtime-contributions
 
-  Let plugins contribute runtime behaviour, not just interfaces (ADR-0076).
+  Let plugins contribute runtime behaviour, not just interfaces.
 
   Until now every contribution kind landed on the **authoring surface** (material, panel,
   inspectorControl) or on **resource types** (dataResourceType). A plugin could add a widget
@@ -80,8 +80,8 @@
 
   No document-contract change was needed: `processorId` and `actionId` were already opaque
   strings under the existing id patterns, so the screen schema, golden artifact and parser are
-  untouched. Plugins remain same-realm trusted code (ADR-0004) — this adds no user-authored
-  script execution and no sandbox, and processing stays the host's responsibility (ADR-0027).
+  untouched. Plugins remain same-realm trusted code — this adds no user-authored
+  script execution and no sandbox, and processing stays the host's responsibility.
 
   Also adds `@base-screen/plugin-pipeline`, the first plugin whose contributions are purely
   runtime: a `topBy` processor and a `spotlight` action, with no UI element at all.

@@ -434,7 +434,7 @@ function readStaticConfig(record: Record<string, unknown>): ConfigResult<StaticC
         row.push(cell);
         continue;
       }
-      // 嵌套对象/数组：单元格只允许标量（PRD Q5），否则契约的 tabular 解析必失败
+      // 嵌套对象/数组：单元格只允许标量，否则契约的 tabular 解析必失败
       return failure(
         'INVALID_SHAPE',
         '单元格只允许字符串、数字、布尔或 null，不能嵌套对象或数组。',

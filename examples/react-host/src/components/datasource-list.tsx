@@ -350,7 +350,7 @@ export function DatasourceListPage(): React.ReactElement {
                       </>
                     ) : (
                       <>
-                        {/* 内置只读：没有编辑/删除，但「测试连接」要能点（A34） */}
+                        {/* 内置只读：没有编辑/删除，但「测试连接」要能点 */}
                         <button
                           type="button"
                           className="button ds-action"

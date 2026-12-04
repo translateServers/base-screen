@@ -1,4 +1,4 @@
--- 在线物料包（ADR-0090）：只存储宿主审核后的 ESM 代码与 Manifest，不执行。
+-- 在线物料包：只存储宿主审核后的 ESM 代码与 Manifest，不执行。
 CREATE TABLE "MaterialPackage" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "type" TEXT NOT NULL,

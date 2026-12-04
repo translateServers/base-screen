@@ -22,7 +22,7 @@ const RESERVED_BODY_KEYS: ReadonlySet<string> = new Set(['error', 'message', 'st
  * **附加顶层字段也原样透传**：`DATASOURCE_IN_USE` 会把 `refScreens`（引用该数据源的
  * 大屏清单）挂在异常里，前端删除保护弹层要靠它列出「哪几张大屏在用」。早先的实现只
  * 保留 `{error, message}`，`refScreens` 被静默丢掉，弹层就只能显示「被 1 张大屏使用」
- * 而点不到具体哪一张（PRD A10/A33）。
+ * 而点不到具体哪一张。
  */
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {

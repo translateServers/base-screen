@@ -1,4 +1,4 @@
--- 组件库（ADR-0106）：原子组件草稿与组合。已发布的原子组件仍在 MaterialPackage。
+-- 组件库：原子组件草稿与组合。已发布的原子组件仍在 MaterialPackage。
 CREATE TABLE "ComponentDraft" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "type" TEXT NOT NULL,

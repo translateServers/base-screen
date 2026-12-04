@@ -18,7 +18,7 @@
 
 ### Minor Changes
 
-- fc7c4d1: 大屏容器与装饰体系（ADR-0101）。
+- fc7c4d1: 大屏容器与装饰体系。
 
   - 装饰边框 `board.border-box` 可以容纳子组件（`children: true`），能当卡片外壳；新增可选样式键 `accentColor`：
     角标与发光用强调色、边线用 `borderColor`。存量文档没有 `accentColor` 时渲染与改动前一致。新插入默认暗边线 + 亮角标，
@@ -28,7 +28,7 @@
   - 新组合「标题栏」`base-screen.board.title-bar`、「设备状态面板」`base-screen.board.device-status-panel`
     （装饰边框外壳 + 标题栏 + 状态分布 + 状态灯阵）。新导出 `PLUGIN_BOARD_FRAGMENTS`。
 
-- fc7c4d1: 组合分片补齐（ADR-0100 第一阶段 1b 收尾）：
+- fc7c4d1: 组合分片补齐（ 第一阶段 1b 收尾）：
 
   - `plugin-materials` 交付第一份插件分片「设备状态卡」（`PLUGIN_BOARD_DEVICE_STATUS_FRAGMENT`，id
     `base-screen.board.device-status-card`）：`base.container` 底座 + `base.text` 标题 + `board.status-legend` 图例 +
@@ -36,7 +36,7 @@
   - 设计器命令面板（Ctrl/Cmd+K）列出物料库里的组合分片：与物料同属「素材」类（`+` 前缀可筛），说明行显示
     「组合 · <id>」，选中后按物料库同一路径整片插入。
 
-- fc7c4d1: 按大屏组件调研重做设备状态类物料与分片（ADR-0100 §7、ADR-0099 §7）。
+- fc7c4d1: 按大屏组件调研重做设备状态类物料与分片。
 
   - 五态色默认值改为「正常低饱和、只有故障高饱和」：运行 `#3e7b5e`、待机 `#8c7a46`、离线 `#8796a5`、未知 `#4f5d6b`，
     故障不变。键名不变，存量文档里显式写了色值的组件不受影响。
@@ -50,7 +50,7 @@
   - 新增导出 `BOARD_STATUS_PRIORITY`、`isBoardAbnormalStatus`、`PLUGIN_BOARD_DEVICE_FRAGMENTS`、
     `PLUGIN_BOARD_DEVICE_OVERVIEW_FRAGMENT(_ID)`。
 
-- c1aafa9: 大屏插件物料按 ADR-0099 收敛作者面（不兼容变更，示例文档已同批改写）：
+- c1aafa9: 大屏插件物料收敛作者面（不兼容变更，示例文档已同批改写）：
 
   - 滚动字幕的滚动周期改为毫秒：`speedSeconds`（秒）更名为 `periodMs`（毫秒，3000–120000，默认 20000），与轮播列表的
     `intervalMs` 同单位；检查器改用 `editorDescriptor`，单位经 `unit` 声明而不再写进 label。
@@ -75,9 +75,9 @@
   状态灯阵的 `showLegend` / `legendColor`，工序链的 `legendColor`，或装饰边框的 `color` 键会被校验失败关闭，需要改写为新形态。
 
 - 1d44e06: 新增大屏物料「标签页」（`board.tabs`）：标签来自数据（第 1 列标签、第 2 列值），点击或方向键切换并抛出
-  `tabChange { index, label, value }`，蓝图按值分支即可打开对应页面（ADR-0109）。
+  `tabChange { index, label, value }`，蓝图按值分支即可打开对应页面。
   水位图圆形罐体改按 min(宽, 高) 取边长，组件比罐体窄时不再被切掉两侧。
-- 7b9d601: 检查器配置表单范式（base-screen-docs ADR-0102 D1–D3）。
+- 7b9d601: 检查器配置表单范式（D1–D3）。
 
   - **控件按语义推导**：描述符字段的 `control` 可以省略，解析时按字段语义补齐（新导出
     `inferBaseScreenMaterialEditorControl`）：小整数计数（props、无单位、跨度 ≤ 24）→ 步进器，有界数值 → 滑杆 + 读数
@@ -101,7 +101,7 @@
 - fe97e39: 设计器「事件」开着时页面预览与查看器一致：编辑主画布时蓝图切页只换垫在下面的页面（不透明、可交互，
   主画布组件不重建，标签页选中项保留）；编辑页面时主画布内容叠在页面之上，标签页、导航按钮照样能点。
   物料不再把宿主元素的 `display` 无条件写成 `block`，组件隐藏、画板外组件与蓝图显隐不会再被覆盖。
-- cbb7022: 检查器「基础 / 全量」三层规则（base-screen-docs ADR-0102 §7.1）。
+- cbb7022: 检查器「基础 / 全量」三层规则（§7.1）。
 
   - 基础模式只隐藏整段的效果类设置（滤镜、物料的「动效」分区）；层级、多选的编组 / 锁定 / 隐藏 / 旋转改为基础可见。
   - 基础模式面板底部显示「已隐藏 N 项 · 显示全量」，点击切到全量。

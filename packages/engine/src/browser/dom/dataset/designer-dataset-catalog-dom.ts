@@ -99,7 +99,7 @@ function hostConnectionStatuses(
 }
 
 /**
- * 来源卡里的三颗灯（设计稿 `.health`）：只表达「通没通」。
+ * 来源卡里的三颗灯：只表达「通没通」。
  *
  * 与工作台诊断列的区别是有意的：诊断列要带失败诊断码（宿主排查靠它），来源卡里那行
  * 只有 60px 高，塞诊断码会把三个通道挤成省略号。完整文案仍挂在 `title`/`aria-label`。
@@ -315,7 +315,7 @@ function datasetItem(
     pressed: current,
   });
   button.dataset.datasetResourceId = item.datasetId;
-  // 设计稿 .catalog-item：图标列 + 三行文案（名称 / key / 描述）+ 右侧动作。
+  // .catalog-item：图标列 + 三行文案（名称 / key / 描述）+ 右侧动作。
   // 名称行带「当前」标记是必要的：列表里点过项之后，光看高亮分不清是 hover 还是已绑定。
   const glyph = ownerDocument.createElement('span');
   glyph.className = 'designer-dataset-item-glyph';

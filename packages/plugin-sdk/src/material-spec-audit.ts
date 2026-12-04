@@ -144,7 +144,7 @@ export function auditBaseScreenMaterialSpec(
     findings.push({
       rule: 'S1',
       severity: 'warning',
-      message: '默认尺寸超过一整屏：组件是设计稿上的一块，通常在 600×300 以内。',
+      message: '默认尺寸超过一整屏：组件是上的一块，通常在 600×300 以内。',
       path: ['defaultSize'],
     });
   }

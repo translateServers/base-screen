@@ -298,7 +298,7 @@ describe('host api (e2e)', () => {
   });
 
   /**
-   * `describe` 也必须拒绝未声明的 query 参数（B3）：没有 `@Query()` 时 Nest 不跑
+   * `describe` 也必须拒绝未声明的 query 参数：没有 `@Query()` 时 Nest 不跑
    * ValidationPipe，`?bogus=1` 会被静默忽略成 200，`?fail=500` 甚至会"漏"到面板路径上。
    */
   it('rejects undeclared parameters on the definition route', async () => {

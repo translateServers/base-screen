@@ -14,7 +14,7 @@ import type { DatabaseFileInfo } from './datasource.types';
  *    一旦受管目录被误配成 `data/` 本身，用户就能把 `Screen` 表（含全部大屏文档）
  *    SELECT 出来。`assertManagedDirIsolated` 在启动时把这个误配变成硬失败。
  *
- * 错误信息一律不含绝对路径（PRD A17 用字符串断言）：只用 basename 与固定中文文案。
+ * 错误信息一律不含绝对路径：只用 basename 与固定中文文案。
  */
 
 /** 受管目录内的合法文件名：只有 basename，只有 `.db`，字符集不含路径分隔符。 */
@@ -86,7 +86,7 @@ export function hostDataDir(): string {
 }
 
 /**
- * 启动断言：受管目录不能是宿主 `data/` 本身（F10）。
+ * 启动断言：受管目录不能是宿主 `data/` 本身。
  *
  * 故意**抛错而不是 warn**：这不是配置偏好，而是「把宿主库暴露成可选数据源」的安全
  * 缺陷；带病启动会让用户在大屏里看到 `Screen` 表。失败关闭（fail fast）比降级正确。

@@ -287,7 +287,7 @@ export const datasourceListView: ViewModule = {
           }),
         );
       } else {
-        // 内置只读：没有编辑/删除，但「测试连接」要能点（A34）
+        // 内置只读：没有编辑/删除，但「测试连接」要能点
         actions.append(
           el('button', {
             class: 'button ds-action',

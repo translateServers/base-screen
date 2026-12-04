@@ -24,7 +24,7 @@ import { QueryDatasetDto } from './dto/dataset.dto';
  *
  * 两条必须同时成立的性质：
  * - **`groups` 由「过滤后、分页前」的命中集合反推**：三端宿主的 `groups()` 探测用
- *   `limit=1`，如果先分页再算 groups，`custom` 分组就会时有时无（A2）；
+ *   `limit=1`，如果先分页再算 groups，`custom` 分组就会时有时无；
  * - **目录总上限 50**（契约 `items.max(50)`）：内置 4 + 最近 46 条自建，超出部分在设计器
  *   不可见，但管理页仍能看到全部（它走 `/api/datasources`）。
  */
@@ -132,7 +132,7 @@ export class DatasetCatalogService {
   }
 
   /**
-   * 查询分发（A4）。
+   * 查询分发。
    *
    * `@Query()` 在控制器里是 `Record<string, unknown>`（对 `Object` 不跑
    * `forbidNonWhitelisted`，否则自建数据源的动态参数会被一律 400）。这里按名字空间分派：
@@ -145,7 +145,7 @@ export class DatasetCatalogService {
   ): Promise<CatalogTabularShape> {
     if (this.custom.owns(datasetId)) {
       const result = await this.custom.query(datasetId, raw);
-      // 契约严格三键：多一个 `truncated` 都会被判 HOST_DATASET_INVALID（A24）
+      // 契约严格三键：多一个 `truncated` 都会被判 HOST_DATASET_INVALID
       return {
         fields: result.fields,
         rows: result.rows,

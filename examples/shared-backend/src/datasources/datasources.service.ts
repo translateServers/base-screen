@@ -57,7 +57,7 @@ import type { DraftDatasourceDto, SaveDatasourceDto } from './dto/datasource.dto
  * 四件事在这里收口：
  * 1. **CRUD 与唯一性**：`datasetId` 生成、409 冲突 + 建议名（不自动加后缀）；
  * 2. **保存即取数**：`POST`/`PUT` 同步跑一次测试，成功且字段非空才 `ready`；失败落 `error`
- *    但**不阻塞保存**（R1：接口临时不可达时草稿必须能存下来）；
+ *    但**不阻塞保存**（接口临时不可达时草稿必须能存下来）；
  * 3. **凭据只出不进**：响应里的 header 值恒为掩码；`PUT` 传空串/掩码 = 保留原值；
  *    `POST /:id/test` 用库里的原值执行（前端不需要拿到明文也能测）；
  * 4. **内置是虚拟投影**：4 个内置数据集来自代码常量，不入表、不可写，`PUT`/`DELETE` 一律 403。
@@ -69,11 +69,11 @@ import type { DraftDatasourceDto, SaveDatasourceDto } from './dto/datasource.dto
 /** 内置条目的固定时间戳：虚拟投影没有真实创建时间，固定值让列表稳定可比。 */
 const BUILTIN_TIMESTAMP = '2026-01-01T00:00:00.000Z';
 
-/** 设计器目录里自建条目的名额：契约 items 上限 50 - 内置 4（PRD Q2）。 */
+/** 设计器目录里自建条目的名额：契约 items 上限 50 - 内置 4。 */
 const CATALOG_CUSTOM_LIMIT = 46;
 
 /**
- * 「配置/安全类」错误码（PRD 修订后的 `/test` 与 `/preview` 状态语义）。
+ * 「配置/安全类」错误码。
  *
  * 这两条接口的失败分两类：
  * - **配置/安全类** → **4xx**（`{error,message}`）：你提交了一份不允许的配置，改配置才能过；
@@ -245,7 +245,7 @@ export class DatasourcesService {
     };
   }
 
-  /** 目录可见的自建条数：ready + 字段非空，封顶 46（Q2：内置 4 条占掉名额）。 */
+  /** 目录可见的自建条数：ready + 字段非空，封顶 46（内置 4 条占掉名额）。 */
   private async countCatalogVisible(): Promise<number> {
     const rows = await this.prisma.dataSource.findMany({
       where: { status: 'ready' },
@@ -400,7 +400,7 @@ export class DatasourcesService {
   /**
    * `POST /api/datasources/:datasetId/test`：用**库里的配置**（含真实 header 原值）测试。
    *
-   * 这条不可省：列表页拿到的 header 是掩码，把掩码回传会把 token 覆盖掉（A13）。
+   * 这条不可省：列表页拿到的 header 是掩码，把掩码回传会把 token 覆盖掉。
    * 成功即落 `ready + fields`，失败落 `error`——与保存路径同一套状态语义。
    */
   async testStored(datasetId: string): Promise<DatasourceTestShape> {
@@ -473,7 +473,7 @@ export class DatasourcesService {
   // -------------------------------------------------------------------------
 
   /**
-   * 保存前的配置校验（PRD R4）：SQL 重新过词法检查、库文件过路径守卫、
+   * 保存前的配置校验：SQL 重新过词法检查、库文件过路径守卫、
    * 表模式还要按**库里的真实结构**核对表名与列名（并把声明类型换成库里的值）。
    */
   private async prepareConfig(
@@ -532,7 +532,7 @@ export class DatasourcesService {
     return { ...config, columns };
   }
 
-  /** 编辑保存时的 header 合并：空串/掩码 = 保留库中原值（PRD A13）。 */
+  /** 编辑保存时的 header 合并：空串/掩码 = 保留库中原值。 */
   private mergeHeaders(
     config: StoredDataSourceConfig,
     row: DataSourceRecord,
@@ -764,7 +764,7 @@ function normalizeName(value: string): string {
   return trimmed;
 }
 
-/** 空说明必须落 `null`：契约里 `description` 是 `text | null`，空串会被判非法（A2）。 */
+/** 空说明必须落 `null`：契约里 `description` 是 `text | null`，空串会被判非法。 */
 function normalizeDescription(value: string | null | undefined): string | null {
   const trimmed = typeof value === 'string' ? value.trim() : '';
   if (trimmed === '') return null;

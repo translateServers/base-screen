@@ -100,7 +100,7 @@ screenName, expiresAt, createdAt }`。`temporary=true` 是设计器临时上传�
 `alarm.open` 绑定），「空气质量监测大屏」是三个自建 SQLite 数据源 + 真实快照（Open-Meteo CAMS）
 的城市空气质量案例。新增种子在旧库重启后自动补上。
 
-物料与文档契约的 B 类改名（ADR-0099 / ADR-0102 / ADR-0110）不写迁移，只改写种子源码，所以已有的
+物料与文档契约的 B 类改名（ /  / ）不写迁移，只改写种子源码，所以已有的
 种子行也要跟上：同名且 `revision` 仍为 1（从未在设计器里保存过）的行，内容与当前种子不同时会在启动时
 原地改写为当前种子，id 不变。保存过的种子（`revision` > 1）和自建大屏一律不碰；它们若带着旧键，
 查看页会报「Material props do not satisfy the declared schema」或「大屏文档迁移失败」，需要在设计器里

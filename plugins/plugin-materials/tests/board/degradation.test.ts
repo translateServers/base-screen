@@ -13,7 +13,7 @@ import {
  * 退化成「清屏」。
  */
 describe('degradationText', () => {
-  // PRD/架构点名的错误码一个都不能漏：漏了就会掉进兜底文案，屏上看不出是参数无效还是
+  // 架构约束点名的错误码一个都不能漏：漏了就会掉进兜底文案，屏上看不出是参数无效还是
   // 数据集不可用。
   const requiredCodes = [
     'HOST_RESOURCE_ACCESS_DENIED',

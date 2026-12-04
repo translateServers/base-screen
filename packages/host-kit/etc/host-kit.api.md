@@ -683,7 +683,7 @@ export type IntentEditCommand = {
     readonly componentIds: readonly string[];
     readonly patch: Readonly<Record<string, unknown>>;
 }
-/** 以下为按 id 的局部命令（core ADR-0115 D4）：只动点名的项，版面与联动因此能分开采纳。 */
+/** 以下为按 id 的局部命令（core）：只动点名的项，版面与联动因此能分开采纳。 */
 | {
     readonly type: 'add-data-sources';
     readonly dataSources: readonly Record<string, unknown>[];

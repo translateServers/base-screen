@@ -104,7 +104,7 @@ export const PLUGIN_BOARD_STATUS_GRID_MANIFEST: BaseScreenMaterialManifest = {
   name: '状态灯阵',
   category: '指标',
   keywords: ['状态', '灯阵', '设备', '大屏'],
-  // 约为 1920×1080 设计稿上一张卡片的宽度（DataEase 600×300、GoView 500×300 的一半量级），
+  // 约为 1920×1080 上一张卡片的宽度（DataEase 600×300、GoView 500×300 的一半量级），
   // 而不是半屏：12 台示例设备排两行 8 列，留出给汇总与标题的位置。
   defaultSize: { width: 304, height: 84 },
   // 原子化：只画"多实体的状态格"。标题/说明由文档层的 base.text 组合。

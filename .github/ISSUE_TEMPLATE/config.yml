@@ -1,5 +1,5 @@
-blank_issues_enabled: true
+blank_issues_enabled: false
 contact_links:
   - name: 集成与使用疑问
-    url: https://gitee.com/nebula_78/base-screen/blob/master/README.md
-    about: 接入、宿主端口与物料问题建议先阅读仓库 README 与 AGENTS.md，再附上下文提交 issue
+    url: https://github.com/translateServers/base-screen/blob/master/README.md
+    about: 接入、宿主端口与物料问题建议先阅读 README 与 CONTRIBUTING.md，再附上下文提交 issue

@@ -295,10 +295,10 @@ tarball 用于离线验证或发布前试用，使用 `pnpm pack` 生成的**原
 - 仅 ESM，浏览器运行；集成边界是 Web Components，需要真实 DOM，**不支持 CJS `require` 与 SSR**。
 - 框架桥接入口的 peer：`base-screen/react` 需要 `react` / `react-dom` `^19.1.0`，`base-screen/vue` 需要
   `vue` `^3.5.0`；两者都是可选 peer，未使用的框架不会被安装。当前不承诺 React 18 兼容。
-- 宿主面板设计令牌统一引入 `import 'base-screen/host-tokens.css'`（唯一公共样式面，ADR-0095）。
-- `@base-screen/plugin-materials` 把 `echarts`（`^6.1.0`）声明为 peer 依赖（ADR-0097），由宿主自行安装并与插件
+- 宿主面板设计令牌统一引入 `import 'base-screen/host-tokens.css'`（唯一公共样式面）。
+- `@base-screen/plugin-materials` 把 `echarts`（`^6.1.0`）声明为 peer 依赖，由宿主自行安装并与插件
   共用同一份实例；宿主应显式安装 `echarts`，并使用 `^6.1.0` 范围内的版本。宿主未安装时 pnpm/npm 默认会
-  自动安装一份；宿主安装了范围外版本时包管理器只警告或静默放行，因此不能依赖包管理器保证版本一致（见 ADR-0097）。
+  自动安装一份；宿主安装了范围外版本时包管理器只警告或静默放行，因此不能依赖包管理器保证版本一致。
 
 **只读展示的最小路径**：从 `base-screen/viewer` 使用 `defineBaseScreenViewer()` 或上述轻量组合层，显式选择所需物料；该入口不引入 Designer 实现。按需使用子入口和插件控制浏览器 bundle，安装依赖与 bundle 隔离是两个层面。
 
@@ -332,7 +332,7 @@ flowchart LR
 | 作者扩展 | 内建编辑控件、Blueprint 语义编辑、公开方法与 slot 协议 | 中央图形画布、代码编辑器和复杂领域配置编辑器 |
 
 文档只保存可移植的数据，不承载访问凭证、数据库连接或宿主服务对象。需要后台队列、持久缓存、跨实例共享
-或长期运行的任务，应通过宿主能力完成。边界依据见 ADR-0027（轻量设计器基座与宿主处理）。
+或长期运行的任务，应通过宿主能力完成（轻量设计器基座不承载这类处理）。
 
 ## 示例
 
@@ -369,7 +369,7 @@ pnpm dev:react-host         # 终端 2：任选一个前端（vanilla 5173 / rea
 | `plugin-core` | 物料与插件契约、Manifest 校验和 catalog |
 | `plugin-manager` | 插件预检、加载管理、生命周期和能力授权 |
 | `plugin-sdk` | 面向插件与物料作者的定义、注册和物料包辅助 |
-| `host-kit` | 宿主接入辅助：项目适配器与数据集端口的 REST 实现（可选，ADR-0096） |
+| `host-kit` | 宿主接入辅助：项目适配器与数据集端口的 REST 实现（可选） |
 | `react` / `vue` | 将对应框架的组件桥接为物料（也作为薄封装单独发布） |
 | `sdk` | Viewer、Designer、物料与插件的产品级组合入口（内联进 `base-screen`） |
 
@@ -388,8 +388,8 @@ pnpm dev:react-host         # 终端 2：任选一个前端（vanilla 5173 / rea
 
 ## 参与贡献
 
-欢迎 issue 与 PR。提交信息遵循 Conventional Commits；环境搭建、分层边界与检查门禁规则
-统一见 [AGENTS.md](./AGENTS.md)。
+欢迎 issue 与 PR。环境搭建、验证命令、代码组织约定与提交流程见 [CONTRIBUTING.md](./CONTRIBUTING.md)；
+提交信息遵循 Conventional Commits。
 
 ## 许可证
 

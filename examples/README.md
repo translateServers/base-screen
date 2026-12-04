@@ -74,7 +74,7 @@ styles/asset-library.css  styles/online-materials.css  styles/component-library.
   `screen/register.*`、`screen/metric-value-element.ts`（Vanilla 自定义元素）、
   `metric-value-material.tsx` / `.ts`（React / Vue 物料定义）与
   `screen/composition-runtime.ts`（React / Vue 的 runtime 适配）；
-- **组件库界面**（ADR-0106 §2.5）：模型、预览与代码面板逐字共享（见上表），
+- **组件库界面**：模型、预览与代码面板逐字共享（见上表），
   列表页与两个全页编辑器各端用自己框架实现——Vanilla `views/component-*.ts`、
   React `components/component-*.tsx`、Vue `components/Component*.vue`；
   三端共用同一套 `component-library.css` 与 `data-component-*` / `data-fragment-*` 钩子；
@@ -136,7 +136,7 @@ styles/asset-library.css  styles/online-materials.css  styles/component-library.
 | `PATCH /api/material-packages/:id/visibility` | `{ visible }` | `{ package }`（只改 `libraryVisible`） | `404` |
 | `DELETE /api/material-packages/:id` | — | `{ deleted: true, id }` | `404` / `409 MATERIAL_IN_USE` + `refScreens` |
 | `GET /api/metrics/series?metric=&points=` | — | `{ metric, unit, points: [{ t, value }] }` | `400 UNKNOWN_METRIC` / `400 INVALID_POINTS` |
-| `GET /api/metrics/stream?metric=&points=` | — | SSE（ADR-0104 推送演示）：订阅先发 `event: snapshot`（`{ metric, unit, points }`，最近 `points` 个采样点），之后每 2 秒 `event: point`（`{ metric, point: { t, value } }`），每 15 秒 `event: heartbeat`；数据事件带 `id: <epoch>:<revision>`，序号来自服务端统一时钟、重连不回退，进程重启换 epoch；落后超过一个窗口时改发新 `snapshot` | `400 UNKNOWN_METRIC` / `400 INVALID_POINTS`（建立流之前返回） |
+| `GET /api/metrics/stream?metric=&points=` | — | SSE（ 推送演示）：订阅先发 `event: snapshot`（`{ metric, unit, points }`，最近 `points` 个采样点），之后每 2 秒 `event: point`（`{ metric, point: { t, value } }`），每 15 秒 `event: heartbeat`；数据事件带 `id: <epoch>:<revision>`，序号来自服务端统一时钟、重连不回退，进程重启换 epoch；落后超过一个窗口时改发新 `snapshot` | `400 UNKNOWN_METRIC` / `400 INVALID_POINTS`（建立流之前返回） |
 | `GET /api/metrics/ranking?dimension=&limit=` | — | `{ dimension, unit, items: [{ name, value }] }` | `400 UNKNOWN_DIMENSION` / `400 INVALID_LIMIT` |
 | `GET /api/demo/alarms` | — | `{ revision, alarms: [{ id, key, level, message, raisedAt, acknowledged, suppressed }] }` | — |
 | `GET /api/demo/alarms/stream` | — | SSE：订阅先发 snapshot，随后 raise / clear / ack / suppress / heartbeat | — |
@@ -287,7 +287,7 @@ O 段是**组件库**闭环：列表初始统计与预置组合、模板新建�
 
 灯阵与下方的状态图例读的是同一份设备数据，因此引用同一个文档级数据源实例（`dataSources.devices`，
 参数 `line` 走变量槽位）：两个组件经各自的 `dataBinding` 取不同的列，切产线只发一次设备查询
-（ADR-0100 F4；三端冒烟在首屏断言设备数据集恰好查询 1 次）。告警流水与工序链仍用组件自带的
+（ F4；三端冒烟在首屏断言设备数据集恰好查询 1 次）。告警流水与工序链仍用组件自带的
 `dataSource`——两种写法在同一张屏上并存。
 
 **「实时告警演示大屏」**——告警链路的专用屏，三块共用同一套等级语义：
@@ -298,7 +298,7 @@ O 段是**组件库**闭环：列表初始统计与预置组合、模板新建�
 | KPI 读数 | `kpi-alarm-value` 翻牌 ← `alarm_open` | `demo_metric`（`/api/metrics`） |
 | 等级色块 | 3 组「矩形色块 + 色条 + 翻牌」 | `alarm_critical` / `alarm_warning` / `alarm_info` |
 
-这张屏演示**宿主只给分级、大屏决定样式**（ADR-0110 §2.6）：数据源 `alarm_open` 是宿主的
+这张屏演示**宿主只给分级、大屏决定样式**：数据源 `alarm_open` 是宿主的
 推送资源（`alarm` / `alarm.open`，值 `{ level, count }`），`kpi-alarm-value` 与 `top-notice` 带
 严重 / 一般 / 提示三个组件状态，按 `alarm_open.level` 判定，颜色引用文档状态色位。
 阈值与告警生命周期留在宿主，文档里只有告警资源身份与「等级 → 状态」。
@@ -335,7 +335,7 @@ CAMS，CC BY 4.0），AQI 按 HJ 633-2012 分指数计算；来源 URL、抓取�
 交互只有两条：点城市榜任意行 → 蓝图 `rowClick` 关系写 `city`；点 24/48 小时按钮 →
 `valueClick` 写 `hours`，两张趋势图同步切换。城市榜同时承担排名与城市选择，时间窗显式
 可见；默认城市为上海（AQI 36，优），北京仍固定排在榜单第 1 行，风险不被隐藏。
-等级/超标着色走组件状态（ADR-0110），不注入宿主 CSS。
+等级/超标着色走组件状态，不注入宿主 CSS。
 
 **案例复盘：真实数据链路暴露的边界（本轮已修诊断可见性与共享实例，其余记录如下）**
 
@@ -352,7 +352,7 @@ CAMS，CC BY 4.0），AQI 按 HJ 633-2012 分指数计算；来源 URL、抓取�
 - **scroll-board 不能逐行着色，也没有选中行样式**：等级语义色只认 critical / warning / info，
   中文等级值只能落到未知等级色（`unknownColor`）；榜单的行内等级色因此是统一的青色。当前城市由主视觉
   与榜单标题表达；主视觉的等级/标准比/达标状态/优良率用组件状态着色。
-- **ECharts 物料不暴露轴范围**：评审稿的固定量程（AQI 0–160 / 颗粒物 0–120）无法在
+- **ECharts 物料不暴露轴范围**：固定的量程（AQI 0–160 / 颗粒物 0–120）无法在
   文档层设置，双趋势图使用自适应量程；固定刻度需要给图表物料增加轴 props。
 - **时间窗按钮没有选中态**：`base.text` 没有 selected/active 样式；文档层用「当前
   24/48 小时」数值指示当前窗口，按钮本身只承担触发。
@@ -421,7 +421,7 @@ CAMS，CC BY 4.0），AQI 按 HJ 633-2012 分指数计算；来源 URL、抓取�
 | --- | --- |
 | `monitor.alarms` | 3s |
 | `monitor.devices`、`demo_metric` 的 oee / online_rate / output_count / alarm_open | 5s |
-| `monitor.pipeline`、`demo_metric` 的 line_load | 15s（负载变化慢，取 15s；与 PRD 的 5s 不同属有意取舍） |
+| `monitor.pipeline`、`demo_metric` 的 line_load | 15s（负载变化慢，取 15s；与需求文档的 5s 不同属有意取舍） |
 | `demo_metric` 的 energy_ratio、`demo_series`、`demo_ranking` | 60s |
 | 其它（含 `variable` 数据源组件） | 30s |
 
@@ -442,7 +442,7 @@ CAMS，CC BY 4.0），AQI 按 HJ 633-2012 分指数计算；来源 URL、抓取�
 ### 实时告警（宿主推送）
 
 外部告警系统拥有告警判定与分级，并通过 SSE 推送当前告警。宿主把它整理成一个推送数据源，
-大屏按等级切换组件状态（ADR-0110 §2.6）：
+大屏按等级切换组件状态：
 
 ```text
 告警系统 --SSE--> 宿主 host-alarm-controller（快照、revision、重连重同步、乱序丢弃）
@@ -535,30 +535,30 @@ Vue SFC / 原生自定义元素），但 `type`、`tagName` 与 schema 完全一
 
 三端编辑页还给设计器配了一份宿主分片「指标卡」（`src/screen/metric-value.ts` 的 `METRIC_CARD_FRAGMENT`，
 经 `element.materialLibraryFragments` 注入）：容器底座 + 标题文本 + 指标读数。它在物料库「业务指标」分类里带
-「组合」角标，点击或拖入画布即展开为三个普通组件（父子成组、一次撤销），文档里不留分片引用（ADR-0100）。
+「组合」角标，点击或拖入画布即展开为三个普通组件（父子成组、一次撤销），文档里不留分片引用。
 编辑页同时开启了 `fragmentSaveAction`：选中组件后右键「存为组合」，设计器派发 `base-screen-fragment-save-request`，
 由宿主入口接管命名、归类、体检与保存。
 
-### 组件库与组件工坊（ADR-0106）
+### 组件库与组件工坊
 
 组件工坊是案例项目的**一级页面**「组件库」（`#/components`，三端一致）：列表按类型 / 状态筛选，
 删除被引用的原子组件由后端阻断并列出引用大屏；原子组件编辑器（左「结构」/ 中「预览」/ 右「检查器」+ 底部代码面板）
 与组合编辑器（内嵌独立设计器画布）都是全页编辑器。编辑页只消费：左栏「组件库」分组 + 「管理组件」，
-右键「存为组合」由宿主命名后存到后端（`src/screen/component-entry.*`；ADR-0105 的右下角悬浮工坊已退役）。
+右键「存为组合」由宿主命名后存到后端（`src/screen/component-entry.*`； 的右下角悬浮工坊已退役）。
 
 模型、预览与代码面板三端逐字共享（`screen/component-library.ts`、`component-preview.ts`、`code-editor.ts`
 与 `styles/component-library.css`）；列表页与两个编辑器各端用自己框架实现，共用同一套
 `data-component-*` / `data-fragment-*` 钩子与冒烟断言。在线制作两类组件，都先体检再发布，无需刷新页面：
 
 - **原子组件**：写规格（可调项按分区声明、数据形状选无 / 单值 / 多行）与渲染函数体，右侧实时预览四态、预览检查器表单、
-  显示体检结论（ADR-0099 原子判定与门禁、ADR-0102 表单范式、渲染代码静态检查）。发布即存为在线物料包
+  显示体检结论（ 原子判定与门禁、 表单范式、渲染代码静态检查）。发布即存为在线物料包
   （后端 `MaterialPackage`，代码是导出 `spec` + `render` 的 ES 模块），经 `host-runtime` 热刷新进物料库；
   可上架 / 下架、复制为新组件、删除（被大屏引用时后端拒绝）。旧模板生成的在线物料包仍按原方式加载。
 - **组合组件**：在画布上摆好（容器做外壳、标题用文本），选中后「从选区新建组合」或右键「存为组合」，
-  起名归类、看体检（ADR-0100 F 规则）后保存；可用当前选区更新、插入、删除。示例把组合存在 localStorage，
+  起名归类、看体检（ F 规则）后保存；可用当前选区更新、插入、删除。示例把组合存在 localStorage，
   真实宿主应写入自己的后端。预置「指标卡」只读。
 
-工坊是宿主研发 / 管理员工具：在线代码与宿主页面同源执行（ADR-0090 §8 信任边界不变），终端租户自助仍需独立的威胁模型。
+工坊是宿主研发 / 管理员工具：在线代码与宿主页面同源执行，终端租户自助仍需独立的威胁模型。
 
 三端的数据通道都支持四种宿主资源类型，投影形状与绑定角色一一对应：
 
@@ -572,7 +572,7 @@ Vue SFC / 原生自定义元素），但 `type`、`tagName` 与 schema 完全一
 四种类型同时由宿主自有插件声明为 `dataResourceType` 贡献——这不是可选装饰：一旦
 `runtimeContributions` 传给渲染器，未声明的类型会被拒绝，表现为「文档有组件、画布空白」。
 
-### 宿主素材库与图片选择（ADR-0089）
+### 宿主素材库与图片选择
 
 **后台素材页**：顶栏「素材」或 `#/assets`（三端一致）。公共素材在这里上传、搜索、删除；
 「临时素材」筛选展示设计器临时上传的图片、绑定大屏与过期时间。上传按钮只产生公共素材；
@@ -611,7 +611,7 @@ PNG / JPEG / WebP / GIF 并校验文件头；`GET /api/assets` 默认只返回�
 返回公共 + 该屏临时，`?scope=temporary` 供后台筛选。删除前扫描已保存文档中的 `host_image`
 引用与画布背景的内容 URL，被引用时返回 `409 ASSET_IN_USE` 与 `refScreens`。
 
-### 在线物料与自定义组件（ADR-0090）
+### 在线物料与自定义组件
 
 组件库的原子组件编辑器是宿主自有的管理员入口（示例不做鉴权，生产必须由宿主接管权限）。
 表单生成 ESM 与 Manifest，宿主在发布前 `import()` 校验、发布后 `import()` + `define()` 新
@@ -718,7 +718,7 @@ cp my-data.db examples/shared-backend/data/datasources/
 | 连通性 / 上游类 | **200 + `ok:false`** | `UNREACHABLE`、`UNAUTHORIZED`、`UPSTREAM_ERROR`、`INVALID_SHAPE`、`QUERY_TIMEOUT` |
 | 契约路由 `/api/datasets/:id/query`（对照组） | 运行时失败按 **5xx**，**`QUERY_TIMEOUT` 为 500** | 宿主把 400/422 映射成 `HOST_DATASET_PARAMETER_INVALID`、5xx 映射成 `HOST_DATASET_UNAVAILABLE`；超时给 422 会让屏上显示「参数错误」，把人引去改参数 |
 
-> 早先两类都是 200，前端只能靠 `code` 猜"是表单错了还是接口没通"；而且 A17 明确要求越权路径
+> 早先两类都是 200，前端只能靠 `code` 猜"是表单错了还是接口没通"；而且越权路径
 > 给 400。现在「你提交了不允许的配置」是 4xx，「这一次没测通」仍是 200。
 > `POST /api/datasources/:datasetId/test`（用**已存配置**测试）与 `/test` **同一套口径**：
 > 它只是配置来源不同（库内 vs 请求体），语义都是"执行一次探测"。
@@ -742,73 +742,73 @@ cp my-data.db examples/shared-backend/data/datasources/
 - 编辑被引用的数据源时若字段集合变化，会先弹二次确认；保存**不阻止**，运行时按
   `HOST_DATASET_BINDING_INVALID` 降级（保留上次值 + 角标），需要到大屏里重新绑定。
 
-## 验收项追溯（PRD A1–A20）
+## 验收项追溯
 
 只列**实际有断言**的覆盖点。「三端 smoke」指三个 `scripts/smoke.mjs` 里同构的段落；
 「根测试」指 `tests/examples/*.test.ts` 与后端 jest。
 
-| PRD | 覆盖位置 | 断言要点 |
+| 项 | 覆盖位置 | 断言要点 |
 | --- | --- | --- |
-| A1 | 后端 `datasets.service.spec` + e2e | `?query=告警` 只命中 `monitor.alarms`，`groups` 长度 1 |
-| A2 | 后端 `datasets.service.spec` + e2e | `describe` 5 字段 / 2 参数 / 3 个 allowedValues |
-| A3 | 后端 `datasets.service.spec` + 根测试 | `describe.fields` 与 `query.fields` 逐字段相同；绑定字段是数据集字段的子序列 |
-| A4 / A5b | 三端 smoke（B 段） | dataset query 串含 `line=LINE-B`，无 `[object Object]` |
-| A5 | 三端 smoke（A 段） | 三个 `dataset` 组件各 1 次 query；`production.*` 变量不产生网络请求 |
-| A6 | 三端 smoke（C 段） | 点选择器 → 该数据集出现新的 `line=LINE-B` query |
-| A7 | 三端 smoke（A 段） | `demo_*` 请求数在首屏稳定（不被新链路挤掉） |
-| A8 | 三端 smoke（A/B 段） | 告警 query 串同时含 `line`/`window`/`level` 三个参数 |
-| A9 | 三端 smoke（`tickNow`） | `tickNow()` 后请求数增加（读数变化由 `clock` 变量承载） |
-| A10 | 三端 smoke（F 段） | hidden 期间 `tickNow()` 不发请求；恢复 visible 后补一次 |
-| A11 | 未覆盖 | 需要 Playwright 挂起请求 + 并发去重，属人眼/后续专项 |
-| A12 | 三端 smoke（C/E 段）+ 根测试 | 屏上联动走蓝图；HTTP 层 400 由后端 e2e 断言 |
-| A13 | 三端 smoke（E 段） | 成功后注入 500：保留上一帧 + 角标 + 离线 chip（连续两次采样） |
-| A14 | 三端 smoke（D 段） | LINE-C：0 格 + 空文案 + 无角标 + 仍在线 |
-| A15 | `plugins/plugin-materials/tests/board/values.test.ts` | 越界读数不改数：`clampPercent(120)=100`（液面）但对 `formatWaterLevelLabel(120,1)` 断言文本 `120.0%`。PRD 原写 `gauge`，本轮 `gauge` 未实现，由 `water-level` 承载同一条规则 |
-| A15b | `tests/examples/host-catalog-port.test.ts` | 来源求值抛错时端口返回失败诊断而非 reject；渲染器把实例记为 error、变量沿用 `initialValue`，整屏照常渲染 |
-| A16 / A17 | `plugins/plugin-materials/tests/board/{status-grid,pipeline}.test.ts` + `tests/best-practices/dataset-material-best-practice.test.ts` | 字段不存在、角色不存在、字段数越界 → `HOST_DATASET_BINDING_INVALID`；根测试只做**正向**校验，负例在物料测试与 best-practices 里 |
-| A18 | `tests/best-practices/dataset-material-best-practice.test.ts`（`dataset binding value type gate`） | 角色 `valueTypes` 不含字段实际类型 → 拒绝：把 `stages` 的 `throughput`(number) 换成 date 字段必须失败，换回 number 必须通过（对照组排除"因别的原因失败"） |
-| A19 | 根测试 `tests/examples/board-monitor-document.test.ts` + 后端 `screens.service.spec` | 四种 dataSource 各 ≥1（含 6 个 `variable` 组件）、6 个变量、3 条种子 |
-| A20 | `pnpm verify:examples` | 三端各自跑同一组断言，且 tile/节点/行数/请求串完全一致 |
-| （A5/A6 的下游）蓝图规则静态校验 | `tests/examples/board-monitor-document.test.ts` | 每条规则的 `componentId` / `variableId` / `eventName` 都存在，`eventName` ∈ 该物料 manifest 的 events |
+| 1 | 后端 `datasets.service.spec` + e2e | `?query=告警` 只命中 `monitor.alarms`，`groups` 长度 1 |
+| 2 | 后端 `datasets.service.spec` + e2e | `describe` 5 字段 / 2 参数 / 3 个 allowedValues |
+| 3 | 后端 `datasets.service.spec` + 根测试 | `describe.fields` 与 `query.fields` 逐字段相同；绑定字段是数据集字段的子序列 |
+| 4 | 三端 smoke（B 段） | dataset query 串含 `line=LINE-B`，无 `[object Object]` |
+| 5 | 三端 smoke（A 段） | 三个 `dataset` 组件各 1 次 query；`production.*` 变量不产生网络请求 |
+| 6 | 三端 smoke（C 段） | 点选择器 → 该数据集出现新的 `line=LINE-B` query |
+| 7 | 三端 smoke（A 段） | `demo_*` 请求数在首屏稳定（不被新链路挤掉） |
+| 8 | 三端 smoke（A/B 段） | 告警 query 串同时含 `line`/`window`/`level` 三个参数 |
+| 9 | 三端 smoke（`tickNow`） | `tickNow()` 后请求数增加（读数变化由 `clock` 变量承载） |
+| 10 | 三端 smoke（F 段） | hidden 期间 `tickNow()` 不发请求；恢复 visible 后补一次 |
+| 11 | 未覆盖 | 需要 Playwright 挂起请求 + 并发去重，属人眼/后续专项 |
+| 12 | 三端 smoke（C/E 段）+ 根测试 | 屏上联动走蓝图；HTTP 层 400 由后端 e2e 断言 |
+| 13 | 三端 smoke（E 段） | 成功后注入 500：保留上一帧 + 角标 + 离线 chip（连续两次采样） |
+| 14 | 三端 smoke（D 段） | LINE-C：0 格 + 空文案 + 无角标 + 仍在线 |
+| 15 | `plugins/plugin-materials/tests/board/values.test.ts` | 越界读数不改数：`clampPercent(120)=100`（液面）但对 `formatWaterLevelLabel(120,1)` 断言文本 `120.0%`。原写 `gauge`，本轮 `gauge` 未实现，由 `water-level` 承载同一条规则 |
+| 16 | `tests/examples/host-catalog-port.test.ts` | 来源求值抛错时端口返回失败诊断而非 reject；渲染器把实例记为 error、变量沿用 `initialValue`，整屏照常渲染 |
+| 17 | `plugins/plugin-materials/tests/board/{status-grid,pipeline}.test.ts` + `tests/best-practices/dataset-material-best-practice.test.ts` | 字段不存在、角色不存在、字段数越界 → `HOST_DATASET_BINDING_INVALID`；根测试只做**正向**校验，负例在物料测试与 best-practices 里 |
+| 18 | `tests/best-practices/dataset-material-best-practice.test.ts`（`dataset binding value type gate`） | 角色 `valueTypes` 不含字段实际类型 → 拒绝：把 `stages` 的 `throughput`(number) 换成 date 字段必须失败，换回 number 必须通过（对照组排除"因别的原因失败"） |
+| 19 | 根测试 `tests/examples/board-monitor-document.test.ts` + 后端 `screens.service.spec` | 四种 dataSource 各 ≥1（含 6 个 `variable` 组件）、6 个变量、3 条种子 |
+| 20 | `pnpm verify:examples` | 三端各自跑同一组断言，且 tile/节点/行数/请求串完全一致 |
+| 蓝图规则静态校验（数据源选择的下游） | `tests/examples/board-monitor-document.test.ts` | 每条规则的 `componentId` / `variableId` / `eventName` 都存在，`eventName` ∈ 该物料 manifest 的 events |
 
-### 数据源后台管理（PRD A25–A39）
-
-| PRD | 覆盖位置 | 断言要点 |
-| --- | --- | --- |
-| A25 | 三端 smoke（G 段） | 顶栏「数据源」→ `#/datasources`、tab `aria-current=page`、点「大屏」回 `#/`、直接访问可达 |
-| A26 | 三端 smoke（G 段） | 11 行（6 内置 + 2 基础示例 + 3 空气质量）、表头 7 列、播种 REST 徽标「草稿」/ 播种静态「就绪」、内置 6 行在末尾且无编辑/删除、`scrollWidth <= clientWidth` |
-| A27 | 三端 smoke（G 段） | 搜索「示例」=2、筛选「内置」=4、SQLite + 不存在的关键词 → 空态 + 「清空筛选」→ 回 6 行 |
-| A28 | 三端 smoke（H 段） | 新建 REST（地址用脚本的 `API_BASE`，不硬编码 3000）→ 测试 `rowCount=12`、字段恰 `t/device/value` 且 `value` 为 number → 保存「就绪」→ 目录命中；**编辑器绑定**用 API 克隆监控屏文档改绑后，查看页出 12 格 |
-| A29 | 三端 smoke（I 段） | 表模式 `workshop.db`/`devices`/勾 `id,name,status` → 预览 20 行 → 保存「就绪」+ `configSummary='workshop.db · devices'` → 目录 `groupId=custom` → 改绑后查看页 24 格、契约查询首行 `id` 非空 |
-| A30 | 三端 smoke（I 段） | SQL 模式 + `:status`（默认 `fault`）→ 预览全 `fault`；保存后固定值 `running` 的屏 12 格、变量（`dsStatus` 初值 `fault`）的屏 6 格，且 `?status=running` 查询结果全 `running` |
-| A31 | 三端 smoke（J 段） | 地址 `http://127.0.0.1:9/none` → 测试文案含「地址不可达」+「检查 URL」→ 保存仍成功、列表徽标为「异常」 |
-| A32 | 三端 smoke（J 段） | 静态 30 行 → 预览表 20 行 + 「共 30 行」；`work_logs` 600 行 → 「已截断至 500 行」 |
-| A33 | 三端 smoke（K 段） | 删除被引用 → 「无法删除」+ 引用屏名 → 「去解绑」→ `#/screens/<id>/edit` 且编辑器加载 → 返回列表该行仍在 → 「知道了」关闭 |
-| A34 | 三端 smoke（G 段） | 内置行点「测试连接」→ 「内置数据集，无需连接」 |
-| A35 | 三端 smoke（L 段） | 带 `X-API-Key` 新建后页面文本不含明文；编辑抽屉值留空且占位 `••••••••`；SQLite 摘要不含 `data/` 或盘符 |
-| A36 | 三端 smoke（L 段）+ 根测试 | 取消勾选 `status` 保存 → 「字段变化会影响 N 张大屏」+ 屏名 → 「仍然保存」→ 查看页标题仍在（不白屏）、灯阵 0 格 + `Host dataset binding is invalid.`；根测试用物料真实 role 断言 `HOST_DATASET_BINDING_INVALID` 的正反例 |
-| A37 | 根测试 `tests/examples/datasource-contract.test.ts` | 内置条目取自 `DATASET_DEFINITIONS`、自建参数取自 `parametersToDefinitions` → 过 Entries/Definition/Tabular 三个解析器；`description:null` 合法、空串非法、tabular 多一个键非法 |
-| A38 | 根测试 `tests/examples/vanilla-datasource-route.test.ts` | `#/datasources` 与 `?type=sqlite` 命中；`#/datasources/x` not-found；`#/screens/:id/edit`、`?line=` 行为不变 |
-| A39 | 根测试 `tests/examples/datasource-binding.test.ts` | `custom.*` 文档通过 `parseScreenDocument`；绑定字段都在 `fields` 内 → 通过，缺字段/角色不足 → `HOST_DATASET_BINDING_INVALID`（角色取自 `PLUGIN_BOARD_STATUS_GRID_MANIFEST`，不手抄） |
-
-### 素材后台与临时上传（A40–A44）
+### 数据源后台管理
 
 | 项 | 覆盖位置 | 断言要点 |
 | --- | --- | --- |
-| A40 | 三端 smoke（N 段） | `#/assets` 导航高亮、6 条公共种子、公共素材上传/删除、临时素材空态 |
-| A41 | 三端 smoke（N 段） | 设计器临时上传后卡片带「临时」标记；插入并保存后文档只含 `host_image` 身份；后台临时筛选显示绑定大屏 |
-| A42 | 三端 smoke（N 段）+ `assets.e2e-spec` | 被引用的临时素材删除返回 409 + `refScreens`；保存大屏后续期 |
-| A43 | 三端 smoke（N 段）+ `assets.e2e-spec` | 删除大屏后该屏未再引用的临时素材被清理；过期 sweep 不删除仍被引用的素材；公共素材不受影响 |
-| A44 | 根测试 `host-asset-library.test` | 三端共享文件逐字一致；上传校验、来源标签、409 引用屏解析 |
+| 21 | 三端 smoke（G 段） | 顶栏「数据源」→ `#/datasources`、tab `aria-current=page`、点「大屏」回 `#/`、直接访问可达 |
+| 22 | 三端 smoke（G 段） | 11 行（6 内置 + 2 基础示例 + 3 空气质量）、表头 7 列、播种 REST 徽标「草稿」/ 播种静态「就绪」、内置 6 行在末尾且无编辑/删除、`scrollWidth <= clientWidth` |
+| 23 | 三端 smoke（G 段） | 搜索「示例」=2、筛选「内置」=4、SQLite + 不存在的关键词 → 空态 + 「清空筛选」→ 回 6 行 |
+| 24 | 三端 smoke（H 段） | 新建 REST（地址用脚本的 `API_BASE`，不硬编码 3000）→ 测试 `rowCount=12`、字段恰 `t/device/value` 且 `value` 为 number → 保存「就绪」→ 目录命中；**编辑器绑定**用 API 克隆监控屏文档改绑后，查看页出 12 格 |
+| 25 | 三端 smoke（I 段） | 表模式 `workshop.db`/`devices`/勾 `id,name,status` → 预览 20 行 → 保存「就绪」+ `configSummary='workshop.db · devices'` → 目录 `groupId=custom` → 改绑后查看页 24 格、契约查询首行 `id` 非空 |
+| 26 | 三端 smoke（I 段） | SQL 模式 + `:status`（默认 `fault`）→ 预览全 `fault`；保存后固定值 `running` 的屏 12 格、变量（`dsStatus` 初值 `fault`）的屏 6 格，且 `?status=running` 查询结果全 `running` |
+| 27 | 三端 smoke（J 段） | 地址 `http://127.0.0.1:9/none` → 测试文案含「地址不可达」+「检查 URL」→ 保存仍成功、列表徽标为「异常」 |
+| 28 | 三端 smoke（J 段） | 静态 30 行 → 预览表 20 行 + 「共 30 行」；`work_logs` 600 行 → 「已截断至 500 行」 |
+| 29 | 三端 smoke（K 段） | 删除被引用 → 「无法删除」+ 引用屏名 → 「去解绑」→ `#/screens/<id>/edit` 且编辑器加载 → 返回列表该行仍在 → 「知道了」关闭 |
+| 30 | 三端 smoke（G 段） | 内置行点「测试连接」→ 「内置数据集，无需连接」 |
+| 31 | 三端 smoke（L 段） | 带 `X-API-Key` 新建后页面文本不含明文；编辑抽屉值留空且占位 `••••••••`；SQLite 摘要不含 `data/` 或盘符 |
+| 32 | 三端 smoke（L 段）+ 根测试 | 取消勾选 `status` 保存 → 「字段变化会影响 N 张大屏」+ 屏名 → 「仍然保存」→ 查看页标题仍在（不白屏）、灯阵 0 格 + `Host dataset binding is invalid.`；根测试用物料真实 role 断言 `HOST_DATASET_BINDING_INVALID` 的正反例 |
+| 33 | 根测试 `tests/examples/datasource-contract.test.ts` | 内置条目取自 `DATASET_DEFINITIONS`、自建参数取自 `parametersToDefinitions` → 过 Entries/Definition/Tabular 三个解析器；`description:null` 合法、空串非法、tabular 多一个键非法 |
+| 34 | 根测试 `tests/examples/vanilla-datasource-route.test.ts` | `#/datasources` 与 `?type=sqlite` 命中；`#/datasources/x` not-found；`#/screens/:id/edit`、`?line=` 行为不变 |
+| 35 | 根测试 `tests/examples/datasource-binding.test.ts` | `custom.*` 文档通过 `parseScreenDocument`；绑定字段都在 `fields` 内 → 通过，缺字段/角色不足 → `HOST_DATASET_BINDING_INVALID`（角色取自 `PLUGIN_BOARD_STATUS_GRID_MANIFEST`，不手抄） |
 
-### 组件库（A45–A48）
+### 素材后台与临时上传
 
 | 项 | 覆盖位置 | 断言要点 |
 | --- | --- | --- |
-| A45 | 三端 smoke（O 段） | `#/components` 导航高亮；初始统计「原子组件 0 · 组合 1」，预置「指标卡」在列表 |
-| A46 | 三端 smoke（O 段） | 从模板新建 → 自动存草稿 → 发布 → 回到列表能看到该原子组件（物料包已热刷新） |
-| A47 | 三端 smoke（O 段） | 编辑页左栏有「组件库」分组与「管理组件」；点击进入 `#/components` 且带「返回大屏」 |
-| A48 | 三端 smoke（O 段） | 新建组合 → 组合画布展开 2 个根组件 → 保存 → 回到列表能看到该组合 |
+| 36 | 三端 smoke（N 段） | `#/assets` 导航高亮、6 条公共种子、公共素材上传/删除、临时素材空态 |
+| 37 | 三端 smoke（N 段） | 设计器临时上传后卡片带「临时」标记；插入并保存后文档只含 `host_image` 身份；后台临时筛选显示绑定大屏 |
+| 38 | 三端 smoke（N 段）+ `assets.e2e-spec` | 被引用的临时素材删除返回 409 + `refScreens`；保存大屏后续期 |
+| 39 | 三端 smoke（N 段）+ `assets.e2e-spec` | 删除大屏后该屏未再引用的临时素材被清理；过期 sweep 不删除仍被引用的素材；公共素材不受影响 |
+| 40 | 根测试 `host-asset-library.test` | 三端共享文件逐字一致；上传校验、来源标签、409 引用屏解析 |
+
+### 组件库
+
+| 项 | 覆盖位置 | 断言要点 |
+| --- | --- | --- |
+| 41 | 三端 smoke（O 段） | `#/components` 导航高亮；初始统计「原子组件 0 · 组合 1」，预置「指标卡」在列表 |
+| 42 | 三端 smoke（O 段） | 从模板新建 → 自动存草稿 → 发布 → 回到列表能看到该原子组件（物料包已热刷新） |
+| 43 | 三端 smoke（O 段） | 编辑页左栏有「组件库」分组与「管理组件」；点击进入 `#/components` 且带「返回大屏」 |
+| 44 | 三端 smoke（O 段） | 新建组合 → 组合画布展开 2 个根组件 → 保存 → 回到列表能看到该组合 |
 
 > 未列出的子项（配色对比度、字号、动画节奏等纯视觉项）由人眼验收，不进自动化。
 
@@ -828,7 +828,7 @@ cp my-data.db examples/shared-backend/data/datasources/
 共享后端内置一个最小智能体（`src/agent/`）：模型只输出**意图层 IR**（标题、指标带、栅格与主区 + 侧栏的区域、
 每块用什么组件与数据），组件树由**宿主前端**用 `host-kit` 的意图层（`parseScreenIntent` →
 `compileScreenIntent`，含布局求解与「外壳 + 原子物料」组合）按**宿主设计器的实时目录**确定性编译，
-非法结构进不来（ADR-0113）。设计器路径（`/agent/act`、`/agent/act/stream`、`/agent/candidate`）后端只做
+非法结构进不来。设计器路径（`/agent/act`、`/agent/act/stream`、`/agent/candidate`）后端只做
 「模型 ⇄ IR」，把模型原文原样交给宿主；`POST /agent/generate`（首页「用智能体新建」，生成后直接落库）仍由后端
 编译（`agent-compose.ts`，CJS 工程引不了 ESM 的 host-kit），与 host-kit 的编译器靠根级等价测试
 `tests/examples/agent-compose-equivalence.test.ts` 防漂移，待创建流程也改成前端编译后一并删除。
@@ -844,7 +844,7 @@ curl -X POST http://127.0.0.1:3000/api/agent/generate \
 - 编辑页每次提交意图时，宿主把**当前设计器目录**压成摘要随请求带上（`src/screen/agent-catalog.ts`，
   三端逐字一致）：物料 `type` / 名称 / 数据形态 / 参数（含枚举）/ 绑定角色 / 默认值，外加
   `/api/assets?screenId=` 返回的可用素材。目录读的是 `runtime.catalog`——官方物料、宿主自有物料、
-  **在线物料包（ADR-0090）** 与插件贡献合并后的那一份，所以刚发布的在线组件、刚上传的素材，
+  **在线物料包** 与插件贡献合并后的那一份，所以刚发布的在线组件、刚上传的素材，
   下一句话就能用上，不需要导出快照或重启后端。
 - 模型只负责「用哪个组件、放几列、给什么数据」：`blocks[]` 里的 `type` 必须来自目录，
   `span` 是四列栅格里占几列；数据型组件给 `table`（列 + 行），值型组件给 `text` 或 `assetId`。
@@ -873,8 +873,7 @@ curl -X POST http://127.0.0.1:3000/api/agent/generate \
   响应里的 `mode` 会如实标 `deterministic`，并带 `failure: AGENT_NOT_CONFIGURED`。
 - 模型调用失败（空闲超时、上游 HTTP 错误、断连、空响应）不再退回确定性结构：客户端对超时 / 429 / 5xx
   重试一次后仍失败，就返回错误（超时 504，其余 502，`error` 为失败码），不交候选、不落库
-  （ADR-0112 §2.1.5）。意图书写面把 `message` 原样显示给用户。
+  。意图书写面把 `message` 原样显示给用户。
 - 整屏生成走 `POST /agent/act/stream`（SSE）：事件为 `status`（`thinking` / `writing`）、`skeleton`（标题、副标题、
   风格与版面骨架）、`item`（位置路径 + 值）、`result`（模型原文）。骨架先挂成「生成中」草案，指标与块逐个原位填入
-  （帧在宿主前端本地编译），完成后照常采纳；「取消生成」会中止请求并经 signal 中止上游模型调用
-  （ADR-0112 §2.5 / ADR-0113 §2.8）。
+  （帧在宿主前端本地编译），完成后照常采纳；「取消生成」会中止请求并经 signal 中止上游模型调用。

@@ -20,7 +20,7 @@ import { DescribeDatasetDto, ListDatasetsDto } from './dto/dataset.dto';
  *    `?bogus=1` 与 `?fail=500` 在 describe 上必须 400）。
  *
  * `query` 的参数改成 `Record<string, unknown>`（**故意不挂 DTO**）：自建数据源的参数是
- * 动态声明，若用 `forbidNonWhitelisted` 会一律 400（PRD F4）。`monitor.*` 的 DTO 校验
+ * 动态声明，若用 `forbidNonWhitelisted` 会一律 400。`monitor.*` 的 DTO 校验
  * 由 `DatasetCatalogService` 用同一个 `QueryDatasetDto` + 同一份管道选项手工补回来，
  * 因此旧行为逐字不变。
  *

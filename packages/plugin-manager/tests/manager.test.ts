@@ -1454,7 +1454,7 @@ describe('BaseScreenPluginManager', () => {
 
 // 运行期贡献（dataProcessor / blueprintAction）的路由与收紧。
 // 这两项都是"宿主→插件"方向，能力不带端口工厂；未声明的 id 必须失败关闭，
-// 而不是静默回落到宿主任意解释——这正是该 ADR 要收紧的松口。
+// 而不是静默回落到宿主任意解释。
 describe('runtime contribution routing', () => {
   const pipelineManifest = (): BaseScreenPluginManifest => ({
     id: 'acme.pipeline',

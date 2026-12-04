@@ -39,7 +39,7 @@ import { showToast } from './toast';
  * 数据源抽屉。
  *
  * 四条容易踩的实现约束：
- * 1. **掩码 header 回填必须 `value:''`**：把 `••••••••` 当值提交会把 token 写坏（A13）。
+ * 1. **掩码 header 回填必须 `value:''`**：把 `••••••••` 当值提交会把 token 写坏。
  * 2. **测试/预览看 `body.ok`**：HTTP 层成功不代表业务成功（失败也是 200）。
  * 3. **编辑态"没改过"时测试用已存配置**：`#7`（stored）才能带上真实 header 原值；
  *    一旦改了表单就退回草稿测试，测的是当前表单值。
@@ -496,7 +496,7 @@ export function DatasourceDrawer({
   );
 }
 
-/** 内置数据源的只读面板（PRD A34：无编辑/删除，只能看字段与参数）。 */
+/** 内置数据源的只读面板（无编辑/删除，只能看字段与参数）。 */
 function ReadOnlyPanel({ detail }: { readonly detail: DatasourceDetail }): React.ReactElement {
   return (
     <section className="ds-section">

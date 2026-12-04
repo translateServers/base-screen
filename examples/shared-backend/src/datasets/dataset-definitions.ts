@@ -72,7 +72,7 @@ export const ALARM_LEVELS = ['critical', 'warning', 'info'] as const;
 export type AlarmLevel = (typeof ALARM_LEVELS)[number];
 
 /**
- * 告警筛选取值域。`all` 是显式的「不过滤」值（PRD Q5）：空串与「变量缺失」不可区分，
+ * 告警筛选取值域。`all` 是显式的「不过滤」值：空串与「变量缺失」不可区分，
  * 因此不允许用空串表达不过滤。`allowedValues` 必须含 `all`，否则 `level ← severity`
  * 在 `severity='all'` 时会被基座的参数求值拒绝。
  */

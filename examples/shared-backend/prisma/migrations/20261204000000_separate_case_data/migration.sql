@@ -1,4 +1,4 @@
--- 三端（vanilla / vue / react）的大屏与组件库数据隔离（ADR-0119 跨案例隔离扩展）。
+-- 三端（vanilla / vue / react）的大屏与组件库数据隔离。
 --
 -- 之前只有线上物料包按案例隔离，`Screen` / `ComponentDraft` / `ComponentFragment` 三端共享，
 -- 于是 A 端创建、引用了 A 端独有物料的大屏会出现在 B 端，并在 B 端因物料缺失渲染报错。
