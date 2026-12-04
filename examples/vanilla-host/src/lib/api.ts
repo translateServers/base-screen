@@ -569,9 +569,14 @@ export function configureMaterialPackageCase(value: MaterialPackageCase): void {
 
 export const api = {
   health: (): Promise<ApiResult<{ status: string }>> => request('/health'),
-  listScreens: (): Promise<ApiResult<{ screens: ScreenSummaryShape[] }>> => request('/screens'),
+  // 大屏按案例归属隔离：列表与创建都带 `?case=`，三端各读写自己这一份。
+  listScreens: (): Promise<ApiResult<{ screens: ScreenSummaryShape[] }>> =>
+    request(`/screens${toSearch({ case: materialPackageCase })}`),
   createScreen: (name: string): Promise<ApiResult<{ screen: ScreenShape }>> =>
-    request('/screens', { method: 'POST', body: { name } }),
+    request(`/screens${toSearch({ case: materialPackageCase })}`, {
+      method: 'POST',
+      body: { name },
+    }),
   getScreen: (id: string, signal?: AbortSignal): Promise<ApiResult<{ screen: ScreenShape }>> =>
     request(`/screens/${encodeURIComponent(id)}`, signal === undefined ? {} : { signal }),
   updateScreen: (
@@ -594,7 +599,7 @@ export const api = {
    * 结构，响应里的 `mode` 如实标注实际通道。取消请求不保证撤销后端创建。
    */
   generateScreen: (topic: string, signal?: AbortSignal): Promise<ApiResult<AgentGenerateShape>> =>
-    request('/agent/generate', {
+    request(`/agent/generate${toSearch({ case: materialPackageCase })}`, {
       method: 'POST',
       body: { topic },
       ...(signal === undefined ? {} : { signal }),
@@ -747,40 +752,62 @@ export const api = {
   ): Promise<ApiResult<null>> =>
     request(`/material-sandbox/${encodeURIComponent(hash)}`, { method: 'PUT', body }),
   // ---- 组件库（ADR-0106）：原子组件草稿、组合与引用 ----
+  // 组件库数据按案例归属隔离：与组件包同一套 `?case=`，三端各读写自己的一份草稿与组合。
   listComponentDrafts: (
     signal?: AbortSignal,
   ): Promise<ApiResult<{ drafts: ComponentDraftShape[] }>> =>
-    request('/component-drafts', signal === undefined ? {} : { signal }),
+    request(
+      `/component-drafts${toSearch({ case: materialPackageCase })}`,
+      signal === undefined ? {} : { signal },
+    ),
   saveComponentDraft: (
     type: string,
     body: { readonly name: string; readonly source: string; readonly revision: number },
   ): Promise<ApiResult<{ draft: ComponentDraftShape }>> =>
-    request(`/component-drafts/${encodeURIComponent(type)}`, { method: 'PUT', body }),
+    request(`/component-drafts/${encodeURIComponent(type)}${toSearch({ case: materialPackageCase })}`, {
+      method: 'PUT',
+      body,
+    }),
   deleteComponentDraft: (type: string): Promise<ApiResult<{ deleted: true; type: string }>> =>
-    request(`/component-drafts/${encodeURIComponent(type)}`, { method: 'DELETE' }),
+    request(
+      `/component-drafts/${encodeURIComponent(type)}${toSearch({ case: materialPackageCase })}`,
+      { method: 'DELETE' },
+    ),
   listComponentFragments: (
     signal?: AbortSignal,
   ): Promise<ApiResult<{ fragments: ComponentFragmentShape[] }>> =>
-    request('/component-fragments', signal === undefined ? {} : { signal }),
+    request(
+      `/component-fragments${toSearch({ case: materialPackageCase })}`,
+      signal === undefined ? {} : { signal },
+    ),
   createComponentFragment: (
     definition: Record<string, unknown>,
   ): Promise<ApiResult<{ fragment: ComponentFragmentShape }>> =>
-    request('/component-fragments', { method: 'POST', body: { definition } }),
+    request(`/component-fragments${toSearch({ case: materialPackageCase })}`, {
+      method: 'POST',
+      body: { definition },
+    }),
   updateComponentFragment: (
     id: string,
     definition: Record<string, unknown>,
     revision: number,
   ): Promise<ApiResult<{ fragment: ComponentFragmentShape }>> =>
-    request(`/component-fragments/${encodeURIComponent(id)}`, {
+    request(`/component-fragments/${encodeURIComponent(id)}${toSearch({ case: materialPackageCase })}`, {
       method: 'PUT',
       body: { definition, revision },
     }),
   deleteComponentFragment: (id: string): Promise<ApiResult<{ deleted: true; id: string }>> =>
-    request(`/component-fragments/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    request(
+      `/component-fragments/${encodeURIComponent(id)}${toSearch({ case: materialPackageCase })}`,
+      { method: 'DELETE' },
+    ),
   listComponentReferences: (
     signal?: AbortSignal,
   ): Promise<ApiResult<{ references: Record<string, ComponentScreenReferenceShape[]> }>> =>
-    request('/component-library/references', signal === undefined ? {} : { signal }),
+    request(
+      `/component-library/references${toSearch({ case: materialPackageCase })}`,
+      signal === undefined ? {} : { signal },
+    ),
   /** 数据集目录：分组与条目一次返回（宿主不复用这份分组做第二次请求）。 */
   listDatasets: (
     query: DatasetListQuery,
