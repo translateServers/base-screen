@@ -44,14 +44,14 @@ import {
 } from '../../packages/host-kit/tests/intent/fixtures.js';
 
 /**
- * ADR-0113 S2 的验收：编译器从示例后端迁进 `host-kit` 之后行为等价。
+ * 验收：编译器从示例后端迁进 `host-kit` 之后行为等价。
  *
  * 同一份内容分别走「后端 `composeScreenDocument`」与「`host-kit` 的 `parseScreenIntent` +
  * `compileScreenIntent`」，要求文档逐字相同（JSON 字符串相等，连键顺序都一致）。
  * 在 S5 删除后端编译器之前，这是两份实现不漂移的唯一防线；S5 切换前同一批用例必须保持通过。
  *
  * 来源表只对「没有丢弃项」的输入逐项比对：丢弃坏项之后 `host-kit` 的来源表指回模型原文下标
- * （这是迁移带来的有意改进，见 ADR-0113 §8），后端指回位置下标。
+ * （这是迁移带来的有意改进），后端指回位置下标。
  */
 
 const asAgentCatalog = (catalog: IntentCatalog, source: 'client' | 'fallback' = 'client') =>
@@ -282,7 +282,7 @@ function expectSameOutcome(
     .toEqual(legacy.value.warnings.map((item) => item.code));
 }
 
-describe('ADR-0113 S2 · 编译器迁移前后等价', () => {
+describe('编译器迁移前后等价', () => {
   it('每个用例 × mode × style 都与后端逐字等价', () => {
     for (const item of CASES) {
       for (const mode of MODES) {
@@ -432,7 +432,7 @@ describe('ADR-0113 S2 · 编译器迁移前后等价', () => {
   });
 });
 
-describe('ADR-0113 S2 · host-kit 编译产物通过契约与版面审计', () => {
+describe('host-kit 编译产物通过契约与版面审计', () => {
   it('每个用例的编译产物都通过契约解析与版面审计', () => {
     for (const item of CASES.filter((candidate) => candidate.catalog === undefined)) {
       const outcome = compileScreenIntent({

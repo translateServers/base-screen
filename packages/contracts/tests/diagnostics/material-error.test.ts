@@ -31,7 +31,7 @@ const INTERNAL_AND_FOREIGN_CODES = [
 ];
 
 describe('ScreenMaterialErrorCode frozen terminal set', () => {
-  it('exports exactly the eight ADR-0025 §7 material-facing codes', () => {
+  it('exports exactly the eight material-facing codes', () => {
     expect([...SCREEN_MATERIAL_ERROR_CODES]).toEqual(FROZEN_CODES);
     expect(SCREEN_MATERIAL_ERROR_CODES).toHaveLength(8);
   });

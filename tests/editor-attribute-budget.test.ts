@@ -21,7 +21,7 @@ import { harnessInspectorDemoMaterialManifest } from '../tooling/verification/br
 import { HARNESS_SEMANTIC_CHART_MATERIAL_MANIFEST } from '../tooling/verification/browser-harness/semantic-chart-material.js';
 
 /**
- * 属性预算门禁（竞品调研 COMPONENTS §6 的「≤15 平铺」判据的可执行化）。
+ * 属性预算门禁（竞品调研 COMPONENTS 的「≤15 平铺」判据的可执行化）。
  *
  * 口径：一个 zone 里「默认可见」= section 既非 advanced 也非 collapsed；字段数按
  * section.fields 计（group / array 容器算 1 个，其 itemFields 不计）。超预算的作者
@@ -37,7 +37,7 @@ const BASELINE: Readonly<Record<string, number>> = {
 };
 
 const MANIFESTS = [
-  // 官方物料（ADR-0099 §2.4 迁移到描述符）同样受预算约束。
+  // 官方物料（迁移到描述符）同样受预算约束。
   BASE_SCREEN_TEXT_MATERIAL_MANIFEST,
   BASE_SCREEN_RECTANGLE_MATERIAL_MANIFEST,
   BASE_SCREEN_ELLIPSE_MATERIAL_MANIFEST,

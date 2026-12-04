@@ -20,7 +20,7 @@ const ALLOWED_WORKSPACE_DEPENDENCIES = Object.freeze({
   core: ['contracts'],
   'plugin-core': ['contracts'],
   'plugin-manager': ['contracts', 'plugin-core'],
-  // ADR-0116 D4：L2 模板体检复用 core 的字号下限与对比度（core 只依赖 contracts，不成环）。
+  // L2 模板体检复用 core 的字号下限与对比度（core 只依赖 contracts，不成环）。
   'plugin-sdk': ['contracts', 'core', 'plugin-core'],
   'host-kit': ['contracts', 'core'],
   renderer: ['contracts', 'core', 'plugin-core'],
@@ -53,7 +53,7 @@ const ALLOWED_EXTERNAL_DEPENDENCIES = Object.freeze({
   'base-screen': ['zod'],
 });
 
-// ADR-0074：外围插件分区。packages 区维持零第三方依赖；plugins 区逐插件显式申报，
+// 外围插件分区。packages 区维持零第三方依赖；plugins 区逐插件显式申报，
 // 不接受通配与继承。依赖方向单向：plugins 可用 packages，packages 绝不可用 plugins。
 const PLUGIN_ROOT = 'plugins';
 const PLUGIN_ALLOWED_WORKSPACE_DEPENDENCIES = Object.freeze([
@@ -215,7 +215,7 @@ function validateManifestDependencies(directory, manifest, graph, pluginPackageN
   graph.set(directory, runtimeDependencies);
 }
 
-// 外围插件：workspace 依赖限制在稳定契约面，外部依赖必须逐插件显式申报（ADR-0074 决策 2、6）。
+// 外围插件：workspace 依赖限制在稳定契约面，外部依赖必须逐插件显式申报。
 function validatePluginManifestDependencies(directory, manifest) {
   for (const [dependencyName] of dependencyEntries(manifest)) {
     const dependencyDirectory = packageDirectoryByName(dependencyName);

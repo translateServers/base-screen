@@ -334,7 +334,7 @@ describe('ScreenProjectController', () => {
     expect(session.instance.project?.revision).toBe('rev-3');
   });
 
-  it('blocks publishing while agent sample data remains (ADR-0112 §2.3)', async () => {
+  it('blocks publishing while agent sample data remains', async () => {
     const published = vi.fn(async () => success(envelope('rev-3')));
     const withSample: ScreenDocument = {
       ...document(),

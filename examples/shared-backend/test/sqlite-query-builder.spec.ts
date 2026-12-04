@@ -1,7 +1,7 @@
 import { buildTableQuery, quoteIdentifier } from '../src/sqlite/sqlite-query-builder';
 
 /**
- * 表模式 SQL 生成（A18 / 架构 §4.2）。
+ * 表模式 SQL 生成。
  *
  * 重点不是"能生成 SELECT"，而是**生成的 SQL 不可被用户输入改变结构**：表名与列名都得
  * 命中白名单，标识符统一用 `"` 包裹并双写内部引号，值只走绑定。

@@ -170,7 +170,7 @@ export function createScreenMcpServer(provider) {
                   unit: z.string().optional(),
                 }),
               ),
-              // ADR-0114：参数定义与画像行数，编译器据此写默认参数、判缺参、拒绝多行结果绑指标卡。
+              // 参数定义与画像行数，编译器据此写默认参数、判缺参、拒绝多行结果绑指标卡。
               parameters: z
                 .array(
                   z.object({
@@ -190,7 +190,7 @@ export function createScreenMcpServer(provider) {
                   total: z.number().int().min(0).optional(),
                 })
                 .optional(),
-              // ADR-0115 D6：样本里各字段出现过的取值，联动采纳前模拟用。
+              // 样本里各字段出现过的取值，联动采纳前模拟用。
               values: z
                 .record(z.string(), z.array(z.union([z.string(), z.number(), z.boolean()])).max(24))
                 .optional(),
@@ -199,10 +199,10 @@ export function createScreenMcpServer(provider) {
         })
         .optional(),
       mode: z.enum(['llm', 'deterministic']).optional().default('llm'),
-      // ADR-0115 D7：已授权的蓝图能力；给了就跳过缺能力的联动并记 AGENT_INTERACTION_CAPABILITY_MISSING。
+      // 已授权的蓝图能力；给了就跳过缺能力的联动并记 AGENT_INTERACTION_CAPABILITY_MISSING。
       capabilities: z.array(z.string().min(1)).max(64).optional(),
     },
-    'Compile an agent intent (the model output: title, subtitle, style, and either regions of band / grid / split or the flat kpis + blocks shape) into a Screen Document candidate, with the same parser, compiler and layout solver the designer host runs. Needs the material catalog (type, data kind, props, binding roles, defaults, and children for shell containers). The intent may also carry behaviors (ADR-0115): a key on blocks / KPI cards, interactions (filter: a source event value written into a target dataset parameter; show: show / hide / toggle a target block), threshold states on dataset-bound KPI cards, and gaps for requests that cannot be met. Variables and blueprint wiring are derived by the compiler, and every filter is simulated against the sample values before it is compiled; materials need their events (name, label, payload top-level kinds) for interactions, and optionally statePreset for state styles. Pass capabilities (granted blueprint capability ids) to skip interactions the host has not granted. Returns the candidate document, the component-id → model-path source table, the compiled behaviors, repair issues keyed by model path (dropped items, LAYOUT_CAPACITY_EXCEEDED, unsatisfiable bindings, interactions with no effect, layout audit errors) and warnings (including INTENT_BLOCK_SUBSTITUTED and INTENT_BEHAVIOR_GAP). Does not touch the loaded snapshot; persist the candidate yourself.',
+    'Compile an agent intent (the model output: title, subtitle, style, and either regions of band / grid / split or the flat kpis + blocks shape) into a Screen Document candidate, with the same parser, compiler and layout solver the designer host runs. Needs the material catalog (type, data kind, props, binding roles, defaults, and children for shell containers). The intent may also carry behaviors: a key on blocks / KPI cards, interactions (filter: a source event value written into a target dataset parameter; show: show / hide / toggle a target block), threshold states on dataset-bound KPI cards, and gaps for requests that cannot be met. Variables and blueprint wiring are derived by the compiler, and every filter is simulated against the sample values before it is compiled; materials need their events (name, label, payload top-level kinds) for interactions, and optionally statePreset for state styles. Pass capabilities (granted blueprint capability ids) to skip interactions the host has not granted. Returns the candidate document, the component-id → model-path source table, the compiled behaviors, repair issues keyed by model path (dropped items, LAYOUT_CAPACITY_EXCEEDED, unsatisfiable bindings, interactions with no effect, layout audit errors) and warnings (including INTENT_BLOCK_SUBSTITUTED and INTENT_BEHAVIOR_GAP). Does not touch the loaded snapshot; persist the candidate yourself.',
     (input) => provider.compileScreenIntent(input),
   );
   registerTool(

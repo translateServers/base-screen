@@ -52,7 +52,7 @@ export async function assertRuntimeData(page, viewer) {
       `BROWSER_HARNESS_VARIABLE_TYPE_EXAMPLES_FAILED:${JSON.stringify(variableExamples)}`,
     );
   }
-  // 组件状态（ADR-0110）：阈值双向穿越——命中切到「预警」变红加粗、回落恢复默认外观。
+  // 组件状态：阈值双向穿越——命中切到「预警」变红加粗、回落恢复默认外观。
   await viewer.locator('[data-base-screen-component-id=metric-warning]').waitFor();
   const metricStyle = () =>
     page.evaluate(

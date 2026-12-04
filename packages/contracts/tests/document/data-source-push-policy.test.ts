@@ -4,7 +4,7 @@ import { parseScreenHostCatalogDescriptor } from '../../src/variable/parse.js';
 import { document, parse } from './__fixtures__/document-test-fixtures.js';
 
 /**
- * ADR-0104：`updatePolicy.mode: 'push'` 的文档契约与宿主推送能力声明。
+ * `updatePolicy.mode: 'push'` 的文档契约与宿主推送能力声明。
  * 运行时语义（订阅、游标、窗口裁剪）不在 contracts，由 renderer 的测试覆盖。
  */
 

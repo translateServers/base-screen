@@ -205,7 +205,7 @@ describe('material library grouping navigation helpers', () => {
   });
 });
 
-describe('material library grouping fragment ids (ADR-0100)', () => {
+describe('material library grouping fragment ids', () => {
   function withFragments() {
     return {
       groups: [

@@ -12,7 +12,7 @@ const TYPE = 'host.online.kpi-e2e';
 const CODE = 'class OnlineKpi extends HTMLElement {}\nexport default OnlineKpi;\n';
 
 /**
- * F 级框架源码物料的包格式（ADR-0119 §3.4，2026-12-01 方向 A）：与前端
+ * F 级框架源码物料的包格式（2026-12-01）：与前端
  * `component-workshop.ts` 的 `buildFrameworkMaterialModule` 逐字同构，独立在这里构造，
  * 验证后端是真的按格式契约识别，不是依赖前端产出。
  */
@@ -211,7 +211,7 @@ describe('online material packages (e2e)', () => {
     await request(server).get('/api/material-packages').expect(200).expect({ packages: [] });
   });
 
-  it('accepts a well-formed F-level framework package and signs it (ADR-0119 §3.4/§3.5)', async () => {
+  it('accepts a well-formed F-level framework package and signs it', async () => {
     const server = app.getHttpServer();
     const type = 'host.online.framework-e2e-1';
     const spec = {
@@ -242,7 +242,7 @@ describe('online material packages (e2e)', () => {
       })
       .expect(201);
     expect(created.body.package.type).toBe(type);
-    // 与 L3 一致：代码以文本形式存在包里的物料会被签名留痕（ADR-0119 §3.5 扩展 signIfCodeBearing）。
+    // 与 L3 一致：代码以文本形式存在包里的物料会被签名留痕（扩展 signIfCodeBearing）。
     expect(created.body.package.attestation).toMatchObject({
       alg: 'ECDSA-P256-SHA256',
       reviewer: 'component-workshop',
@@ -251,7 +251,7 @@ describe('online material packages (e2e)', () => {
     await request(server).delete(`/api/material-packages/${created.body.package.id}`).expect(200);
   });
 
-  it('rejects a framework package that is not canonical or whose digest does not match (ADR-0119 §3.4)', async () => {
+  it('rejects a framework package that is not canonical or whose digest does not match', async () => {
     const server = app.getHttpServer();
     const type = 'host.online.framework-e2e-3';
     const spec = {
@@ -293,7 +293,7 @@ describe('online material packages (e2e)', () => {
     }
   });
 
-  it('rejects framework packages with dangerous calls in the compiled component (ADR-0119 §3.6)', async () => {
+  it('rejects framework packages with dangerous calls in the compiled component', async () => {
     const server = app.getHttpServer();
     const dangerous = [
       "export function create(runtime) { fetch('/steal'); return {}; }",
@@ -326,7 +326,7 @@ describe('online material packages (e2e)', () => {
     }
   });
 
-  it('splits online component queries by case framework (ADR-0119 cross-case isolation)', async () => {
+  it('splits online component queries by case framework (cross-case isolation)', async () => {
     const server = app.getHttpServer();
     const suffix = randomUUID().slice(0, 8);
     const neutralType = `host.online.case-vanilla-${suffix}`;
@@ -412,7 +412,7 @@ describe('online material packages (e2e)', () => {
       expect(vanillaTypes).not.toContain(vueType);
       expect(vanillaTypes).not.toContain(reactType);
 
-      // 框架包只回到自己的案例；框架中立的历史包三端都可见（ADR-0119 §6）。
+      // 框架包只回到自己的案例；框架中立的历史包三端都可。
       expect(vueTypes).toContain(vueType);
       expect(vueTypes).toContain(neutralType);
       expect(vueTypes).not.toContain(reactType);

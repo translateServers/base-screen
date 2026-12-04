@@ -12,7 +12,7 @@ import {
 } from '../src/index.js';
 import { GAUGE_SPEC } from './__fixtures__/template-specs.js';
 
-/** ADR-0117 S1：隔离代码物料在宿主 realm 里能验证的部分（沙箱行为由 browser-harness 测量页验证）。 */
+/** 隔离代码物料在宿主 realm 里能验证的部分（沙箱行为由 browser-harness 测量页验证）。 */
 
 const SPEC: BaseScreenMaterialSpec = {
   type: 'host.online.isolated-test',
@@ -165,7 +165,7 @@ describe('isolated material definition', () => {
   });
 });
 
-describe('sandbox document (ADR-0118)', () => {
+describe('sandbox document', () => {
   const hex = (bytes: Uint8Array): string =>
     Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 
@@ -198,7 +198,7 @@ describe('sandbox document (ADR-0118)', () => {
   });
 });
 
-describe('sandbox route CSP (ADR-0118 §3.3)', () => {
+describe('sandbox route CSP', () => {
   const HASH = `'sha256-${'A'.repeat(43)}='`;
 
   it('writes every directive except the script hashes itself', () => {

@@ -469,7 +469,7 @@ describe('BaseScreenDesignerElement configure (DRH-R8/RB3)', () => {
     expect(designer.previewHandler).toBe(handler);
   });
 
-  it('accepts the host resource selection button flag and exposes it via getter (ADR-0089)', () => {
+  it('accepts the host resource selection button flag and exposes it via getter', () => {
     const designer = new BaseScreenDesignerElement();
     expect(designer.hostResourceSelectionButton).toBe(false); // 默认隐藏
 
@@ -629,7 +629,7 @@ describe('BaseScreenDesignerElement canvas background setters', () => {
     }
   });
 
-  it('does not dispatch a host resource selection request without a document (ADR-0089)', () => {
+  it('does not dispatch a host resource selection request without a document', () => {
     const designer = new BaseScreenDesignerElement();
     expect(
       designer.requestHostResourceSelection({
@@ -639,7 +639,7 @@ describe('BaseScreenDesignerElement canvas background setters', () => {
     ).toBe(false);
   });
 
-  it('rejects a host resource selection commit without a current session (ADR-0089)', () => {
+  it('rejects a host resource selection commit without a current session', () => {
     const designer = new BaseScreenDesignerElement();
     const result = designer.commitHostResourceSelection({
       requestId: 'authoring-unknown',

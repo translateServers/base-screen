@@ -37,7 +37,7 @@ import { showToast } from '../lib/toast';
 import DatasourceDialogs from './DatasourceDialogs.vue';
 
 /**
- * 数据源抽屉（PRD §10.3 / A28–A32、A34）。
+ * 数据源抽屉。
  *
  * 与 React / Vanilla 两端同构：同一份 `datasource-model.ts` 状态形状、同一组 data 属性。
  * 两条容易踩的约束：

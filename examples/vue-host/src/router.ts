@@ -12,7 +12,7 @@ import ScreenViewer from './components/ScreenViewer.vue';
  * hash history：静态托管无需 SPA fallback，与 React / Vanilla 两端路由行为对等。
  * 宿主自有页面（列表、组件/组合编辑器）都带 `hostShell`，套宿主外壳（保留顶部导航）；
  * 只有大屏设计器/查看器（`edit` / `view`）把整个视口交给基座，不套宿主外壳——那两个页面
- * 本身就是全视口的画布引擎集成，和 React / Vanilla 两端的行为一致（ADR-0106 §2.3 的既有约定）。
+ * 本身就是全视口的画布引擎集成和 React / Vanilla 两端的行为一致（既有约定）。
  */
 export const router = createRouter({
   history: createWebHashHistory(),

@@ -44,7 +44,7 @@ function withField(field: Record<string, unknown>): unknown {
   return { ...BASE, fields: [...BASE.fields, field] };
 }
 
-describe('material spec audit (ADR-0105 §2.5)', () => {
+describe('material spec audit', () => {
   it('passes a paradigm-conforming component', () => {
     expect(auditBaseScreenMaterialSpec(BASE, { renderSource: RENDER })).toEqual([]);
   });
@@ -178,7 +178,7 @@ describe('material spec audit (ADR-0105 §2.5)', () => {
     expect(hasBaseScreenAuthoringErrors(findings)).toBe(true);
   });
 
-  it('allows a custom section marked advanced (ADR-0120 §7 #2)', () => {
+  it('allows a custom section marked advanced', () => {
     const spec = {
       ...BASE,
       fields: [
@@ -194,13 +194,13 @@ describe('material spec audit (ADR-0105 §2.5)', () => {
     ).toEqual([]);
   });
 
-  it('rejects direct page messaging in L1 render code (ADR-0119 §3.6)', () => {
+  it('rejects direct page messaging in L1 render code', () => {
     expect(rules(BASE, 'root.textContent = ""; window.parent.postMessage("x", "*");')).toContain(
       'error:RENDER',
     );
   });
 
-  it('applies the T4 copy rules to custom section labels (ADR-0120 §4.1)', () => {
+  it('applies the copy rules to custom section labels', () => {
     const spec = {
       ...BASE,
       fields: [

@@ -5,7 +5,7 @@ import {
 } from '../src/datasources/datasource-slug';
 
 /**
- * PRD §8.2 的 `datasetId` 生成规则 + A12。
+ * `datasetId` 生成规则。
  *
  * 这张 fixture 表同时被三端模型（`src/lib/datasource-model.ts` 的 `previewDatasetId`）
  * 引用：抽屉里实时预览的 datasetId 必须与保存后后端算出来的**完全一致**，否则用户会看到

@@ -81,7 +81,7 @@ describe('MetricsService', () => {
     expect(() => service.ranking('region', 0)).toThrow(BadRequestException);
   });
 
-  // 生产监控新增的 6 个指标（PRD §6.5）：只追加，不改动原 10 个 id 的名字与取值。
+  // 生产监控新增的 6 个指标：只追加，不改动原 10 个 id 的名字与取值。
   it('serves the production metric ids deterministically with their units', async () => {
     const service = await createService();
 
@@ -146,7 +146,7 @@ describe('MetricsService', () => {
     expect(service.ranking('line', 2).items).toHaveLength(2);
   });
 
-  describe('push stream (ADR-0104)', () => {
+  describe('push stream', () => {
     it('windows end at the shared clock index and advance one point per tick', async () => {
       const service = await createService();
       const start = Date.now();

@@ -2,7 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { MATERIAL_SANDBOX_MAX_DOCUMENT_BYTES } from './material-sandbox.service';
 
 /**
- * `material-sandbox` 的 `PUT` 请求体上限是 4MB（ADR-0118 §4），全局默认 body-parser 限额
+ * `material-sandbox` 的 `PUT` 请求体上限是 4MB，全局默认 body-parser 限额
  * 100KB 不变——其余路由不受影响。Nest 的全局 JSON 解析器不支持按路径设不同的限额
  * （`app.useBodyParser()` 只能整站生效），所以这里手写一段只读 Node 内置流的中间件，挂在这一个
  * 路径前缀上，在全局解析器之前把 `PUT` 请求体读完、解析好、挂到 `req.body`。

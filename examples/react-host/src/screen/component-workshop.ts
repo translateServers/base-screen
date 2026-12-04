@@ -40,29 +40,29 @@ import { api } from '../lib/api';
 import { resolveApiBase } from '../lib/api-base';
 
 /**
- * 组件工坊（base-screen-docs ADR-0105）——三端逐字共享的宿主侧实现，browser-harness 也挂同一份。
+ * 组件工坊——三端逐字共享的宿主侧实现，browser-harness 也挂同一份。
  *
  * 两类产物、两条既有通道，不新增文档契约与渲染 ABI：
- * - **原子组件** = 在线物料包（ADR-0090）。作者写规格（字段 / 数据形状）与渲染函数体，
+ * - **原子组件** = 在线物料包。作者写规格（字段 / 数据形状）与渲染函数体，
  *   Manifest 由 SDK 的 `compileBaseScreenMaterialSpec` 派生；发布即热刷新 catalog。
- * - **组合组件** = 分片（ADR-0100）。作者在画布上摆好、选中后「存为组合」，在这里命名归类、体检、管理；
+ * - **组合组件** = 分片。作者在画布上摆好、选中后「存为组合」，在这里命名归类、体检、管理；
  *   插入即展开为普通组件。
  *
  * 两类都先体检（SDK 的 `auditBaseScreenMaterialSpec` / `auditBaseScreenFragment`），有错误不能发布。
  * 存储与加载归宿主：本模块只经端口读写（`WorkshopMaterialStore` / `WorkshopFragmentStore`），
- * 代码加载走 `loadSpecMaterialEntry`（宿主 `import()` + SDK 定义，ADR-0090 §8 信任边界不变）。
+ * 代码加载走 `loadSpecMaterialEntry`（宿主 `import()` + SDK 定义，信任边界不变）。
  *
- * L2 模板物料（ADR-0116）：规格带 `template`、没有渲染代码。在线包只有 `export const spec`，
+ * L2 模板物料：规格带 `template`、没有渲染代码。在线包只有 `export const spec`，
  * 加载时只读规格、交给 SDK 的模板解释器，**不 `import()` 任何代码**。
  *
- * L3 隔离代码组件（ADR-0117）：规格带 `isolated`，代码以文本存在 `export const source` 里。加载时按标记
+ * L3 隔离代码组件：规格带 `isolated`，代码以文本存在 `export const source` 里。加载时按标记
  * 回读，交给 SDK 放进沙箱 iframe；宿主页面**既不 `import()` 也不执行**它（`importSpecMaterialModule`
  * 对这类包直接拒绝）。
  */
 
 // ———————————————————————————— 在线包格式 ————————————————————————————
 
-const MODULE_HEADER = '// base-screen spec material module (ADR-0105)';
+const MODULE_HEADER = '// base-screen spec material module';
 const SPEC_BEGIN = '/*spec:begin*/';
 const SPEC_END = '/*spec:end*/';
 const RENDER_BEGIN = '//render:begin';
@@ -80,14 +80,14 @@ export const SPEC_RENDER_CONTEXT_NAMES = [
   'value',
   'rows',
   'formatNumber',
-  // ADR-0120 §4.2：L1 渲染函数体里直接 `emit(...)` 触发已声明事件；
+  // L1 渲染函数体里直接 `emit(...)` 触发已声明事件；
   // 与 RENDER_CONTEXT_COMPLETIONS / 事件面板的「复制触发代码」保持一致。
   'emit',
 ] as const;
 
 /**
  * 规格 + 渲染函数体 → 在线包代码：一个导出 `spec` 与 `render` 的 ES 模块，可原样回读编辑。
- * 规格带 `template`（L2，ADR-0116 D1）时只导出 `spec`，`renderBody` 被忽略：包里没有可执行代码。
+ * 规格带 `template`时只导出 `spec`，`renderBody` 被忽略：包里没有可执行代码。
  */
 export function buildSpecMaterialModule(spec: BaseScreenMaterialSpec, renderBody: string): string {
   // L3：`renderBody` 就是组件代码全文（导出 `create(env)`），以文本存进包。
@@ -111,7 +111,7 @@ export function isSpecMaterialModule(code: string): boolean {
 }
 
 /**
- * L3 隔离代码组件 → 在线包代码（ADR-0117 §3.6）：只有两个字面量导出，组件代码是 JSON 字符串。
+ * L3 隔离代码组件 → 在线包代码：只有两个字面量导出，组件代码是 JSON 字符串。
  * 包里没有宿主会执行的东西；代码只在沙箱里以文本形式注入。
  */
 export function buildIsolatedMaterialModule(spec: BaseScreenMaterialSpec, source: string): string {
@@ -169,7 +169,7 @@ export function readIsolatedMaterialModule(
   return { ok: true, value: { spec: parsed.value, source }, diagnostics: [] };
 }
 
-/** 宿主预置库（ADR-0117 D9）：固定版本，随宿主应用发布；包只能按名字引用，不能自带依赖。 */
+/** 宿主预置库：固定版本，随宿主应用发布；包只能按名字引用，不能自带依赖。 */
 export interface WorkshopIsolatedLibrary {
   readonly name: string;
   /** 库脚本在沙箱里定义的全局变量名。 */
@@ -190,7 +190,7 @@ let isolatedLibraries: readonly WorkshopIsolatedLibrary[] = DEFAULT_ISOLATED_LIB
 const librarySources = new Map<string, Promise<string>>();
 const isolatedAudit: BaseScreenIsolatedMaterialAuditRecord[] = [];
 let isolatedAuditSink: ((record: BaseScreenIsolatedMaterialAuditRecord) => void) | undefined;
-/** 沙箱路由（ADR-0118 D1）；未配置时沙箱 iframe 用 `srcdoc`。 */
+/** 沙箱路由；未配置时沙箱 iframe 用 `srcdoc`。 */
 let isolatedSandbox: BaseScreenIsolatedSandboxHost | undefined;
 
 /** 宿主可换掉预置库清单、接管违规与异常记录（默认只留最近 200 条并打到控制台）。 */
@@ -208,7 +208,7 @@ export function configureIsolatedMaterials(options: {
 }
 
 /**
- * 按 ADR-0118 接的沙箱路由（示例后端 `material-sandbox`）：`resolve` 先 HEAD 探一次是否已存过
+ * 接的沙箱路由（示例后端 `material-sandbox`）：`resolve` 先 HEAD 探一次是否已存过
  * 这份文档（按内容哈希寻址，同包多次起草/发布常常重复），没有才 PUT；地址用相对路径，
  * 与 `resolveApiBase()` 的解析优先级一致（运行时注入 > 构建期环境变量 > 同源相对路径）。
  */
@@ -292,10 +292,10 @@ export function listIsolatedLibraryNames(): readonly string[] {
   return isolatedLibraries.map((library) => library.name);
 }
 
-// ———————————————————————————— L3：作者面（ADR-0117 S3） ————————————————————————————
+// ———————————————————————————— L3：作者面 ————————————————————————————
 
 /**
- * 组件代码的词法检查（ADR-0117 D11 第 2 步）：**只出 warning、不单独决定放行**——真正的门禁是沙箱本身
+ * 组件代码的词法检查：**只出 warning、不单独决定放行**——真正的门禁是沙箱本身
  * 与试运行。唯一的 error 是没有导出 `create`（那样沙箱里什么也画不出来）。
  */
 export function scanIsolatedSource(source: string): readonly BaseScreenAuthoringFinding[] {
@@ -351,7 +351,7 @@ let isolatedTagCounter = 0;
 
 /**
  * 预览用的隔离组件定义：同一份规格 + 代码只注册一次（按内容缓存）。Custom Element 不能重定义，
- * 每改一次代码就多一个标签；缓存只保留最近 32 份，旧标签留在注册表里（ADR-0090 的整页刷新兜底）。
+ * 每改一次代码就多一个标签；缓存只保留最近 32 份，旧标签留在注册表里（整页刷新兜底）。
  */
 export function isolatedPreviewDefinition(
   spec: BaseScreenMaterialSpec,
@@ -404,7 +404,7 @@ export const ISOLATED_TRIAL_FIRST_FRAME_MS = 2000;
 const ISOLATED_TRIAL_RUN_MS = 1200;
 
 /**
- * 沙箱试运行（ADR-0117 D11 第 3 步）：用规格的示例数据在默认尺寸与 2 倍尺寸各跑一次，持续跑一小段
+ * 沙箱试运行：用规格的示例数据在默认尺寸与 2 倍尺寸各跑一次，持续跑一小段
  * 时间以捕获逐帧代码的错误。要求零异常、零 CSP 违规、2 秒内画出首帧；不满足的都是 error。
  * 与画布上用的是同一套 SDK 隔离运行时，只是挂在页面上不可见的位置。
  */
@@ -612,7 +612,7 @@ export function readSpecMaterialModule(
 }
 
 /**
- * L2 模板模块 → 规格（ADR-0116）：不是模板模块时返回 undefined；是模板模块就只解析规格，
+ * L2 模板模块 → 规格：不是模板模块时返回 undefined；是模板模块就只解析规格，
  * 规格与模板的问题（含 TPL 诊断）照常失败关闭。全程不执行包里的任何东西。
  */
 export function readTemplateMaterialModule(
@@ -624,16 +624,16 @@ export function readTemplateMaterialModule(
   return parseBaseScreenMaterialSpec(source.spec);
 }
 
-// ——————————————————————————————— 框架源码在线物料（ADR-0119） ———————————————————————————————
+// ——————————————————————————————— 框架源码在线物料 ———————————————————————————————
 
 /**
- * 当前仓库内置的两个源适配器种类（ADR-0119 §3.2）。它只是「哪些案例宿主现在注册了适配器」的
+ * 当前仓库内置的两个源适配器种类。它只是「哪些案例宿主现在注册了适配器」的
  * 事实记录，不是包格式的封闭枚举：包解析器按 `FRAMEWORK_SOURCE_KIND_PATTERN` 接受任意合法种类。
  */
 export type FrameworkAuthoringSourceKind = 'vue-sfc' | 'react-tsx';
 
 /**
- * 包头里声明的来源种类（ADR-0119 §3.4）：解析器对任意 `[a-z][a-z0-9-]*` 开放，不枚举内置值——
+ * 包头里声明的来源种类：解析器对任意 `[a-z][a-z0-9-]*` 开放，不枚举内置值——
  * 新增一种源适配器只需要适配器自己会拼这段文本，不需要改包解析器。
  */
 const FRAMEWORK_SOURCE_KIND_PATTERN = /^[a-z][a-z0-9-]{0,31}$/;
@@ -648,7 +648,7 @@ const COMPILED_COMPONENT_BEGIN = '/*compiled-component:begin*/';
 const COMPILED_COMPONENT_END = '/*compiled-component:end*/';
 
 /**
- * 框架源码的摘要（ADR-0119 §3.4）：`sha256(authoringSource)` 的十六进制摘要，带 `sha256:` 前缀。
+ * 框架源码的摘要：`sha256(authoringSource)` 的十六进制摘要，带 `sha256:` 前缀。
  * 只用于编辑器重新打开草稿时核对磁盘产物与来源是否一致，不是版本号、不参与任何兼容性分支判断。
  */
 export async function computeFrameworkAuthoringDigest(authoringSource: string): Promise<string> {
@@ -662,7 +662,7 @@ export async function computeFrameworkAuthoringDigest(authoringSource: string): 
 }
 
 /**
- * 源适配器的编译 Worker 池（ADR-0119 §3.2/§3.7）：每个适配器一个 Worker 实例，按需创建，
+ * 源适配器的编译 Worker 池：每个适配器一个 Worker 实例，按需创建，
  * 空闲 30 秒终止，单次编译 3 秒强制超时并 `terminate()`。池本身是框架无关的，三端共享；
  * `createWorker` 由各案例宿主注入（Vue/React 各自的 Worker 入口）。
  *
@@ -823,10 +823,10 @@ export function createOnlineAuthoringWorkerPool<Request, Result>(options: {
 }
 
 /**
- * 规格 + 框架源码 + 编译产物 → 待保存的在线包模块文本（ADR-0119 §3.4，2026-12-01 修正为方向 A）。
+ * 规格 + 框架源码 + 编译产物 → 待保存的在线包模块文本（2026-12-01）。
  * compiledComponent 是一段零裸导入的 ESM 模块文本，导出 create(runtime)，求值方式与 L3 的
  * source 同构，只是求值发生在宿主 realm；读取时不执行任何东西。规格不得带 isolated 或
- * template：F 级与 L2/L3 互斥（ADR-0119 §3.1）。
+ * template：F 级与 L2/L3 互斥。
  */
 export function buildFrameworkMaterialModule(
   spec: BaseScreenMaterialSpec,
@@ -859,7 +859,7 @@ export function frameworkAuthoringSourceKindOf(code: string): string | undefined
 }
 
 /**
- * 按标记切段、原样拼装比对（ADR-0119 §3.4）：不是框架源码模块时返回 undefined；是框架源码模块就
+ * 按标记切段、原样拼装比对：不是框架源码模块时返回 undefined；是框架源码模块就
  * 严格校验——重新拼装的文本必须与原文逐字相同（夹带任何额外代码都失败关闭），规格必须满足与 L1
  * 手写产物同一份校验且不带 isolated/template。全程不执行包里的任何东西。
  */
@@ -953,7 +953,7 @@ export function readFrameworkMaterialModule(code: string):
   if (spec.value.isolated !== undefined || spec.value.template !== undefined) {
     return workshopFailure(
       'PLUGIN_CORE_LIFECYCLE_INVALID',
-      '框架源码物料的规格不能带 isolated 或 template（F 级与 L2/L3 互斥，ADR-0119 §3.1）。',
+      '框架源码物料的规格不能带 isolated 或 template（F 级与 L2/L3 互斥）。',
     );
   }
   return {
@@ -970,7 +970,7 @@ export function readFrameworkMaterialModule(code: string):
 }
 
 /**
- * 宿主受控加载（ADR-0029）：blob `import()` 一个规格模块，校验导出形状。
+ * 宿主受控加载：blob `import()` 一个规格模块，校验导出形状。
  * L2 模板模块不 `import()`：渲染函数是 SDK 解释器，每次调用都用一份新解释器（预览、封面都是设计态，
  * 没有跨次的动画状态要保留；画布上的实例由 `loadSpecMaterialEntry` 按实例各持一份）。
  */
@@ -1026,7 +1026,7 @@ export async function importSpecMaterialModule(code: string): Promise<
 const definedSpecEntries = new Map<string, BaseScreenMaterialCatalogEntry>();
 
 /**
- * L3 隔离代码组件的发布签名校验（ADR-0117 D11）。签名用 ECDSA P-256，和浏览器
+ * L3 隔离代码组件的发布签名校验。签名用 ECDSA P-256和浏览器
  * `SubtleCrypto` 的 `ECDSA` 曲线一致；后端用 `dsaEncoding: 'ieee-p1363'` 签的是 r‖s 拼接，
  * 正是 `subtle.verify` 要的格式。公钥只取一次并缓存——它是公开数据，取不到就等于验不过。
  */
@@ -1144,7 +1144,7 @@ export async function verifyCodeBearingAttestation(
 /**
  * 规格模块 → catalog 条目。持久化的 Manifest 是权威：它必须等于用同一标签重新编译规格的结果，
  * 否则说明包被改坏（清单与代码不一致），失败关闭。同一标签只定义一次（`customElements` 不能覆盖），
- * 只差 Manifest 的变化（上下架）就把新 Manifest 挂回已定义的构造器，不重挂载（ADR-0090 兼容矩阵）。
+ * 只差 Manifest 的变化（上下架）就把新 Manifest 挂回已定义的构造器，不重挂载（兼容矩阵）。
  */
 export async function loadSpecMaterialEntry(
   code: string,
@@ -1173,7 +1173,7 @@ export async function loadSpecMaterialEntry(
   const template = isolated === undefined ? readTemplateMaterialModule(code) : undefined;
   let definition: ReturnType<typeof createBaseScreenSpecMaterialDefinition>;
   if (isolated !== undefined) {
-    // L3：代码以文本交给 SDK，放进按包共享的沙箱 iframe（ADR-0117）。
+    // L3：代码以文本交给 SDK，放进按包共享的沙箱 iframe。
     if (!isolated.ok) return isolated;
     const unknown = firstUnknownIsolatedLibrary(isolated.value.spec.isolated?.libraries ?? []);
     if (unknown !== undefined) {
@@ -1409,7 +1409,7 @@ export interface WorkshopLibraryGrouping {
 }
 
 /**
- * 宿主配置了物料库分组时，在线组件要随 catalog 一起进分组（ADR-0105 P2）：分组必须覆盖全部可见物料、
+ * 宿主配置了物料库分组时，在线组件要随 catalog 一起进分组：分组必须覆盖全部可见物料、
  * 不得引用下架或不存在的类型。这里把 `onlineTypes` 从整棵树里摘掉，再把其中可见的放进「在线组件」分组
  * （没有就追加到末尾）；结果交给 `refreshCatalog(catalog, { materialLibraryGrouping })`。
  */
@@ -1526,7 +1526,7 @@ interface MaterialDraft {
   renderBody: string;
   libraryVisible: boolean;
   /**
-   * L2 模板（ADR-0116）：JSON 文本，作者可直接改；给出时组件没有渲染代码。
+   * L2 模板：JSON 文本，作者可直接改；给出时组件没有渲染代码。
    * 不合法的 JSON 在体检里报出来，不阻止继续编辑。
    */
   template?: string;
@@ -1868,7 +1868,7 @@ export function createComponentWorkshop(
   // ———————————————————————— 原子组件编辑 ————————————————————————
 
   const startMaterial = (): void => {
-    // 类型是文档里的身份（ADR-0090 §5），发布前可改、发布后锁定；缺省给一个带随机后缀的占位。
+    // 类型是文档里的身份，发布前可改、发布后锁定；缺省给一个带随机后缀的占位。
     draft = starterDraft(`${typePrefix}component-${randomToken(4)}`);
     previewCode = '';
     renderList();
@@ -2090,7 +2090,7 @@ export function createComponentWorkshop(
     );
 
     // 数据
-    const data = section('数据', '原子组件只读一种数据形状（ADR-0099 T2）。');
+    const data = section('数据', '原子组件只读一种数据形状。');
     data.dataset.workshopData = '';
     const kind = selectField(
       '数据形状',
@@ -2196,7 +2196,7 @@ export function createComponentWorkshop(
     // 读数格式
     const format = section(
       '读数格式',
-      '通用配置组（ADR-0102 §11）：小数位、前缀、单位、千分位在所有组件里同键同控件。',
+      '通用配置组：小数位、前缀、单位、千分位在所有组件里同键同控件。',
     );
     const followOptions: [string, string][] = [
       ['', '始终显示'],
@@ -2268,7 +2268,7 @@ export function createComponentWorkshop(
     // 字段
     const fieldsSection = section(
       '可调项',
-      '分区决定落在 props 还是 style、出现在检查器哪一段；控件按语义自动推导（ADR-0102）。',
+      '分区决定落在 props 还是 style、出现在检查器哪一段；控件按语义自动推导。',
     );
     const fieldList = el('div', 'ws-fields');
     fieldList.dataset.workshopFields = '';
@@ -2295,7 +2295,7 @@ export function createComponentWorkshop(
     });
     fieldsSection.append(fieldList, addField);
 
-    // 渲染代码，或 L2 模板（二者互斥，ADR-0116 D1）
+    // 渲染代码，或 L2 模板（二者互斥）
     const code =
       current.template === undefined
         ? section(
@@ -2304,7 +2304,7 @@ export function createComponentWorkshop(
           )
         : section(
             '模板',
-            '受限 SVG 图元 + 绑定表达式（ADR-0116）：不含代码，在线包里只有规格。引用只能用上面声明的可调项与数据角色。',
+            '受限 SVG 图元 + 绑定表达式：不含代码，在线包里只有规格。引用只能用上面声明的可调项与数据角色。',
           );
     code.append(
       current.template === undefined
@@ -2896,7 +2896,7 @@ export function createComponentWorkshop(
       el(
         'div',
         'ws-placeholder',
-        '组合组件由画布上的组件组成：摆好标题、读数、底板（用容器做外壳），全部选中或只选中外壳，点左侧「从选区新建组合」。插入后组合展开成普通组件，可以逐个调整（ADR-0100）。',
+        '组合组件由画布上的组件组成：摆好标题、读数、底板（用容器做外壳），全部选中或只选中外壳，点左侧「从选区新建组合」。插入后组合展开成普通组件，可以逐个调整。',
       ),
     );
   };
@@ -2976,7 +2976,7 @@ export function createComponentWorkshop(
       ),
     );
     if (current.preset) for (const input of basics.querySelectorAll('input')) input.disabled = true;
-    const outline = section('组成', '插入后展开为这些普通组件；外壳承担卡片底板（ADR-0100 F2）。');
+    const outline = section('组成', '插入后展开为这些普通组件；外壳承担卡片底板。');
     const nodes = el('div', 'ws-outline');
     nodes.dataset.workshopOutline = '';
     const catalog = designer.catalog;
@@ -3172,7 +3172,7 @@ export function createComponentWorkshop(
   };
 }
 
-// ———————————————————————— 让智能体起草（ADR-0116 D7 / S6） ————————————————————————
+// ———————————————————————— 让智能体起草 ————————————————————————
 
 /**
  * 模板 JSON 文本 → 值。不合法时把原文交出去（规格解析会如实报「template 不是对象」），
@@ -3225,12 +3225,12 @@ export type MaterialDraftAgentOutcome =
       readonly repairRounds: number;
     };
 
-/** 修复最多 2 轮（与 ADR-0112 的修复回环同一上限）。 */
+/** 修复最多 2 轮（与的修复回环同一上限）。 */
 export const MATERIAL_DRAFT_MAX_REPAIR_ROUNDS = 2;
 const MAX_DRAFT_ISSUES = 40;
 
 /**
- * 让智能体起草一个 L2 模板物料（ADR-0116 D7）：模型调用归宿主后端，解析与体检在这里（宿主前端）。
+ * 让智能体起草一个 L2 模板物料：模型调用归宿主后端，解析与体检在这里（宿主前端）。
  *
  * 每一轮：取模型原文 → 解析出规格（物料类型由宿主给定，模型写的不算）→ SDK 体检（含 TPL1–TPL10）→
  * 无错误即交出；有错误把结论按规格路径回传修复，最多 2 轮，结论与上一轮相同就提前停。
@@ -3238,7 +3238,7 @@ const MAX_DRAFT_ISSUES = 40;
  */
 export async function draftTemplateMaterialWithAgent(input: {
   readonly instruction: string;
-  /** 宿主分配的物料类型（文档里的身份，ADR-0090 §5）。 */
+  /** 宿主分配的物料类型（文档里的身份）。 */
   readonly type: string;
   /** 模型没写分类时用这个。 */
   readonly category?: string;
@@ -3292,7 +3292,7 @@ export async function draftTemplateMaterialWithAgent(input: {
 }
 
 /**
- * 智能体草稿的失败关闭检查（ADR-0119 §3.6 威胁表、§6 验收标准）：F 级框架源码产物只属于宿主作者
+ * 智能体草稿的失败关闭检查（威胁表、验收标准）：F 级框架源码产物只属于宿主作者
  * 手工新建的组件，模型输出里一旦出现这三个字段就整份拒绝。不做静默丢弃——静默丢弃会让"模型以为
  * 交了 F 级方案、实际被悄悄降级"变成不可见的认知偏差，而这正是 ADR 要求失败关闭的原因。
  */
@@ -3376,7 +3376,7 @@ export type IsolatedMaterialDraftAgentOutcome =
       /** 体检与沙箱试运行通过后剩下的警告。 */
       readonly findings: readonly BaseScreenAuthoringFinding[];
       readonly repairRounds: number;
-      /** 模型判断「这个其实不用代码，L2 模板就能表达」（ADR-0117 D12）；仍然交出了一份 L3 方案。 */
+      /** 模型判断「这个其实不用代码，L2 模板就能表达」；仍然交出了一份 L3 方案。 */
       readonly suggestTemplate?: boolean;
       readonly suggestReason?: string;
     }
@@ -3388,7 +3388,7 @@ export type IsolatedMaterialDraftAgentOutcome =
     };
 
 /**
- * 让智能体起草一个 L3 隔离代码物料（ADR-0117 D12）：模型调用归宿主后端，解析、体检（SDK 的
+ * 让智能体起草一个 L3 隔离代码物料：模型调用归宿主后端，解析、体检（SDK 的
  * `auditBaseScreenMaterialSpec`）、代码词法检查（`scanIsolatedSource`，只警告）与沙箱试运行
  * （`trialRunIsolatedMaterial`）都在这里（宿主前端）。
  *

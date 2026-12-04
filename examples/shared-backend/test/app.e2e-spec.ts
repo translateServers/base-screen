@@ -147,7 +147,7 @@ describe('host api (e2e)', () => {
   });
 
   /**
-   * 数据集接口的 HTTP 层断言（PRD §6.1 / §6.3）：形状、错误码映射与 `?fail=500` 注入
+   * 数据集接口的 HTTP 层断言：形状、错误码映射与 `?fail=500` 注入
    * 只有走真实管道（ValidationPipe + AllExceptionsFilter）才验证得到。
    */
   it('serves the dataset catalog with query / groupId / limit', async () => {
@@ -276,7 +276,7 @@ describe('host api (e2e)', () => {
   });
 
   /**
-   * 故障注入**只挂在 query 上**（架构 §4.5）：`list` / `describe` 没有 `fail` 字段，
+   * 故障注入**只挂在 query 上**：`list` / `describe` 没有 `fail` 字段，
    * 因此 `?fail=500` 在这两条路由上必须被 `forbidNonWhitelisted` 拒成 400，而不是
    * 悄悄生效。若将来有人把 `fail` 加进 `ListDatasetsDto`，数据面板会整体空白，
    * 断言的就不再是「查询失败」而是「面板坏了」——这条断言就是那道护栏。

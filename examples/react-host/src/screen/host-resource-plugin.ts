@@ -17,9 +17,9 @@ export const HOST_RESOURCE_PLUGIN_ID = 'host-app.resources';
 export const DEMO_METRIC_RESOURCE = 'demo_metric';
 export const DEMO_SERIES_RESOURCE = 'demo_series';
 export const DEMO_RANKING_RESOURCE = 'demo_ranking';
-/** 宿主素材库的图片身份（ADR-0089）：resourceId 是素材 id，解析结果是稳定内容 URL。 */
+/** 宿主素材库的图片身份：resourceId 是素材 id，解析结果是稳定内容 URL。 */
 export const HOST_IMAGE_RESOURCE = 'host_image';
-/** 告警汇总（ADR-0110 §2.6）：resourceId 是告警 key；宿主只给分级，外观由组件状态决定。 */
+/** 告警汇总：resourceId 是告警 key；宿主只给分级，外观由组件状态决定。 */
 export const HOST_ALARM_RESOURCE = 'alarm';
 
 /** 宿主分级表：只有等级，没有样式。设计器据此提供等级下拉与「按分级生成状态」。 */
@@ -43,7 +43,7 @@ const POINTS_CONFIG_SCHEMA: BaseScreenMaterialObjectSchema = {
 };
 
 /**
- * 推送能力（ADR-0104）：两类演示指标可经 `/api/metrics/stream` 订阅。后端每 2 秒一个新点、
+ * 推送能力：两类演示指标可经 `/api/metrics/stream` 订阅。后端每 2 秒一个新点、
  * 每 15 秒一个心跳，静默 20 秒即判定过期。时序会发 `append`，标量每个新点都是新快照。
  */
 const METRIC_PUSH_DELIVERY = { push: { inactivityTimeoutSeconds: 20 } } as const;

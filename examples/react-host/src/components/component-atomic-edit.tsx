@@ -91,13 +91,13 @@ import {
 import type { ComponentDraftShape, OnlineMaterialPackageShape } from '../types';
 
 /**
- * 原子组件编辑器（ADR-0106 §2.3 / brief P2）：全页三栏 + 底部代码面板。
+ * 原子组件编辑器：全页三栏 + 底部代码面板。
  *
  * - 左栏「结构」：数据形状、读数格式、可调项列表（按检查器分组、可拖动排序）；
  * - 中栏「预览」：可拖拽改尺寸的实时预览，四态 / 背景 / 缩放切换，下方是 CodeMirror 代码面板；
  * - 右栏「检查器」：选中可调项时编辑它的定义；否则按编译出的描述符呈现检查器，并直接改默认值。
  *
- * 改动自动存为草稿（ADR-0106 D3），不影响已发布版本；「发布」先体检，再写在线物料包并热刷新。
+ * 改动自动存为草稿，不影响已发布版本；「发布」先体检，再写在线物料包并热刷新。
  * 规格词汇（section / kind / visibleWhen …）不出现在界面上，作者用语见 `component-library.ts`。
  */
 type Field = BaseScreenMaterialSpecField;
@@ -144,7 +144,7 @@ interface ReviewRequest {
 }
 
 const AUTOSAVE_DELAY = 1200;
-/** 源码停止输入后交给适配器编译（ADR-0119 §3.5：500ms）。 */
+/** 源码停止输入后交给适配器编译（500ms）。 */
 const REFRESH_DELAY = 500;
 const CODE_HEIGHT_KEY = 'base-screen.host.component-editor.code-height';
 const KEY_PATTERN = /^[a-z][A-Za-z0-9]{0,39}$/;
@@ -157,7 +157,7 @@ export function ComponentAtomicEditPage(): React.ReactElement {
   const template =
     ATOMIC_COMPONENT_TEMPLATES.find((item) => item.id === searchParams.get('template')) ??
     ATOMIC_COMPONENT_TEMPLATES[0]!;
-  /** F 级新建入口（ADR-0119 §3.5）：`?framework=react` 跳过模板选择，直接生成起步 TSX。 */
+  /** F 级新建入口：`?framework=react` 跳过模板选择，直接生成起步 TSX。 */
   const requestedFramework = searchParams.get('framework');
   /** S5 起点：`sample=metric` 时从构建期静态 MetricValue 组件复制源码与规格。 */
   const requestedSample = searchParams.get('sample');
@@ -169,7 +169,7 @@ export function ComponentAtomicEditPage(): React.ReactElement {
   const [renderBody, setRenderBody] = useState('');
   const [templateText, setTemplateText] = useState<string | undefined>();
   const [isolated, setIsolated] = useState(false);
-  /** F 级框架源码状态（ADR-0119 §3.4/§3.5）；undefined 表示当前不是框架源码组件。 */
+  /** F 级框架源码状态；undefined 表示当前不是框架源码组件。 */
   const [framework, setFramework] = useState<AtomicComponentSource['framework']>();
   const [pkg, setPkg] = useState<OnlineMaterialPackageShape | undefined>();
   const [draft, setDraft] = useState<ComponentDraftShape | undefined>();
@@ -191,12 +191,12 @@ export function ComponentAtomicEditPage(): React.ReactElement {
   const [codeHeight, setCodeHeight] = useState(readCodeHeight);
   const [frameSize, setFrameSize] = useState({ width: 0, height: 0 });
   const [missing, setMissing] = useState<string | undefined>();
-  /** 历史 L1/L3（ADR-0119 §3.5）：只读可预览，原生实现回 vanilla 案例编辑。 */
+  /** 历史 L1/L3：只读可预览，原生实现回 vanilla 案例编辑。 */
   const [legacyReadOnly, setLegacyReadOnly] = useState(false);
   const [dialog, setDialog] = useState<ConfirmRequest | ReviewRequest | undefined>();
   const [sectionManagerOpen, setSectionManagerOpen] = useState(false);
 
-  /** 内置 6 项 + 当前规格的自定义分组（ADR-0120 §4.1），每次渲染检查器都要按当前 spec 重新算。 */
+  /** 内置 6 项 + 当前规格的自定义分组，每次渲染检查器都要按当前 spec 重新算。 */
   const sectionOptions = useMemo(() => componentSectionOptions(spec), [spec]);
   const sectionTargetOf = (id: string): 'props' | 'style' =>
     sectionOptions.find((section) => section.id === id)?.target ?? 'props';
@@ -368,7 +368,7 @@ export function ComponentAtomicEditPage(): React.ReactElement {
     if (frameworkCompile) compilePending.current = true;
     try {
       if (frameworkSource !== undefined) {
-        // F 级（ADR-0119 §3.5）：走 React 框架编译器，编译成功写回最新产物/摘要，
+        // F 级：走 React 框架编译器，编译成功写回最新产物/摘要，
         // 编译失败保留上一版预览并在体检面板列出错误。
         const nextCompiled = await compileReactFrameworkPreview(
           current.spec,
@@ -545,7 +545,7 @@ export function ComponentAtomicEditPage(): React.ReactElement {
     insertFieldAccess(field);
   };
 
-  /** 机制一（ADR-0120 §4.3）：新建字段的同一瞬间，代码里长出对应的访问点。 */
+  /** 新建字段的同一瞬间，代码里长出对应的访问点。 */
   const insertFieldAccess = (field: Field): void => {
     const mode =
       framework !== undefined
@@ -590,7 +590,7 @@ export function ComponentAtomicEditPage(): React.ReactElement {
     showToast(`已删除「${field.label}」`, 'info');
   };
 
-  // ———————————————————————————————————— 自定义分组（ADR-0120 §4.1） ————————————————————————————————————
+  // ———————————————————————————————————— 自定义分组 ————————————————————————————————————
 
   const addCustomSection = (label: string, target: 'props' | 'style', advanced = false): void => {
     const existing = new Set(sectionOptions.map((section) => section.id));
@@ -645,7 +645,7 @@ export function ComponentAtomicEditPage(): React.ReactElement {
     });
   };
 
-  // ———————————————————————————————————— 事件编辑（ADR-0120 §4.2） ————————————————————————————————————
+  // ———————————————————————————————————— 事件编辑 ————————————————————————————————————
 
   const addEvent = (): void => {
     const existing = new Set(state.current.spec.events?.map((event) => event.name) ?? []);
@@ -672,7 +672,7 @@ export function ComponentAtomicEditPage(): React.ReactElement {
   };
 
   /**
-   * 改事件名（ADR-0120 §4.2 的 `{ name, label, payload? }` 里 name 是作者可管理的身份）。
+   * 改事件名（`{ name, label, payload? }` 里 name 是作者可管理的身份）。
    * 不重写作者代码里的触发调用——那是源码，不能猜；只提示作者自己同步。
    */
   const renameEvent = (from: string, to: string): boolean => {
@@ -708,7 +708,7 @@ export function ComponentAtomicEditPage(): React.ReactElement {
     return true;
   };
 
-  /** 复制触发代码到剪贴板（ADR-0120 §4.2）：L2 模板物料没有代码可触发，不提供复制。 */
+  /** 复制触发代码到剪贴板：L2 模板物料没有代码可触发，不提供复制。 */
   const copyEventTrigger = async (event: BaseScreenMaterialSpecEvent): Promise<void> => {
     if (codeMode === 'template') return;
     const snippet = eventTriggerSnippet(event, codeMode);
@@ -745,7 +745,7 @@ export function ComponentAtomicEditPage(): React.ReactElement {
     navigate(href);
   };
 
-  /** 从静态 MetricValue 示例开始（ADR-0119 §3.5 S5）：复制出全新的在线草稿，不覆盖当前组件。 */
+  /** 从静态 MetricValue 示例开始：复制出全新的在线草稿，不覆盖当前组件。 */
   const useMetricSample = async (): Promise<void> => {
     if (framework === undefined) return;
     if (state.current.saveState === 'dirty') {
@@ -818,7 +818,7 @@ export function ComponentAtomicEditPage(): React.ReactElement {
       const warnings = currentFindings.length - errors.length;
       let trial: IsolatedTrialResult | undefined;
       if (isolated) {
-        // L3：先在沙箱里试运行（ADR-0117 D11 第 3 步），通过了再进审核视图（第 4 步）。
+        // L3：先在沙箱里试运行，通过了再进审核视图。
         trial = await trialRunIsolatedMaterial(currentSpec, state.current.renderBody);
         if (disposed.current) return;
         const trialErrors = trial.findings.filter((item) => item.severity === 'error');
@@ -1056,7 +1056,7 @@ export function ComponentAtomicEditPage(): React.ReactElement {
     const controller = new AbortController();
     const start = async (): Promise<void> => {
       if (routeType === undefined && requestedFramework === 'react') {
-        // F 级新建入口（ADR-0119 §3.5）：不走模板选择，用起步 TSX 生成草稿。
+        // F 级新建入口：不走模板选择，用起步 TSX 生成草稿。
         // S5：sample=metric 时改为从构建期 MetricValue 组件复制源码与规格，仍生成全新身份。
         const nextType = createAtomicComponentType(
           requestedSample === 'metric' ? 'metric-value' : 'react-component',
@@ -1081,7 +1081,7 @@ export function ComponentAtomicEditPage(): React.ReactElement {
         return;
       }
       if (routeType === undefined) {
-        // ADR-0119 §3.5：React 案例只提供「新建 React 组件」一种入口，不再暴露原生 L1/L2/L3。
+        // React 案例只提供「新建 React 组件」一种入口，不再暴露原生 L1/L2/L3。
         setMissing(
           '此案例只支持新建 React 框架源码组件；原生 L1/L2/L3 组件请在 vanilla 案例中创建。',
         );
@@ -1697,7 +1697,7 @@ export function ComponentAtomicEditPage(): React.ReactElement {
                     });
                     const sorted = updateFields(fields);
                     if (redrawRight) setSelected(sorted.findIndex((item) => item.key === next.key));
-                    // 机制二（ADR-0120 §4.3）：改名后温和高亮源码里的旧引用。
+                    // 改名后温和高亮源码里的旧引用。
                     if (previous !== undefined && previousKey !== next.key) {
                       const mode =
                         framework !== undefined
@@ -2008,7 +2008,7 @@ function RolesEditor({
   );
 }
 
-// ———————————————————————————————————— 事件编辑（ADR-0120 §4.2） ————————————————————————————————————
+// ———————————————————————————————————— 事件编辑 ————————————————————————————————————
 
 function EventsBlock({
   events,

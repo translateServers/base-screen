@@ -91,7 +91,7 @@ const SHARED_FILES = [
   'src/screen/component-workshop.ts',
   'src/screen/fragment-shelf.ts',
   'src/screen/online-materials.ts',
-  // 组件库（ADR-0106）：模型、预览与代码面板不触框架，三端逐字共享；界面各端用各自框架实现。
+  // 组件库：模型、预览与代码面板不触框架，三端逐字共享；界面各端用各自框架实现。
   'src/screen/component-library.ts',
   'src/screen/component-preview.ts',
   'src/screen/code-editor.ts',
@@ -260,7 +260,7 @@ describe('standard host runtime online material integration', () => {
   });
 });
 
-describe('online material package contract (ADR-0090)', () => {
+describe('online material package contract', () => {
   it('uses the host.online namespace on both sides', () => {
     expect(ONLINE_MATERIAL_TYPE_PREFIX).toBe('host.online.');
     expect(BACKEND_PREFIX).toBe(ONLINE_MATERIAL_TYPE_PREFIX);

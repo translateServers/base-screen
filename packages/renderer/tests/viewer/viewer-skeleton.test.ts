@@ -66,7 +66,7 @@ describe('viewer skeleton', () => {
     expect(style.textContent).toContain('prefers-reduced-motion');
   });
 
-  it('ships a stale indicator style that avoids renderer-owned inline properties (ADR-0104)', async () => {
+  it('ships a stale indicator style that avoids renderer-owned inline properties', async () => {
     const { createViewerStaleStyle } = await import('../../src/viewer/viewer-stale-style.js');
     const style = createViewerStaleStyle(new FakeDocument() as unknown as Document);
     expect(style.getAttribute('data-viewer-stale-style')).toBe('true');
@@ -118,7 +118,7 @@ describe('viewer skeleton', () => {
     expect(configured.ok).toBe(true);
 
     // 文档未渲染时挂载根还没有画布尺寸，骨架仍在挂载根外层撑住查看区。
-    // 第 4 个是推送过期角标样式（ADR-0104），排在挂载根之后。
+    // 第 4 个是推送过期角标样式，排在挂载根之后。
     expect(shadow.children).toHaveLength(4);
     expect(shadow.children[3]?.attributes.get('data-viewer-stale-style')).toBe('true');
     expect(skeleton.parent).toBe(shadow);

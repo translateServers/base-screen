@@ -6,7 +6,7 @@ import { screenshotDirectory } from '../shared/constants.mjs';
 import { rectWithin } from '../shared/layout-assertions.mjs';
 
 // 与通用图表共享渲染器的图表家族；目录顺序与插件注册顺序一致。
-// plugin-materials 贡献的组合分片卡（ADR-0100），宿主分组把它放在「大屏」组的物料之后。
+// plugin-materials 贡献的组合分片卡，宿主分组把它放在「大屏」组的物料之后。
 const PLUGIN_FRAGMENT_CARDS = [
   'fragment:base-screen.board.device-status-overview',
   'fragment:base-screen.board.device-status-card',
@@ -469,7 +469,7 @@ export async function assertMaterialGroupUpdates(page, designer) {
     designer.locator('[data-material-group-current="library"] .material-group-count').textContent();
   // 分组计数按 canonical 物料类型算，卡片按条目算：两条 base.text 条目只贡献一个类型，
   // 所以卡片数 = 类型数 + 1。目录新增物料时两处一起加一。这里的分组由类型生成、没有
-  // fragmentIds，所以分片卡不进分组计数，但仍出现在「全部」末尾（ADR-0100）。
+  // fragmentIds，所以分片卡不进分组计数，但仍出现在「全部」末尾。
   if (
     (await count()) !== String(expectedTypeCount) ||
     (await designer.locator('[data-material-card]').count()) !==
@@ -617,7 +617,7 @@ export async function assertMaterialGroupUsability(page, designer) {
       allGroups: root.querySelector('[data-material-group-all]').ariaPressed,
       allItems: root.querySelector('[data-material-filter="all"]').ariaPressed,
       visible: root.querySelectorAll('[data-material-card]:not([hidden])').length,
-      // 「全部」= 每个可见物料类型一张卡 + 插件分片卡（ADR-0100）。
+      // 「全部」= 每个可见物料类型一张卡 + 插件分片卡。
       expected:
         element.catalog.list().filter((entry) => entry.manifest.libraryVisible !== false).length +
         fragmentCards,
@@ -908,7 +908,7 @@ async function assertMaterialLibraryGrouping(page, designer) {
 
   const groupSearch = designer.locator('[data-material-search]');
   await groupSearch.fill('语义');
-  // ADR-0042：搜索渲染经 120ms 防抖，等待过滤结果生效后再断言。
+  // 搜索渲染经 120ms 防抖，等待过滤结果生效后再断言。
   await page.waitForFunction(
     () => {
       const designer = document.querySelector('base-screen-designer');
@@ -1213,7 +1213,7 @@ async function assertMaterialLibraryHostState(page, designer, viewport) {
   await category.click();
   const search = designer.locator('[data-material-search]');
   await search.fill('no-such-material');
-  // ADR-0042：搜索渲染经 120ms 防抖，等待空态出现后再断言。
+  // 搜索渲染经 120ms 防抖，等待空态出现后再断言。
   await page.waitForFunction(
     () => {
       const designer = document.querySelector('base-screen-designer');
@@ -1324,7 +1324,7 @@ async function assertMaterialLibraryHostState(page, designer, viewport) {
 export { assertMaterialLibraryHostState };
 
 // ---- 源模块：assert-cover-thumbnail.mjs ----
-// ADR-0040 物料宿主封面验证：harness 的 cover 探针实例（仅含托管包目录，hosted-metric 声明
+// 物料宿主封面验证：harness 的 cover 探针实例（仅含托管包目录，hosted-metric 声明
 // 根相对 cover '/cover.svg'）在卡片缩略图区渲染真实封面；加载后图片与缩略图容器都置
 // data-material-cover-loaded（opacity 1、object-fit cover），占位图标保留为回退层，
 // 缩略图几何与无封面卡片完全一致（无抖动）。断言后移除探针实例，不影响主流程与截图。
@@ -1381,7 +1381,7 @@ async function assertCoverThumbnail(page) {
       opacity: coverStyle?.opacity,
       objectFit: coverStyle?.objectFit,
       placeholderSvg: thumb?.querySelector('svg') !== null,
-      // ADR-0042：物料卡片网格项启用 content-visibility（屏外跳过渲染）。
+      // 物料卡片网格项启用 content-visibility（屏外跳过渲染）。
       cardContentVisibility:
         card === null || card === undefined ? null : getComputedStyle(card).contentVisibility,
       thumbRect:
@@ -1392,7 +1392,7 @@ async function assertCoverThumbnail(page) {
           : plainThumb.getBoundingClientRect().toJSON(),
     };
   });
-  // ADR-0041 自适应封面：200x24 窄条封面应完整 contain 显示（不放大、不裁切），
+  // 自适应封面：200x24 窄条封面应完整 contain 显示（不放大、不裁切），
   // 缩略图容器带 data-material-cover-fit="contain" 标记，计算样式 object-fit: contain；
   // 缩略图几何仍与无封面卡片一致（无抖动）。
   const tinyCard = probe.locator('[data-material-card="harness.hosted-tiny"]');
@@ -1617,7 +1617,7 @@ async function readComponent(page) {
 // ---- 源模块：assert-authoring-material-visuals.mjs ----
 export async function assertAuthoringMaterialVisuals(page, designer) {
   const modifier = process.platform === 'darwin' ? 'Meta' : 'Control';
-  // 官方物料视觉能力（ADR-0055）：矩形面板出现圆角/阴影字段，设置后画布样式生效
+  // 官方物料视觉能力：矩形面板出现圆角/阴影字段，设置后画布样式生效
   // （圆角/阴影/渐变 fill，以及不改变 canonical bounds 的渐变 border）。
   await page.evaluate(() => {
     const root = window.baseScreenHarness.designer.shadowRoot;
@@ -1629,7 +1629,7 @@ export async function assertAuthoringMaterialVisuals(page, designer) {
   await page.waitForFunction(() => {
     const root = window.baseScreenHarness.designer.shadowRoot;
     const panel = root.querySelector('[data-inspector-pane="appearance"]');
-    // 阴影分区默认收起（ADR-0099 §2.4）：收起的 <details> 内容不进 innerText，按 textContent 判断字段已声明。
+    // 阴影分区默认收起：收起的 <details> 内容不进 innerText，按 textContent 判断字段已声明。
     return (
       panel?.textContent.includes('圆角') &&
       panel.textContent.includes('阴影模糊') &&
@@ -1691,7 +1691,7 @@ export async function assertAuthoringMaterialVisuals(page, designer) {
     );
   });
 
-  // 图片物料 URL 校验（ADR-0056）：非法 URL 显示占位且不创建 img。
+  // 图片物料 URL 校验：非法 URL 显示占位且不创建 img。
   await page.evaluate(() => {
     const root = window.baseScreenHarness.designer.shadowRoot;
     const card = [...root.querySelectorAll('button')].find(
@@ -1746,7 +1746,7 @@ export async function assertAuthoringMaterialVisuals(page, designer) {
     return element?.querySelector('img')?.src === 'https://example.com/a.png';
   });
 
-  // 调色板切换模式继承单色色系（ADR-0057）：新建矩形（fill 默认单色 #2563eb），
+  // 调色板切换模式继承单色色系：新建矩形（fill 默认单色 #2563eb），
   // 把单色改为 #ff0000 后切到线性渐变，首帧色标起点 = 所选单色、终点 = 同色系提亮；
   // 派生提交恰一条历史，撤销恢复到切换前的单色。
   await page.evaluate(() => {

@@ -38,7 +38,7 @@ export function collectAllTestFiles(rootDir) {
 }
 
 /**
- * 目录启发式（§5.4）：根级 tests/ → governance；默认 unit。
+ * 目录启发式：根级 tests/ → governance；默认 unit。
  */
 export function suggestTags(repoRelativeFile) {
   if (repoRelativeFile.startsWith('tests/')) {

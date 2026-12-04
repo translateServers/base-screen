@@ -11,7 +11,7 @@ import { dirname, resolve } from 'node:path';
 import { Injectable, Logger } from '@nestjs/common';
 
 /**
- * L3 隔离代码物料的发布签名（base-screen-docs ADR-0117 D11）：发布时宿主后端算出
+ * L3 隔离代码物料的发布签名：发布时宿主后端算出
  * `sha256(code)`（`code` 就是组件工坊存文本的那份模块，逐字包含 `spec` 与 `source`，参见
  * `material-packages.service.ts` 的 `isIsolatedModuleCode`），连同起草模型、提示哈希、
  * 审核人、时间戳签成一份 attestation，和包一起存。
@@ -30,7 +30,7 @@ export interface MaterialAttestation {
   readonly model?: string;
   readonly promptHash?: string;
   /**
-   * 编译器身份（ADR-0119 §3.6）：发布审计记录里的一条事实，不是版本号字段——不参与任何
+   * 编译器身份：发布审计记录里的一条事实，不是版本号字段——不参与任何
    * 兼容性分支，只回答「这份产物是谁编译的」。只对 F 级框架源码包记录；L3 没有编译步骤。
    */
   readonly toolchain?: string;

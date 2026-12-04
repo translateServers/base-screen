@@ -21,7 +21,7 @@ function flowEdge(graph: ScreenBlueprint, id: string): ScreenBlueprintFlowEdge {
   return edge;
 }
 
-describe('sub-canvas edge parameters (ADR-0109, ADR-0108 §2.5)', () => {
+describe('sub-canvas edge parameters', () => {
   it('connects without parameters, toggles them on and off, and drops them on close', () => {
     const connected = connectDesignerBlueprintPorts(
       blueprint,

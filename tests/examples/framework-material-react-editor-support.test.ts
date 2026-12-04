@@ -8,10 +8,10 @@ import {
 } from '../../examples/react-host/src/screen/framework-materials';
 
 /**
- * S4b（ADR-0119 §3.5）React 端：起步 TSX 能编译、新建草稿来源形状正确、
+ * React 端：起步 TSX 能编译、新建草稿来源形状正确、
  * 预览元素能挂载并渲染出真实内容。编辑器内的交互由浏览器实测覆盖。
  */
-describe('React framework starter source (ADR-0119 §3.5)', () => {
+describe('React framework starter source', () => {
   it('creates a ready-to-edit AtomicComponentSource', async () => {
     const result = await createReactFrameworkDraftSource('host.online.new-react-test');
     expect(result.ok).toBe(true);
@@ -22,7 +22,7 @@ describe('React framework starter source (ADR-0119 §3.5)', () => {
   });
 });
 
-describe('createReactFrameworkPreviewElement (ADR-0119 §3.5)', () => {
+describe('createReactFrameworkPreviewElement', () => {
   it('mounts the starter component and renders the content prop', async () => {
     const draft = await createReactFrameworkDraftSource('host.online.react-preview-test');
     expect(draft.ok).toBe(true);
@@ -58,7 +58,7 @@ describe('createReactFrameworkPreviewElement (ADR-0119 §3.5)', () => {
   });
 });
 
-describe('MetricValue sample start (ADR-0119 §3.5 S5)', () => {
+describe('MetricValue sample start', () => {
   it('creates a compilable framework draft from the static material sample', async () => {
     const { createReactFrameworkMetricDraftSource } = await import(
       '../../examples/react-host/src/screen/framework-materials'

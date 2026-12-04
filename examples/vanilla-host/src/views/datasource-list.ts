@@ -24,7 +24,7 @@ import type { Route, ViewModule } from '../router';
 import { clearDatasourceReturn, readDatasourceReturn } from '../screen/datasource-return';
 
 /**
- * 数据源管理页（PRD §10.2 / A25–A27、A33）。
+ * 数据源管理页。
  *
  * 与 React / Vue 同构：同一组 `data-ds-*` 属性、同一份模型文案与校验、同样"看 body.ok
  * 判业务成败"。列表整体重绘（页面级），抽屉由 `datasource-drawer.ts` 自己管理子树。

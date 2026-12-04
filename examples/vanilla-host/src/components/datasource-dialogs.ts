@@ -112,7 +112,7 @@ export function openDeleteBlocked(
   return dialog.close;
 }
 
-/** 字段变化二次确认（PRD §9.5 / A36）：允许保存，但要说清谁受影响。 */
+/** 字段变化二次确认：允许保存，但要说清谁受影响。 */
 export function openFieldChange(
   refScreens: readonly DatasourceRefScreen[],
   onConfirm: () => void,

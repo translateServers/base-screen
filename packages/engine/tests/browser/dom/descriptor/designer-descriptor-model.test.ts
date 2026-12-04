@@ -41,7 +41,7 @@ const readingColor: BaseScreenMaterialEditorField = {
   when: [{ target: 'props', path: ['showValue'], operator: 'eq', value: true }],
 };
 
-describe('descriptor field conditions (ADR-0105 P1)', () => {
+describe('descriptor field conditions', () => {
   it('reads the declared side instead of the field side', () => {
     expect(isDescriptorFieldVisible(readingColor, context({ showValue: true }, {}))).toBe(true);
     expect(isDescriptorFieldVisible(readingColor, context({ showValue: false }, {}))).toBe(false);

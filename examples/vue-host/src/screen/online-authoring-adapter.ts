@@ -3,7 +3,7 @@ import { createOnlineAuthoringWorkerPool, type OnlineAuthoringWorker } from './c
 import { compileVueSfcToModule } from './vue-sfc-compiler';
 
 /**
- * OnlineAuthoringSourceAdapter —— 案例宿主内部的源适配器契约（ADR-0119 §3.2）。
+ * OnlineAuthoringSourceAdapter —— 案例宿主内部的源适配器契约。
  *
  * 不是给第三方插件使用的扩展点：只有案例宿主自己在 `framework-materials.ts` 里实例化它。
  * `compile` 是纯函数、确定性：相同输入在任意时刻产出逐字相同的输出（不读时间/随机数/网络）。
@@ -31,7 +31,7 @@ const pool = createOnlineAuthoringWorkerPool<
 });
 
 async function compile(source: string): Promise<ScreenParseResult<string>> {
-  // jsdom / Node 单测没有 Worker：退回主线程编译（ADR-0119 §5 S1 允许先主线程验证正确性）。
+  // jsdom / Node 单测没有 Worker：退回主线程编译（允许先主线程验证正确性）。
   if (typeof Worker === 'undefined') return compileVueSfcToModule(source, { id: COMPILE_ID });
   try {
     return await pool.run({ source });

@@ -14,7 +14,7 @@ import {
   UpdateComponentFragmentDto,
 } from './dto/component.dto';
 
-/** 原子组件草稿（ADR-0106 D3）：与已发布的 `/material-packages` 分开存。 */
+/** 原子组件草稿：与已发布的 `/material-packages` 分开存。 */
 @ApiTags('components')
 @Controller('component-drafts')
 export class ComponentDraftsController {
@@ -49,7 +49,7 @@ export class ComponentDraftsController {
   }
 }
 
-/** 组合（ADR-0106 §2.6）：分片定义的持久化。 */
+/** 组合：分片定义的持久化。 */
 @ApiTags('components')
 @Controller('component-fragments')
 export class ComponentFragmentsController {

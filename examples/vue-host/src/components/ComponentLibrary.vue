@@ -27,9 +27,9 @@ import ComponentAgentDialog from './ComponentAgentDialog.vue';
 import ComponentCover from './ComponentCover.vue';
 
 /**
- * 组件库（ADR-0106 §2.2 / brief P1）：案例项目的一级页面，与大屏、数据源、素材同级。
+ * 组件库：案例项目的一级页面与大屏、数据源、素材同级。
  *
- * 原子组件与组合同库混排（ADR-0100 决议 3），按类型 / 状态筛选；删除被引用的原子组件由后端阻断，
+ * 原子组件与组合同库混排，按类型 / 状态筛选；删除被引用的原子组件由后端阻断，
  * 页面列出引用它的大屏并建议下架。编辑在两个全页编辑器里进行，这一页只做浏览与管理。
  */
 type KindFilter = 'all' | 'atomic' | 'fragment';
@@ -248,7 +248,7 @@ function readLayout(): Layout {
   }
 }
 
-/** F 级(ADR-0119 §3.5):不走模板选择对话框,源码形态与 L1/L2/L3 不同,新建入口直接分流。 */
+/** F 级:不走模板选择对话框,源码形态与 L1/L2/L3 不同,新建入口直接分流。 */
 function goNewFrameworkAtomic(): void {
   void router.push('/components/atomic/new?framework=vue');
 }
@@ -258,7 +258,7 @@ function goMetricSampleAtomic(): void {
   void router.push('/components/atomic/new?framework=vue&sample=metric');
 }
 
-/** 历史 L1/L3 在 Vue 案例只读可预览（ADR-0119 §3.5）。 */
+/** 历史 L1/L3 在 Vue 案例只读可预览。 */
 function isLegacyItem(item: ComponentItem): boolean {
   return item.kind === 'atomic' && isLegacyAtomicSource(item.working);
 }

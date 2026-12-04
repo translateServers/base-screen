@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 
 /**
- * 数据源引用关系（架构 §5 / PRD A9–A11）。
+ * 数据源引用关系。
  *
  * 数据来源是 `Screen.document`（canonical JSON 字符串）里每个组件的
  * `dataSource: { type:'dataset', datasetId, params, binding }`。`params` 里引用的是

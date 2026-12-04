@@ -11,14 +11,14 @@ import { validateScreenDocumentInput } from './screen-document-guard';
  * | `dataset` | 设备灯阵 + 状态图例 ← 文档级共享实例 `devices`（`monitor.devices`）、告警流水 ← `monitor.alarms`、工序链 ← `monitor.pipeline` | 走 `describe/query`，参数由变量槽位求值 |
  * | `variable` | 产线/时间窗/状态/播报/时钟/更新时间 | 3 个 static 变量可交互，3 个 `production.*` 由宿主只读提供 |
  * | `host-resource` | 5 张 KPI + 产量趋势 + 产线负载排行 | 旧的 `demo_metric/series/ranking` 通道，用来证明新链路没有挤掉旧链路 |
- * | `host-resource` + `push` | OEE 读数 ← 文档级实例 `live-oee`、产量趋势 ← `live-output-trend` | ADR-0104 推送：查看器订阅 `/api/metrics/stream`，宿主刷新控制器不再轮询它们 |
+ * | `host-resource` + `push` | OEE 读数 ← 文档级实例 `live-oee`、产量趋势 ← `live-output-trend` |  推送：查看器订阅 `/api/metrics/stream`，宿主刷新控制器不再轮询它们 |
  *
  * 版式纪律（与 `board-demo-document.ts` 同）：所有组件都是**根节点**，整体搬动靠编辑期的成组。
  *
  * 数据纪律：这里只写"形状"，不写任何时间戳或随机值——数值全部来自后端与宿主变量，
  * 因此种子本身是确定性的，可被根级文档测试逐字段断言。
  *
- * 共享纪律（ADR-0100 F4）：灯阵与图例读的是同一份设备数据，因此引用同一个文档级实例
+ * 共享纪律：灯阵与图例读的是同一份设备数据，因此引用同一个文档级实例
  * `dataSources.devices`，切产线只发一次 query；两者经各自的 `dataBinding` 取不同的列。
  * 告警流水与工序链各读各的数据集，保留组件自带 `dataSource` 的旧形态——这张屏同时
  * 证明两种写法可以并存。
@@ -43,7 +43,7 @@ interface DemoComponent {
 
 /** 灯阵与图例共享的文档级实例 id（见 `BOARD_MONITOR_DOCUMENT.dataSources`）。 */
 const DEVICES_SOURCE_ID = 'devices';
-/** 推送实例（ADR-0104）：OEE 读数与产量趋势由查看器订阅更新，不进宿主轮询表。 */
+/** 推送实例：OEE 读数与产量趋势由查看器订阅更新，不进宿主轮询表。 */
 const LIVE_OEE_SOURCE_ID = 'live-oee';
 const LIVE_OUTPUT_TREND_SOURCE_ID = 'live-output-trend';
 
@@ -502,7 +502,7 @@ push({
   name: '设备状态灯阵',
   parentId: null,
   position: { x: 24, y: 288 },
-  // 底部 28 px 让给独立的状态图例（ADR-0099：图例是另一个原子），格子尺寸与拆分前一致。
+  // 底部 28 px 让给独立的状态图例（图例是另一个原子），格子尺寸与拆分前一致。
   size: { width: 604, height: 384 },
   rotation: 0,
   status: { locked: false, hidden: false },
@@ -862,7 +862,7 @@ export const BOARD_MONITOR_DOCUMENT = {
         limit: { kind: 'inline' as const, value: 48 },
       },
     },
-    // 推送实例（ADR-0104）：断线超过 suspended 阈值时按 30 秒回退轮询。
+    // 推送实例：断线超过 suspended 阈值时按 30 秒回退轮询。
     {
       id: LIVE_OEE_SOURCE_ID,
       name: 'live-oee',

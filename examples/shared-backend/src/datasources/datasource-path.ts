@@ -3,7 +3,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import type { DatabaseFileInfo } from './datasource.types';
 
 /**
- * 受管目录与库文件路径守卫（PRD §8.7、S5；架构 D5）。
+ * 受管目录与库文件路径守卫。
  *
  * 三层防线，缺一不可：
  * 1. **basename 白名单**：只接受 `^[\w.-]+\.db$`，因此 `../`、绝对路径、盘符、

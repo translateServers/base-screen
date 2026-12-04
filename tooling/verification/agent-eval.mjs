@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 智能体整屏生成评测（ADR-0112 §2.7 / ADR-0113 S9）。
+ * 智能体整屏生成评测。
  *
  * 对运行中的示例后端逐条发 `POST /agent/act/stream`，再在本脚本里**跑宿主前端那条链**（`host-kit` 的
  * 解析 → 编译 → 版面审计 → 最多 2 轮修复，与 `examples/*-host/src/screen/host-intent.ts` 同口径），
@@ -16,8 +16,8 @@
  *
  * 用法（仓库根目录，先 `pnpm build` 并启动示例后端，模型配置在 examples/shared-backend/.env.local）：
  *   node tooling/verification/agent-eval.mjs [--base http://127.0.0.1:3000/api] [--only id,id] [--out file.json]
- *   [--data 1]      从数据出发的用例（ADR-0114 S7）
- *   [--behavior 1]  行为生成的用例（ADR-0115 S8）：联动、阈值状态、能力缺口
+ * [--data 1]      从数据出发的用例
+ * [--behavior 1]  行为生成的用例：联动、阈值状态、能力缺口
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -45,7 +45,7 @@ const {
 
 const MAX_REPAIR_ROUNDS = 2;
 
-/** 6 个主题沿用 2026-10-30 全链路测试；4 条边界用例见 ADR-0112 §2.7。 */
+/** 6 个主题沿用 2026-10-30 全链路测试；4 条边界用例。 */
 export const AGENT_EVAL_CASES = [
   { id: 'cold-chain', kind: '主题', text: '生成全国冷链干线运输实时监控大屏' },
   { id: 'double-11', kind: '主题', text: '生成双十一大促作战室大屏' },
@@ -72,7 +72,7 @@ export const AGENT_EVAL_CASES = [
     kind: '边界',
     text: 'Generate a real-time logistics control tower dashboard for East China warehouses',
   },
-  // ADR-0113 新增：版面多样（主区 + 侧栏）与缺口说明（目录里没有的组件形态）。
+  // 新增：版面多样（主区 + 侧栏）与缺口说明（目录里没有的组件形态）。
   {
     id: 'rail-left',
     kind: '版面',
@@ -86,7 +86,7 @@ export const AGENT_EVAL_CASES = [
 ];
 
 /**
- * 从数据出发（ADR-0114 S7，`--data`）：引用示例后端的固定数据集，走与宿主同一条链——
+ * 从数据出发（`--data`）：引用示例后端的固定数据集，走与宿主同一条链——
  * describe → 默认参数取样 → 画像 → 候选随引用上送 → 编译。看数据源实例与参数、示例数据是否归零、缺参是否如实说明。
  */
 export const DATA_EVAL_CASES = [
@@ -129,7 +129,7 @@ export const DATA_EVAL_CASES = [
 ];
 
 /**
- * 行为生成（ADR-0115 S8，`--behavior`）：联动与阈值状态。`capabilities` 模拟宿主已授权的蓝图能力
+ * 行为生成（`--behavior`）：联动与阈值状态。`capabilities` 模拟宿主已授权的蓝图能力
  * （缺省为全部授权）；看编进文档的联动 / 状态、采纳前模拟的拦截、能力缺口与缺口说明。
  */
 const ALL_CAPABILITIES = [
@@ -253,7 +253,7 @@ if (args.behavior !== undefined) {
 if (args.out !== undefined) writeFileSync(args.out, `${JSON.stringify(results, null, 2)}\n`);
 
 /**
- * 局部修改评测（ADR-0113 S6，`--edits`）：先整屏生成一屏并留下会话，再对同一份会话分别发 6 条
+ * 局部修改评测（`--edits`）：先整屏生成一屏并留下会话，再对同一份会话分别发 6 条
  * 修改指令（改指标、删块、换物料、加块、改标题、目录里没有的形态），每条记：后端把关后是否有操作、
  * 宿主 `editIntent` 能否应用、命令里新增 / 移除 / 更新了多少组件（越小越好）、模型是否老实说「做不到」。
  */
@@ -645,7 +645,7 @@ async function pipeline(item, first, dataContext) {
       catalog: intentCatalogOf(data.assets, dataContext),
       references: { assets: data.assets, datasets: datasetsOf(data, dataContext) },
       mode: data.mode,
-      // 行为用例按用例给的能力表检查（缺省全部授权），与宿主上送已授权能力同口径（ADR-0115 D7）。
+      // 行为用例按用例给的能力表检查（缺省全部授权）与宿主上送已授权能力同口径。
       ...(args.behavior === undefined
         ? {}
         : { capabilities: item.capabilities ?? ALL_CAPABILITIES }),
@@ -667,7 +667,7 @@ async function pipeline(item, first, dataContext) {
         );
       }
     }
-    // 与宿主同一口径（ADR-0114 D6）：版面审计过了、引用了数据集时，提案前做一次样例验证。
+    // 与宿主同一口径：版面审计过了、引用了数据集时，提案前做一次样例验证。
     let check;
     if (document !== undefined && audit.length === 0 && dataContext !== undefined) {
       check = await validateIntentData({

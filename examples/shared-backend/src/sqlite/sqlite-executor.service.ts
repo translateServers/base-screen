@@ -13,7 +13,7 @@ import {
 } from '../datasources/datasource.types';
 
 /**
- * SQLite 执行器（主进程侧）：常驻 `fork` 子进程池 + FIFO 队列 + 硬超时（架构 §4.1）。
+ * SQLite 执行器（主进程侧）：常驻 `fork` 子进程池 + FIFO 队列 + 硬超时。
  *
  * 三条关键设计：
  * 1. **每个子进程一次只跑一个请求**（请求按 FIFO 分配），因此「超时」这件事永远不会

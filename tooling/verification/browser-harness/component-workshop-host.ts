@@ -18,7 +18,7 @@ import {
 
 /**
  * browser-harness 的组件工坊宿主（`?designer&workshop`）：与三端示例同一份工坊实现，
- * 存储换成 localStorage（harness 没有后端），catalog 由这里重建后 `refreshCatalog`（ADR-0090）。
+ * 存储换成 localStorage（harness 没有后端），catalog 由这里重建后 `refreshCatalog`。
  *
  * 只在带 `workshop` 参数时挂载：工坊按钮是固定定位的页面元素，常驻会干扰其他断言的命中测试。
  */
@@ -36,7 +36,7 @@ export async function mountHarnessComponentWorkshop(
     const base = (designer.catalog?.list() ?? []).filter(
       (entry) => !online.has(entry.manifest.type) && !next.has(entry.manifest.type),
     );
-    // harness 配置了物料库分组：在线组件随 catalog 一起进「在线组件」分组（ADR-0105 P2）。
+    // harness 配置了物料库分组：在线组件随 catalog 一起进「在线组件」分组。
     const grouping = designer.materialLibraryGrouping;
     const onlineTypes = new Set([...online.keys(), ...next.keys()]);
     const visibleTypes = [...next.values()]

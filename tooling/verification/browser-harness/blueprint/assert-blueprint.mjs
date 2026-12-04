@@ -589,7 +589,7 @@ export async function assertSemanticChartAuthoring(designer, page) {
   ) {
     throw new Error(`BROWSER_HARNESS_BOARD_INSPECTOR_CHROME_FAILED:${JSON.stringify(boardChrome)}`);
   }
-  // 层级是几何的一部分：ADR-0102 §7 明确规定基础 / 全量都可见，不能按单个字段隐藏。
+  // 层级是几何的一部分：明确规定基础 / 全量都可，不能按单个字段隐藏。
   await designer.locator('[data-inspector-density="all"]').click();
   if (!(await appearance.locator('[data-property="zIndex"]').isVisible())) {
     throw new Error('BROWSER_HARNESS_BOARD_FULL_GEOMETRY_FAILED');

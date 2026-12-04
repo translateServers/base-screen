@@ -13,7 +13,7 @@ import type { ScreensService } from '../src/screens/screens.service';
 import { chatText, type LlmStub, startLlmStub } from './support/llm-stub';
 
 /**
- * 多轮迭代的后端一侧（ADR-0113 §2.5）：宿主带会话摘要来，模型输出对 IR 的操作列表。
+ * 多轮迭代的后端一侧：宿主带会话摘要来，模型输出对 IR 的操作列表。
  * 后端只把形状，目标是否存在、新块是否合法留给宿主的 host-kit。
  */
 

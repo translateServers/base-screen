@@ -6,7 +6,7 @@ import {
 } from '../datasources/datasource.types';
 
 /**
- * 表模式 → 单条 SELECT 的 SQL 生成（架构 §4.2）。
+ * 表模式 → 单条 SELECT 的 SQL 生成。
  *
  * 安全约束（每一条都有对应测试）：
  * 1. **表名必须在 `sqlite_master` 的枚举结果里**，否则 `TABLE_NOT_FOUND`——用户不能在表名
@@ -136,7 +136,7 @@ export function buildTableQuery(request: TableQueryRequest): TableQueryResult {
       if (requiredParams.has(param)) {
         return failure('MISSING_PARAMETER', `缺少必填参数 \`:${param}\`。`);
       }
-      // 可选参数无值 → 该条件整条不加入 WHERE（PRD §8.5 表模式）
+      // 可选参数无值 → 该条件整条不加入 WHERE（表模式）
       continue;
     }
     conditions.push(`${quoteIdentifier(column)} = :${param}`);

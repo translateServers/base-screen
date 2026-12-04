@@ -97,7 +97,7 @@ describe('engine public lifecycle API', () => {
     >();
   });
 
-  it('exports the save-selection-as-fragment contract (ADR-0100 phase 2)', () => {
+  it('exports the save-selection-as-fragment contract', () => {
     expect(BASE_SCREEN_FRAGMENT_SAVE_REQUEST_EVENT).toBe('base-screen-fragment-save-request');
     expectTypeOf<
       InstanceType<typeof BaseScreenDesignerElement>['createComponentFragment']
@@ -198,7 +198,7 @@ describe('engine public lifecycle API', () => {
     }>();
   });
 
-  it('exports the unified host resource selection contract (ADR-0089)', () => {
+  it('exports the unified host resource selection contract', () => {
     expect(BASE_SCREEN_HOST_RESOURCE_SELECTION_REQUEST_EVENT).toBe(
       'base-screen-host-resource-selection-request',
     );

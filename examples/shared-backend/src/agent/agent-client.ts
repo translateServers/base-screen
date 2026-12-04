@@ -41,7 +41,7 @@ export interface AgentToolResult {
 }
 
 /**
- * 空闲超时（ADR-0112 §2.6）：两段输出之间最多等多久，而不是整次请求的总时长。
+ * 空闲超时：两段输出之间最多等多久，而不是整次请求的总时长。
  * 生成一屏可能要一分多钟，但只要上游还在吐字就不该放弃；真正挂住的连接 20 秒内就能发现。
  */
 const DEFAULT_TIMEOUT_MS = 20_000;
@@ -61,7 +61,7 @@ export interface AgentRequestOptions {
   /** 调用方的取消信号：前端断开或用户取消时中止上游请求，不重试，失败码 `AGENT_CANCELLED`。 */
   readonly signal?: AbortSignal;
   /**
-   * 可恢复失败（空闲超时、429、5xx）退避 1 秒后重试一次（ADR-0112 §2.6）。
+   * 可恢复失败（空闲超时、429、5xx）退避 1 秒后重试一次。
    * 只给生成与组件修改用；路由的预算本来就短，失败了交给规则兜底。
    */
   readonly retry?: boolean;
@@ -131,7 +131,7 @@ export async function requestAgentCompletion(
 }
 
 /**
- * 流式取一次补全（ADR-0112 §2.5）：每收到一段正文，就把累计到目前的全文交给 `onText`。
+ * 流式取一次补全：每收到一段正文，就把累计到目前的全文交给 `onText`。
  *
  * 空闲计时按「两段输出之间」算，长输出不会因为总时长超时。已经收到正文之后再失败不重试：
  * 重来一遍会把已经画出来的骨架推翻，宁可把失败如实交给调用方。上游不支持流式、
@@ -376,7 +376,7 @@ async function readBody(response: Response, onChunk: () => void): Promise<string
   return text + decoder.decode();
 }
 
-/** 只对可恢复失败重试一次（ADR-0112 §2.6）：空闲超时、429、5xx。400、解析失败交给修复回环。 */
+/** 只对可恢复失败重试一次：空闲超时、429、5xx。400、解析失败交给修复回环。 */
 export function isRetryableAgentFailure(failure: string | undefined): boolean {
   if (failure === 'AGENT_TIMEOUT' || failure === 'AGENT_HTTP_429') return true;
   return failure !== undefined && /^AGENT_HTTP_5\d\d$/.test(failure);

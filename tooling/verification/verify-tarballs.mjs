@@ -199,7 +199,7 @@ function workspaceDependencyDirectories(directory) {
   return readWorkspaceDependencyDirectories(join('packages', directory, 'package.json'));
 }
 
-// 公共入口不只有 JS：host-tokens.css 是唯一允许的非脚本导出（ADR-0095）。
+// 公共入口不只有 JS：host-tokens.css 是唯一允许的非脚本导出。
 // ATTW 会把这类入口判为类型解析失败，检查时按入口名排除，其余入口照常校验。
 function nonScriptEntrypoints(tarball) {
   const manifest = readTarballManifest(tarball);
@@ -478,7 +478,7 @@ async function verifyHostAppVueTarballConsumer() {
     ],
     ['react', 'react-dom'],
   );
-  // echarts 是宿主声明、插件 peer 的共享依赖：宿主与插件必须只用同一份实例（ADR-0097）。
+  // echarts 是宿主声明、插件 peer 的共享依赖：宿主与插件必须只用同一份实例。
   assertSingleCopy(consumer, 'echarts', readConsumerRange(consumer, 'echarts'));
   await runAsync('pnpm', ['run', 'typecheck'], consumer);
   await runAsync('pnpm', ['run', 'build'], consumer);

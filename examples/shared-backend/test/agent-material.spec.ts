@@ -37,7 +37,7 @@ function setup(config: Record<string, string> = CONFIGURED) {
   return { service, screens, controller: new AgentController(service) };
 }
 
-describe('agent material drafting (ADR-0116 D7)', () => {
+describe('agent material drafting', () => {
   beforeEach(() => stream.mockReset());
 
   it('validates the instruction length', async () => {

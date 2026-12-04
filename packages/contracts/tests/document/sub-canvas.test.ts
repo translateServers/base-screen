@@ -23,7 +23,7 @@ function paths(input: Record<string, unknown>): readonly string[] {
   return parsed.ok ? [] : parsed.diagnostics.map((item) => item.path.join('.'));
 }
 
-describe('popup sub canvases (ADR-0109)', () => {
+describe('popup sub canvases', () => {
   it('parses popup sub canvases, root ownership and sub-canvas blueprint nodes', () => {
     const parsed = parseScreenDocument(
       document({
@@ -141,7 +141,7 @@ describe('popup sub canvases (ADR-0109)', () => {
     ).toContain('blueprint.edges.0.to.port');
   });
 
-  it('accepts placements and optional open parameters (ADR-0108 §2.5–§2.6 behaviour)', () => {
+  it('accepts placements and optional open parameters', () => {
     const parsed = parseScreenDocument(
       document({
         subCanvases: [{ ...popup, placement: { anchor: 'top-right', offsetX: -24, offsetY: 24 } }],
@@ -202,7 +202,7 @@ describe('popup sub canvases (ADR-0109)', () => {
   });
 });
 
-describe('page sub canvases (ADR-0109)', () => {
+describe('page sub canvases', () => {
   const overview = { id: 'overview', name: '总览', display: 'page' };
   const security = {
     id: 'security',

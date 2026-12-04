@@ -6,7 +6,7 @@ import {
 } from '../../examples/vanilla-host/src/screen/component-workshop';
 
 /**
- * ADR-0119 §3.2 / §3.7 的 Worker 生命周期：按需创建、3 秒超时 terminate、空闲 30 秒回收。
+ * Worker 生命周期：按需创建、3 秒超时 terminate、空闲 30 秒回收。
  * 用假 Worker 验证池本身；真实 Worker 编译在浏览器实测里覆盖。
  */
 function fakeWorker(options: { readonly echo: boolean }) {
@@ -28,7 +28,7 @@ function fakeWorker(options: { readonly echo: boolean }) {
   return worker;
 }
 
-describe('online authoring worker pool (ADR-0119 §3.2)', () => {
+describe('online authoring worker pool', () => {
   it('creates one worker lazily and resolves correlated results', async () => {
     const worker = fakeWorker({ echo: true });
     const createWorker = vi.fn(() => worker);

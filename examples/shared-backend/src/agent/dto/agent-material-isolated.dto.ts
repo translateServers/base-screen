@@ -3,7 +3,7 @@ import { IsObject, IsOptional, IsString, MaxLength, MinLength } from 'class-vali
 import { AGENT_MATERIAL_ISOLATED_INSTRUCTION_MAX } from '../agent-material-isolated';
 
 /**
- * 组件工坊「代码组件（隔离）」的「让智能体起草」（ADR-0117 D12）：一句话描述要的组件；
+ * 组件工坊「代码组件（隔离）」的「让智能体起草」：一句话描述要的组件；
  * 修复轮另带上一轮原文与体检 + 沙箱试运行整理的结论。
  */
 export class AgentMaterialIsolatedDto {

@@ -478,7 +478,7 @@ describe('applyScreenDocumentCommand update-canvas background image', () => {
   });
 });
 
-describe('applyScreenDocumentCommand states patch (ADR-0110)', () => {
+describe('applyScreenDocumentCommand states patch', () => {
   const states = {
     items: [{ id: 'warn', name: '警告', style: { color: '#ff0000' } }],
     judge: {

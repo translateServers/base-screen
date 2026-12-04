@@ -1,5 +1,5 @@
 /**
- * 推送数据源浏览器探针页（ADR-0104 切片 6）。
+ * 推送数据源浏览器探针页（切片 6）。
  *
  * 宿主资源端口完全由本页实现，`subscribe` 只登记订阅、不自己推任何东西：每个事件都由
  * `dataset/assert-push.mjs` 经 `window.basePushHarness.emit()` 显式投递，断言因此是确定的
@@ -270,7 +270,7 @@ function stage(key: 'designer' | 'viewer'): HTMLElement {
   return node;
 }
 
-// ── 设计器：design 模式，按 ADR-0104 §2.4 不订阅，只用来验证作者面 ──────────────
+// ── 设计器：design 模式，不订阅，只用来验证作者面 ──────────────
 const designer = document.createElement('base-screen-designer') as BaseScreenDesignerElement;
 stage('designer').append(designer);
 designer.resourcePort = createPort(designerLog);
@@ -320,7 +320,7 @@ function summarize(log: PortLog) {
 
 /**
  * 断言脚本的唯一入口。`emit` 只投给仍在订阅中的记录；`emitToAborted` 专门向已退订的
- * sink 投递，用来证明 abort 之后基座丢弃一切事件（ADR-0104 §2.4.5）。
+ * sink 投递，用来证明 abort 之后基座丢弃一切事件。
  */
 const harness = {
   ready: true,

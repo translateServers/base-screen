@@ -84,7 +84,7 @@ interface DatasetReader {
 
 /**
  * 读数据集的组件，两种写法统一成一张表：组件自带 `dataSource`（旧形态），或经 `dataValue`
- * 读文档级实例（ADR-0100 F4）——后者的数据集与参数在实例上，字段映射在组件的 `dataBinding`。
+ * 读文档级实例——后者的数据集与参数在实例上，字段映射在组件的 `dataBinding`。
  */
 function datasetReaders(document: ScreenDocument): readonly DatasetReader[] {
   const instances = new Map((document.dataSources ?? []).map((item) => [item.id, item]));
@@ -124,7 +124,7 @@ describe('production monitor document', () => {
     expect(parsed.value.canvas).toMatchObject({ width: 1920, height: 1080 });
     expect(parsed.value.canvas.backgroundColor).toBe('#06101c');
     // 54 个根节点。QA 复核时是 49，补 C16/C17 新增 4 个（`rank-line` 是改尺寸不是新增）：
-    // 主轴负载标签 + 水位图 + 能耗标签 + 能耗胶囊；ADR-0099 把灯阵图例拆成独立的 `grid-legend`。
+    // 主轴负载标签 + 水位图 + 能耗标签 + 能耗胶囊；把灯阵图例拆成独立的 `grid-legend`。
     expect(parsed.value.components.length).toBe(54);
   });
 
@@ -272,7 +272,7 @@ describe('production monitor document', () => {
     expect(variableParamCount).toBeGreaterThanOrEqual(2);
   });
 
-  it('lets the device grid and its legend share one document-level instance (ADR-0100 F4)', () => {
+  it('lets the device grid and its legend share one document-level instance', () => {
     if (!parsed.ok) throw new Error('document did not parse');
     expect(parsed.value.dataSources?.map((item) => item.id)).toEqual([
       'devices',
@@ -331,7 +331,7 @@ describe('production monitor document', () => {
     expect(hostResourceCount).toBe(7);
   });
 
-  it('reads OEE and the output trend from push instances (ADR-0104)', () => {
+  it('reads OEE and the output trend from push instances', () => {
     if (!parsed.ok) throw new Error('document did not parse');
     const instances = new Map((parsed.value.dataSources ?? []).map((item) => [item.id, item]));
     const expectations = [

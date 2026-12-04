@@ -16,7 +16,7 @@ export interface LegacyRule {
 }
 
 /**
- * 测试夹具：把旧的「触发 + 条件 + 动作」规则写成节点图（ADR-0107）。
+ * 测试夹具：把旧的「触发 + 条件 + 动作」规则写成节点图。
  *
  * 触发与目标实体各一个节点（`component:<id>` / `variable:<id>` / `host` / `lifecycle` / `timer:<秒>`）；
  * 带条件的规则生成条件节点 `<规则 id>:condition` 与进入其 `judge` 的连线 `<规则 id>:judge`；

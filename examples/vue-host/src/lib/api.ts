@@ -55,7 +55,7 @@ export interface AgentWarningShape {
 }
 
 /**
- * 整屏生成的结果（ADR-0113 §2.1）：后端只回模型原文与编译需要的上下文，解析、编译、审计与
+ * 整屏生成的结果：后端只回模型原文与编译需要的上下文，解析、编译、审计与
  * 修复回环都在宿主前端用 host-kit 做。
  */
 export interface AgentIntentShape {
@@ -85,7 +85,7 @@ export interface AgentIntentShape {
 }
 
 /**
- * 局部修改的结果（ADR-0113 §2.5）：对宿主持有的 IR 的操作列表，不是新 IR。
+ * 局部修改的结果：对宿主持有的 IR 的操作列表，不是新 IR。
  * 操作交给 host-kit 应用、重编译、做差；形状在后端把过关，语义由 host-kit 判。
  */
 export interface AgentScreenEditShape {
@@ -103,7 +103,7 @@ export interface AgentRepairRequestShape {
 }
 
 /**
- * 组件工坊「让智能体起草」（ADR-0116 D7）：后端只回模型原文（一份 L2 模板物料规格），
+ * 组件工坊「让智能体起草」：后端只回模型原文（一份 L2 模板物料规格），
  * 解析、体检与修复回环在宿主前端（`component-workshop.ts` 的 `draftTemplateMaterialWithAgent`）。
  */
 export interface AgentMaterialDraftShape {
@@ -149,7 +149,7 @@ export interface AgentCatalogMaterialShape {
     readonly max: number;
     readonly valueTypes?: readonly ('string' | 'number' | 'boolean' | 'date')[];
   }[];
-  /** 状态外观预置的键表（ADR-0115 D8）：阈值状态与设计器「按分级生成状态」同一套规则。 */
+  /** 状态外观预置的键表：阈值状态与设计器「按分级生成状态」同一套规则。 */
   readonly statePreset?: {
     readonly declared?: readonly { readonly key: string; readonly kind: string }[];
     readonly fields: readonly {
@@ -158,7 +158,7 @@ export interface AgentCatalogMaterialShape {
       readonly color?: boolean;
     }[];
   };
-  /** 物料事件与负载顶层字段（ADR-0115 D3）：联动按它选事件、取值。 */
+  /** 物料事件与负载顶层字段：联动按它选事件、取值。 */
   readonly events?: readonly {
     readonly name: string;
     readonly label?: string;
@@ -322,7 +322,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<A
   }
 }
 
-/** 流式落稿的事件回调（ADR-0113 §2.8）：内容未校验，由调用方交给 host-kit 解析。 */
+/** 流式落稿的事件回调：内容未校验，由调用方交给 host-kit 解析。 */
 export interface AgentStreamHandlers {
   /** 模型进度态：`thinking` 推理中（不展示推理内容）、`writing` 开始写正文。 */
   readonly onStatus?: (phase: 'thinking' | 'writing') => void;
@@ -540,7 +540,7 @@ export interface OnlineMaterialPackageSaveBody {
   readonly name: string;
   readonly manifest: Record<string, unknown>;
   readonly code: string;
-  /** L3 起草元信息（ADR-0117 D11/D12）：只在「让智能体起草」后发布时带上，供签名留痕。 */
+  /** L3 起草元信息：只在「让智能体起草」后发布时带上，供签名留痕。 */
   readonly attestationMeta?: {
     readonly model?: string;
     readonly promptHash?: string;
@@ -551,13 +551,13 @@ export interface OnlineMaterialPackageUpdateBody extends OnlineMaterialPackageSa
   readonly revision: number;
 }
 
-/** L3 沙箱路由的文档体（ADR-0118 D1/D4）：`hash` 走 URL，不重复放进请求体。 */
+/** L3 沙箱路由的文档体：`hash` 走 URL，不重复放进请求体。 */
 export interface OnlineMaterialSandboxDocumentBody {
   readonly html: string;
   readonly scriptHashes: readonly string[];
 }
 
-/** 三个案例宿主各自的线上组件视图（ADR-0119 跨案例隔离）。 */
+/** 三个案例宿主各自的线上组件视图（跨案例隔离）。 */
 export type MaterialPackageCase = 'vanilla' | 'vue' | 'react';
 
 let materialPackageCase: MaterialPackageCase = 'vanilla';
@@ -635,7 +635,7 @@ export const api = {
       body: { instruction, ...(repair === undefined ? {} : { repair }) },
       ...(signal === undefined ? {} : { signal }),
     }),
-  /** 起草一个 L3 隔离代码物料（规格 + 代码，ADR-0117 D12），不保存；带 `repair` 时返回修复后的整份原文。 */
+  /** 起草一个 L3 隔离代码物料（规格 + 代码），不保存；带 `repair` 时返回修复后的整份原文。 */
   draftMaterialIsolated: (
     instruction: string,
     repair?: AgentMaterialRepairShape,
@@ -669,7 +669,7 @@ export const api = {
       ...(signal === undefined ? {} : { signal }),
     }),
   /**
-   * 同 `actAgent`，按 SSE 接收（ADR-0112 §2.5 / ADR-0113 §2.8）：整屏生成时先收进度态与骨架、
+   * 同 `actAgent`，按 SSE 接收：整屏生成时先收进度态与骨架、
    * 再逐项收指标与块，最后返回与 `actAgent` 相同的结果。后端回的不是事件流（入参被拒、旧后端）时按普通响应读。
    */
   actAgentStream: (
@@ -683,7 +683,7 @@ export const api = {
   metricRanking: (dimension: string, limit: number): Promise<ApiResult<MetricRanking>> =>
     request(`/metrics/ranking?dimension=${encodeURIComponent(dimension)}&limit=${limit}`),
 
-  // ---- 宿主素材库（ADR-0089） ----
+  // ---- 宿主素材库 ----
   listAssets: (
     query: AssetListQuery = {},
     signal?: AbortSignal,
@@ -712,7 +712,7 @@ export const api = {
   deleteAsset: (id: string): Promise<ApiResult<{ deleted: true; id: string }>> =>
     request(`/assets/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
-  // ---- 在线物料包（ADR-0090） ----
+  // ---- 在线物料包 ----
   listMaterialPackages: (
     signal?: AbortSignal,
   ): Promise<ApiResult<{ packages: OnlineMaterialPackageShape[] }>> =>
@@ -729,7 +729,7 @@ export const api = {
     body: OnlineMaterialPackageUpdateBody,
   ): Promise<ApiResult<{ package: OnlineMaterialPackageShape }>> =>
     request(`/material-packages/${encodeURIComponent(id)}`, { method: 'PUT', body }),
-  /** L3 隔离代码物料发布签名的公钥（ADR-0117 D11），用于浏览器端 `SubtleCrypto.verify`。 */
+  /** L3 隔离代码物料发布签名的公钥，用于浏览器端 `SubtleCrypto.verify`。 */
   getMaterialPackagePublicKey: (): Promise<ApiResult<{ jwk: Record<string, unknown> }>> =>
     request('/material-packages/public-key'),
   setMaterialPackageVisibility: (
@@ -742,7 +742,7 @@ export const api = {
     }),
   deleteMaterialPackage: (id: string): Promise<ApiResult<{ deleted: true; id: string }>> =>
     request(`/material-packages/${encodeURIComponent(id)}`, { method: 'DELETE' }),
-  // ---- L3 沙箱路由（ADR-0118）：按内容哈希寻址，PUT 幂等；HEAD 探是否已存过 ----
+  // ---- L3 沙箱路由：按内容哈希寻址，PUT 幂等；HEAD 探是否已存过 ----
   /** 204/200 视为已存在；404（及其他非 2xx）视为还没存过，调用方据此决定要不要 PUT。 */
   headMaterialSandboxDocument: (hash: string): Promise<ApiResult<null>> =>
     request(`/material-sandbox/${encodeURIComponent(hash)}`, { method: 'HEAD' }),
@@ -751,7 +751,7 @@ export const api = {
     body: OnlineMaterialSandboxDocumentBody,
   ): Promise<ApiResult<null>> =>
     request(`/material-sandbox/${encodeURIComponent(hash)}`, { method: 'PUT', body }),
-  // ---- 组件库（ADR-0106）：原子组件草稿、组合与引用 ----
+  // ---- 组件库：原子组件草稿、组合与引用 ----
   // 组件库数据按案例归属隔离：与组件包同一套 `?case=`，三端各读写自己的一份草稿与组合。
   listComponentDrafts: (
     signal?: AbortSignal,
@@ -832,7 +832,7 @@ export const api = {
       signal === undefined ? {} : { signal },
     ),
 
-  // ---- 数据源管理（PRD §9.1 #1–#10） ----
+  // ---- 数据源管理 ----
   //
   // 注意：`testDatasourceDraft` / `testDatasourceStored` / `previewDatasource` 的成功响应是
   // **200 + body.ok**，`ok:false` 表示"测试没通过"而不是"接口挂了"——调用方必须看 body.ok，

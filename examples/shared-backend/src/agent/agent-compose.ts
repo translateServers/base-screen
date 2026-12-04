@@ -57,7 +57,7 @@ export interface ComposeResult {
 }
 
 /**
- * 版面骨架（ADR-0112 §2.5）：整屏几何只由它决定——指标个数，以及每块占几列、是不是数据型。
+ * 版面骨架：整屏几何只由它决定——指标个数，以及每块占几列、是不是数据型。
  * 流式落稿时模型先给骨架，编译器据此一次算定全部位置；之后到达的内容只往格子里填。
  */
 export interface AgentScreenLayout {
@@ -164,7 +164,7 @@ export function composeScreenDocument(input: {
   const palette = (input.style ?? STYLE_PRESETS[DEFAULT_STYLE_PRESET]).palette;
   const sink: Sink = { diagnostics: [], warnings: [], dataSources: [] };
   const components: Component[] = [];
-  // 来源表（ADR-0112 §2.1）：组件 id → IR 路径。修复回环靠它把文档诊断翻译回模型能看懂的位置。
+  // 来源表：组件 id → IR 路径。修复回环靠它把文档诊断翻译回模型能看懂的位置。
   const sources: Record<string, string> = {};
   let source = '';
   const setSource = (path: string): void => {
@@ -172,7 +172,7 @@ export function composeScreenDocument(input: {
   };
   const used = new Set<string>();
   // 每个来源各自计数：id 与层级只由「属于 IR 的哪一处 + 在该处的第几个」决定。
-  // 流式落稿时某一处先到、后到，都不会让别处组件的 id 或层级漂移（ADR-0112 §2.5）。
+  // 流式落稿时某一处先到、后到，都不会让别处组件的 id 或层级漂移。
   const counters = new Map<string, number>();
   let imageCount = 0;
 
@@ -439,7 +439,7 @@ function composeKpis(
 const KPI_PENDING = '—';
 
 /**
- * 指标数值的统一格式（ADR-0112 §2.4）：万 / 亿折算、千分位、小数位、单位间距都在这里，
+ * 指标数值的统一格式：万 / 亿折算、千分位、小数位、单位间距都在这里，
  * 模型只给数字。百分号紧贴数字，其余单位与数字之间留一个空格（「28.6 万件」「23.7 天」「92.5%」）。
  */
 export function formatKpiValue(kpi: AgentKpi): string {
@@ -488,7 +488,7 @@ function deltaIsZero(delta: AgentKpiDelta): boolean {
 }
 
 /**
- * 增减量的颜色只取主题状态色位（ADR-0110 的 `theme:<slot>`），不写固定色值：
+ * 增减量的颜色只取主题状态色位（`theme:<slot>`），不写固定色值：
  * 增为好且在增、减为好且在减 → success；反过来 → danger；neutral 或没变化 → 次要文字色。
  */
 function deltaColor(delta: AgentKpiDelta, palette: StylePalette): string {
@@ -623,7 +623,7 @@ function resolveBlockPayload(
     if (datasetId !== '') {
       const dataset = context.references?.datasets.find((item) => item.datasetId === datasetId);
       if (dataset !== undefined) {
-        // 与 host-kit `intent-dataset.ts` 同一规则（ADR-0114 S1，等价测试守着两份不漂）：
+        // 与 host-kit `intent-dataset.ts` 同一规则（等价测试守着两份不漂）：
         // 默认值显式写进实例；必填又没有默认值的跳过该块；同数据集同参数共享一个实例。
         const params: Record<string, { kind: 'inline'; value: string | number | boolean }> = {};
         const missing: string[] = [];
@@ -705,7 +705,7 @@ function resolveBlockPayload(
       return {};
     }
     return {
-      // 模型给的表格是示例数据，不是真实数据：带上标记，设计器显示徽标、发布前拦截（ADR-0112 §2.3）。
+      // 模型给的表格是示例数据，不是真实数据：带上标记，设计器显示徽标、发布前拦截。
       dataValue: { kind: 'inline', value: toDataSet(table), sample: true },
       dataBinding: { fields: binding },
     };
@@ -1035,7 +1035,7 @@ function clamp(value: number, min: number, max: number): number {
 const FONT_FLOOR_PX = 16;
 
 /**
- * 字号兜底到可读下限（ADR-0112 §2.2）：物料默认字号是「随手拖一个」的尺度（表格 13px），
+ * 字号兜底到可读下限：物料默认字号是「随手拖一个」的尺度（表格 13px），
  * 编译进 1920 宽的大屏就低于下限。模型不写样式，修复回环也修不了它，只能由编译器抬上来。
  */
 function legibleStyle(style: Record<string, JsonValue>): Record<string, JsonValue> {

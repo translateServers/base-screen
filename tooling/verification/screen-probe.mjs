@@ -27,7 +27,7 @@ export async function probeScreenPage({
 } = {}) {
   if (typeof url !== 'string' || url.length === 0)
     throw new Error('--url requires a viewer page URL.');
-  // 字号下限默认开启（ADR-0112 §2.2），与生成回环的静态审计 auditScreenLayout 同一口径：
+  // 字号下限默认开启与生成回环的静态审计 auditScreenLayout 同一口径：
   // 1920 宽 16px，按视口宽度等比换算。显式传 0 才关闭。
   const fontFloor = minFontPx ?? (await loadScreenApis()).resolveScreenFontFloorPx(viewport.width);
   const browser = providedBrowser ?? (await chromium.launch());

@@ -91,7 +91,7 @@ function expectObject(value, issues, field) {
 }
 
 /**
- * 校验计划 JSON 契约（§3.2），返回问题列表；空数组表示合法。
+ * 校验计划 JSON 契约，返回问题列表；空数组表示合法。
  */
 export function validateScopePlan(plan) {
   const issues = [];
@@ -138,7 +138,7 @@ export function validateScopePlan(plan) {
 }
 
 /**
- * 校验执行报告 JSON 契约（§3.2），返回问题列表。
+ * 校验执行报告 JSON 契约，返回问题列表。
  */
 export function validateExecutionReport(report) {
   const issues = [];
@@ -159,7 +159,7 @@ export function validateExecutionReport(report) {
 }
 
 /**
- * 校验审计报告 JSON 契约（§3.2），返回问题列表。
+ * 校验审计报告 JSON 契约，返回问题列表。
  */
 export function validateAuditReport(report) {
   const issues = [];
@@ -195,7 +195,7 @@ export function validateAuditReport(report) {
 }
 
 /**
- * 计划文件构造（§3.1 ScopePlan）。
+ * 计划文件构造（ScopePlan）。
  */
 export function createScopePlan({ mode, trigger, diff, closure, governance, selection }) {
   return {
@@ -211,7 +211,7 @@ export function createScopePlan({ mode, trigger, diff, closure, governance, sele
 }
 
 /**
- * 执行报告构造（§3.1 ExecutionReport）。
+ * 执行报告构造（ExecutionReport）。
  */
 export function createExecutionReport({ planPath, exitCode, wallClockMs, turbo, vitest, metrics }) {
   return {
@@ -226,7 +226,7 @@ export function createExecutionReport({ planPath, exitCode, wallClockMs, turbo, 
 }
 
 /**
- * 审计报告构造（§3.1 AuditReport）。
+ * 审计报告构造（AuditReport）。
  */
 export function createAuditReport({ summary, unused, duplicates, stale }) {
   return {

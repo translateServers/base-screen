@@ -105,7 +105,7 @@ describe('plugin-echarts material manifest', () => {
     if (kind === 'gauge') expect(series[0]?.data).toEqual([{ value: 2, name: '' }]);
   });
 
-  it('conforms to the inspector form paradigm (ADR-0102 R9/R11–R14)', () => {
+  it('conforms to the inspector form paradigm', () => {
     expect(
       PLUGIN_ECHARTS_MATERIAL_MANIFESTS.flatMap((manifest) =>
         auditBaseScreenMaterialEditorForm(manifest),

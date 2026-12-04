@@ -96,7 +96,7 @@ try {
     validated.structuredContent?.valid !== true
   )
     throw new Error('Screen MCP read/validate/apply/diff/propose/audit smoke check failed.');
-  // 意图层（ADR-0113 §2.9）：无状态的编译与布局求解，不依赖已加载的快照。
+  // 意图层：无状态的编译与布局求解，不依赖已加载的快照。
   const material = (type, name, extra) => ({
     type,
     name,
@@ -207,7 +207,7 @@ try {
       ],
     },
   });
-  // 行为（ADR-0115 D10）：点表格一行 → 变量 → 告警实例的 line 参数变了。
+  // 行为：点表格一行 → 变量 → 告警实例的 line 参数变了。
   const simulated = await client.callTool({
     name: 'simulate_blueprint',
     arguments: {

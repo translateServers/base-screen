@@ -9,7 +9,7 @@ import { createMaterialPackage } from '../../../packages/plugin-sdk/src/index.ts
 /**
  * 模拟“宿主托管的可信远程物料包”：由宿主加载并审核的独立物料模块。
  * 本模块只声明 manifest/constructor 并复用 createMaterialPackage 校验与注册，
- * 不包含任何网络加载逻辑；远程性由宿主的分发与加载阶段承担（ADR-0029）。
+ * 不包含任何网络加载逻辑；远程性由宿主的分发与加载阶段承担。
  */
 
 const ElementBase =
@@ -89,7 +89,7 @@ const hostedMetricManifest = {
   name: '托管指标',
   category: '托管',
   keywords: ['hosted'],
-  // 宿主封面（ADR-0040）：根相对 URL，Designer 物料库卡片在缩略图区渲染该图。
+  // 宿主封面：根相对 URL，Designer 物料库卡片在缩略图区渲染该图。
   cover: '/cover.svg',
   defaultSize: { width: 260, height: 96 },
   defaultProps: {},
@@ -130,7 +130,7 @@ const hostedTinyManifest = {
   name: '托管窄条',
   category: '托管',
   keywords: ['hosted'],
-  // 自适应封面（ADR-0041）：200x24 窄条与 16:10 缩略图区宽高比偏差极大，
+  // 自适应封面：200x24 窄条与 16:10 缩略图区宽高比偏差极大，
   // 引擎应以 contain 完整显示，不放大、不裁切。
   cover: '/tiny-cover.svg',
   defaultSize: { width: 260, height: 96 },

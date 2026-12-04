@@ -758,7 +758,7 @@ export async function assertDatasetAuthoring(designer, page) {
     path: `${screenshotDirectory}/data-workbench-${page.viewportSize()?.width ?? 'desktop'}.png`,
   });
   // 这三条交互**只存在于工作台**：`updatePolicy` / `controlled` / `loadingDisabled` 是实例级
-  // 字段，检查器里只读 + 跳转（架构 §5.2.1 第 3 条）。在检查器里找它们会超时——那不是断言
+  // 字段，检查器里只读 + 跳转（第 3 条）。在检查器里找它们会超时——那不是断言
   // 写错，是授权模型变了。工作台侧计数仍是 2 个开关 + 2 行设置。
   await ensureDataGroupOpen(datasetWorkbench, 'refresh');
   await datasetWorkbench.locator('[data-dataset-authoring-setting="loadingDisabled"]').check();

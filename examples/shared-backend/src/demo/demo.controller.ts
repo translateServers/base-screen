@@ -2,7 +2,7 @@ import { Controller, Get } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 
 /**
- * 演示端点（PRD §12 P2）：仓库里原本**没有**任何「可被测通的 JSON 接口」，
+ * 演示端点：仓库里原本**没有**任何「可被测通的 JSON 接口」，
  * 于是「新建 REST 数据源 → 测试连接 → 保存 → 绑定」这条主链路的冒烟没有合法目标，
  * 只能指向外网或留空。这两个端点只服务示例：
  *

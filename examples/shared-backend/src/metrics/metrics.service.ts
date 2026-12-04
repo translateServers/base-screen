@@ -26,21 +26,21 @@ const METRIC_DEFINITIONS: Readonly<Record<MetricId, MetricDefinition>> = {
   target_completion: { unit: '%', base: 72.4, amplitude: 9.6 },
   service_satisfaction: { unit: '%', base: 96.2, amplitude: 2.4 },
   member_repurchase: { unit: '%', base: 48.6, amplitude: 8.2 },
-  // 生产监控（PRD §5.2 C8/C9/C10/C11/C14/C16/C17）：车间级实时快照，口径与告警流水不同。
+  // 生产监控：车间级实时快照，口径与告警流水不同。
   oee: { unit: '%', base: 82.6, amplitude: 6.4 },
   device_online_rate: { unit: '%', base: 94.8, amplitude: 3.2 },
   output_count: { unit: '件', base: 1284, amplitude: 186 },
   alarm_open: { unit: '条', base: 7, amplitude: 3 },
   line_load: { unit: '%', base: 72.4, amplitude: 12.6 },
   energy_ratio: { unit: '%', base: 88.2, amplitude: 5.4 },
-  // 告警演示屏（PRD §5.2 C10 的等级细分）：口径是「近 1 小时新增」，
+  // 告警演示屏（C10 的等级细分）：口径是「近 1 小时新增」，
   // 与 `alarm_open`（当前未处理快照）不是同一统计窗，因此三档之和不等于它。
   alarm_critical: { unit: '条', base: 2, amplitude: 1 },
   alarm_warning: { unit: '条', base: 4, amplitude: 2 },
   alarm_info: { unit: '条', base: 6, amplitude: 2 },
 };
 
-/** 产线排行的固定取值：名次与数值都不随请求漂移（PRD §6.4 的确定性要求）。 */
+/** 产线排行的固定取值：名次与数值都不随请求漂移（确定性要求）。 */
 const LINE_RANKING_VALUES: Readonly<Record<LineId, number>> = {
   'LINE-A': 1284,
   'LINE-B': 962,
@@ -71,7 +71,7 @@ const RANKING_DATASETS: Readonly<
       { name: '门店', value: 11 },
     ],
   },
-  // 产线负载排行（PRD §5.2 C14）：顺序固定为 LINE-A → LINE-B → LINE-C。
+  // 产线负载排行：顺序固定为 LINE-A → LINE-B → LINE-C。
   // 名字来自 `LINE_IDS`，避免与数据集参数的 allowedValues 各写一份而漂移。
   line: {
     unit: '件',
@@ -83,7 +83,7 @@ const RANKING_DATASETS: Readonly<
 const SERIES_BASE_EPOCH_MS = Date.UTC(2026, 0, 1, 0, 0, 0);
 
 /**
- * 推送演示（ADR-0104）的采样节拍：服务端统一时钟每 2 秒产生一个新采样点。
+ * 推送演示的采样节拍：服务端统一时钟每 2 秒产生一个新采样点。
  * 采样点的 `t` 仍按「模拟分钟」递增，图表横轴的 HH:mm 标签不会挤在一起。
  */
 export const STREAM_TICK_MS = 2_000;

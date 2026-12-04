@@ -9,7 +9,7 @@ import {
 } from '../src/index.js';
 
 /**
- * 文本物料排版能力（ADR-0047）：
+ * 文本物料排版能力：
  * - Manifest：水平/垂直对齐分离、字间距、行间距为可选 styleSchema 字段，defaultStyle 同步，
  *   外观字段顺序与标签正确，manifest 校验通过；增量补充：绝对行高 `lineHeight`
  *   与行间距并存（行高 = 绝对基准，行间距 = 叠加增量，缺省退回 字号 + 行间距 零回归）；
@@ -112,7 +112,7 @@ function textAppearanceFields() {
   );
 }
 
-describe('text material typography (ADR-0047)', () => {
+describe('text material typography', () => {
   it('declares a single dataset value role for every canonical scalar field type', () => {
     expect(BASE_SCREEN_TEXT_MATERIAL_MANIFEST.dataBinding).toEqual({
       roles: [
@@ -276,7 +276,7 @@ describe('text material typography (ADR-0047)', () => {
       '行高',
       '行间距',
     ]);
-    // 三档水平对齐是图标分段，其余枚举是下拉（ADR-0102 §4）。
+    // 三档水平对齐是图标分段，其余枚举是下拉。
     expect(fields.map((field) => field.control)).toEqual([
       'color',
       'number',

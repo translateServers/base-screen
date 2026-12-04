@@ -10,7 +10,7 @@ export type { DatasetFieldDefinition, DatasetParameterDefinition, DatasetValueTy
  * 数据源台账的领域类型：管理侧（CRUD / 测试 / 预览）与取数侧（`/api/datasets` 合并）
  * 共用一份定义，避免「管理接口一种形状、契约接口另一种形状」。
  *
- * 三条贯穿本文件的不变量（PRD §8.3 / §13）：
+ * 三条贯穿本文件的不变量：
  * 1. 自建字段一律 `nullable: true`——SQLite 是动态类型且允许 NULL，声明 `nullable:false`
  *    会让契约解析器在遇到一个 null 单元格时把整份响应判非法（`HOST_DATASET_INVALID`）。
  * 2. 单元格只允许标量（`string | number | boolean | null`）：嵌套对象/数组在 REST 侧
@@ -70,7 +70,7 @@ export type CellScalar = string | number | boolean | null;
 /** 一行结果：键是字段 id。 */
 export type DatasourceRow = Readonly<Record<string, CellScalar>>;
 
-/** 规模上限（PRD §8.1 / §8.5 / §8.6 / §9.2）。 */
+/** 规模上限。 */
 export const MAX_PARAMETERS = 10;
 export const MAX_TABLE_COLUMNS = 32;
 export const MAX_TABLE_FILTERS = 5;
@@ -88,7 +88,7 @@ export const DEFAULT_SQLITE_TIMEOUT_MS = 3000;
 export const DEFAULT_REST_TIMEOUT_MS = 8000;
 export const DEFAULT_SQLITE_RUNNER_POOL = 2;
 
-/** 掩码值：固定 8 个点，与真实长度无关（长度本身也是信息，PRD §9.6）。 */
+/** 掩码值：固定 8 个点与真实长度无关（长度本身也是信息）。 */
 export const MASKED_SECRET = '••••••••';
 
 /** 参数声明：SQL 模式与表模式过滤共用。 */
@@ -103,7 +103,7 @@ export interface ParameterDeclaration {
   readonly defaultValue?: string | number;
 }
 
-/** 表模式勾选的一列：声明类型用于字段类型映射（PRD §8.3）。 */
+/** 表模式勾选的一列：声明类型用于字段类型映射。 */
 export interface SelectedColumn {
   readonly name: string;
   /** SQLite 的声明类型（`TEXT` / `REAL` / `BLOB` …），可为空串。 */
@@ -120,7 +120,7 @@ export interface TableFilter {
 export interface SqliteTableConfig {
   readonly v: typeof DATASOURCE_CONFIG_VERSION;
   readonly mode: 'table';
-  /** 仅 basename，绝不存绝对路径（PRD §9.6）；例：`workshop.db`。 */
+  /** 仅 basename，绝不存绝对路径；例：`workshop.db`。 */
   readonly file: string;
   readonly table: string;
   /** 1..32 列，顺序 = 勾选顺序 = 字段顺序。 */

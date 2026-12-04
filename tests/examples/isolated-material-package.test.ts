@@ -13,7 +13,7 @@ import {
 import type { BaseScreenMaterialSpec } from '../../packages/plugin-sdk/src/index';
 
 /**
- * L3 隔离代码组件的在线包格式（ADR-0117 §3.6 / S2）：两个字面量导出、按标记回读、
+ * L3 隔离代码组件的在线包格式：两个字面量导出、按标记回读、
  * 规范格式校验、宿主页面拒绝加载组件代码。沙箱里的运行由 browser-harness 测量页验证。
  */
 const SPEC: BaseScreenMaterialSpec = {

@@ -31,7 +31,7 @@ export const PARAMETER_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/;
 /** 掩码占位：固定 8 个点，与真实长度无关（长度本身也是信息）。 */
 export const MASKED_SECRET = '••••••••';
 
-/** SQL 模式的安全边界提示（常驻文案，PRD §8.6）。 */
+/** SQL 模式的安全边界提示（常驻文案）。 */
 export const SQL_BOUNDARY_HINT = '只读 · 单语句 · 最多 500 行 · 3 秒超时';
 
 /** SQL 模板（抽屉里可一键插入）。 */
@@ -161,7 +161,7 @@ export function statusTone(status: DatasourceStatusView): 'ready' | 'error' | 'd
 
 /**
  * 名称 → slug：只保留 `[a-z0-9]`，其余字符段折叠成单个 `-`，去掉首尾 `-`。
- * 与后端 `slugifyName` 逐字等价（PRD §8.2）。
+ * 与后端 `slugifyName` 逐字等价。
  */
 export function slugify(name: string): string {
   return name
@@ -203,7 +203,7 @@ export function maskSecret(value: string | null | undefined): string {
 /**
  * 声明类型 → 契约 valueType；`null` 表示**不可勾选**（二进制列）。
  *
- * 与后端 `declaredTypeToValueType` 同一套规则（PRD §8.3）：BLOB 不支持；
+ * 与后端 `declaredTypeToValueType` 同一套规则：BLOB 不支持；
  * 含 DATE/TIME 的声明类型按 `date`；数值系列按 `number`；其余（含 `TEXT` 与空类型）按 `string`。
  */
 export function declaredTypeToValueType(declaredType: string): DatasourceValueType | null {
@@ -742,7 +742,7 @@ export function testResultLabel(
 }
 
 /**
- * 保存「已引用数据源」时是否需要字段变化二次确认（PRD §9.5 / A36）。
+ * 保存「已引用数据源」时是否需要字段变化二次确认。
  *
  * 判定：被引用（`refCount > 0`）+ 表单改过 + 字段集合可能变化。
  * - 表模式：字段就是勾选列，可以精确比较（顺序也算：顺序变了绑定顺序会变）；

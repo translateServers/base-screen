@@ -358,7 +358,7 @@ export async function assertAuthoringMarquee(page, designer) {
       }),
     marqueeBefore,
   );
-  // 多选批量编辑（ADR-0053）：构造确定的多选（图层面板点选两个文本组件），
+  // 多选批量编辑：构造确定的多选（图层面板点选两个文本组件），
   // 检查器提供批量几何与样式交集控件，编辑应用到全部选中组件且整批撤销恢复。
   await page.evaluate(() => {
     const root = window.baseScreenHarness.designer.shadowRoot;
@@ -504,7 +504,7 @@ export async function assertAuthoringMarquee(page, designer) {
     batchBefore,
   );
 
-  // 画布内文本编辑（ADR-0052）：双击文本组件进入 overlay 编辑，Enter 提交产生一条
+  // 画布内文本编辑：双击文本组件进入 overlay 编辑，Enter 提交产生一条
   // 历史（撤销恢复原文），Esc 取消零副作用。
   // 说明：page.mouse.dblclick 在 harness 页面布局（designer 与底部 viewer 并列）下可能
   // 命中 viewer 渲染的物料，故用 clickComponentAt 在 designer 画布内按「该位置实际最上层的

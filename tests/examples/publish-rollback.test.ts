@@ -71,7 +71,7 @@ function mockRuntime(apply: ReturnType<typeof vi.fn>, remove: ReturnType<typeof 
   } as never);
 }
 
-describe('publish rollback when catalog refresh fails (ADR-0119 §3.5)', () => {
+describe('publish rollback when catalog refresh fails', () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });

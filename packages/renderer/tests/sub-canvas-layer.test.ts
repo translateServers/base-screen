@@ -164,7 +164,7 @@ const open = (canvasId: string, payload?: { id: number }) =>
     ...(payload === undefined ? {} : { payload }),
   }) as const;
 
-describe('SubCanvasController popups (ADR-0109, behaviour from ADR-0108)', () => {
+describe('SubCanvasController popups', () => {
   it('builds one hidden modal layer per popup and routes popup components into its panel', () => {
     const { root, controller } = setup();
     controller.prepare(screen());
@@ -290,7 +290,7 @@ describe('SubCanvasController popups (ADR-0109, behaviour from ADR-0108)', () =>
   });
 });
 
-describe('SubCanvasController pages (ADR-0109)', () => {
+describe('SubCanvasController pages', () => {
   it('stacks page background, below, page and main layers under the popup layers', () => {
     const { root, controller } = setup();
     controller.prepare(pages());

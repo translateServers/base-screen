@@ -333,7 +333,7 @@ describe('regions shape', () => {
   });
 
   it('warns about reserved parts and ignores them', () => {
-    // `interactions` 自 ADR-0115 起编译，不再是预留键；根上的 `states` 仍预留（状态写在指标卡上）。
+    // `interactions` 自起编译，不再是预留键；根上的 `states` 仍预留（状态写在指标卡上）。
     const result = parse({ ...regions, pages: [{ id: 'p1' }], interactions: [], states: {} });
 
     expect(result.intent?.regions).toHaveLength(3);

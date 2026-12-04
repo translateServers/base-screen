@@ -68,7 +68,7 @@ function failure(input: Record<string, unknown>): { code: string; path: string }
   return { code: first.code, path: first.path.join('.') };
 }
 
-describe('component states document model (ADR-0110)', () => {
+describe('component states document model', () => {
   it('parses states with a row-matching judge and keeps them detached', () => {
     const input = withStates(levelStates);
     const parsed = parseScreenDocument(input);
@@ -226,7 +226,7 @@ describe('component states document model (ADR-0110)', () => {
   });
 });
 
-describe('component state blueprint ports (ADR-0110 §2.4)', () => {
+describe('component state blueprint ports', () => {
   const blueprint = (edges: unknown[]) => ({
     nodes: [
       { kind: 'component', id: 'button', componentId: 'button' },
@@ -395,7 +395,7 @@ describe('component state evaluation', () => {
   });
 });
 
-describe('host level scales (ADR-0110 §2.6.2)', () => {
+describe('host level scales', () => {
   const scale = {
     path: ['level'],
     levels: [

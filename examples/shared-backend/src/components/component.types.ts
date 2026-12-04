@@ -1,9 +1,9 @@
-/** 组件库（ADR-0106）的后端形状。规格、渲染代码与分片定义只存储、不执行，权威校验在宿主前端。 */
+/** 组件库的后端形状。规格、渲染代码与分片定义只存储、不执行，权威校验在宿主前端。 */
 export interface ComponentDraftShape {
   readonly id: string;
   readonly type: string;
   readonly name: string;
-  /** 规格模块源码（ADR-0105 §2.4 的在线包格式）。 */
+  /** 规格模块源码（在线包格式）。 */
   readonly source: string;
   readonly revision: number;
   readonly createdAt: string;

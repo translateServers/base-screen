@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import { trapModalFocus } from '../lib/modal-focus';
 
 /**
- * 组件库的宿主对话框（ADR-0106）：确认 / 危险操作 / L3 发布前审核。
+ * 组件库的宿主对话框：确认 / 危险操作 / L3 发布前审核。
  *
  * 三个页面共用同一层 `ds-overlay` + `ds-dialog` 原语；Escape 与焦点陷阱走宿主自己的
  * `trapModalFocus`，与数据源、素材页的弹层行为一致。这里的文案与 DOM 钩子

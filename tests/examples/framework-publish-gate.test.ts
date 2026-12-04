@@ -10,7 +10,7 @@ import { computeFrameworkAuthoringDigest } from '../../examples/vanilla-host/src
 import type { BaseScreenMaterialSpec } from '../../packages/plugin-sdk/src/index';
 
 /**
- * ADR-0119 §3.5 发布链路：编译失败 / ABI 失败必须终止发布，不写包；摘要错位进体检错误。
+ * 发布链路：编译失败 / ABI 失败必须终止发布，不写包；摘要错位进体检错误。
  * 用注册表注入假编译器，验证门禁顺序，不触碰网络与后端。
  */
 const SPEC: BaseScreenMaterialSpec = {
@@ -49,7 +49,7 @@ function failCompile(message: string): void {
   });
 }
 
-describe('framework publish gate (ADR-0119 §3.5)', () => {
+describe('framework publish gate', () => {
   it('rejects a source whose digest does not match the stored one', async () => {
     const findings = await auditAtomicComponent(await frameworkSource(`sha256:${'0'.repeat(64)}`));
     expect(findings.some((item) => item.rule === 'F1' && item.severity === 'error')).toBe(true);

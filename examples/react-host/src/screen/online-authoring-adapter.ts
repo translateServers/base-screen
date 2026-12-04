@@ -3,7 +3,7 @@ import { createOnlineAuthoringWorkerPool, type OnlineAuthoringWorker } from './c
 import { compileReactTsxToModule } from './react-tsx-compiler';
 
 /**
- * OnlineAuthoringSourceAdapter —— React 案例内部的源适配器契约（ADR-0119 §3.2）。
+ * OnlineAuthoringSourceAdapter —— React 案例内部的源适配器契约。
  * 与 Vue 端同构；只有案例宿主自己在 `framework-materials.ts` 里实例化它。
  */
 export interface OnlineAuthoringSourceAdapter<Compiled = string> {

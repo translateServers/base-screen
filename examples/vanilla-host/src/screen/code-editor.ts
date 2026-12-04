@@ -13,15 +13,15 @@ import { Decoration, type DecorationSet, EditorView, keymap } from '@codemirror/
 import { basicSetup } from 'codemirror';
 
 /**
- * 组件编辑器的代码面板（ADR-0106 D2）：CodeMirror 6，只作为示例依赖。
+ * 组件编辑器的代码面板：CodeMirror 6，只作为示例依赖。
  *
  * - 行号、括号匹配等来自 `basicSetup`；语法配色用 One Dark（`basicSetup` 自带的是浅色底配色，深色面板上关键字看不清）；
  * - 渲染上下文变量（root / props / value …）以 JavaScript 语言数据追加补全，不覆盖语言自带补全；
  * - 语法错误直接读 Lezer 语法树里的错误节点标红，不需要执行代码；
  * - `Mod-S` 立即保存草稿，`Mod-Enter` 立即刷新预览。
- * - `language: 'json'`：L2 模板物料的模板面板（ADR-0116）。沿用 JavaScript 的配色（JSON 是它的子集，
+ * - `language: 'json'`：L2 模板物料的模板面板。沿用 JavaScript 的配色（JSON 是它的子集，
  *   不为此新增依赖），错误改用 `JSON.parse` 判定，不提供渲染上下文补全。
- * - `language: 'html'`：F 级框架源码物料的源码面板（ADR-0119 §3.5，目前只有 Vue 案例会用到）。Vue SFC
+ * - `language: 'html'`：F 级框架源码物料的源码面板（目前只有 Vue 案例会用到）。Vue SFC
  *   是带内嵌 <script>/<template> 的 HTML 结构，用官方 `@codemirror/lang-html` 近似高亮（不引入专用
  *   的 Vue 语法包，与仓库已信任的 @codemirror 系列其他包同源，不新增供应链面）；不提供渲染上下文补全。
  */
@@ -30,7 +30,7 @@ export interface CodeEditorCompletion {
   readonly detail: string;
 }
 
-/** 字段补全（ADR-0120 §4.3 机制三）：当前信任级别的前缀 + 规格字段。 */
+/** 字段补全：当前信任级别的前缀 + 规格字段。 */
 export interface CodeEditorFieldCompletion {
   readonly prefix: string;
   readonly fields: readonly {
@@ -45,7 +45,7 @@ export interface CodeEditorOptions {
   readonly completions: readonly CodeEditorCompletion[];
   /** 缺省 `javascript`（渲染代码）；`json` 用于模板；`html` 用于 F 级框架源码。 */
   readonly language?: 'javascript' | 'json' | 'html';
-  /** 只读模式（ADR-0119 §3.5 历史 L1/L3 只读预览）。 */
+  /** 只读模式（历史 L1/L3 只读预览）。 */
   readonly readOnly?: boolean;
   /** 前缀感知的字段补全；提供时与上下文变量补全并列。每次触发补全时重新取。 */
   readonly fieldCompletions?: () => readonly CodeEditorFieldCompletion[];
@@ -129,7 +129,7 @@ const fieldHighlightField = StateField.define<DecorationSet>({
   provide: (field) => EditorView.decorations.from(field),
 });
 
-/** 前缀感知的字段补全（ADR-0120 §4.3 机制三）。 */
+/** 前缀感知的字段补全。 */
 function createFieldCompletionSource(
   groups: () => readonly CodeEditorFieldCompletion[],
 ): (context: CompletionContext) => CompletionResult | null {

@@ -24,7 +24,7 @@ import {
 } from './datasource.types';
 
 /**
- * `config` 的读写、校验、脱敏与摘要（架构 §3.2 / §6）。
+ * `config` 的读写、校验、脱敏与摘要。
  *
  * 纯函数模块：不碰 fs、不碰 Prisma、不碰 Nest，因此可以直接单测，也被管理侧
  * （`DatasourcesService`）与契约侧（`CustomDatasetsService`）共用——**同一份校验**
@@ -357,7 +357,7 @@ function readHeaders(value: unknown): ConfigResult<readonly RestHeader[]> {
 }
 
 /**
- * 编辑保存时的 header 合并（PRD A13 / §6）。
+ * 编辑保存时的 header 合并。
  *
  * 语义：值传空串或掩码占位 → **保留库中原值**（按 name 匹配；找不到同名则丢弃该条，
  * 因为它是"新建的但没填值"，属于表单错误）。传新值 → 覆盖。
@@ -456,7 +456,7 @@ function readStaticConfig(record: Record<string, unknown>): ConfigResult<StaticC
 // 摘要与脱敏
 // ---------------------------------------------------------------------------
 
-/** 列表/详情的 `configSummary`（PRD §8.1）：REST 只到 host+path，SQLite 只到文件名。 */
+/** 列表/详情的 `configSummary`：REST 只到 host+path，SQLite 只到文件名。 */
 export function configSummary(config: StoredDataSourceConfig): string {
   if ('mode' in config) {
     return `${config.file} · ${config.mode === 'table' ? config.table : 'SQL'}`;
@@ -517,7 +517,7 @@ export function maskConfig(config: StoredDataSourceConfig): MaskedStoredConfig {
   return config;
 }
 
-/** 深比较：用于「config 没变且已 ready 时跳过取数」（架构 §3.4 的保存耗时约束）。 */
+/** 深比较：用于「config 没变且已 ready 时跳过取数」（保存耗时约束）。 */
 export function isSameConfig(left: unknown, right: unknown): boolean {
   return JSON.stringify(left) === JSON.stringify(right);
 }

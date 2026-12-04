@@ -133,7 +133,7 @@ function previewState(host: DesignerElementOperationsHost): {
   };
 }
 
-describe('designer preview operation availability (ADR-0038)', () => {
+describe('designer preview operation availability', () => {
   it('is available in direct document mode without a host preview handler', () => {
     expect(previewState(createHost({}))).toEqual({ available: true, enabled: true });
   });

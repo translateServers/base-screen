@@ -25,7 +25,7 @@ export function parseRoute(hash: string): Route {
   // 数据源页：查询串已在上面切掉，因此 `#/datasources?type=sqlite` 也命中这一条
   if (path === '#/datasources') return { name: 'datasources' };
   if (path === '#/assets') return { name: 'assets' };
-  // 组件库（ADR-0106）：列表 + 原子组件 / 组合两个全页编辑器；`new` 表示新建。
+  // 组件库：列表 + 原子组件 / 组合两个全页编辑器；`new` 表示新建。
   if (path === '#/components') return { name: 'components' };
   const component = COMPONENT_PATTERN.exec(path);
   if (component?.[1] !== undefined && component[2] !== undefined) {

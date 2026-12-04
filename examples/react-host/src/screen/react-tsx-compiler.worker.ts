@@ -1,7 +1,7 @@
 import { compileReactTsxToModule } from './react-tsx-compiler';
 
 /**
- * React TSX 编译 Worker（ADR-0119 §3.2）：只跑编译器，不执行作者代码。
+ * React TSX 编译 Worker：只跑编译器，不执行作者代码。
  * 生命周期（3 秒超时 / 空闲 30 秒终止）由主线程的 `online-authoring-adapter.ts` 管理。
  */
 interface WorkerScope {

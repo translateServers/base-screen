@@ -23,7 +23,7 @@ import { SkeletonGrid } from './spinner';
 import { showToast } from './toast';
 
 /**
- * 数据源管理页（PRD §10.2 / A25–A27、A33）。
+ * 数据源管理页。
  *
  * 三条实现要点：
  * 1. **`result.ok` 才是业务成败**：`POST /test` 与 `/preview` 在"测试没通过"时也是 HTTP 200，

@@ -372,7 +372,7 @@ describe('material component factory extensions', () => {
   });
 });
 
-describe('component fragment transaction with shared data and relations (ADR-0100 phase 2)', () => {
+describe('component fragment transaction with shared data and relations', () => {
   const sales = {
     key: 'sales',
     name: '销售',
@@ -490,7 +490,7 @@ describe('component fragment transaction with shared data and relations (ADR-010
   });
 });
 
-describe('fragment nodes and the document theme (ADR-0101)', () => {
+describe('fragment nodes and the document theme', () => {
   const palette = {
     primary: '#ff6600',
     text: '#ffffff',

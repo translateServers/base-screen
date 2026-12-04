@@ -11,7 +11,7 @@ import type { BaseScreenMaterialSpec } from '../../packages/plugin-sdk/src/index
 import { compileBaseScreenMaterialSpec } from '../../packages/plugin-sdk/src/index';
 
 /**
- * F 级框架源码物料的运行时生命周期正确性（ADR-0119 §3.4a / §4 S1 验收门槛，2026-12-01 方向 A)。
+ * F 级框架源码物料的运行时生命周期正确性（验收门槛，2026-12-01)。
  *
  * 这是修正整个方案的根本证据：最初设计假设"编译产物可以直接复用 L1 的一次性绘制 ABI"，
  * material-rendered-element.ts 的真实调用方式（每次重绘新建空白 root、同步跑一次渲染、旧子树
@@ -50,7 +50,7 @@ const SPEC: BaseScreenMaterialSpec = {
   data: { kind: 'none' },
 };
 
-describe('vue sfc compiler (ADR-0119 §3.2)', () => {
+describe('vue sfc compiler', () => {
   it('compiles a real <script setup> + <template> component to a zero-bare-import module', async () => {
     const compiled = compileVueSfcToModule(SFC_SOURCE, { id: 'lifecycle-test' });
     expect(compiled.ok).toBe(true);
@@ -94,7 +94,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-describe('mount-once Vue material element lifecycle (ADR-0119 §3.4a)', () => {
+describe('mount-once Vue material element lifecycle', () => {
   it('mounts once, preserves internal state across externally pushed prop updates, and unmounts cleanly on disconnect', async () => {
     (window as unknown as { __lifecycleTestUnmounted?: boolean }).__lifecycleTestUnmounted = false;
 
@@ -188,7 +188,7 @@ describe('mount-once Vue material element lifecycle (ADR-0119 §3.4a)', () => {
   });
 });
 
-describe('vue scoped styles (ADR-0119 §3.2)', () => {
+describe('vue scoped styles', () => {
   const SFC_WITH_STYLE = `
 <script setup>
 const label = 'styled'
@@ -255,7 +255,7 @@ const label = 'styled'
   });
 });
 
-describe('vue danger scan parity (ADR-0119 §3.6)', () => {
+describe('vue danger scan parity', () => {
   it('rejects browser storage and direct page messaging', () => {
     const storage = compileVueSfcToModule(
       '<script setup>localStorage.setItem("x", "1")</script><template><div /></template>',

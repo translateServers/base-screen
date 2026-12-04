@@ -13,7 +13,7 @@ import {
 import { SHELL_CATALOG } from './fixtures.js';
 
 /**
- * 行为编译（ADR-0115）：联动 → 变量 + 蓝图 + 数据源参数引用变量；阈值状态 → 组件状态。
+ * 行为编译：联动 → 变量 + 蓝图 + 数据源参数引用变量；阈值状态 → 组件状态。
  * 编出来的文档必须过契约解析（蓝图引用、变量名、状态判定都由它裁判）。
  */
 
@@ -369,7 +369,7 @@ describe('gaps', () => {
   });
 });
 
-describe('simulation through core (ADR-0115 D6)', () => {
+describe('simulation through core', () => {
   const tabs = (datasetId: string) => [
     {
       type: 'board.tabs',

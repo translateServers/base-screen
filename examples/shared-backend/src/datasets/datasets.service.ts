@@ -26,7 +26,7 @@ import {
   sortByTimeDesc,
 } from './dataset-fixtures';
 
-/** 目录条目：`GET /api/datasets` 的 `items[]`（PRD §6.1 形状）。 */
+/** 目录条目：`GET /api/datasets` 的 `items[]`（形状）。 */
 export interface DatasetCatalogEntry {
   readonly datasetId: string;
   readonly name: string;

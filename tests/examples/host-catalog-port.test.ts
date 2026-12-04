@@ -14,7 +14,7 @@ import type {
 } from '../../packages/contracts/src/index.js';
 
 /**
- * 来源目录端口的求值契约（PRD §9.1 A15b 的后继）：变量值来自数据源实例，
+ * 来源目录端口的求值契约（后继）：变量值来自数据源实例，
  * 实例失败时渲染器让变量沿用 `initialValue`。端口自己的责任是**不向运行时抛异常**，
  * 并让目录的 list / describe 与运行时的 resolve 使用同一份来源声明。
  *

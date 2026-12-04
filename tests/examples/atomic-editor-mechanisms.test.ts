@@ -13,7 +13,7 @@ import { buildSpecMaterialModule } from '../../examples/vanilla-host/src/screen/
 import type { BaseScreenMaterialSpec } from '../../packages/plugin-sdk/src/index';
 
 /**
- * ADR-0120 §4.3 的三条变量映射机制：补全带字段信息、新建字段自动插代码、
+ * 三条变量映射机制：补全带字段信息、新建字段自动插代码、
  * 改名后提示旧引用。这里锁纯逻辑；编辑器里的光标/高亮行为由浏览器实测覆盖。
  */
 const SPEC: BaseScreenMaterialSpec = {
@@ -29,7 +29,7 @@ const SPEC: BaseScreenMaterialSpec = {
   data: { kind: 'none' },
 };
 
-describe('field completions (ADR-0120 §4.3 mechanism 3)', () => {
+describe('field completions', () => {
   it('uses the current trust-level prefix and carries key / label / default', () => {
     const render = fieldCompletionGroups('render', SPEC);
     expect(render.map((group) => group.prefix)).toEqual(['props.', 'style.']);
@@ -48,7 +48,7 @@ describe('field completions (ADR-0120 §4.3 mechanism 3)', () => {
   });
 });
 
-describe('field insertion (ADR-0120 §4.3 mechanism 1)', () => {
+describe('field insertion', () => {
   it('inserts the right access expression per mode', () => {
     expect(
       fieldInsertion('render', undefined, 'root.textContent = "";', 5, SPEC.fields[0]!, SPEC),
@@ -94,7 +94,7 @@ describe('field insertion (ADR-0120 §4.3 mechanism 1)', () => {
   });
 });
 
-describe('rename highlight (ADR-0120 §4.3 mechanism 2)', () => {
+describe('rename highlight', () => {
   it('tells the editor which old references to flash per mode', () => {
     expect(renameHighlightTexts('render', SPEC, SPEC.fields[0]!)).toEqual(['props.speed']);
     expect(renameHighlightTexts('isolated', SPEC, SPEC.fields[0]!)).toEqual(['env.props.speed']);
@@ -108,7 +108,7 @@ describe('rename highlight (ADR-0120 §4.3 mechanism 2)', () => {
   });
 });
 
-describe('event declaration consistency (ADR-0120 §4.2)', () => {
+describe('event declaration consistency', () => {
   it('accepts only names the template validator also accepts', () => {
     expect(EVENT_KEY_PATTERN.test('valueClick')).toBe(true);
     expect(EVENT_KEY_PATTERN.test(`a${'b'.repeat(31)}`)).toBe(true);
@@ -144,7 +144,7 @@ describe('event declaration consistency (ADR-0120 §4.2)', () => {
   });
 });
 
-describe('L1 emit (ADR-0120 §4.2)', () => {
+describe('L1 emit', () => {
   it('destructures emit into the render body so the copied snippet works as-is', () => {
     const code = buildSpecMaterialModule(SPEC, "emit('ping');");
     expect(code).toContain('formatNumber, emit }');

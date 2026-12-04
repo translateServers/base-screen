@@ -7,7 +7,7 @@ import {
 const props = (path: string) => ({ target: 'props' as const, path: [path] });
 const style = (path: string) => ({ target: 'style' as const, path: [path] });
 
-describe('inferBaseScreenMaterialEditorControl (ADR-0102 §4)', () => {
+describe('inferBaseScreenMaterialEditorControl', () => {
   it('maps booleans, enums and spacing objects to one control each', () => {
     expect(inferBaseScreenMaterialEditorControl(props('visible'), { kind: 'boolean' })).toBe(
       'boolean',
@@ -98,7 +98,7 @@ describe('inferBaseScreenMaterialEditorControl (ADR-0102 §4)', () => {
   });
 });
 
-describe('parseBaseScreenMaterialEditorDescriptor control normalization (ADR-0102 D2)', () => {
+describe('parseBaseScreenMaterialEditorDescriptor control normalization', () => {
   const propsSchema = {
     kind: 'object' as const,
     properties: {

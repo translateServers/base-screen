@@ -25,13 +25,13 @@ import { SqliteModule } from './sqlite/sqlite.module';
     ScreensModule,
     AgentModule,
     MetricsModule,
-    // 宿主素材库（ADR-0089）：元数据 + 本地文件；Screen Document 只存 host_image 身份。
+    // 宿主素材库：元数据 + 本地文件；Screen Document 只存 host_image 身份。
     AssetsModule,
-    // 在线物料包（ADR-0090）：宿主只存储代码与 Manifest，不执行；前端 import 后热刷新 catalog。
+    // 在线物料包：宿主只存储代码与 Manifest，不执行；前端 import 后热刷新 catalog。
     MaterialPackagesModule,
-    // 组件库（ADR-0106）：原子组件草稿与组合；已发布的原子组件仍在 MaterialPackage。
+    // 组件库：原子组件草稿与组合；已发布的原子组件仍在 MaterialPackage。
     ComponentsModule,
-    // L3 沙箱路由（ADR-0118）：按内容哈希存取沙箱文档，纯内存 LRU，不接触 Prisma。
+    // L3 沙箱路由：按内容哈希存取沙箱文档，纯内存 LRU，不接触 Prisma。
     MaterialSandboxModule,
     // 数据源管理（台账 / 测试 / 预览 / 受管目录）。必须排在 DatasetsModule 之前：
     // 后者依赖它导出的 DatasourceRuntime（test/preview 与设计器查询共用同一份取数实现）。

@@ -31,7 +31,7 @@ const SHARED_FILES = [
   'src/styles/asset-library.css',
 ] as const;
 
-describe('host asset library contract (ADR-0089)', () => {
+describe('host asset library contract', () => {
   it('uses one host_image identity across backend, plugin contribution, and UI', () => {
     expect(HOST_ASSET_RESOURCE_TYPE).toBe('host_image');
     expect(BACKEND_RESOURCE_TYPE).toBe(HOST_ASSET_RESOURCE_TYPE);

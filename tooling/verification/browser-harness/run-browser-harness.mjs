@@ -125,11 +125,11 @@ export async function runBrowserHarness(serverPort) {
       await assertTextAutoWidth(browser, baseUrl);
       await assertImageDensitySize(browser, baseUrl);
       await assertInspectorDataTabCapability(browser, baseUrl);
-      // 检查器表单控件视觉一致性（ADR-0102）：同一控件类型在任何物料里外观必须相同。
+      // 检查器表单控件视觉一致性：同一控件类型在任何物料里外观必须相同。
       await assertInspectorFormConsistency(browser, baseUrl);
       // 固定值 / 变量配置态回到来源浮层的那一行：没有它，这两类形态再也接不上数据集。
       await assertStaticSourceSwitch(browser, baseUrl);
-      // 推送数据源（ADR-0104）：独立页 push.html，宿主端口与事件全部由断言脚本控制。
+      // 推送数据源：独立页 push.html，宿主端口与事件全部由断言脚本控制。
       await assertPushDataSources(browser, baseUrl);
       await assertAgentHostResourceProposal(baseUrl, browser);
       await assertAgentProposalReview(baseUrl, browser);
@@ -164,7 +164,7 @@ export async function runBrowserHarness(serverPort) {
         await assertLeftPanelContextMenu(page);
         await assertHostLeftPanelGroups(designer);
         await assertBlueprintHostLeftPanelGroups(designer);
-        // 宿主公共令牌层（ADR-0095）：与引擎同源 + 浅色块真的生效。
+        // 宿主公共令牌层：与引擎同源 + 浅色块真的生效。
         await assertHostPublicTokens(designer);
         await designer.locator('[data-left-panel]').screenshot({
           path: `${screenshotDirectory}/left-panel-${viewport.width}x${viewport.height}.png`,
@@ -224,7 +224,7 @@ export async function runBrowserHarness(serverPort) {
         await assertBoardMaterialsRender(authoringDesigner, page);
         await assertBoardInspectorControl(authoringDesigner, page);
         await assertBoardCycleCommand(authoringDesigner, page);
-        // ADR-0076：插件运行期贡献（处理器变换、动作执行、未声明失败关闭）。
+        // 插件运行期贡献（处理器变换、动作执行、未声明失败关闭）。
         await assertPluginDataProcessor(page);
         await assertPluginBlueprintActionExecutes(page);
         await assertPluginBlueprintActionUndeclaredFailsClosed(page);

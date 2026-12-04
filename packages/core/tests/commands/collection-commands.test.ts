@@ -13,7 +13,7 @@ import {
 import { makeComponent, makeDocument } from '../__fixtures__/document.js';
 
 /**
- * 按 id 的文档级集合局部命令（ADR-0115 D4）：只动点名的项，其余原样保留；
+ * 按 id 的文档级集合局部命令：只动点名的项，其余原样保留；
  * 新增遇到已有 id、删除 / 更新遇到不存在的 id 都失败；引用完整性交给文档校验。
  */
 

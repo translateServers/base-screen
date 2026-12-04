@@ -36,7 +36,7 @@ import { DiscardDialog, FieldChangeDialog } from './datasource-dialogs';
 import { showToast } from './toast';
 
 /**
- * 数据源抽屉（PRD §10.3 / A28–A32、A34）。
+ * 数据源抽屉。
  *
  * 四条容易踩的实现约束：
  * 1. **掩码 header 回填必须 `value:''`**：把 `••••••••` 当值提交会把 token 写坏（A13）。

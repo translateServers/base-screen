@@ -5,7 +5,7 @@ import { formatDateTime } from '../lib/format';
 import { trapModalFocus } from '../lib/modal-focus';
 
 /**
- * 数据源页的三个弹层（PRD §9.4 / §9.5 / R5）。
+ * 数据源页的三个弹层。
  *
  * **一律用页面内弹层，不用 `window.confirm`**：嵌入式浏览器会静默返回 `null`，用户看到的是
  * 「点了没反应」。三个弹层都带 `data-ds-dialog` 供冒烟定位，主按钮带 `data-ds-confirm`。
@@ -83,7 +83,7 @@ export function DeleteBlockedDialog({
   );
 }
 
-/** 字段变化二次确认（PRD §9.5 / A36）：允许保存，但要让人知道谁会受影响。 */
+/** 字段变化二次确认：允许保存，但要让人知道谁会受影响。 */
 export function FieldChangeDialog({
   refScreens,
   onCancel,

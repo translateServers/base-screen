@@ -2,7 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsObject, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 import { AGENT_MATERIAL_INSTRUCTION_MAX } from '../agent-material';
 
-/** 组件工坊「让智能体起草」（ADR-0116 D7）：一句话描述要的组件；修复轮另带上一轮原文与体检结论。 */
+/** 组件工坊「让智能体起草」：一句话描述要的组件；修复轮另带上一轮原文与体检结论。 */
 export class AgentMaterialDto {
   @ApiProperty({
     description: '用户对组件的一句话描述',

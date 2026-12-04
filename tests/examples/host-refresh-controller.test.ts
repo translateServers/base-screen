@@ -25,7 +25,7 @@ const monitor = BOARD_MONITOR_DOCUMENT as unknown as {
   readonly dataSources: readonly never[];
 };
 const components = monitor.components;
-/** 灯阵与图例共享文档级实例 `devices`（ADR-0100 F4）：控制器按实例分组，代表组件是灯阵。 */
+/** 灯阵与图例共享文档级实例 `devices`：控制器按实例分组，代表组件是灯阵。 */
 const dataSources = monitor.dataSources;
 
 interface RefreshRecord {
@@ -97,7 +97,7 @@ describe('host refresh controller · 节拍表真的驱动种子组件', () => {
     expect(firstAt('kpi-online-value')).toBe(
       DEFAULT_REFRESH_INTERVALS['metric.device_online_rate'],
     );
-    // 推送实例（ADR-0104）：OEE 读数与产量趋势由渲染器订阅更新，轮询控制器永不排期。
+    // 推送实例：OEE 读数与产量趋势由渲染器订阅更新，轮询控制器永不排期。
     expect(firstAt('kpi-oee-value')).toBeUndefined();
     expect(firstAt('trend-output')).toBeUndefined();
     // 15s：工序链 + 主轴负载水位（B2 补的 C16）

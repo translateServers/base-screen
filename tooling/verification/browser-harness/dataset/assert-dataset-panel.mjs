@@ -392,7 +392,7 @@ export async function assertDatasetPanelInteraction(designer, page) {
     throw new Error(`BROWSER_HARNESS_DATASET_ACTION_BAR_OVERLAP_FAILED:${JSON.stringify(gutter)}`);
   }
 
-  // 3) 宿主连接：检查器里三通道全 ready 时**没有独立的 host-link 段**（PRD §6.2：通道正常时
+  // 3) 宿主连接：检查器里三通道全 ready 时**没有独立的 host-link 段**（通道正常时
   //    不必占一整段），但三颗灯必须画在来源卡里（设计稿 `.health`）。这两条成对：
   //    只断「没有段」会允许灯整个消失；只断「有灯」会允许又把整段塞回检查器。
   //    工作台那一侧是另一组判据（见下方 workbenchSurface）。

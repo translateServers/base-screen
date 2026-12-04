@@ -60,7 +60,7 @@ function setup(resourcePort?: ScreenHostResourcePort) {
   return { root, renderer, changes, diagnostics };
 }
 
-describe('renderer component states (ADR-0110)', () => {
+describe('renderer component states', () => {
   it('switches states from component data in case order and falls back to default', async () => {
     const { root, renderer, changes } = setup();
     const render = (value: number) =>

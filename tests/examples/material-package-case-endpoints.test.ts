@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 /**
- * ADR-0119 跨案例隔离：三端组件库各自查询 `case/<host>` 接口，
+ * 跨案例隔离：三端组件库各自查询 `case/<host>` 接口，
  * 不再共享旧的混合 `/material-packages` 列表。
  */
 const HOSTS = [
@@ -23,7 +23,7 @@ function read(path: string): string {
   return readFileSync(path, 'utf8');
 }
 
-describe('material package case endpoints (ADR-0119)', () => {
+describe('material package case endpoints', () => {
   it('keeps the three API clients identical and scoped by case', () => {
     const sources = HOSTS.map((host) => read(host.api));
     expect(sources[0]).toBe(sources[1]);

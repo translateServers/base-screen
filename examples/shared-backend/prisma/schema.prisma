@@ -16,7 +16,7 @@ datasource db {
 /// 后端只做存取与 revision 乐观锁，不理解文档内部结构。
 model Screen {
   id           String              @id @default(uuid())
-  /// 归属案例宿主（ADR-0119 跨案例隔离）：vanilla | vue | react。三端各自只看自己的大屏，
+  /// 归属案例宿主（跨案例隔离）：vanilla | vue | react。三端各自只看自己的大屏，
   /// 避免在 A 端创建、引用了 A 端独有物料的大屏出现在 B 端导致物料缺失报错。
   caseName     String              @default("vanilla")
   name         String
@@ -28,7 +28,7 @@ model Screen {
   @@index([caseName])
 }
 
-/// 宿主素材库（ADR-0089）：文件落在 data/assets/，这张表只存元数据与稳定 id。
+/// 宿主素材库：文件落在 data/assets/，这张表只存元数据与稳定 id。
 /// Screen Document 只保存 resourceType + resourceId，不保存这里的任何 URL。
 model Asset {
   id        String   @id @default(uuid())
@@ -50,7 +50,7 @@ model Asset {
   @@index([expiresAt])
 }
 
-/// 在线物料包（ADR-0090）：宿主生成并审核的 ESM 代码与 Manifest，只存储、不执行。
+/// 在线物料包：宿主生成并审核的 ESM 代码与 Manifest，只存储、不执行。
 /// 同一 type 至多一条；代码更新使用新 tagName + 新 constructor（见 Manifest）。
 model MaterialPackage {
   id        String   @id @default(uuid())
@@ -61,7 +61,7 @@ model MaterialPackage {
   code      String
   /// JSON 字符串：完整 Manifest，必须与代码里的 static manifest 一致
   manifest  String
-  /// JSON 字符串：L3 隔离代码物料的发布签名（ADR-0117 D11），非 L3 物料为 null
+  /// JSON 字符串：L3 隔离代码物料的发布签名，非 L3 物料为 null
   attestation String?
   revision  Int      @default(1)
   createdAt DateTime @default(now())
@@ -70,12 +70,12 @@ model MaterialPackage {
   @@index([updatedAt])
 }
 
-/// 组件库草稿（ADR-0106 D3）：原子组件的编辑中版本，与已发布的 `MaterialPackage` 分开存。
+/// 组件库草稿：原子组件的编辑中版本与已发布的 `MaterialPackage` 分开存。
 /// `source` 是规格模块源码（`export const spec` + `export function render`），只存储、不执行；
 /// 发布成功后由前端删除草稿，因此「有草稿」即「有未发布的改动」。
 model ComponentDraft {
   id        String   @id @default(uuid())
-  /// 归属案例宿主（ADR-0119 跨案例隔离）：同一 type 允许在三端各有一份草稿。
+  /// 归属案例宿主（跨案例隔离）：同一 type 允许在三端各有一份草稿。
   caseName  String   @default("vanilla")
   /// 稳定物料 type，与 MaterialPackage.type 对应（首次发布前也已确定）
   type      String
@@ -89,9 +89,9 @@ model ComponentDraft {
   @@index([updatedAt])
 }
 
-/// 组件库组合（ADR-0106 §2.6）：分片定义（ADR-0100）的 JSON，插入即展开，文档不记录来源。
+/// 组件库组合：分片定义的 JSON，插入即展开，文档不记录来源。
 model ComponentFragment {
-  /// 归属案例宿主（ADR-0119 跨案例隔离）：同一 `id` 允许在三端各有一份组合。
+  /// 归属案例宿主（跨案例隔离）：同一 `id` 允许在三端各有一份组合。
   caseName   String   @default("vanilla")
   /// 分片 id：跨构建稳定，即物料库条目身份；仅在同一 case 内唯一
   id         String
@@ -107,7 +107,7 @@ model ComponentFragment {
   @@index([updatedAt])
 }
 
-/// 数据源台账（PRD §8.1）。内置 4 个数据集**不入表**：它们由
+/// 数据源台账。内置 4 个数据集**不入表**：它们由
 /// `src/datasets/dataset-definitions.ts` 的代码常量提供，落表会产生两份会漂移的真理。
 model DataSource {
   id          String   @id @default(uuid())

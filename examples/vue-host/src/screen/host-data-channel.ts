@@ -33,7 +33,7 @@ const DEMO_METRIC = 'demo_metric';
 const DEMO_SERIES = 'demo_series';
 const DEMO_RANKING = 'demo_ranking';
 const HOST_IMAGE = 'host_image';
-/** 告警汇总（ADR-0110 §2.6）：resourceId 是告警 key，值为 `{ level, count }`，只推送不轮询。 */
+/** 告警汇总：resourceId 是告警 key，值为 `{ level, count }`，只推送不轮询。 */
 const ALARM = 'alarm';
 const AUTHORIZED_RESOURCE_TYPES = new Set([
   DEMO_METRIC,
@@ -44,7 +44,7 @@ const AUTHORIZED_RESOURCE_TYPES = new Set([
 ]);
 /** 最后一个告警读者离开后保留告警连接的时长。 */
 const ALARM_LINGER_MS = 2_000;
-/** 可订阅推送的类型（ADR-0104），须与 `host-resource-plugin` 的 `delivery.push` 声明一致。 */
+/** 可订阅推送的类型，须与 `host-resource-plugin` 的 `delivery.push` 声明一致。 */
 const PUSH_RESOURCE_TYPES = new Set([DEMO_METRIC, DEMO_SERIES]);
 const DEFAULT_POINTS = 24;
 const MAX_POINTS = 120;
@@ -62,7 +62,7 @@ const STREAM_LINGER_MS = 2_000;
  */
 export function createHostResourcePort(): ScreenHostResourcePort {
   const streams = createSubscriptionHub<ScreenHostResourceRequest>({
-    // 复用键只由资源身份与参数派生，不混入会话或凭证（ADR-0104 §2.1）。
+    // 复用键只由资源身份与参数派生，不混入会话或凭证。
     keyOf: (request) =>
       `${request.resourceType}:${request.resourceId}:${readPoints(request.params.points)}`,
     open: createSseSubscribe<ScreenHostResourceRequest>({

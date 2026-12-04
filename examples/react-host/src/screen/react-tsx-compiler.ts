@@ -3,17 +3,17 @@ import { scanBaseScreenDangerousRenderCode } from 'base-screen/plugins';
 import * as ts from 'typescript';
 
 /**
- * React TSX → 编译产物文本(ADR-0119 §3.2 / §3.4a,2026-12-01 方向 A)。
+ * React TSX → 编译产物文本(2026-12-01)。
  *
  * 只在 examples/react-host 内使用,不进 `packages/plugin-sdk`(AGENTS.md 包边界)。复用仓库已信任、
  * CI 天天验证的 `typescript` 工具链(`transpileModule`),不引入 `sucrase` 等此前从未出现过的转译器
- * (ADR-0119 §3.2、§3.8:供应链面积最小化)。
+ * (供应链面积最小化)。
  *
  * 输出是一段**零裸导入的 ESM 模块文本**:`export function create(runtime) { ... return Component; }`,
  * `runtime.react` 由加载器在求值时注入,与宿主持有的是同一个 React 实例(保证 hooks 身份一致)。
  *
  * 编译函数本身是纯函数、确定性;浏览器里由 `online-authoring-adapter.ts` 放进宿主专属 Worker 执行,
- * 非 Worker 环境(jsdom/Node 单测)才退回主线程,两条路径产物逐字一致(ADR-0119 §3.2)。
+ * 非 Worker 环境(jsdom/Node 单测)才退回主线程,两条路径产物逐字一致。
  *
  * **本切片明确收紧的作者面(S2 最小 TSX 组件验收范围,不是静默限制)**:默认导出只支持具名或匿名的
  * `export default function Name(props) { ... }` 函数声明形式;其它默认导出写法(箭头函数常量、

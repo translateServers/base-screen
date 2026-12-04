@@ -30,20 +30,20 @@ function appearanceFields(manifest: BaseScreenMaterialManifest): BaseScreenMater
   return (manifest.editorDescriptor?.appearance ?? []).flatMap((section) => [...section.fields]);
 }
 
-describe('official material editor descriptors (ADR-0099 §2.4)', () => {
+describe('official material editor descriptors', () => {
   it('every official material arranges its appearance with a descriptor', () => {
     for (const manifest of OFFICIAL_MANIFESTS) {
       expect(appearanceFields(manifest).length, manifest.type).toBeGreaterThan(0);
     }
   });
 
-  it('conforms to the inspector form paradigm (ADR-0102 R9/R11–R14)', () => {
+  it('conforms to the inspector form paradigm', () => {
     expect(
       OFFICIAL_MANIFESTS.flatMap((manifest) => auditBaseScreenMaterialEditorForm(manifest)),
     ).toEqual([]);
   });
 
-  it('keeps the descriptor as the only form source (ADR-0102 D1)', () => {
+  it('keeps the descriptor as the only form source', () => {
     // 扁平面板为空：单选、多选批量与条件样式都从描述符识别字段，不会再出现两份声明漂移。
     for (const manifest of OFFICIAL_MANIFESTS) {
       expect(manifest.propertyPanel, manifest.type).toEqual([]);

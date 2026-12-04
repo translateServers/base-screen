@@ -171,7 +171,7 @@ const DEVICE_LIMIT_PARAMETER: DatasetParameterDefinition = {
   maximum: 48,
 };
 
-/** 三个 P0 数据集 + 两个产线汇总（ADR-0115）+ 一个 P1 定义（`monitor.crew` 本轮只定义不接线）。 */
+/** 三个 P0 数据集 + 两个产线汇总 + 一个 P1 定义（`monitor.crew` 本轮只定义不接线）。 */
 export const DATASET_DEFINITIONS: readonly DatasetDefinition[] = [
   {
     datasetId: 'monitor.devices',
@@ -218,7 +218,7 @@ export const DATASET_DEFINITIONS: readonly DatasetDefinition[] = [
     ],
   },
   {
-    // 联动示例的来源（ADR-0115）：点一行把 `line` 写进其他数据集的产线参数。
+    // 联动示例的来源：点一行把 `line` 写进其他数据集的产线参数。
     datasetId: 'monitor.lines',
     name: '产线概览',
     description: '每条产线一行：设备数、运行与故障台数、平均负载与近 1 小时异常条数。',
@@ -227,7 +227,7 @@ export const DATASET_DEFINITIONS: readonly DatasetDefinition[] = [
     parameters: [],
   },
   {
-    // 单行数据集（ADR-0114 F1 / ADR-0115）：指标卡能绑真实数据，阈值状态才有意义。
+    // 单行数据集：指标卡能绑真实数据，阈值状态才有意义。
     datasetId: 'monitor.line-summary',
     name: '产线汇总',
     description: '所选产线的单行汇总：设备数、运行与故障台数、平均负载与近 1 小时异常条数。',

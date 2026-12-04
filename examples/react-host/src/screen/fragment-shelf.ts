@@ -13,10 +13,10 @@ import { loadHostRuntime } from './host-runtime';
 import { METRIC_CARD_FRAGMENT } from './metric-value';
 
 /**
- * 宿主的组件工坊接线（ADR-0105，三端逐字共享）：原子组件存到后端 `MaterialPackage`（ADR-0090），
+ * 宿主的组件工坊接线（三端逐字共享）：原子组件存到后端 `MaterialPackage`，
  * 组合组件存到 localStorage（示例级；真实宿主应落自己的后端），预置「指标卡」只读。
  *
- * 设计器的「存为组合」只派发保存请求，命名、归类、体检与保存都在工坊里完成（ADR-0100 第二阶段）。
+ * 设计器的「存为组合」只派发保存请求，命名、归类、体检与保存都在工坊里完成（第二阶段）。
  * 在线组件的加载与热刷新沿用 `host-runtime`：启动时装载全部包，发布后 `applyOnlineMaterialPackage`。
  */
 const FRAGMENT_STORAGE_KEY = 'base-screen-example:workshop-fragments';

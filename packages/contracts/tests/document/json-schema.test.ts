@@ -180,7 +180,7 @@ describe('SCREEN_DOCUMENT_JSON_SCHEMA', () => {
   });
 });
 
-describe('SCREEN_DOCUMENT_JSON_SCHEMA push update policy (ADR-0104)', () => {
+describe('SCREEN_DOCUMENT_JSON_SCHEMA push update policy', () => {
   const dataSource = (propertiesOf(schema).dataSources as { items: Record<string, unknown> }).items;
   const updatePolicy = propertiesOf(dataSource).updatePolicy as Record<string, unknown>;
 

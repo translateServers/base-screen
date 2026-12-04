@@ -87,7 +87,7 @@ const STATE_NAMES: Readonly<Record<string, string>> = {
 };
 
 /**
- * 组件状态（ADR-0110）以组件自身数据为判定取值，这里用于等级 / 超标着色。AQI 等级由示例后端按
+ * 组件状态以组件自身数据为判定取值，这里用于等级 / 超标着色。AQI 等级由示例后端按
  * HJ 633-2012 计算并随数据返回（宿主给分级），外观由本屏的状态决定。
  */
 function addStates(id: string, rules: readonly StateRule[]): void {
@@ -814,7 +814,7 @@ export const BOARD_AIR_QUALITY_DOCUMENT = {
     },
   ],
   blueprint: {
-    // 节点图（ADR-0107）：城市表 rowClick → 写 city；两个时间窗文本 valueClick → 写 hours。
+    // 节点图：城市表 rowClick → 写 city；两个时间窗文本 valueClick → 写 hours。
     nodes: [
       { kind: 'component' as const, id: 'component:city-board', componentId: 'city-board' },
       { kind: 'component' as const, id: 'component:window-24-text', componentId: 'window-24-text' },

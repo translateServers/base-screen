@@ -4,7 +4,7 @@ import { scanBaseScreenDangerousRenderCode } from 'base-screen/plugins';
 import * as ts from 'typescript';
 
 /**
- * Vue SFC → 编译产物文本(ADR-0119 §3.2 / §3.4a,2026-12-01 方向 A)。
+ * Vue SFC → 编译产物文本(2026-12-01)。
  *
  * 只在 examples/vue-host 内使用,不进 `packages/plugin-sdk`(AGENTS.md 包边界:`packages/*` 外部依赖
  * 白名单极严,框架专属的编译/挂载逻辑必须留在案例宿主自己的代码里)。
@@ -13,7 +13,7 @@ import * as ts from 'typescript';
  * `runtime.vue` 由加载器在求值时注入,与宿主持有的是同一个 Vue 实例(保证 `h`/`reactive`/组件身份一致)。
  *
  * 编译函数本身是纯函数、确定性;浏览器里由 `online-authoring-adapter.ts` 放进宿主专属 Worker 执行,
- * 非 Worker 环境(jsdom/Node 单测)才退回主线程,两条路径产物逐字一致(ADR-0119 §3.2)。
+ * 非 Worker 环境(jsdom/Node 单测)才退回主线程,两条路径产物逐字一致。
  */
 
 const MAX_SOURCE_BYTES = 64 * 1024;
@@ -41,7 +41,7 @@ function errorMessage(error: unknown): string {
 /**
  * 把 Vue SFC 源码编译成零裸导入的模块文本。要求 `<script setup>` + `<template>`；
  * `<style>` / `<style scoped>` 由 `@vue/compiler-sfc` 的 `compileStyle` 编译成 CSS 文本，
- * 随组件定义一起交给挂载元素注入 shadow root（ADR-0119 §3.2：作用域样式是适配器职责）。
+ * 随组件定义一起交给挂载元素注入 shadow root（作用域样式是适配器职责）。
  * `<style module>`（CSS Modules）不在 ADR 的非目标之外被承诺，明确拒绝。
  */
 export function compileVueSfcToModule(

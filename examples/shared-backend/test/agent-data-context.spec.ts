@@ -5,7 +5,7 @@ import { buildEditOpsSystemPrompt, readEditOps } from '../src/agent/agent-sessio
 import { buildIntentSystemPrompt } from '../src/agent/agent-spec';
 
 /**
- * ADR-0114 S4（后端一侧）：宿主随数据集引用上送的画像与候选，只读、校验形状后写进意图提示词。
+ * （后端一侧）：宿主随数据集引用上送的画像与候选，只读、校验形状后写进意图提示词。
  */
 describe('agent data context', () => {
   const reference = {

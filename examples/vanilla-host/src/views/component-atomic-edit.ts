@@ -82,15 +82,15 @@ import {
 import type { ComponentDraftShape, OnlineMaterialPackageShape } from '../types';
 
 /**
- * 原子组件编辑器（ADR-0106 §2.3 / brief P2）：全页三栏 + 底部代码面板。
+ * 原子组件编辑器：全页三栏 + 底部代码面板。
  *
  * - 左栏「结构」：数据形状、读数格式、可调项列表（按检查器分组、可拖动排序）；
  * - 中栏「预览」：可拖拽改尺寸的实时预览，四态 / 背景 / 缩放切换，下方是 CodeMirror 代码面板；
  * - 右栏「检查器」：选中可调项时编辑它的定义；否则按编译出的描述符呈现检查器，并直接改默认值。
  *
- * 改动自动存为草稿（ADR-0106 D3），不影响已发布版本；「发布」先体检，再写在线物料包并热刷新。
- * L2 模板物料（ADR-0116，规格带 `template`）没有渲染代码：底部面板换成模板 JSON，体检的 TPL 结论定位到这里。
- * L3 隔离代码组件（ADR-0117，规格带 `isolated`）：底部面板是组件代码（导出 `create(env)`），预览跑在沙箱里；
+ * 改动自动存为草稿，不影响已发布版本；「发布」先体检，再写在线物料包并热刷新。
+ * L2 模板物料（规格带 `template`）没有渲染代码：底部面板换成模板 JSON，体检的 TPL 结论定位到这里。
+ * L3 隔离代码组件（规格带 `isolated`）：底部面板是组件代码（导出 `create(env)`），预览跑在沙箱里；
  * 发布前在沙箱里试运行，再经审核视图（代码差异、试运行画面、预置库、事件）确认。
  * 规格词汇（section / kind / visibleWhen …）不出现在界面上，作者用语见 `component-library.ts`。
  */
@@ -161,11 +161,11 @@ export const componentAtomicEditView: ViewModule = {
     let sectionManagerRelease: (() => void) | undefined;
     let editingSectionId: string | undefined;
 
-    /** 内置 6 项 + 当前规格自定义分组（ADR-0120 §4.1），每次调用都按当前 spec 重新算。 */
+    /** 内置 6 项 + 当前规格自定义分组，每次调用都按当前 spec 重新算。 */
     const sectionOptions = (): readonly ComponentSectionOption[] => componentSectionOptions(spec);
     const sectionTargetOf = (id: string): 'props' | 'style' =>
       sectionOptions().find((section) => section.id === id)?.target ?? 'props';
-    /** 代码面板当前形态（ADR-0120 §4.2 复制触发代码用得到）：组件的形态打开时定下，页面内不切换。 */
+    /** 代码面板当前形态（复制触发代码用得到）：组件的形态打开时定下，页面内不切换。 */
     const codeMode = (): 'render' | 'isolated' | 'template' =>
       templateText !== undefined ? 'template' : isolated ? 'isolated' : 'render';
 
@@ -538,7 +538,7 @@ export const componentAtomicEditView: ViewModule = {
       );
     };
 
-    /** L3：运行环境——说明沙箱的限制，勾选要用的宿主预置库（ADR-0117 D5 / D9）。 */
+    /** L3：运行环境——说明沙箱的限制，勾选要用的宿主预置库。 */
     const renderIsolatedBlock = (): HTMLElement => {
       const block = panelBlock('运行环境', 'isolated');
       block.dataset.componentIsolated = '';
@@ -645,7 +645,7 @@ export const componentAtomicEditView: ViewModule = {
       return block;
     };
 
-    // ———————— 左栏：事件（ADR-0120 §4.2） ————————
+    // ———————— 左栏：事件 ————————
 
     const renderEventsBlock = (): HTMLElement => {
       const block = panelBlock('事件', 'events');
@@ -794,7 +794,7 @@ export const componentAtomicEditView: ViewModule = {
     };
 
     /**
-     * 改事件名（ADR-0120 §4.2 的 `{ name, label, payload? }` 里 name 是作者可管理的身份）。
+     * 改事件名（`{ name, label, payload? }` 里 name 是作者可管理的身份）。
      * 不重写作者代码里的触发调用——那是源码，不能猜；只提示作者自己同步。
      */
     const renameEvent = (from: string, input: HTMLInputElement): void => {
@@ -832,7 +832,7 @@ export const componentAtomicEditView: ViewModule = {
       updateEvent(event.name, renameEventPayloadField(event, from, next));
     };
 
-    /** 复制触发代码到剪贴板（ADR-0120 §4.2）：L2 模板物料没有代码可触发，调用方已经把按钮藏起来了。 */
+    /** 复制触发代码到剪贴板：L2 模板物料没有代码可触发，调用方已经把按钮藏起来了。 */
     const copyEventTrigger = async (
       event: BaseScreenMaterialSpecEvent,
       mode: 'render' | 'isolated',
@@ -842,7 +842,7 @@ export const componentAtomicEditView: ViewModule = {
       showToast(`已复制：${snippet}`, 'success');
     };
 
-    // ———————— 自定义分组管理弹层（ADR-0120 §4.1） ————————
+    // ———————— 自定义分组管理弹层 ————————
 
     const addCustomSectionAction = (
       label: string,
@@ -1426,7 +1426,7 @@ export const componentAtomicEditView: ViewModule = {
       insertFieldAccess(field);
     };
 
-    /** 机制一（ADR-0120 §4.3）：新建字段的同一瞬间，代码里长出对应的访问点。 */
+    /** 新建字段的同一瞬间，代码里长出对应的访问点。 */
     const insertFieldAccess = (field: Field): void => {
       if (code === undefined || templateText !== undefined) return;
       const insertion = fieldInsertion(
@@ -1508,7 +1508,7 @@ export const componentAtomicEditView: ViewModule = {
         selected = sorted.findIndex((item) => item.key === next.key);
         spec = { ...spec, fields: sorted };
         changed({ left: true, right: redrawRight });
-        // 机制二（ADR-0120 §4.3）：改名后温和高亮源码里的旧引用。
+        // 改名后温和高亮源码里的旧引用。
         if (previousKey !== next.key && templateText === undefined) {
           code?.highlightMatches(
             renameHighlightTexts(isolated ? 'isolated' : 'render', spec, field),
@@ -2056,7 +2056,7 @@ export const componentAtomicEditView: ViewModule = {
         const warnings = findings.length - errors.length;
         let trial: IsolatedTrialResult | undefined;
         if (isolated) {
-          // L3：先在沙箱里试运行（ADR-0117 D11 第 3 步），通过了再进审核视图（第 4 步）。
+          // L3：先在沙箱里试运行，通过了再进审核视图。
           publishButton.textContent = '试运行中…';
           try {
             trial = await trialRunIsolatedMaterial(spec, renderBody);
@@ -2587,7 +2587,7 @@ function defaultEditor(
 // ———————————————————————————— 对话框 ————————————————————————————
 
 /**
- * L3 发布前的人工审核（ADR-0117 D11 第 4 步）：代码差异、沙箱试运行画面、用到的预置库与事件。
+ * L3 发布前的人工审核：代码差异、沙箱试运行画面、用到的预置库与事件。
  * 审核人看完点「确认发布」才写包；智能体不能走到这一步。
  */
 function reviewIsolatedDialog(options: {
