@@ -5,6 +5,7 @@ import type {
 } from '@base-screen/plugin-core';
 import { failure, prefixFailure } from './diagnostics.js';
 import {
+  type BaseScreenCustomElementRegistry,
   type BaseScreenMaterialDefinition,
   type CreateMaterialDefinitionOptions,
 } from './material-definition.js';
@@ -21,7 +22,7 @@ export interface BaseScreenPluginPackage {
   readonly id: string;
   readonly plugin: BaseScreenPluginRuntime;
   readonly materials: readonly BaseScreenMaterialDefinition[];
-  define(): ScreenParseResult<{
+  define(registry?: BaseScreenCustomElementRegistry): ScreenParseResult<{
     readonly runtime: BaseScreenPluginRuntime;
     readonly materials: readonly BaseScreenMaterialCatalogEntry[];
   }>;
@@ -93,7 +94,7 @@ export function createPluginPackage(
       id,
       plugin: defined.value,
       materials: definitions,
-      define: () => definePluginPackage(defined.value, materialPackage),
+      define: (registry) => definePluginPackage(defined.value, materialPackage, registry),
     },
     diagnostics: [],
   };
@@ -102,6 +103,7 @@ export function createPluginPackage(
 function definePluginPackage(
   runtime: BaseScreenPluginRuntime,
   materialPackage: BaseScreenMaterialPackage | undefined,
+  registry?: BaseScreenCustomElementRegistry,
 ): ScreenParseResult<{
   readonly runtime: BaseScreenPluginRuntime;
   readonly materials: readonly BaseScreenMaterialCatalogEntry[];
@@ -113,7 +115,7 @@ function definePluginPackage(
       diagnostics: [],
     };
   }
-  const defined = materialPackage.define();
+  const defined = materialPackage.define(registry);
   if (!defined.ok) return defined;
   return {
     ok: true,

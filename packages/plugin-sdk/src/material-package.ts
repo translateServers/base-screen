@@ -2,6 +2,7 @@ import type { ScreenDiagnostic, ScreenParseResult } from '@base-screen/contracts
 import type { BaseScreenMaterialCatalogEntry } from '@base-screen/plugin-core';
 import { failure, prefixFailure, sortDiagnostics } from './diagnostics.js';
 import {
+  type BaseScreenCustomElementRegistry,
   type BaseScreenMaterialDefinition,
   type CreateMaterialDefinitionOptions,
   createMaterialDefinition,
@@ -15,7 +16,9 @@ export interface CreateMaterialPackageOptions {
 export interface BaseScreenMaterialPackage {
   readonly id: string;
   readonly materials: readonly BaseScreenMaterialDefinition[];
-  define(): ScreenParseResult<readonly BaseScreenMaterialCatalogEntry[]>;
+  define(
+    registry?: BaseScreenCustomElementRegistry,
+  ): ScreenParseResult<readonly BaseScreenMaterialCatalogEntry[]>;
 }
 
 const MAX_PACKAGE_MATERIALS = 512;
@@ -121,7 +124,7 @@ export function createMaterialPackage(
     value: {
       id: record.id,
       materials: materialsFreeze,
-      define: () => defineMaterialPackage(materialsFreeze),
+      define: (registry) => defineMaterialPackage(materialsFreeze, registry),
     },
     diagnostics: [],
   };
@@ -129,11 +132,13 @@ export function createMaterialPackage(
 
 function defineMaterialPackage(
   definitions: readonly BaseScreenMaterialDefinition[],
+  registryOverride?: BaseScreenCustomElementRegistry,
 ): ScreenParseResult<readonly BaseScreenMaterialCatalogEntry[]> {
+  const registry = registryOverride ?? globalThis.customElements;
   // 注册前对全部 tagName 做冲突预检：任一冲突即整体失败，不产生部分注册副作用。
   const diagnostics: ScreenDiagnostic[] = [];
   for (let index = 0; index < definitions.length; index++) {
-    const conflict = findTagConflict(definitions[index]!);
+    const conflict = findTagConflict(definitions[index]!, registry);
     if (conflict !== undefined) {
       diagnostics.push({ ...conflict, path: ['materials', index, 'tagName'] });
     }
@@ -143,7 +148,7 @@ function defineMaterialPackage(
   }
   const entries: BaseScreenMaterialCatalogEntry[] = [];
   for (let index = 0; index < definitions.length; index++) {
-    const defined = definitions[index]!.define();
+    const defined = definitions[index]!.define(registry);
     if (!defined.ok) {
       // 预检通过后注册仍失败（如浏览器拒绝定义）：不进入结果，已注册条目仍留在浏览器全局。
       return {
@@ -161,8 +166,10 @@ function defineMaterialPackage(
   return { ok: true, value: Object.freeze(entries), diagnostics: [] };
 }
 
-function findTagConflict(definition: BaseScreenMaterialDefinition): ScreenDiagnostic | undefined {
-  const registry = globalThis.customElements;
+function findTagConflict(
+  definition: BaseScreenMaterialDefinition,
+  registry: BaseScreenCustomElementRegistry | undefined,
+): ScreenDiagnostic | undefined {
   if (registry === undefined) {
     return undefined;
   }

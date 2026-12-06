@@ -308,6 +308,7 @@ const pluginManager = createBaseScreenPluginManager({
     [PLUGIN_MATERIALS_ID]: [
       'command.execute',
       'design.read',
+      'data.process',
       PLUGIN_METRICS_BLUEPRINT_CAPABILITY,
       PLUGIN_PIPELINE_ACTION_CAPABILITY,
     ],

@@ -1,4 +1,9 @@
-import type { ScreenDiagnostic, ScreenJsonValue, ScreenParseResult } from '@base-screen/contracts';
+import {
+  parseScreenJsonValue,
+  type ScreenDiagnostic,
+  type ScreenJsonValue,
+  type ScreenParseResult,
+} from '@base-screen/contracts';
 import {
   type BaseScreenPluginBlueprintActionHandler,
   type BaseScreenPluginCatalogEntry,
@@ -15,7 +20,10 @@ import {
   listContributionHandlerKinds,
   parsePluginCommandRequest,
 } from '@base-screen/plugin-core';
-import { CONTRIBUTION_KIND_PLAN } from './contribution-kind-plan.js';
+import {
+  CONTRIBUTION_KIND_PLAN,
+  requiredCapabilityForContribution,
+} from './contribution-kind-plan.js';
 import { createRuntimeContributionIndex } from './contributions.js';
 import { failure, sortDiagnostics } from './diagnostics.js';
 import {
@@ -433,19 +441,11 @@ class PluginManager implements BaseScreenPluginManager {
     }
     try {
       const result = await entry.handler(request.payload);
-      if (result === undefined) return { ok: true, value: null, diagnostics: [] };
-      if (
-        result === null ||
-        typeof result !== 'object' ||
-        typeof (result as { readonly ok?: unknown }).ok !== 'boolean'
-      ) {
-        return failure(
-          'PLUGIN_CORE_COMMAND_RESULT_INVALID',
-          [],
-          'Plugin blueprint action returned an invalid result.',
-        );
-      }
-      return result as ScreenParseResult<ScreenJsonValue>;
+      return normalizePluginHandlerResult(
+        result,
+        true,
+        'Plugin blueprint action returned an invalid result.',
+      );
     } catch {
       return failure(
         'PLUGIN_CORE_LIFECYCLE_INVALID',
@@ -487,18 +487,11 @@ class PluginManager implements BaseScreenPluginManager {
     }
     try {
       const result = await entry.handler(request.value, request.config);
-      if (
-        result === null ||
-        typeof result !== 'object' ||
-        typeof (result as { readonly ok?: unknown }).ok !== 'boolean'
-      ) {
-        return failure(
-          'PLUGIN_CORE_COMMAND_RESULT_INVALID',
-          [],
-          'Plugin data processor returned an invalid result.',
-        );
-      }
-      return result as ScreenParseResult<ScreenJsonValue>;
+      return normalizePluginHandlerResult(
+        result,
+        false,
+        'Plugin data processor returned an invalid result.',
+      );
     } catch {
       return failure(
         'PLUGIN_CORE_LIFECYCLE_INVALID',
@@ -542,21 +535,11 @@ class PluginManager implements BaseScreenPluginManager {
     }
     try {
       const result = await command.handler(parsed.value.args);
-      if (result === undefined) {
-        return { ok: true, value: null, diagnostics: [] };
-      }
-      if (
-        result === null ||
-        typeof result !== 'object' ||
-        typeof (result as { readonly ok?: unknown }).ok !== 'boolean'
-      ) {
-        return failure(
-          'PLUGIN_CORE_COMMAND_RESULT_INVALID',
-          [],
-          'Plugin contribution command returned an invalid result.',
-        );
-      }
-      return result as ScreenParseResult<ScreenJsonValue>;
+      return normalizePluginHandlerResult(
+        result,
+        true,
+        'Plugin contribution command returned an invalid result.',
+      );
     } catch {
       return failure(
         'PLUGIN_CORE_LIFECYCLE_INVALID',
@@ -589,6 +572,59 @@ async function attemptActivation(plugin: PlannedPlugin): Promise<ActivationAttem
     return { ok: false, failure: activationFailure(plugin, 'hook') };
   }
   return { ok: true, session };
+}
+
+function normalizePluginHandlerResult(
+  result: unknown,
+  allowVoidResult: boolean,
+  invalidResultMessage: string,
+): ScreenParseResult<ScreenJsonValue> {
+  if (result === undefined && allowVoidResult) {
+    return { ok: true, value: null, diagnostics: [] };
+  }
+  const parsed = parseScreenJsonValue(result);
+  if (!parsed.ok || !isJsonObject(parsed.value)) {
+    return invalidPluginHandlerResult(invalidResultMessage);
+  }
+  const resultObject = parsed.value;
+  if (!isScreenDiagnosticArray(resultObject.diagnostics)) {
+    return invalidPluginHandlerResult(invalidResultMessage);
+  }
+  if (resultObject.ok === true && Object.hasOwn(resultObject, 'value')) {
+    return parsed.value as unknown as ScreenParseResult<ScreenJsonValue>;
+  }
+  if (resultObject.ok === false) {
+    return parsed.value as unknown as ScreenParseResult<ScreenJsonValue>;
+  }
+  return invalidPluginHandlerResult(invalidResultMessage);
+}
+
+function isJsonObject(
+  value: ScreenJsonValue,
+): value is { readonly [key: string]: ScreenJsonValue } {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isScreenDiagnosticArray(value: ScreenJsonValue | undefined): boolean {
+  return Array.isArray(value) && value.every(isScreenDiagnostic);
+}
+
+function isScreenDiagnostic(value: ScreenJsonValue): boolean {
+  if (!isJsonObject(value)) return false;
+  const path = value.path;
+  return (
+    (value.severity === 'error' || value.severity === 'warning') &&
+    typeof value.code === 'string' &&
+    typeof value.message === 'string' &&
+    Array.isArray(path) &&
+    path.every(
+      (part) => typeof part === 'string' || (typeof part === 'number' && Number.isFinite(part)),
+    )
+  );
+}
+
+function invalidPluginHandlerResult(message: string): ScreenParseResult<ScreenJsonValue> {
+  return failure('PLUGIN_CORE_COMMAND_RESULT_INVALID', [], message);
 }
 
 /** 激活失败的归一化记录：两类阶段文案固定，被捕获 error 不作任何投影。 */
@@ -777,11 +813,7 @@ function isContributionGranted(
   plugin: PlannedPlugin,
   contribution: BaseScreenPluginContribution,
 ): boolean {
-  const required = (contribution as { readonly requiredCapability?: unknown }).requiredCapability;
-  const capability =
-    typeof required === 'string'
-      ? required
-      : ((contribution as { readonly id?: unknown }).id as string | undefined);
+  const capability = requiredCapabilityForContribution(contribution);
   return capability !== undefined && plugin.grantedCapabilities.includes(capability);
 }
 

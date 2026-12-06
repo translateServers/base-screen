@@ -1,5 +1,14 @@
 # @base-screen/sdk
 
+## 0.2.3
+
+### Patch Changes
+
+- 修正插件物料在自定义 Custom Element 注册表中的注册路径，统一数据处理器的 `data.process` 声明与授权，并校验插件处理器返回的 JSON-safe 结果。
+- Updated dependencies
+  - @base-screen/plugin-core@0.2.2
+  - @base-screen/plugin-sdk@0.3.2
+
 ## 0.2.2
 
 ### Patch Changes

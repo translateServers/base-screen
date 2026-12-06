@@ -1,6 +1,6 @@
 {
   "name": "base-screen",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "可视化应用设计器与运行时基座：Viewer / Designer / 物料 / 插件 / 宿主接入辅助，单包分发、按子路径引入",
   "license": "MIT",
   "publishConfig": {

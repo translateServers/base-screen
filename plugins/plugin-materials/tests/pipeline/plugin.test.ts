@@ -64,6 +64,7 @@ describe('pipeline contributions in plugin-materials', () => {
 
   it('declares the capability its action requires', () => {
     const runtime = createPluginMaterialsRuntime();
+    expect(runtime.manifest.capabilities).toContain('data.process');
     expect(runtime.manifest.capabilities).toContain(PLUGIN_PIPELINE_ACTION_CAPABILITY);
   });
 

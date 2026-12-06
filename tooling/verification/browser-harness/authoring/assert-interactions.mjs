@@ -413,15 +413,20 @@ export async function assertAuthoringMarquee(page, designer) {
   const batchChrome = await designer.locator('[data-right-panel]').evaluate((panel) => ({
     title: panel.querySelector('[data-right-panel-title]')?.textContent,
     arrangeButtons: panel.querySelectorAll('.designer-inspector-batch-arrange-button').length,
-    positionValues: panel.querySelectorAll('.designer-inspector-batch-readonly input:disabled')
-      .length,
+    positionControls: ['x', 'y'].filter(
+      (axis) => panel.querySelector(`[data-multi-property="${axis}"]`) !== null,
+    ).length,
+    positionDisabled: panel.querySelectorAll(
+      '[data-multi-property="x"]:disabled, [data-multi-property="y"]:disabled',
+    ).length,
     hasUnifiedStyle: panel.querySelector('.designer-inspector-batch-unified-style') !== null,
     tabsDisplay: getComputedStyle(panel.querySelector('.inspector-tabs')).display,
   }));
   if (
     batchChrome.title !== '\u6279\u91cf\u914d\u7f6e' ||
     batchChrome.arrangeButtons !== 8 ||
-    batchChrome.positionValues !== 2 ||
+    batchChrome.positionControls !== 2 ||
+    batchChrome.positionDisabled !== 0 ||
     !batchChrome.hasUnifiedStyle ||
     batchChrome.tabsDisplay !== 'none'
   ) {

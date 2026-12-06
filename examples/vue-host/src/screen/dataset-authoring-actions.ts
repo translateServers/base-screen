@@ -13,9 +13,7 @@ interface DatasetAuthoringActionDetail {
   readonly componentId?: string | null;
 }
 
-export function attachDatasetAuthoringActions(
-  designer: BaseScreenDesignerElement,
-): () => void {
+export function attachDatasetAuthoringActions(designer: BaseScreenDesignerElement): () => void {
   const onAction = (event: Event): void => {
     const detail = (event as CustomEvent<DatasetAuthoringActionDetail>).detail;
     if (detail === undefined) return;

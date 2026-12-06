@@ -16,9 +16,9 @@ import {
   attachHostComponentEntry,
   HOST_COMPONENT_LIBRARY_GROUP_ID,
 } from '../screen/component-entry';
+import { attachDatasetAuthoringActions } from '../screen/dataset-authoring-actions';
 import { createHostCatalogPort } from '../screen/host-catalog-port';
 import { createHostResourcePort } from '../screen/host-data-channel';
-import { attachDatasetAuthoringActions } from '../screen/dataset-authoring-actions';
 import { createHostDatasetPort } from '../screen/host-dataset-port';
 import { createHostIntentHandler, readGrantedCapabilities } from '../screen/host-intent';
 import { createHostIntentReferenceCatalog } from '../screen/host-intent-reference';

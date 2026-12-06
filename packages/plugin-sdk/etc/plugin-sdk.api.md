@@ -134,6 +134,14 @@ export interface BaseScreenAuthoringFinding {
 }
 
 // @public (undocumented)
+export interface BaseScreenCustomElementRegistry {
+    // (undocumented)
+    readonly define: (tagName: string, element: CustomElementConstructor) => unknown;
+    // (undocumented)
+    readonly get: (tagName: string) => CustomElementConstructor | undefined;
+}
+
+// @public (undocumented)
 export type BaseScreenIsolatedMaterialAuditKind = 'csp' | 'error' | 'protocol' | 'rate' | 'circuit';
 
 // @public (undocumented)
@@ -205,7 +213,7 @@ export interface BaseScreenMaterialCustomSection {
 // @public (undocumented)
 export interface BaseScreenMaterialDefinition {
     // (undocumented)
-    define(): ScreenParseResult<BaseScreenMaterialCatalogEntry>;
+    define(registry?: BaseScreenCustomElementRegistry): ScreenParseResult<BaseScreenMaterialCatalogEntry>;
     // (undocumented)
     readonly element: BaseScreenMaterialConstructor;
     // (undocumented)
@@ -245,7 +253,7 @@ export interface BaseScreenMaterialLoadingState {
 // @public (undocumented)
 export interface BaseScreenMaterialPackage {
     // (undocumented)
-    define(): ScreenParseResult<readonly BaseScreenMaterialCatalogEntry[]>;
+    define(registry?: BaseScreenCustomElementRegistry): ScreenParseResult<readonly BaseScreenMaterialCatalogEntry[]>;
     // (undocumented)
     readonly id: string;
     // (undocumented)
@@ -628,7 +636,7 @@ export interface BaseScreenNumberFormatConfigOptions {
 // @public (undocumented)
 export interface BaseScreenPluginPackage {
     // (undocumented)
-    define(): ScreenParseResult<{
+    define(registry?: BaseScreenCustomElementRegistry): ScreenParseResult<{
         readonly runtime: BaseScreenPluginRuntime;
         readonly materials: readonly BaseScreenMaterialCatalogEntry[];
     }>;
@@ -953,10 +961,7 @@ export interface CreatePluginRegistrationOptions {
     readonly elements?: readonly BaseScreenPluginRegistrationElement[];
     readonly materials?: readonly (BaseScreenMaterialPackage | BaseScreenMaterialDefinition)[];
     readonly plugins?: readonly (BaseScreenPluginPackage | BaseScreenPluginRuntime)[];
-    readonly registry?: {
-        readonly define: (tagName: string, element: CustomElementConstructor) => unknown;
-        readonly get: (tagName: string) => CustomElementConstructor | undefined;
-    };
+    readonly registry?: BaseScreenCustomElementRegistry;
 }
 
 // @public

@@ -1658,8 +1658,7 @@ export function ComponentAtomicEditPage(): React.ReactElement {
                 codeMode === 'framework' ? 'react' : undefined,
               ),
           }),
-      language:
-        codeMode === 'template' ? 'json' : codeMode === 'framework' ? 'tsx' : 'javascript',
+      language: codeMode === 'template' ? 'json' : codeMode === 'framework' ? 'tsx' : 'javascript',
       readOnly: legacyReadOnly,
       onChange: (value) => {
         if (state.current.templateText !== undefined) {

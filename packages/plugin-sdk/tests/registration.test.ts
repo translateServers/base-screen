@@ -126,6 +126,47 @@ describe('createPluginRegistration', () => {
     });
   });
 
+  it('uses the injected registry for standalone, material-package and plugin-package materials', () => {
+    const registrations = new Map<string, CustomElementConstructor>();
+    const registry = {
+      get: (tagName: string) => registrations.get(tagName),
+      define: (tagName: string, element: CustomElementConstructor) => {
+        registrations.set(tagName, element);
+      },
+    };
+    const materialPackage = createMaterialPackage({
+      id: 'acme.registry-materials',
+      materials: [materialDefinition('acme-registry-pack-card', 'acme.registry-pack-card')],
+    });
+    const pluginPackage = createPluginPackage({
+      id: 'acme.registry-plugin',
+      plugin: runtime('acme.registry-plugin'),
+      materials: [materialDefinition('acme-registry-plugin-card', 'acme.registry-plugin-card')],
+    });
+    expect(materialPackage.ok).toBe(true);
+    expect(pluginPackage.ok).toBe(true);
+    if (!materialPackage.ok || !pluginPackage.ok) return;
+
+    const result = createPluginRegistration({
+      plugins: [pluginPackage.value],
+      materials: [
+        materialPackage.value,
+        materialDefinition('acme-registry-single-card', 'acme.registry-single-card'),
+      ],
+      registry,
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    const defined = result.value.define();
+    expect(defined.ok).toBe(true);
+    expect([...registrations.keys()].sort()).toEqual([
+      'acme-registry-pack-card',
+      'acme-registry-plugin-card',
+      'acme-registry-single-card',
+    ]);
+  });
+
   it('keeps plugin package materials out of standaloneMaterialTagNames', () => {
     withStubRegistry((registrations) => {
       const pluginPackage = createPluginPackage({
