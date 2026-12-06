@@ -196,12 +196,14 @@ export function verifyApiChangesets(baseRevision = resolveBaseRevision()) {
 
   const required = requiredChangesetPackages(reportPaths);
   // changeset 在 base 到 HEAD 之间创建并由 `changeset version` 消费时，不会留下文件 diff。
-  // 对这种首次提交即带版本发布的情况，包版本和 CHANGELOG 同批变化就是消费记录。
-  // 已存在于 base 的 changeset 删除仍需通过上面的路径校验声明和版本提升。
-  for (const packageName of required) {
-    const directory = directories.get(packageName);
-    if (directory !== undefined && releasedByChangesetVersion(directory, baseRevision)) {
-      recorded.add(packageName);
+  // 仅在整个 diff 中没有 changeset 路径时，包版本和 CHANGELOG 同批变化才作为发布记录。
+  // 若存在 changeset 添加或删除，则以上述实际声明为准，防止靠版本号绕过声明门禁。
+  if (changesetPaths.length === 0) {
+    for (const packageName of required) {
+      const directory = directories.get(packageName);
+      if (directory !== undefined && releasedByChangesetVersion(directory, baseRevision)) {
+        recorded.add(packageName);
+      }
     }
   }
   const missing = missingChangesetPackages(required, recorded);
