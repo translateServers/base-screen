@@ -282,10 +282,47 @@ export function updateDatasetCatalogResults(context: DesignerDatasetControllerCo
     typeof panel.closest === 'function'
       ? (panel.closest<HTMLElement>('.properties') ?? panel)
       : panel;
-  const roots = [panelHost, context.callbacks.getWorkbenchHost?.()];
+  // 放大后的来源选择器挂在顶层 overlay host：目录回包也要能就地替换它的结果区。
+  const roots = [
+    panelHost,
+    context.callbacks.getOverlayHost?.(),
+    context.callbacks.getWorkbenchHost?.(),
+  ];
   for (const root of roots) {
     for (const results of root?.querySelectorAll<HTMLElement>('[data-dataset-results]') ?? []) {
       results.replaceWith(renderDatasetCatalogResults(options));
+    }
+    // 放大选择器的脚注要跟着目录反馈走（加载中 / 已显示 N 个），
+    // 否则大目录翻页或搜索后脚注一直停在打开时的那句话。
+    for (const feedback of root?.querySelectorAll<HTMLElement>('[data-source-sheet-feedback]') ??
+      []) {
+      feedback.textContent = options.feedback;
+    }
+    // 窄浮层的脚注只报当前页条数：目录回包后就地更新，不整块重绘、不丢搜索焦点。
+    for (const count of root?.querySelectorAll<HTMLElement>('[data-source-sheet-dataset-count]') ??
+      []) {
+      count.textContent = DESIGNER_UI_TEXT.dataSource.pickerDatasetCount(options.items.length);
+    }
+    // 分页控件也跟着目录回包更新：页码、上一页/下一页可用性。
+    for (const label of root?.querySelectorAll<HTMLElement>('[data-source-sheet-page-label]') ??
+      []) {
+      label.textContent = DESIGNER_UI_TEXT.dataSource.pickerPage(
+        (options.catalogPageIndex ?? 0) + 1,
+      );
+    }
+    for (const previous of root?.querySelectorAll<HTMLButtonElement>(
+      '[data-source-sheet-page="previous"]',
+    ) ?? []) {
+      previous.disabled = options.catalogHasPreviousPage !== true;
+    }
+    for (const next of root?.querySelectorAll<HTMLButtonElement>(
+      '[data-source-sheet-page="next"]',
+    ) ?? []) {
+      next.disabled = options.catalogHasNextPage !== true;
+    }
+    for (const pager of root?.querySelectorAll<HTMLElement>('.designer-source-sheet-pager') ?? []) {
+      // 只有空目录才收起分页条：单页时按钮禁用但控件常驻，作者能看出目录是分页浏览的。
+      pager.hidden = options.items.length === 0;
     }
   }
   // 目录请求同时决定宿主连接段的状态灯：交回模型让 diff 决定（通常只有 host-link 变）。
@@ -433,6 +470,11 @@ function createDatasetPanelOptions(
       : { groupId: context.catalogController.groupId }),
     catalogOpen: context.state.catalogOpen,
     sourcePickerTab: context.state.sourcePickerTab,
+    sourcePickerExpanded: context.state.sourcePickerExpanded,
+    catalogPaged: context.catalogController.paged,
+    catalogPageIndex: context.catalogController.pageIndex,
+    catalogHasPreviousPage: context.catalogController.hasPreviousPage,
+    catalogHasNextPage: context.catalogController.hasNextPage,
     variableQuery: context.state.variableQuery,
     items: context.catalogController.items,
     cursor: context.catalogController.cursor,

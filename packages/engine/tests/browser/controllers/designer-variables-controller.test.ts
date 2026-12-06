@@ -31,6 +31,10 @@ class FakeElement {
     return child;
   }
 
+  append(...children: FakeElement[]): void {
+    for (const child of children) this.appendChild(child);
+  }
+
   addEventListener(): void {}
 
   setAttribute(name: string, value: string): void {
@@ -233,19 +237,21 @@ describe('designer variables controller', () => {
     });
   });
 
-  it('edits script filter, controlled mode, and automatic update fields inline', () => {
+  it('edits controlled mode and automatic update fields inline without exposing the filter', () => {
     const variable = {
       type: 'data-source' as const,
       id: 'region',
       name: 'region',
       initialValue: 'fallback',
       sourceId: 'region-source',
+      processorId: 'filter-region',
       controlled: false,
     };
     const { controller, panel, commands } = harness([variable]);
 
     controller.onClick(action('edit-config', 0));
-    const processor = panel.querySelector<FakeElement>('[data-variable-create-processor]');
+    expect(panel.querySelector('[data-variable-action="configure-filter"]')).toBeNull();
+    expect(panel.querySelector('[data-variable-filter-value]')).toBeNull();
     const controlled = panel.querySelector<FakeElement>('[data-variable-create-controlled]');
     const autoUpdate = panel.querySelector<FakeElement>('[data-variable-create-auto-update]');
     const interval = panel.querySelector<FakeElement>(
@@ -253,7 +259,6 @@ describe('designer variables controller', () => {
     );
     expect(panel.querySelector('[data-variable-action="confirm-config"]')).not.toBeNull();
     expect(descendants(panel).some((child) => child.textContent === '数据响应结果')).toBe(true);
-    processor!.value = 'filter-region';
     controlled!.checked = true;
     autoUpdate!.checked = true;
     interval!.value = '15';
@@ -289,9 +294,7 @@ describe('designer variables controller', () => {
     expect(valueInput?.getAttribute('aria-invalid')).toBe('true');
     const inlineError = panel.querySelector<FakeElement>('[data-variable-field-error="value"]');
     expect(inlineError?.hidden).toBe(false);
-    expect(inlineError?.textContent).toBe(
-      '初始值格式无效；对象、数组或带引号文本须使用有效 JSON。',
-    );
+    expect(inlineError?.textContent).toBe('对象、数组或带引号文本须为有效 JSON。');
   });
 
   it('rejects creating a variable with a duplicate name', () => {
@@ -568,6 +571,7 @@ describe('designer variables controller', () => {
 
     controller.onClick(action('add'));
     controller.onClick(action('create-type-data-source'));
+    controller.onClick(action('open-catalog'));
     await Promise.resolve();
     controller.onClick(action('select-host', undefined, { sourceId: 'region-id' }));
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -576,8 +580,11 @@ describe('designer variables controller', () => {
       name: 'region',
       description: 'Host region',
       sourceId: 'region-id',
+      catalogOpen: false,
     });
     expect(panel.querySelector('[data-variable-selected-host-id]')).not.toBeNull();
+    expect(panel.querySelector('[data-variable-catalog-search]')).toBeNull();
+    expect(panel.querySelector('[data-variable-source-card]')).not.toBeNull();
 
     controller.onClick(action('confirm-create'));
     expect(commands).toEqual([
@@ -597,6 +604,87 @@ describe('designer variables controller', () => {
       },
     ]);
   });
+
+  it('paginates a large catalog with previous/next and a loading state', async () => {
+    const firstPage = Array.from({ length: 50 }, (_, index) => ({
+      sourceId: `source-${index}`,
+      name: `source${index}`,
+      description: 'Item',
+    }));
+    const secondPage = Array.from({ length: 50 }, (_, index) => ({
+      sourceId: `source-${index + 50}`,
+      name: `source${index + 50}`,
+      description: 'Item',
+    }));
+    let releaseSecondPage: (() => void) | undefined;
+    const secondPageGate = new Promise<void>((resolve) => {
+      releaseSecondPage = resolve;
+    });
+    const calls: Array<{ query: string; cursor?: string }> = [];
+    const catalog: ScreenHostCatalogPort = {
+      async list({ query, cursor }) {
+        calls.push({ query, ...(cursor === undefined ? {} : { cursor }) });
+        if (cursor === 'next') {
+          await secondPageGate;
+          return { ok: true, value: { items: secondPage }, diagnostics: [] };
+        }
+        return { ok: true, value: { items: firstPage, nextCursor: 'next' }, diagnostics: [] };
+      },
+      async describe({ sourceId }) {
+        return {
+          ok: true,
+          value: {
+            sourceId,
+            name: sourceId,
+            description: 'Item',
+            parameters: [],
+            previewable: false,
+          },
+          diagnostics: [],
+        };
+      },
+      async resolve() {
+        return { ok: true, value: null, diagnostics: [] };
+      },
+    };
+    const { controller, panel } = harness([], { catalog });
+
+    controller.onClick(action('add'));
+    controller.onClick(action('create-type-data-source'));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    controller.onClick(action('open-catalog'));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(panel.querySelector('[data-variable-catalog-count]')?.textContent).toBe('本页 50 项');
+    expect(panel.querySelector('[data-variable-catalog-page-label]')?.textContent).toBe('第 1 页');
+    expect(
+      panel.querySelector<FakeElement>('[data-variable-action="catalog-previous"]')?.disabled,
+    ).toBe(true);
+    expect(
+      panel.querySelector<FakeElement>('[data-variable-action="catalog-next"]')?.disabled,
+    ).toBe(false);
+
+    controller.onClick(action('catalog-next'));
+    expect(panel.querySelector('[data-variable-catalog-page-label]')?.textContent).toBe('加载中…');
+    expect(
+      panel.querySelector<FakeElement>('[data-variable-action="catalog-next"]')?.disabled,
+    ).toBe(true);
+
+    releaseSecondPage?.();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(panel.querySelector('[data-variable-catalog-count]')?.textContent).toBe('本页 50 项');
+    expect(panel.querySelector('[data-variable-catalog-page-label]')?.textContent).toBe('第 2 页');
+    expect(
+      panel.querySelector<FakeElement>('[data-variable-action="catalog-previous"]')?.disabled,
+    ).toBe(false);
+    expect(
+      panel.querySelector<FakeElement>('[data-variable-action="catalog-next"]')?.disabled,
+    ).toBe(true);
+
+    controller.onClick(action('catalog-previous'));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(panel.querySelector('[data-variable-catalog-page-label]')?.textContent).toBe('第 1 页');
+    expect(calls).toEqual([{ query: '' }, { query: '', cursor: 'next' }, { query: '' }]);
+  });
 });
 
 describe('designer variables rendering', () => {
@@ -612,7 +700,6 @@ describe('designer variables rendering', () => {
         description: '',
         valueSource: 'null',
         sourceId: undefined,
-        processorId: '',
         controlled: false,
         autoUpdate: false,
         autoUpdateInterval: '30',
@@ -639,6 +726,9 @@ describe('designer variables rendering', () => {
         query: '',
         items: [],
         nextCursor: undefined,
+        pageIndex: 0,
+        hasPreviousPage: false,
+        hasNextPage: false,
         feedback: '',
         selected: undefined,
         previewVariableId: undefined,
@@ -661,8 +751,77 @@ describe('designer variables rendering', () => {
     expect(
       descendants(panel).filter((child) => child.className === 'designer-field-label-text'),
     ).toHaveLength(4);
+    expect(panel.querySelector('[data-variable-action="create-type-static"]')).not.toBeNull();
+    expect(panel.querySelector('[data-variable-action="create-type-data-source"]')).not.toBeNull();
+    expect(panel.querySelector('[data-variable-action="create-type-url-query"]')).not.toBeNull();
     expect(
       descendants(panel).some((child) => child.dataset.variableAction === 'add' && child.disabled),
     ).toBe(true);
+  });
+
+  it('opens the source picker as a popover while the form stays in place', () => {
+    const { controller, panel } = harness([]);
+    controller.onClick(action('add'));
+    controller.onClick(action('create-type-data-source'));
+    controller.onClick(action('open-catalog'));
+    expect(controller.currentDraft().create.catalogOpen).toBe(true);
+    expect(panel.querySelector('[data-variable-catalog-search]')).not.toBeNull();
+    expect(panel.querySelector('[data-variable-source-card]')).not.toBeNull();
+
+    controller.onClick(action('close-catalog'));
+    expect(controller.currentDraft().create.catalogOpen).toBe(false);
+    expect(panel.querySelector('[data-variable-catalog-search]')).toBeNull();
+    expect(panel.querySelector('[data-variable-source-card]')).not.toBeNull();
+  });
+
+  it('returns from the source picker with Escape instead of canceling the whole editor', () => {
+    const { controller, panel } = harness([]);
+    controller.onClick(action('add'));
+    controller.onClick(action('create-type-data-source'));
+    controller.onClick(action('open-catalog'));
+    expect(controller.currentDraft().create.catalogOpen).toBe(true);
+
+    class PickerTarget {
+      closest(selector: string): PickerTarget | null {
+        return selector === '[data-variable-catalog-picker]' ? this : null;
+      }
+    }
+    vi.stubGlobal('HTMLElement', PickerTarget);
+    const preventDefault = vi.fn();
+    try {
+      const event = {
+        target: new PickerTarget(),
+        key: 'Escape',
+        isComposing: false,
+        altKey: false,
+        ctrlKey: false,
+        metaKey: false,
+        shiftKey: false,
+        preventDefault,
+      } as unknown as KeyboardEvent;
+      expect(controller.onKeyDown(event)).toBe(true);
+      expect(preventDefault).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(controller.currentDraft().create.catalogOpen).toBe(false);
+    expect(panel.querySelector('[data-variable-source-card]')).not.toBeNull();
+  });
+
+  it('expands the source picker for large catalogs and can collapse it again', () => {
+    const { controller, panel } = harness([]);
+    controller.onClick(action('add'));
+    controller.onClick(action('create-type-data-source'));
+    controller.onClick(action('open-catalog'));
+    expect(controller.currentDraft().create.catalogExpanded).toBe(false);
+    expect(panel.querySelector('[data-expanded="true"]')).toBeNull();
+
+    controller.onClick(action('expand-catalog'));
+    expect(controller.currentDraft().create.catalogExpanded).toBe(true);
+    expect(panel.querySelector('[data-expanded="true"]')).not.toBeNull();
+
+    controller.onClick(action('collapse-catalog'));
+    expect(controller.currentDraft().create.catalogExpanded).toBe(false);
+    expect(panel.querySelector('[data-expanded="true"]')).toBeNull();
   });
 });

@@ -116,6 +116,11 @@ const ICONS = {
 
 export type DesignerIconName = keyof typeof ICONS;
 
+/** 插件等外部来源给的图标名：未登记时不交给 designerIcon，避免渲染出空字形。 */
+export function isDesignerIconName(value: string): value is DesignerIconName {
+  return Object.hasOwn(ICONS, value);
+}
+
 export function designerIcon(name: DesignerIconName): string {
   return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
 }

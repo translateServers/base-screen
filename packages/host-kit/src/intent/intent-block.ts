@@ -1,4 +1,5 @@
 import type { ScreenJsonValue } from '@base-screen/contracts';
+import { parseCssColor, resolveScreenFontFloorPx } from '@base-screen/core';
 import type { IntentCatalog, IntentCatalogMaterial } from './intent-catalog.js';
 import type { Box, IntentReferences, PushExtra, TextToken } from './intent-compile-types.js';
 import {
@@ -130,7 +131,11 @@ export function compileBlock(
   const name = block.title.trim() === '' ? material.name : block.title;
   // 文本块也走同一内边距：同排的表格/图表卡片内容从 x+16 起，纯文字贴着块边会显得错位。
   const targetBox = inset(body);
-  const style = { ...(payload.style ?? {}), ...fitRowHeight(material, block, targetBox.height) };
+  const style = {
+    ...(payload.style ?? {}),
+    ...sanitizeBlockStyle(material, block.style),
+    ...fitRowHeight(material, block, targetBox.height),
+  };
   context.push(material, name, targetBox, {
     props: sanitizeProps(material, block.props),
     ...payload,
@@ -425,7 +430,7 @@ function toDataSet(table: IntentTable): ScreenJsonValue {
 }
 
 /** 模型给的参数只保留目录声明过的键，并按声明类型收敛。 */
-function sanitizeProps(
+export function sanitizeProps(
   material: IntentCatalogMaterial,
   props: Readonly<Record<string, string | number | boolean>> | undefined,
 ): Record<string, ScreenJsonValue> {
@@ -440,7 +445,12 @@ function sanitizeProps(
       continue;
     }
     if (declared.kind === 'number') {
-      if (typeof value === 'number' && Number.isFinite(value)) output[key] = value;
+      if (typeof value === 'number' && Number.isFinite(value)) {
+        // 超出声明范围的值会让渲染器整份拒绝：夹进范围，保留「模型确实想调这个参数」的意图。
+        const min = declared.min ?? Number.NEGATIVE_INFINITY;
+        const max = declared.max ?? Number.POSITIVE_INFINITY;
+        output[key] = Math.min(max, Math.max(min, value));
+      }
       continue;
     }
     if (declared.kind === 'boolean') {
@@ -448,6 +458,73 @@ function sanitizeProps(
       continue;
     }
     if (typeof value === 'string') output[key] = value.slice(0, 160);
+  }
+  return output;
+}
+
+/** 已支持的自由版面样式键：只保留物料 manifest 声明过的，按类型与可读性收敛。 */
+const FREEFORM_STYLE_KEYS = [
+  'fontSize',
+  'fontWeight',
+  'color',
+  'fill',
+  'backgroundColor',
+  'align',
+  'textAlign',
+  'lineSpacing',
+] as const;
+
+/**
+ * 自由版面的样式覆盖：只写物料声明过的键，字号抬到可读下限，颜色必须是合法 CSS 颜色。
+ * 区域写法没有这一层——视觉由风格预设决定，模型不写样式。
+ */
+export function sanitizeBlockStyle(
+  material: IntentCatalogMaterial,
+  style: Readonly<Record<string, ScreenJsonValue>> | undefined,
+): Record<string, ScreenJsonValue> {
+  if (style === undefined) return {};
+  const declared = material.defaults.style;
+  const floor = resolveScreenFontFloorPx(1920);
+  const output: Record<string, ScreenJsonValue> = {};
+  for (const key of FREEFORM_STYLE_KEYS) {
+    const value = style[key];
+    if (value === undefined || !(key in declared)) continue;
+    if (key === 'fontSize') {
+      if (typeof value === 'number' && Number.isFinite(value)) {
+        output.fontSize = Math.max(floor, Math.round(value));
+      }
+      continue;
+    }
+    if (key === 'fontWeight') {
+      // 文本物料的字重是枚举 400 / 700；模型爱写 600、数字或 bold，直接落盘会被渲染器整份拒绝。
+      // 默认值是数字的物料（L2 模板）保持数字，避免另一种 schema 反向失配。
+      const fallback = declared.fontWeight;
+      if (typeof fallback === 'number') {
+        const numeric = typeof value === 'number' ? value : Number(value);
+        if (typeof value !== 'boolean' && Number.isFinite(numeric)) output.fontWeight = numeric;
+        continue;
+      }
+      const numeric = typeof value === 'number' ? value : Number(value);
+      if (typeof value !== 'boolean' && Number.isFinite(numeric)) {
+        output.fontWeight = numeric >= 600 ? '700' : '400';
+      } else if (value === 'bold' || value === 'bolder') {
+        output.fontWeight = '700';
+      } else if (value === 'normal' || value === 'lighter') {
+        output.fontWeight = '400';
+      }
+      continue;
+    }
+    if (key === 'lineSpacing') {
+      if (typeof value === 'number' && Number.isFinite(value)) output.lineSpacing = value;
+      continue;
+    }
+    if (key === 'align' || key === 'textAlign') {
+      if (value === 'left' || value === 'center' || value === 'right') output[key] = value;
+      continue;
+    }
+    if (key === 'color' || key === 'fill' || key === 'backgroundColor') {
+      if (typeof value === 'string' && parseCssColor(value) !== undefined) output[key] = value;
+    }
   }
   return output;
 }

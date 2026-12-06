@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../lib/api';
 import {
-  catalogHint,
   DATASOURCE_TEXT,
   DATASOURCE_TYPE_OPTIONS,
   type DatasourceItem,
@@ -52,7 +51,6 @@ const PAGE_SIZE = 100;
 export function DatasourceListPage(): React.ReactElement {
   const [items, setItems] = useState<readonly DatasourceItem[]>([]);
   const [total, setTotal] = useState(0);
-  const [visibleCount, setVisibleCount] = useState(0);
   const [status, setStatus] = useState<ListStatus>('loading');
   const [error, setError] = useState<string | null>(null);
   const [type, setType] = useState<DatasourceType | 'all'>('all');
@@ -79,7 +77,6 @@ export function DatasourceListPage(): React.ReactElement {
     }
     setItems(response.data.items);
     setTotal(response.data.total);
-    setVisibleCount(response.data.catalogVisibleCount);
     setStatus('ready');
     setError(null);
   }, [type, query]);
@@ -146,7 +143,6 @@ export function DatasourceListPage(): React.ReactElement {
     await load();
   };
 
-  const hint = catalogHint(total, visibleCount);
   const returnTarget = readDatasourceReturn();
 
   const resultItem =
@@ -209,11 +205,6 @@ export function DatasourceListPage(): React.ReactElement {
 
       <div className="ds-meta">
         <span data-ds-total="">共 {total} 条</span>
-        {hint === null ? null : (
-          <span className="ds-meta__hint" data-ds-catalog-hint="">
-            {hint}
-          </span>
-        )}
       </div>
 
       {result === null ? null : (

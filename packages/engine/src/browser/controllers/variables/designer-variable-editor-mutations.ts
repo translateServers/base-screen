@@ -62,12 +62,6 @@ export function buildDesignerVariable(
   if (draft.sourceId === undefined) {
     return { ok: false, message: DESIGNER_UI_TEXT.variables.hostRequired };
   }
-  if (draft.processorId.length > 256) {
-    return fieldFailure(
-      '[data-variable-create-processor]',
-      DESIGNER_UI_TEXT.variables.processorInvalid,
-    );
-  }
   const autoUpdate = parseAutoUpdate(draft);
   if (!autoUpdate.ok) return autoUpdate;
   return {

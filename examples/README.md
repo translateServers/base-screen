@@ -126,6 +126,8 @@ styles/asset-library.css  styles/online-materials.css  styles/component-library.
 | `GET /api/screens/:id` | — | `{ screen: Screen }` | `404 NOT_FOUND` |
 | `PUT /api/screens/:id` | `{ document, revision }` | `{ screen: Screen }`（revision+1） | `404` / `409 REVISION_CONFLICT` / `400 DOCUMENT_INVALID` |
 | `DELETE /api/screens/:id` | — | `{ ok: true }` | `404 NOT_FOUND` |
+| `GET /api/screens/:id/bundle?case=vue` | — | `.bsasset.zip`（`application/zip`：`bundle.json` + `document.json` + `materials/` + `assets/`） | `404 SCREEN_NOT_FOUND` / `413 BUNDLE_TOO_LARGE` |
+| `POST /api/screens/import-bundle?case=vue&assetBaseUrl=/api` | multipart `file` | `{ screen, warnings, installedMaterials, reusedMaterials, importedAssets, requiredHostMaterials }` | `400 BUNDLE_INVALID` / `BUNDLE_VERSION_UNSUPPORTED` / `BUNDLE_DOCUMENT_INVALID` / `ASSET_IMPORT_FAILED` / `413 BUNDLE_TOO_LARGE` |
 | `GET /api/assets` | 可选 `?scope=temporary` 或 `?screenId=` | `{ assets: [Asset] }`（无参数仅公共素材；`screenId` 返回公共 + 该屏临时；`scope=temporary` 返回全部临时） | `400 ASSET_SCOPE_INVALID` / `404 SCREEN_NOT_FOUND` |
 | `POST /api/assets` | multipart `file`；可选 `?scope=temporary&screenId=` | `201 { asset }`（带临时参数时写入当前大屏的临时素材） | `400 ASSET_TYPE_UNSUPPORTED` / `ASSET_CONTENT_INVALID` / `ASSET_SCOPE_INVALID`；超过 5 MB 为 `413` |
 | `GET /api/assets/:id/content` | — | 图片二进制（公共长缓存；临时素材 `no-store`） | `404 ASSET_NOT_FOUND` |
@@ -146,9 +148,23 @@ styles/asset-library.css  styles/online-materials.css  styles/component-library.
 | `POST /api/demo/alarms/suppress` | `{ key, suppressed }` | `{ changed }` | `400` |
 | `POST /api/demo/alarms/reset` | — | `{ revision, alarms }` | — |
 
-`Screen = { id, name, revision, document, createdAt, updatedAt }`；错误体统一
+`Screen = { id, name, caseName, revision, document, createdAt, updatedAt }`；错误体统一
 `{ error, message }`。`document` 是 canonical Screen Document JSON——后端只存取，
 其 schema 归 `@base-screen/contracts` 所有。
+
+### 大屏资产包（`.bsasset.zip`）
+
+- 导出时按大屏实际引用收集依赖：在线物料包（`materials/<type>.json`）与图片素材
+  （`assets/<assetId><ext>`）写入 zip；`bundle.json` 记录格式版本、来源宿主、依赖清单，
+  `document.json` 仍是 canonical 文档。
+- 导入创建**一张新大屏**：安装/复用在线物料、导入素材并生成新 id、重写文档里的
+  `host_image` 引用与画布背景 URL，再按目标 `case` 落库。
+- 物料同 type 但代码不同时保留目标版本并返回 `MATERIAL_CONFLICT`；框架包跨 case
+  返回 `MATERIAL_CASE_INCOMPATIBLE`；数据集只检查存在性并返回 `DATASET_MISSING`，
+  不导出连接配置或密钥。
+- 列表页顶部「导入资产」与卡片「更多 → 导出资产」；设计器文件菜单的「导入资产包 /
+  导出资产包」由 Vue 宿主的 `host-app.asset-bundle` 插件通过 `menu.file` 命令贡献
+  （导出要求当前文档已保存，未保存时点击只提示、不发起导出）。
 
 `Asset = { id, name, mimeType, byteSize, contentPath, referenceCount, temporary, screenId,
 screenName, expiresAt, createdAt }`。`temporary=true` 是设计器临时上传：绑定 `screenId`，
@@ -725,11 +741,11 @@ cp my-data.db examples/shared-backend/data/datasources/
 
 绑定侧（设计器/查看器走这条）：
 
-- `GET /api/datasets` 的目录 = 6 个内置 + 只含 `ready` 的自建（`groupId: 'custom'`，分组名
-  「自定义数据源」）；上限 50 条（内置 6 + 最近 44 个自建，超出部分只影响设计器可见性，
-  管理页仍能看到全部）。
-- `catalogVisibleCount` = 实际进目录的自建条数（≤46）。管理页用它与 `total` 比较后提示
-  「设计器面板仅显示最近 46 个自建数据源」——`total` 含内置与草稿，拿它猜不准。
+- `GET /api/datasets` 的目录 = 6 个内置 + 全部 `ready` 的自建（`groupId: 'custom'`，分组名
+  「自定义数据源」）；按游标分页，`limit`（≤50）只是单页上限，响应携带 `nextCursor`，
+  把 `cursor` 原样带回即可取下一页——上千条目录也不会一次塞给设计器。
+- `catalogVisibleCount` = 实际进目录的自建条数（`ready` 且字段非空）。目录已不再截断，
+  管理页只展示总数。
 - `GET /api/datasets/:id` 与 `/:id/query`：未就绪 404 `DATASET_NOT_READY`；`query` 接受该数据源
   **声明的参数名**，响应键集严格为 `{fields, rows, totalRowCount}`。
 

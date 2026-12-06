@@ -97,7 +97,7 @@ export const BASE_SCREEN_MATERIAL_TEMPLATE_NUMBER_ATTRS: Readonly<Record<BaseScr
 export const BASE_SCREEN_MATERIAL_TEMPLATE_STEP_BUDGET = 20000;
 
 // @public
-const BASE_SCREEN_PLUGIN_COMMAND_MENUS: readonly ['commandPalette', 'menu.tools', 'context.canvas', 'context.component', 'context.multi'];
+const BASE_SCREEN_PLUGIN_COMMAND_MENUS: readonly ['commandPalette', 'menu.file', 'menu.tools', 'context.canvas', 'context.component', 'context.multi'];
 
 // @public
 export const BASE_SCREEN_REGISTERED_STYLE_KEYS: ReadonlySet<string>;
@@ -704,10 +704,7 @@ export interface BaseScreenMaterialSpecField {
     // (undocumented)
     readonly step?: number;
     readonly unit?: string;
-    readonly visibleWhen?: {
-        readonly key: string;
-        readonly equals: string | number | boolean;
-    };
+    readonly visibleWhen?: BaseScreenMaterialSpecVisibleWhen;
 }
 
 // @public (undocumented)
@@ -740,6 +737,23 @@ export type BaseScreenMaterialSpecRow = Readonly<Record<string, string | number 
 
 // @public
 export type BaseScreenMaterialSpecSection = 'format' | 'structure' | 'text' | 'surface' | 'semantic' | 'motion';
+
+// @public
+export type BaseScreenMaterialSpecVisibleWhen = {
+    readonly key: string;
+    readonly equals: string | number | boolean;
+} | {
+    readonly key: string;
+    readonly operator: 'neq';
+    readonly value: string | number | boolean;
+} | {
+    readonly key: string;
+    readonly operator: 'in' | 'not-in';
+    readonly value: readonly (string | number | boolean)[];
+} | {
+    readonly key: string;
+    readonly operator: 'exists' | 'not-exists';
+};
 
 // @public
 export interface BaseScreenMaterialStateViewOptions {
@@ -1062,6 +1076,7 @@ type BaseScreenPluginContribution = {
     readonly requiredCapability: string;
     readonly menus?: readonly BaseScreenPluginCommandMenu[];
     readonly shortcut?: string;
+    readonly icon?: string;
 } | BaseScreenPluginDataResourceTypeContribution | BaseScreenPluginBlueprintActionContribution | BaseScreenPluginDataProcessorContribution | {
     readonly kind: 'blueprintCapability';
     readonly id: string;

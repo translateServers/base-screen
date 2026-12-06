@@ -439,9 +439,9 @@
   transition: none;
 }
 
-/* 浮层里的 editor 不再重复卡片描边，只保留表单本身的分组与间距。 */
+/* 浮层里的 editor 不再重复卡片描边；分区自带上下留白与分隔线，这里不再叠加网格间距。 */
 .variable-inspector-card .variable-editor {
-  gap: var(--designer-space-4);
+  gap: 0;
   padding: 0;
   border: 0;
   border-radius: 0;
@@ -455,10 +455,6 @@
 
 .variable-inspector-card .variable-editor-heading {
   display: none;
-}
-
-.variable-inspector-card .variable-editor-intro {
-  margin: 0;
 }
 
 .variable-inspector-card .variable-editor-actions {

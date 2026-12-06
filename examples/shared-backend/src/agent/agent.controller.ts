@@ -84,6 +84,7 @@ export class AgentController {
       ...(dto.catalog === undefined ? {} : { catalog: dto.catalog }),
       ...(dto.references === undefined ? {} : { references: dto.references }),
       ...(dto.repair === undefined ? {} : { repair: dto.repair }),
+      ...(dto.referenceImages === undefined ? {} : { referenceImages: dto.referenceImages }),
     });
   }
 
@@ -167,6 +168,7 @@ function actInput(dto: AgentActDto, signal: AbortSignal): AgentActInput {
     ...(dto.screenId === undefined ? {} : { screenId: dto.screenId }),
     ...(dto.catalog === undefined ? {} : { catalog: dto.catalog }),
     ...(dto.references === undefined ? {} : { references: dto.references }),
+    ...(dto.referenceImages === undefined ? {} : { referenceImages: dto.referenceImages }),
     ...(dto.canvas === undefined ? {} : { canvas: dto.canvas }),
     ...(dto.context === undefined ? {} : { context: dto.context }),
     ...(dto.session === undefined ? {} : { session: dto.session }),

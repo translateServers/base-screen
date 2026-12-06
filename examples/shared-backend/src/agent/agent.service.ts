@@ -179,7 +179,10 @@ export type AgentStreamEvent =
       readonly title: string;
       readonly subtitle: string;
       readonly style?: string;
-      readonly layout: unknown;
+      /** 区域写法的版面骨架；参考图还原时省略，改用 `freeform: true` + 画布底色。 */
+      readonly layout?: unknown;
+      readonly freeform?: true;
+      readonly canvas?: unknown;
     }
   | { readonly type: 'item'; readonly path: string; readonly value: unknown };
 
@@ -199,6 +202,17 @@ export interface AgentComponentEditResult {
   readonly failure?: string;
 }
 
+/** 一张参考图：内容只在后端进程内转成 data URL 交给模型，不进响应、不落文档。 */
+export interface AgentReferenceImage {
+  readonly name: string;
+  readonly mimeType: string;
+  readonly dataUrl: string;
+}
+
+/** 单次最多带 3 张参考图；总字节上限避免多模态请求大到必然超时。 */
+const REFERENCE_IMAGE_LIMIT = 3;
+const REFERENCE_IMAGE_MAX_BYTES = 6 * 1024 * 1024;
+
 /** 统一动作入口的入参：作用域 + 文本 + 该作用域需要的上下文。 */
 export interface AgentActInput {
   readonly text: string;
@@ -208,6 +222,8 @@ export interface AgentActInput {
   readonly screenId?: string;
   readonly catalog?: unknown;
   readonly references?: readonly Record<string, unknown>[];
+  /** 参考图素材 id：后端读取内容作为多模态输入，用于照着还原版面，不进文档。 */
+  readonly referenceImages?: readonly string[];
   /** 画布当前值，用于判"改了等于没改"；结构由路由侧做有界读取。 */
   readonly canvas?: unknown;
   /** 当前屏摘要，只用于路由提示词；同样在路由侧收窄。 */
@@ -265,10 +281,7 @@ export class AgentService {
   }): Promise<AgentGenerateResult> {
     const candidate = await this.generateCandidate(input);
     // 生成的大屏归属调用方所在案例，否则会在别的端出现一张引用了本端独有物料的大屏。
-    const created = await this.screens.create(
-      input.name?.trim() || candidate.name,
-      input.caseName,
-    );
+    const created = await this.screens.create(input.name?.trim() || candidate.name, input.caseName);
     const saved = await this.screens.update(created.id, candidate.document, created.revision);
     return {
       screen: saved,
@@ -596,10 +609,13 @@ export class AgentService {
     screenId?: string;
     catalog?: unknown;
     references?: readonly Record<string, unknown>[];
+    referenceImages?: readonly string[];
   }): Promise<{
     catalog: AgentCatalog;
     references: Awaited<ReturnType<AgentService['resolveReferences']>>;
     assetCatalogWarning: string | undefined;
+    images: readonly AgentReferenceImage[];
+    imageWarnings: readonly AgentWarning[];
   }> {
     const clientCatalog = this.resolveCatalog(input.catalog);
     let assetCatalogWarning: string | undefined;
@@ -617,7 +633,90 @@ export class AgentService {
     }
     const catalog: AgentCatalog = { ...clientCatalog, assets: availableAssets };
     const references = await this.resolveReferences(catalog, input.references);
-    return { catalog, references, assetCatalogWarning };
+    const resolvedImages = await this.resolveReferenceImages(
+      input.screenId,
+      input.referenceImages,
+      availableAssets,
+    );
+    return {
+      catalog,
+      references,
+      assetCatalogWarning,
+      images: resolvedImages.images,
+      imageWarnings: resolvedImages.warnings,
+    };
+  }
+
+  /**
+   * 读取参考图：只认本屏可访问的素材（与素材目录同一份授权口径），
+   * 读不出 / 太大 / 不是图片的逐张跳过并如实告警，不因为一张图挡住整次生成。
+   */
+  private async resolveReferenceImages(
+    screenId: string | undefined,
+    requested: readonly string[] | undefined,
+    available: readonly { readonly id: string; readonly name: string }[],
+  ): Promise<{ images: readonly AgentReferenceImage[]; warnings: readonly AgentWarning[] }> {
+    if (requested === undefined || requested.length === 0) {
+      return { images: [], warnings: [] };
+    }
+    if (screenId === undefined) {
+      return {
+        images: [],
+        warnings: [
+          {
+            code: 'AGENT_REFERENCE_IMAGE_UNAVAILABLE',
+            message: '没有大屏上下文，参考图未读取，本轮按文字生成。',
+          },
+        ],
+      };
+    }
+    const allowed = new Set(available.map((asset) => asset.id));
+    const images: AgentReferenceImage[] = [];
+    let totalBytes = 0;
+    const uniqueAll = [...new Set(requested)];
+    let dropped = Math.max(0, uniqueAll.length - REFERENCE_IMAGE_LIMIT);
+    const unique = uniqueAll.slice(0, REFERENCE_IMAGE_LIMIT);
+    for (const id of unique) {
+      if (!allowed.has(id)) {
+        dropped += 1;
+        this.logger.warn(`agent reference image dropped (not in screen asset list): ${id}`);
+        continue;
+      }
+      try {
+        const { buffer, asset } = await this.assets.content(id);
+        if (!asset.mimeType.startsWith('image/')) {
+          dropped += 1;
+          this.logger.warn(`agent reference image dropped (not an image): ${id}`);
+          continue;
+        }
+        if (totalBytes + buffer.length > REFERENCE_IMAGE_MAX_BYTES) {
+          dropped += 1;
+          this.logger.warn(`agent reference image dropped (too large): ${id}`);
+          continue;
+        }
+        totalBytes += buffer.length;
+        images.push({
+          name: asset.name,
+          mimeType: asset.mimeType,
+          dataUrl: `data:${asset.mimeType};base64,${buffer.toString('base64')}`,
+        });
+      } catch {
+        dropped += 1;
+        this.logger.warn(`agent reference image dropped (unreadable): ${id}`);
+      }
+    }
+    return {
+      images,
+      warnings:
+        dropped === 0
+          ? []
+          : [
+              {
+                code: 'AGENT_REFERENCE_IMAGE_UNAVAILABLE',
+                message: `有 ${dropped} 张参考图读取失败或超出限制，已跳过；本轮按剩余参考图生成。`,
+              },
+            ],
+    };
   }
 
   /**
@@ -633,6 +732,8 @@ export class AgentService {
     screenId?: string;
     catalog?: unknown;
     references?: readonly Record<string, unknown>[];
+    /** 参考图素材 id：读取内容后作为多模态输入，触发「照着图还原」的输出结构。 */
+    referenceImages?: readonly string[];
     signal?: AbortSignal;
     repair?: unknown;
     onEvent?: (event: AgentStreamEvent) => void;
@@ -645,19 +746,20 @@ export class AgentService {
         message: '修复请求需要上一轮输出与按 IR 路径整理的诊断。',
       });
     }
-    const { catalog, references, assetCatalogWarning } = await this.resolveContext(input);
+    const { catalog, references, assetCatalogWarning, images, imageWarnings } =
+      await this.resolveContext(input);
     const settings = resolveAgentLlmSettings(this.config);
+    const warnings: AgentWarning[] = [
+      ...(assetCatalogWarning === undefined
+        ? []
+        : [{ code: assetCatalogWarning, message: describeWarning(assetCatalogWarning) }]),
+      ...imageWarnings,
+    ];
     const context = {
       catalogSource: catalog.source,
       assets: catalog.assets,
       datasets: references.compose?.datasets ?? [],
-      ...(assetCatalogWarning === undefined
-        ? {}
-        : {
-            warnings: [
-              { code: assetCatalogWarning, message: describeWarning(assetCatalogWarning) },
-            ],
-          }),
+      ...(warnings.length === 0 ? {} : { warnings }),
     } as const;
 
     if (settings === null) {
@@ -688,8 +790,12 @@ export class AgentService {
       retry: true,
       followUp,
       ...(input.signal === undefined ? {} : { signal: input.signal }),
+      // 参考图只在后端转成 data URL：宿主只上送素材 id，不把图片塞进 JSON 正文。
+      ...(images.length === 0 ? {} : { images: images.map((image) => image.dataUrl) }),
     };
-    const system = buildIntentSystemPrompt(catalog, references.prompt);
+    const system = buildIntentSystemPrompt(catalog, references.prompt, {
+      imageMode: images.length > 0,
+    });
     const user = buildAgentUserPrompt(topic);
     // 修复轮的输出是整份重来，边写边画只会让画面来回跳：只有首次生成才流式。
     const streaming = input.onEvent !== undefined && repair === undefined;
@@ -847,17 +953,33 @@ export class AgentService {
         const title = parseJson(found.get('title'));
         const subtitle = parseJson(found.get('subtitle'));
         const layout = parseJson(found.get('layout'));
-        if (typeof title !== 'string' || typeof subtitle !== 'string' || layout === undefined) {
+        // 自由版面没有 layout：第一项 items[i] 写完再发骨架，宿主据此按绝对坐标流式落稿。
+        // 只认顶层 items[i]：区域写法的 regions[0].items[i] 不能被误判成自由版面。
+        const freeform =
+          layout === undefined && [...found.keys()].some((path) => /^items\[\d+\]$/.test(path));
+        if (
+          typeof title !== 'string' ||
+          typeof subtitle !== 'string' ||
+          (!freeform && layout === undefined)
+        ) {
           return;
         }
         const style = parseJson(found.get('style'));
+        const canvas = parseJson(found.get('canvas'));
         skeleton = true;
         push({
           type: 'skeleton',
           title,
           subtitle,
           ...(typeof style === 'string' && style !== '' ? { style } : {}),
-          layout,
+          ...(layout !== undefined
+            ? { layout }
+            : {
+                freeform: true,
+                ...(canvas !== undefined && typeof canvas === 'object' && canvas !== null
+                  ? { canvas }
+                  : {}),
+              }),
         });
       }
       for (const [path, raw] of found) {
@@ -1025,16 +1147,20 @@ export class AgentService {
       });
     }
 
-    const decision = await routeAgentAction({
-      text,
-      scope: input.scope,
-      ...(input.context === undefined ? {} : { digest: input.context }),
-      ...(input.canvas === undefined ? {} : { canvasState: input.canvas }),
-      hasSession: readSessionDigest(input.session) !== null,
-      settings: resolveAgentLlmSettings(this.config),
-      logger: this.logger,
-      ...(input.signal === undefined ? {} : { signal: input.signal }),
-    });
+    // 带参考图的整屏指令一定走生成：局部修改合同里没有「按图重排」，交给路由反而可能被归错。
+    const decision =
+      input.scope === 'screen' && (input.referenceImages?.length ?? 0) > 0
+        ? ({ action: 'generate_screen', routedBy: 'rule' } as const)
+        : await routeAgentAction({
+            text,
+            scope: input.scope,
+            ...(input.context === undefined ? {} : { digest: input.context }),
+            ...(input.canvas === undefined ? {} : { canvasState: input.canvas }),
+            hasSession: readSessionDigest(input.session) !== null,
+            settings: resolveAgentLlmSettings(this.config),
+            logger: this.logger,
+            ...(input.signal === undefined ? {} : { signal: input.signal }),
+          });
 
     if (decision.action === 'generate_screen') {
       const generated = await this.generateIntent({
@@ -1042,6 +1168,7 @@ export class AgentService {
         ...(input.screenId === undefined ? {} : { screenId: input.screenId }),
         ...(input.catalog === undefined ? {} : { catalog: input.catalog }),
         ...(input.references === undefined ? {} : { references: input.references }),
+        ...(input.referenceImages === undefined ? {} : { referenceImages: input.referenceImages }),
         ...(input.signal === undefined ? {} : { signal: input.signal }),
         ...(input.onEvent === undefined ? {} : { onEvent: input.onEvent }),
       });

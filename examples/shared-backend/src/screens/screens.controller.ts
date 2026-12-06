@@ -15,7 +15,9 @@ export class ScreensController {
   /** 归属案例走 `?case=`：三端各自只看到自己这一份，避免跨端引用独有物料的大屏串台。 */
   @Get()
   @ApiOperation({ summary: '大屏列表（不含 document），按案例归属隔离' })
-  async list(@Query() query: HostCaseQueryDto): Promise<{ screens: readonly ScreenSummaryShape[] }> {
+  async list(
+    @Query() query: HostCaseQueryDto,
+  ): Promise<{ screens: readonly ScreenSummaryShape[] }> {
     return { screens: await this.screens.list(resolveHostCase(query.case)) };
   }
 

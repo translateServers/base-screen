@@ -15,6 +15,7 @@ function catalog(
     readonly name: string;
     readonly menus?: readonly BaseScreenPluginCommandMenu[];
     readonly shortcut?: string;
+    readonly icon?: string;
   }[],
 ) {
   return createBaseScreenPluginCatalog([
@@ -30,6 +31,7 @@ function catalog(
           requiredCapability: 'command.execute',
           ...(item.menus === undefined ? {} : { menus: item.menus }),
           ...(item.shortcut === undefined ? {} : { shortcut: item.shortcut }),
+          ...(item.icon === undefined ? {} : { icon: item.icon }),
         })),
       },
       grantedCapabilities: ['command.execute'],
@@ -40,6 +42,7 @@ function catalog(
         requiredCapability: 'command.execute',
         ...(item.menus === undefined ? {} : { menus: item.menus }),
         ...(item.shortcut === undefined ? {} : { shortcut: item.shortcut }),
+        ...(item.icon === undefined ? {} : { icon: item.icon }),
       })),
     },
   ]);
@@ -76,13 +79,23 @@ describe('listDesignerPluginCommandPaletteItems', () => {
         menus: ['commandPalette', 'menu.tools'],
         shortcut: 'Ctrl+Shift+P',
       },
+      {
+        id: 'file',
+        name: 'File command',
+        menus: ['menu.file', 'commandPalette'],
+        icon: 'download',
+      },
     ]);
 
     expect(listDesignerPluginCommandPaletteItems(items, true)).toEqual([
+      { id: 'file', name: 'File command', disabled: false, icon: 'download' },
       { id: 'tools', name: 'Tools ping', disabled: false, shortcut: 'Ctrl+Shift+P' },
     ]);
     expect(listDesignerPluginCommandItems(items, true, 'menu.tools')).toEqual([
       { id: 'tools', name: 'Tools ping', disabled: false, shortcut: 'Ctrl+Shift+P' },
+    ]);
+    expect(listDesignerPluginCommandItems(items, true, 'menu.file')).toEqual([
+      { id: 'file', name: 'File command', disabled: false, icon: 'download' },
     ]);
     expect(listDesignerPluginCommandItems(items, true, 'context.canvas')).toEqual([
       { id: 'canvas-only', name: 'Canvas only', disabled: false },

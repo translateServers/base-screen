@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ScreenJsonObject, ScreenSize } from 'base-screen/contracts';
+import type { ScreenJsonObject, ScreenLevelTone, ScreenSize } from 'base-screen/contracts';
 import type {
   BaseScreenAuthoringFinding,
   BaseScreenMaterialSpec,
@@ -7,8 +7,19 @@ import type {
   BaseScreenMaterialSpecEvent,
   BaseScreenMaterialSpecField,
   BaseScreenMaterialSpecNumberFormat,
+  BaseScreenMaterialSpecVisibleWhen,
 } from 'base-screen/plugins';
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+import {
+  computed,
+  defineComponent,
+  h,
+  nextTick,
+  onMounted,
+  onUnmounted,
+  type PropType,
+  ref,
+  watch,
+} from 'vue';
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
 import ComponentDialog, {
   type ConfirmOptions,
@@ -21,13 +32,19 @@ import {
   type AtomicComponentItem,
   type AtomicComponentSource,
   addEventPayloadField,
+  alignStatePresetKeys,
   applyReferenceRewrites,
   auditAtomicComponent,
+  COMPONENT_CONDITION_OPERATORS,
   COMPONENT_DATA_OPTIONS,
   COMPONENT_FIELD_KIND_OPTIONS,
+  COMPONENT_STATE_TONE_DOTS,
+  COMPONENT_STATE_TONES,
+  type ComponentConditionDraft,
   clampNumber as clamp,
   componentSectionOptions,
   descriptorFieldVisible as conditionHolds,
+  conditionValueOptions,
   countReferenceMatches,
   countRoleReferences,
   createAtomicComponentType,
@@ -37,6 +54,7 @@ import {
   createDefaultSpecData as defaultData,
   summarizeSpecFieldDefault as defaultSummary,
   deleteAtomicComponent,
+  describeSpecCondition,
   diffSourceLines,
   discardAtomicDraft,
   EVENT_KEY_PATTERN,
@@ -57,14 +75,17 @@ import {
   loadComponentLibrary,
   MAX_CUSTOM_SECTIONS,
   MAX_EVENT_PAYLOAD_KEYS,
+  MAX_STATE_PRESET_KEYS,
   publishAtomicComponent,
   RENDER_CONTEXT_COMPLETIONS,
   type ReferenceRewrite,
+  readSpecCondition,
   reassignFieldsAfterCustomSectionRemoval,
   removeEventPayloadField,
   renameEventPayloadField,
   renameHighlightTexts,
   renameSpecEvent,
+  retargetVisibleWhen,
   retypeSpecField as retype,
   rewriteSampleRoleId,
   rewriteTemplateEventName,
@@ -73,15 +94,20 @@ import {
   setAtomicVisibility,
   setSpecFieldBound as setBound,
   setEventPayloadType,
+  setStatePresetKey,
   sortSpecFieldsBySection as sortBySection,
+  specDataShapeLabel,
+  statePresetCandidateFields,
   createUniqueFieldKey as uniqueKey,
   withoutVisibleWhen as withoutWhen,
+  writeSpecCondition,
 } from '../screen/component-library';
 import {
   type CompiledPreview,
   compilePreview,
   type PreviewDataMode,
   renderPreview,
+  stateToneStyle,
 } from '../screen/component-preview';
 import {
   type IsolatedTrialResult,
@@ -169,6 +195,13 @@ const savedAt = ref<Date | undefined>();
 const findings = ref<readonly BaseScreenAuthoringFinding[]>([]);
 const selected = ref<number | undefined>();
 const previewMode = ref<PreviewDataMode>('ready');
+/** 舞台上的状态外观预览：'none' 表示不套用状态外观（组件自己的默认值）。 */
+const stateTone = ref<ScreenLevelTone | 'none'>('none');
+const centerMode = ref<'preview' | 'inspector'>('preview');
+/** 主区频道切换：模板里不写类型断言，交给脚本函数，避免内联表达式的运行时解析差异。 */
+function setCenterMode(value: string): void {
+  centerMode.value = value === 'inspector' ? 'inspector' : 'preview';
+}
 const backdrop = ref<Backdrop>('screen');
 const zoom = ref<'fit' | 'actual'>('fit');
 const previewSize = ref<ScreenSize>({ ...spec.value.defaultSize });
@@ -192,6 +225,30 @@ const missingFix = ref<{ readonly label: string; readonly path: string } | undef
 const legacyReadOnly = ref(false);
 const dialog = ref<DialogState | undefined>();
 const keyNote = ref('');
+/** 左栏折叠状态：首屏只留「数据 + 可调项」，其余按当前规格决定展开还是折叠。 */
+type BlockKey = 'isolated' | 'data' | 'events' | 'format' | 'states';
+const openBlocks = ref<Record<BlockKey, boolean>>({
+  isolated: false,
+  data: true,
+  events: (spec.value.events ?? []).length > 0,
+  format: spec.value.numberFormat !== undefined,
+  states: (spec.value.statePresetKeys ?? []).length > 0,
+});
+function toggleBlock(key: BlockKey): void {
+  openBlocks.value = { ...openBlocks.value, [key]: !openBlocks.value[key] };
+}
+/** 定位到某个块之前先把它展开：折叠起来的块滚不过去。 */
+function revealBlock(key: BlockKey): void {
+  if (openBlocks.value[key]) return;
+  openBlocks.value = { ...openBlocks.value, [key]: true };
+}
+/** 重排后的读屏播报：拖拽没有可见的落点结果，靠这条告诉作者字段去了哪儿。 */
+const announce = ref('');
+/** 正在拖动的行与当前落点：落点线只标在目标行上，不改行高。 */
+const dragFrom = ref<number | undefined>();
+const dropTarget = ref<{ readonly index: number; readonly side: 'before' | 'after' } | undefined>();
+const menuAnchor = ref<HTMLDivElement | null>(null);
+const menuTrigger = ref<HTMLButtonElement | null>(null);
 
 const stageMount = ref<HTMLDivElement | null>(null);
 const stageFrame = ref<HTMLDivElement | null>(null);
@@ -399,9 +456,13 @@ function setSpec(next: BaseScreenMaterialSpec): void {
   changed();
 }
 
-function updateFields(fields: readonly Field[]): Field[] {
+function updateFields(
+  fields: readonly Field[],
+  rename?: { readonly from: string; readonly to: string },
+): Field[] {
   const sorted = sortBySection(fields, spec.value.customSections);
-  setSpec({ ...spec.value, fields: sorted });
+  // 状态外观键跟着字段走：改名同步、不再合格的（删掉 / 换到 props / 换成数字）去掉。
+  setSpec(alignStatePresetKeys({ ...spec.value, fields: sorted }, rename));
   return sorted;
 }
 
@@ -622,6 +683,12 @@ function removeSampleRow(index: number): void {
   });
 }
 
+/** 回车提交放在 keyup：同一串按键不会顺带「确认」刚弹出的引用同步对话框。 */
+function commitOnEnter(event: KeyboardEvent): void {
+  const input = event.target as HTMLInputElement;
+  input.addEventListener('keyup', () => input.blur(), { once: true });
+}
+
 function selectField(index: number | undefined): void {
   selected.value = index;
   if (index === undefined) return;
@@ -648,7 +715,9 @@ function reorder(from: number, to: number): void {
   }
   fields.splice(to, 0, moved);
   const next = updateFields(fields);
-  selected.value = next.findIndex((field) => field.key === moved.key);
+  const at = next.findIndex((field) => field.key === moved.key);
+  selected.value = at;
+  announce.value = `已把「${moved.label}」移到第 ${at + 1} 位`;
 }
 
 function moveField(index: number, delta: number): void {
@@ -725,16 +794,15 @@ function removeField(index: number): void {
     .filter((_, at) => at !== index)
     .map((item) => (item.visibleWhen?.key === field.key ? withoutWhen(item) : item));
   const format = spec.value.numberFormat;
-  if (format?.visibleWhen?.key === field.key) {
-    const { visibleWhen: _drop, ...rest } = format;
-    setSpec({
-      ...spec.value,
-      numberFormat: rest,
-      fields: sortBySection(fields, spec.value.customSections),
-    });
-  } else {
-    updateFields(fields);
-  }
+  const sorted = sortBySection(fields, spec.value.customSections);
+  const next =
+    format?.visibleWhen?.key === field.key
+      ? (() => {
+          const { visibleWhen: _drop, ...rest } = format;
+          return { ...spec.value, numberFormat: rest, fields: sorted };
+        })()
+      : { ...spec.value, fields: sorted };
+  setSpec(alignStatePresetKeys(next));
   showToast(`已删除「${field.label}」`, 'info');
 }
 
@@ -1277,9 +1345,11 @@ function locate(finding: BaseScreenAuthoringFinding): void {
       codePanel.value?.scrollIntoView({ block: 'nearest' });
       return;
     case 'data':
+      revealBlock('data');
       leftColumn.value?.querySelector('[data-component-data]')?.scrollIntoView({ block: 'start' });
       return;
     case 'format':
+      revealBlock('format');
       leftColumn.value
         ?.querySelector('[data-component-format]')
         ?.scrollIntoView({ block: 'start' });
@@ -1294,15 +1364,16 @@ function replaceSelectedField(next: Field): void {
   const index = selected.value;
   const previous = spec.value.fields[index];
   const previousKey = previous?.key ?? '';
+  const renamed = previousKey !== next.key;
   const fields = spec.value.fields.map((item, at) => {
     if (at === index) return next;
     // 改名：引用它的显示条件一起改，避免悬空。
-    if (previousKey !== next.key && item.visibleWhen?.key === previousKey) {
-      return { ...item, visibleWhen: { key: next.key, equals: item.visibleWhen.equals } };
+    if (renamed && item.visibleWhen?.key === previousKey) {
+      return { ...item, visibleWhen: retargetVisibleWhen(item.visibleWhen, next.key) };
     }
     return item;
   });
-  const sorted = updateFields(fields);
+  const sorted = updateFields(fields, renamed ? { from: previousKey, to: next.key } : undefined);
   selected.value = sorted.findIndex((item) => item.key === next.key);
   // 改名后温和高亮源码里的旧引用，不强制重写。
   if (previous !== undefined && previousKey !== next.key && codeMode.value !== 'template') {
@@ -1316,29 +1387,108 @@ function replaceSelectedField(next: Field): void {
   }
 }
 
-/**
- * 数字输入的提交值：空串或非法输入返回 undefined。
- * 数字输入一律失焦 / 回车才提交（`change`），打字过程中不回填旧值，清空也不会被旧值顶回去。
- */
-function numberInputValue(input: HTMLInputElement): number | undefined {
-  const text = input.value.trim();
-  if (text === '') return undefined;
-  const value = Number(text);
-  return Number.isFinite(value) ? value : undefined;
-}
-
-/** 默认尺寸输入：非法或清空时把输入框恢复成规格里的值，不写 0。 */
-function commitDefaultSize(axis: 'width' | 'height', input: HTMLInputElement): void {
-  const value = numberInputValue(input);
-  if (value === undefined) {
-    input.value = String(spec.value.defaultSize[axis]);
-    return;
-  }
+/** 默认尺寸输入：提交时夹到 8–4096 的整数。 */
+function setDefaultSizeAxis(axis: 'width' | 'height', value: number): void {
   setSpec({
     ...spec.value,
     defaultSize: { ...spec.value.defaultSize, [axis]: clamp(Math.round(value), 8, 4096) },
   });
 }
+
+/**
+ * 数字输入：打字过程中只改本地文本，失焦 / 回车才提交——清空不会被旧值顶回去，
+ * 非法输入恢复成原值（不写 0）。
+ */
+const NumberInput = defineComponent({
+  name: 'NumberInput',
+  props: {
+    value: { type: Number, required: true },
+    min: { type: Number, default: undefined },
+    max: { type: Number, default: undefined },
+    step: { type: Number, default: undefined },
+  },
+  emits: ['commit'],
+  setup(props, { emit }) {
+    const text = ref(String(props.value));
+    watch(
+      () => props.value,
+      (next) => {
+        text.value = String(next);
+      },
+    );
+    const commit = (): void => {
+      const trimmed = text.value.trim();
+      const numeric = Number(trimmed);
+      if (trimmed === '' || !Number.isFinite(numeric)) {
+        text.value = String(props.value);
+        return;
+      }
+      emit('commit', numeric);
+    };
+    return () =>
+      h('input', {
+        class: 'field component-input component-input--number',
+        type: 'number',
+        value: text.value,
+        min: props.min,
+        max: props.max,
+        step: props.step,
+        onInput: (event: Event) => {
+          text.value = (event.target as HTMLInputElement).value;
+        },
+        onBlur: commit,
+        onKeydown: (event: KeyboardEvent) => {
+          if (event.key === 'Enter') (event.target as HTMLInputElement).blur();
+        },
+      });
+  },
+});
+
+/** 可留空的数字输入（最小值 / 最大值 / 步长）：清空即提交 undefined，非法输入恢复原值。 */
+const BoundNumberInput = defineComponent({
+  name: 'BoundNumberInput',
+  props: {
+    value: { type: Number as PropType<number | undefined>, required: false },
+  },
+  emits: ['commit'],
+  setup(props, { emit }) {
+    const shown = (): string => (props.value === undefined ? '' : String(props.value));
+    const text = ref(shown());
+    watch(
+      () => props.value,
+      () => {
+        text.value = shown();
+      },
+    );
+    const commit = (): void => {
+      const trimmed = text.value.trim();
+      if (trimmed === '') {
+        emit('commit', undefined);
+        return;
+      }
+      const numeric = Number(trimmed);
+      if (!Number.isFinite(numeric)) {
+        text.value = shown();
+        return;
+      }
+      emit('commit', numeric);
+    };
+    return () =>
+      h('input', {
+        class: 'field component-input component-input--number',
+        type: 'number',
+        step: 'any',
+        value: text.value,
+        onInput: (event: Event) => {
+          text.value = (event.target as HTMLInputElement).value;
+        },
+        onBlur: commit,
+        onKeydown: (event: KeyboardEvent) => {
+          if (event.key === 'Enter') (event.target as HTMLInputElement).blur();
+        },
+      });
+  },
+});
 
 /** 已发布版本的源码文本（用于看差异）；L2 模板按当前 JSON 形态序列化。 */
 function publishedSourceText(): string {
@@ -1587,22 +1737,241 @@ const selectedSections = computed(() =>
     (section) => selectedField.value?.kind !== 'color' || section.target !== 'props',
   ),
 );
-const earlierFields = computed(() =>
-  selected.value === undefined
-    ? []
-    : spec.value.fields
-        .slice(0, selected.value)
-        .filter((item) => item.kind === 'boolean' || item.kind === 'choice'),
+/** 依赖字段候选：条件只能引用更早声明的字段；读数格式配置组只能引用读数格式分区里的字段。 */
+const conditionCandidates = computed(() =>
+  selected.value === undefined ? [] : spec.value.fields.slice(0, selected.value),
 );
-const selectedDependency = computed(() =>
-  earlierFields.value.find((item) => item.key === selectedField.value?.visibleWhen?.key),
+const formatConditionCandidates = computed(() =>
+  spec.value.fields.filter((field) => field.section === 'format'),
 );
 
-const followable = computed(() =>
-  spec.value.fields.filter(
-    (field) => field.section === 'format' && (field.kind === 'boolean' || field.kind === 'choice'),
-  ),
-);
+function setFormatCondition(next: BaseScreenMaterialSpecVisibleWhen | undefined): void {
+  const format = spec.value.numberFormat;
+  if (format === undefined) return;
+  const { visibleWhen: _drop, ...rest } = format;
+  setSpec({
+    ...spec.value,
+    numberFormat: next === undefined ? rest : { ...rest, visibleWhen: next },
+  });
+}
+
+function setSelectedCondition(next: BaseScreenMaterialSpecVisibleWhen | undefined): void {
+  const field = selectedField.value;
+  if (field === undefined) return;
+  replaceSelectedField(next === undefined ? withoutWhen(field) : { ...field, visibleWhen: next });
+}
+
+/** 状态外观：能参与的样式项与当前勾选。 */
+const stateCandidates = computed(() => statePresetCandidateFields(spec.value));
+const stateChosen = computed(() => new Set(spec.value.statePresetKeys ?? []));
+function toggleStatePresetKey(key: string, checked: boolean): void {
+  setSpec(setStatePresetKey(spec.value, key, checked));
+}
+
+/**
+ * 显示条件：依赖字段 + 操作符 + 取值。带取值的操作符只认开关 / 选项字段，
+ * 存在性操作符可以依赖任意字段——操作符下拉因此按依赖字段的类型收窄，不会写出非法条件。
+ */
+const ConditionEditor = defineComponent({
+  name: 'ConditionEditor',
+  props: {
+    condition: {
+      type: Object as PropType<BaseScreenMaterialSpecVisibleWhen | undefined>,
+      default: undefined,
+    },
+    candidates: { type: Array as PropType<readonly Field[]>, required: true },
+  },
+  emits: ['change'],
+  setup(props, { emit }) {
+    const draft = computed(() => readSpecCondition(props.condition));
+    const dependency = computed(() =>
+      props.candidates.find((field) => field.key === draft.value?.key),
+    );
+    const valuedDependency = computed(
+      () => dependency.value?.kind === 'boolean' || dependency.value?.kind === 'choice',
+    );
+    const operators = computed(() =>
+      COMPONENT_CONDITION_OPERATORS.filter((item) => valuedDependency.value || !item.valued),
+    );
+    const operator = computed(
+      () =>
+        operators.value.find((item) => item.id === draft.value?.operator)?.id ??
+        operators.value[0]?.id ??
+        'exists',
+    );
+    const meta = computed(() =>
+      COMPONENT_CONDITION_OPERATORS.find((item) => item.id === operator.value),
+    );
+    const options = computed(() =>
+      dependency.value === undefined ? [] : conditionValueOptions(dependency.value),
+    );
+    const values = computed(() =>
+      (draft.value?.values ?? []).filter((value) =>
+        options.value.some((option) => option.value === value),
+      ),
+    );
+    const commit = (next: ComponentConditionDraft | undefined): void => {
+      if (next === undefined) {
+        emit('change', undefined);
+        return;
+      }
+      const target = props.candidates.find((field) => field.key === next.key);
+      emit('change', target === undefined ? undefined : writeSpecCondition(target, next));
+    };
+    // 结论句放在控件之后：作者改完操作符与取值，一句话确认这一项什么时候出现。
+    const summary = computed(() => describeSpecCondition(props.condition, props.candidates));
+    const done = (list: ReturnType<typeof h>[]): ReturnType<typeof h>[] =>
+      summary.value === undefined
+        ? list
+        : [
+            ...list,
+            h('p', { class: 'component-condition__summary', key: 'summary' }, summary.value),
+          ];
+    return () => {
+      const rows = [
+        h('label', { class: 'component-row', key: 'dependency' }, [
+          h('span', { class: 'component-row__label' }, '仅当……时显示'),
+          h(
+            'select',
+            {
+              class: 'field component-input',
+              value: dependency.value?.key ?? '',
+              onChange: (event: Event) => {
+                const value = (event.target as HTMLSelectElement).value;
+                const target = props.candidates.find((field) => field.key === value);
+                if (target === undefined) {
+                  commit(undefined);
+                  return;
+                }
+                const targetValued = target.kind === 'boolean' || target.kind === 'choice';
+                const nextOperator =
+                  targetValued || meta.value?.valued !== true ? operator.value : 'exists';
+                const nextMeta = COMPONENT_CONDITION_OPERATORS.find(
+                  (item) => item.id === nextOperator,
+                );
+                commit({
+                  key: target.key,
+                  operator: nextOperator,
+                  values:
+                    nextMeta?.valued === true
+                      ? [conditionValueOptions(target)[0]?.value ?? '']
+                      : [],
+                });
+              },
+            },
+            [
+              h('option', { value: '' }, '始终显示'),
+              ...props.candidates.map((field) =>
+                h('option', { value: field.key, key: field.key }, `「${field.label}」`),
+              ),
+            ],
+          ),
+        ]),
+      ];
+      const current = dependency.value;
+      if (current === undefined) return done(rows);
+      rows.push(
+        h('label', { class: 'component-row', key: 'operator' }, [
+          h('span', { class: 'component-row__label' }, '条件'),
+          h(
+            'select',
+            {
+              class: 'field component-input',
+              value: operator.value,
+              onChange: (event: Event) => {
+                const nextMeta = COMPONENT_CONDITION_OPERATORS.find(
+                  (item) => item.id === (event.target as HTMLSelectElement).value,
+                );
+                if (nextMeta === undefined) return;
+                const first = options.value[0]?.value ?? '';
+                commit({
+                  key: current.key,
+                  operator: nextMeta.id,
+                  values:
+                    nextMeta.valued !== true
+                      ? []
+                      : nextMeta.multiple
+                        ? values.value.length > 0
+                          ? values.value
+                          : [first]
+                        : [values.value[0] ?? first],
+                });
+              },
+            },
+            operators.value.map((item) =>
+              h('option', { value: item.id, key: item.id }, item.label),
+            ),
+          ),
+        ]),
+      );
+      if (meta.value?.valued !== true) {
+        rows.push(
+          h(
+            'p',
+            { class: 'component-hint', key: 'hint' },
+            `这一项只在「${current.label}」有值 / 没有值时出现；预览里每个可调项都有默认值，所以「未设置」在预览中始终不成立。`,
+          ),
+        );
+        return done(rows);
+      }
+      if (meta.value.multiple) {
+        rows.push(
+          h('div', { class: 'component-row', key: 'values' }, [
+            h('span', { class: 'component-row__label' }, '取值'),
+            h(
+              'div',
+              { class: 'component-check-list' },
+              options.value.map((option) =>
+                h('label', { class: 'component-check', key: option.value }, [
+                  h('input', {
+                    type: 'checkbox',
+                    checked: values.value.includes(option.value),
+                    onChange: (event: Event) => {
+                      const next = new Set(values.value);
+                      if ((event.target as HTMLInputElement).checked) next.add(option.value);
+                      else next.delete(option.value);
+                      commit({
+                        key: current.key,
+                        operator: operator.value,
+                        values: options.value
+                          .map((item) => item.value)
+                          .filter((item) => next.has(item)),
+                      });
+                    },
+                  }),
+                  h('span', {}, option.label),
+                ]),
+              ),
+            ),
+          ]),
+        );
+        return done(rows);
+      }
+      rows.push(
+        h('label', { class: 'component-row', key: 'value' }, [
+          h('span', { class: 'component-row__label' }, '取值'),
+          h(
+            'select',
+            {
+              class: 'field component-input',
+              value: values.value[0] ?? options.value[0]?.value ?? '',
+              onChange: (event: Event) =>
+                commit({
+                  key: current.key,
+                  operator: operator.value,
+                  values: [(event.target as HTMLSelectElement).value],
+                }),
+            },
+            options.value.map((option) =>
+              h('option', { value: option.value, key: option.value }, option.label),
+            ),
+          ),
+        ]),
+      );
+      return done(rows);
+    };
+  },
+});
 
 const inspectorDefaults = computed(() => ({
   props: (compiled.value?.manifest.defaultProps ?? {}) as ScreenJsonObject,
@@ -1641,6 +2010,19 @@ const saveText = computed(() => {
     conflict: '已被其他会话修改，请重新载入',
   };
   return map[current];
+});
+
+/** 状态圆点的色调：文字已经说明状态，颜色只是辅助。 */
+const saveTone = computed(() => {
+  const map: Record<SaveState, 'ok' | 'warning' | 'error' | 'busy'> = {
+    clean: 'ok',
+    dirty: 'busy',
+    saving: 'busy',
+    saved: 'ok',
+    failed: 'error',
+    conflict: 'error',
+  };
+  return map[saveState.value];
 });
 
 const scale = computed(() => {
@@ -1741,11 +2123,14 @@ onMounted(() => {
 
   const frame = stageFrame.value;
   if (frame !== null) {
-    observer = new ResizeObserver(() => {
+    // 舞台被隐藏时尺寸是 0：记下 0 会让缩放按最小值算，切回来组件就变小。零尺寸一律不覆盖。
+    const measure = (): void => {
+      if (frame.clientWidth === 0 || frame.clientHeight === 0) return;
       frameSize.value = { width: frame.clientWidth, height: frame.clientHeight };
-    });
+    };
+    observer = new ResizeObserver(measure);
     observer.observe(frame);
-    frameSize.value = { width: frame.clientWidth, height: frame.clientHeight };
+    measure();
   }
 });
 
@@ -1810,9 +2195,17 @@ watch(
   { immediate: true },
 );
 
-// 预览：编译结果 / 尺寸 / 状态 / 缩放变化时重画。
+// 预览：编译结果 / 尺寸 / 状态 / 状态外观 / 缩放变化时重画。
 watch(
-  () => [compiled.value, compileError.value, previewSize.value, previewMode.value] as const,
+  () =>
+    [
+      compiled.value,
+      compileError.value,
+      previewSize.value,
+      previewMode.value,
+      stateTone.value,
+      centerMode.value,
+    ] as const,
   () => {
     const mount = stageMount.value;
     if (mount === null || compiled.value === undefined || compileError.value !== undefined) return;
@@ -1820,15 +2213,22 @@ watch(
       compiled: compiled.value,
       size: previewSize.value,
       mode: previewMode.value,
-      animate: true,
+      animate: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+      // 状态外观与画布上「按分级生成状态」同一套规则：只在选了分级时覆盖样式。
+      ...(stateTone.value === 'none'
+        ? {}
+        : { style: stateToneStyle(compiled.value, stateTone.value) }),
     });
   },
   { flush: 'post' },
 );
 
-// 菜单：点页面其它位置收起。
+// 菜单：点页面其它位置收起；打开后焦点落到第一项，键盘用户不必再穿过整个顶栏。
 watch(menuOpen, (open) => {
   if (!open) return;
+  void nextTick(() => {
+    menuAnchor.value?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+  });
   const onDocumentClick = (event: MouseEvent): void => {
     const target = event.target;
     if (target instanceof Element && target.closest('.component-editor__menu-anchor') !== null)
@@ -1837,6 +2237,26 @@ watch(menuOpen, (open) => {
   };
   document.addEventListener('click', onDocumentClick, { once: true });
 });
+
+/** 菜单键盘：方向键在项之间循环，Escape 收起并把焦点还给触发按钮。 */
+function onMenuKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    menuOpen.value = false;
+    menuTrigger.value?.focus();
+    return;
+  }
+  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+  event.preventDefault();
+  const items = Array.from(
+    (event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[role="menuitem"]'),
+  );
+  if (items.length === 0) return;
+  const at = items.indexOf(document.activeElement as HTMLElement);
+  const next =
+    event.key === 'ArrowDown' ? (at + 1) % items.length : (at - 1 + items.length) % items.length;
+  items[next]?.focus();
+}
 
 // 预览尺寸拖拽：右下角手柄，Shift 保持比例。
 function startSizeDrag(event: PointerEvent): void {
@@ -1859,6 +2279,27 @@ function startSizeDrag(event: PointerEvent): void {
   };
   handle.addEventListener('pointermove', move);
   handle.addEventListener('pointerup', up);
+}
+
+/** 缩放手柄的键盘微调：方向键 1px，按住 Shift 10px。 */
+function onStageHandleKeydown(event: KeyboardEvent): void {
+  const step = event.shiftKey ? 10 : 1;
+  const delta =
+    event.key === 'ArrowRight'
+      ? [step, 0]
+      : event.key === 'ArrowLeft'
+        ? [-step, 0]
+        : event.key === 'ArrowDown'
+          ? [0, step]
+          : event.key === 'ArrowUp'
+            ? [0, -step]
+            : undefined;
+  if (delta === undefined) return;
+  event.preventDefault();
+  previewSize.value = {
+    width: clamp(previewSize.value.width + (delta[0] ?? 0), 8, 4096),
+    height: clamp(previewSize.value.height + (delta[1] ?? 0), 8, 4096),
+  };
 }
 
 // 代码面板高度：拖动分隔条，记在本机。
@@ -1899,6 +2340,22 @@ function writeCodeHeight(height: number): void {
   } catch {
     // 只是少了一次记忆。
   }
+}
+
+/** 代码面板高度的上限：给舞台留出至少 160px。 */
+const codeHeightMax = computed(() => Math.max(200, (center.value?.clientHeight ?? 600) - 160));
+
+/** 分隔条的键盘调整：上下方向键每次 16px。 */
+function onCodeSplitKeydown(event: KeyboardEvent): void {
+  if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+  event.preventDefault();
+  const next = clamp(
+    codeHeight.value + (event.key === 'ArrowUp' ? 16 : -16),
+    160,
+    codeHeightMax.value,
+  );
+  codeHeight.value = next;
+  writeCodeHeight(next);
 }
 </script>
 
@@ -1955,6 +2412,7 @@ function writeCodeHeight(height: number): void {
           data-component-save-state=""
           :data-state="saveState"
         >
+          <span class="component-dot" :data-tone="saveTone" aria-hidden="true" />
           {{ saveText }}
         </span>
         <span v-if="pkg !== undefined" class="component-editor__version">
@@ -1971,8 +2429,9 @@ function writeCodeHeight(height: number): void {
         >
           {{ findings.length === 0 ? '体检通过' : `体检 ${errorsCount} 错误 · ${warningsCount} 警告` }}
         </button>
-        <div v-if="!legacyReadOnly" class="component-editor__menu-anchor">
+        <div v-if="!legacyReadOnly" ref="menuAnchor" class="component-editor__menu-anchor">
           <button
+            ref="menuTrigger"
             type="button"
             class="button"
             aria-haspopup="menu"
@@ -1981,95 +2440,104 @@ function writeCodeHeight(height: number): void {
           >
             更多
           </button>
-          <div class="component-editor__menu" role="menu" :hidden="!menuOpen">
-            <button
-              type="button"
-              role="menuitem"
-              class="component-editor__menu-item"
-              @click="
-                menuOpen = false;
-                duplicate();
-              "
-            >
-              复制为新组件
-            </button>
-            <button
-              v-if="pkg !== undefined"
-              type="button"
-              role="menuitem"
-              class="component-editor__menu-item"
-              @click="
-                menuOpen = false;
-                toggleVisibility();
-              "
-            >
-              {{ pkg.manifest.libraryVisible === false ? '上架' : '下架' }}
-            </button>
-            <button
-              v-if="published !== undefined"
-              type="button"
-              role="menuitem"
-              class="component-editor__menu-item"
-              @click="
-                menuOpen = false;
-                void showPublishedDiff();
-              "
-            >
-              查看与已发布版本的差异
-            </button>
-            <button
-              v-if="pkg !== undefined && draft !== undefined"
-              type="button"
-              role="menuitem"
-              class="component-editor__menu-item"
-              @click="
-                menuOpen = false;
-                discard();
-              "
-            >
-              放弃改动，回到已发布版本
-            </button>
-            <button
-              v-if="saveState === 'conflict'"
-              type="button"
-              role="menuitem"
-              class="component-editor__menu-item"
-              @click="
-                menuOpen = false;
-                reloadPage();
-              "
-            >
-              重新载入
-            </button>
-            <button
-              v-if="framework !== undefined"
-              type="button"
-              role="menuitem"
-              class="component-editor__menu-item"
-              @click="
-                menuOpen = false;
-                void useMetricSample();
-              "
-            >
-              以 MetricValue 为起点新建
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              class="component-editor__menu-item component-editor__menu-item--danger"
-              @click="
-                menuOpen = false;
-                remove();
-              "
-            >
-              删除组件
-            </button>
+          <div
+            class="component-editor__menu"
+            role="menu"
+            :hidden="!menuOpen"
+            @keydown="onMenuKeydown"
+          >
+            <div class="component-editor__menu-group">
+              <button
+                type="button"
+                role="menuitem"
+                class="component-editor__menu-item"
+                @click="
+                  menuOpen = false;
+                  duplicate();
+                "
+              >
+                复制为新组件
+              </button>
+              <button
+                v-if="pkg !== undefined"
+                type="button"
+                role="menuitem"
+                class="component-editor__menu-item"
+                @click="
+                  menuOpen = false;
+                  toggleVisibility();
+                "
+              >
+                {{ pkg.manifest.libraryVisible === false ? '上架' : '下架' }}
+              </button>
+              <button
+                v-if="published !== undefined"
+                type="button"
+                role="menuitem"
+                class="component-editor__menu-item"
+                @click="
+                  menuOpen = false;
+                  void showPublishedDiff();
+                "
+              >
+                查看与已发布版本的差异
+              </button>
+              <button
+                v-if="pkg !== undefined && draft !== undefined"
+                type="button"
+                role="menuitem"
+                class="component-editor__menu-item"
+                @click="
+                  menuOpen = false;
+                  discard();
+                "
+              >
+                放弃改动，回到已发布版本
+              </button>
+              <button
+                v-if="saveState === 'conflict'"
+                type="button"
+                role="menuitem"
+                class="component-editor__menu-item"
+                @click="
+                  menuOpen = false;
+                  reloadPage();
+                "
+              >
+                重新载入
+              </button>
+              <button
+                v-if="framework !== undefined"
+                type="button"
+                role="menuitem"
+                class="component-editor__menu-item"
+                @click="
+                  menuOpen = false;
+                  void useMetricSample();
+                "
+              >
+                以 MetricValue 为起点新建
+              </button>
+            </div>
+            <div class="component-editor__menu-group">
+              <button
+                type="button"
+                role="menuitem"
+                class="component-editor__menu-item component-editor__menu-item--danger"
+                @click="
+                  menuOpen = false;
+                  remove();
+                "
+              >
+                删除组件
+              </button>
+            </div>
           </div>
         </div>
         <button
           v-if="!legacyReadOnly"
           type="button"
-          class="button button--primary"
+          class="button button--primary component-editor__publish"
           data-component-publish=""
           :data-blocked="errorsCount > 0 ? 'true' : 'false'"
           :title="errorsCount > 0 ? `体检还有 ${errorsCount} 个错误，修完才能发布` : undefined"
@@ -2096,45 +2564,99 @@ function writeCodeHeight(height: number): void {
           aria-label="结构"
           :inert="legacyReadOnly ? true : undefined"
         >
-          <section v-if="isolated" class="component-block" data-block="isolated" data-component-isolated="">
-            <h3 class="component-block__title">运行环境</h3>
-            <p class="component-hint">
-              代码只在沙箱 iframe 里运行：不能联网、不能读写页面和浏览器存储；数据和可调项由页面注入，事件用
-              env.emit 派发。
-            </p>
-            <label class="component-row">
-              <span class="component-row__label">预置库</span>
-              <div class="component-check-list">
-                <span v-if="listIsolatedLibraryNames().length === 0" class="component-hint">
-                  宿主没有提供预置库
-                </span>
-                <label
-                  v-for="name in listIsolatedLibraryNames()"
-                  :key="name"
-                  class="component-check"
-                >
-                  <input
-                    type="checkbox"
-                    :checked="(spec.isolated?.libraries ?? []).includes(name)"
-                    @change="
-                      setSpec({
-                        ...spec,
-                        isolated: {
-                          libraries: (spec.isolated?.libraries ?? []).includes(name)
-                            ? (spec.isolated?.libraries ?? []).filter((item) => item !== name)
-                            : [...(spec.isolated?.libraries ?? []), name],
-                        },
-                      })
-                    "
-                  />
-                  <span>{{ name }}</span>
-                </label>
-              </div>
-            </label>
+          <div class="component-spec-summary" data-component-summary="">
+            <span class="component-spec-summary__item">
+              <span class="component-spec-summary__key">可调项</span>
+              <span class="component-spec-summary__value">{{ spec.fields.length }}</span>
+            </span>
+            <span class="component-spec-summary__item">
+              <span class="component-spec-summary__key">数据</span>
+              <span class="component-spec-summary__value">{{ specDataShapeLabel(spec.data) }}</span>
+            </span>
+            <span class="component-spec-summary__item">
+              <span class="component-spec-summary__key">事件</span>
+              <span class="component-spec-summary__value">{{ (spec.events ?? []).length }}</span>
+            </span>
+            <span class="component-spec-summary__item">
+              <span class="component-spec-summary__key">状态外观</span>
+              <span class="component-spec-summary__value">
+                {{ (spec.statePresetKeys ?? []).length }}
+              </span>
+            </span>
+          </div>
+          <section
+            v-if="isolated"
+            class="component-block component-block--collapsible"
+            data-block="isolated"
+            data-component-isolated=""
+          >
+            <button
+              type="button"
+              class="component-block__toggle"
+              :aria-expanded="openBlocks.isolated"
+              @click="toggleBlock('isolated')"
+            >
+              <span class="component-block__chevron" aria-hidden="true">▾</span>
+              <span class="component-block__title">运行环境</span>
+              <span v-if="!openBlocks.isolated" class="component-block__summary">
+                {{ `沙箱运行 · 预置库 ${(spec.isolated?.libraries ?? []).length} 项` }}
+              </span>
+            </button>
+            <div class="component-block__body" :hidden="!openBlocks.isolated">
+              <p class="component-hint">
+                代码只在沙箱 iframe 里运行：不能联网、不能读写页面和浏览器存储；数据和可调项由页面注入，事件用
+                env.emit 派发。
+              </p>
+              <label class="component-row">
+                <span class="component-row__label">预置库</span>
+                <div class="component-check-list">
+                  <span v-if="listIsolatedLibraryNames().length === 0" class="component-hint">
+                    宿主没有提供预置库
+                  </span>
+                  <label
+                    v-for="name in listIsolatedLibraryNames()"
+                    :key="name"
+                    class="component-check"
+                  >
+                    <input
+                      type="checkbox"
+                      :checked="(spec.isolated?.libraries ?? []).includes(name)"
+                      @change="
+                        setSpec({
+                          ...spec,
+                          isolated: {
+                            libraries: (spec.isolated?.libraries ?? []).includes(name)
+                              ? (spec.isolated?.libraries ?? []).filter((item) => item !== name)
+                              : [...(spec.isolated?.libraries ?? []), name],
+                          },
+                        })
+                      "
+                    />
+                    <span>{{ name }}</span>
+                  </label>
+                </div>
+              </label>
+            </div>
           </section>
 
-          <section class="component-block" data-block="data" data-component-data="">
-            <h3 class="component-block__title">数据</h3>
+          <section
+            class="component-block component-block--collapsible"
+            data-block="data"
+            data-component-data=""
+          >
+            <button
+              type="button"
+              class="component-block__toggle"
+              :aria-expanded="openBlocks.data"
+              @click="toggleBlock('data')"
+            >
+              <span class="component-block__chevron" aria-hidden="true">▾</span>
+              <span class="component-block__title">数据</span>
+              <span v-if="!openBlocks.data" class="component-block__summary">
+                {{ COMPONENT_DATA_OPTIONS.find((item) => item.id === spec.data.kind)?.label ?? '' }}
+              </span>
+            </button>
+            <div class="component-block__body" :hidden="!openBlocks.data">
             <div class="component-choice-list" role="group" aria-label="数据形状">
               <button
                 v-for="option in COMPONENT_DATA_OPTIONS"
@@ -2205,6 +2727,7 @@ function writeCodeHeight(height: number): void {
                   <input
                     class="field component-input"
                     type="text"
+                    :aria-label="`第 ${index + 1} 列的名称`"
                     :value="role.label"
                     @input="
                       setSpec({
@@ -2223,6 +2746,7 @@ function writeCodeHeight(height: number): void {
                   <input
                     class="field component-input"
                     type="text"
+                    :aria-label="`第 ${index + 1} 列在代码里的名字`"
                     :value="role.id"
                     @change="commitRoleId(index, $event.target as HTMLInputElement)"
                   />
@@ -2354,10 +2878,31 @@ function writeCodeHeight(height: number): void {
                 </details>
               </div>
             </template>
+            </div>
           </section>
 
-          <section class="component-block" data-block="format" data-component-format="">
-            <h3 class="component-block__title">读数格式</h3>
+          <section
+            class="component-block component-block--collapsible"
+            data-block="format"
+            data-component-format=""
+          >
+            <button
+              type="button"
+              class="component-block__toggle"
+              :aria-expanded="openBlocks.format"
+              @click="toggleBlock('format')"
+            >
+              <span class="component-block__chevron" aria-hidden="true">▾</span>
+              <span class="component-block__title">读数格式</span>
+              <span v-if="!openBlocks.format" class="component-block__summary">
+                {{
+                  spec.numberFormat === undefined
+                    ? '未启用'
+                    : `小数位 ${spec.numberFormat.decimals ?? 0}`
+                }}
+              </span>
+            </button>
+            <div class="component-block__body" :hidden="!openBlocks.format">
             <label class="component-check">
               <input
                 type="checkbox"
@@ -2378,25 +2923,17 @@ function writeCodeHeight(height: number): void {
             <template v-if="spec.numberFormat !== undefined">
               <label class="component-row">
                 <span class="component-row__label">默认小数位</span>
-                <input
-                  class="field component-input component-input--number"
-                  type="number"
-                  min="0"
-                  max="6"
-                  step="1"
+                <NumberInput
                   :value="spec.numberFormat.decimals ?? 0"
-                  @change="
+                  :min="0"
+                  :max="6"
+                  :step="1"
+                  @commit="
                     setSpec({
                       ...spec,
                       numberFormat: {
                         ...spec.numberFormat,
-                        decimals: Math.max(
-                          0,
-                          Math.min(
-                            6,
-                            Math.trunc(numberInputValue($event.target as HTMLInputElement) ?? 0),
-                          ),
-                        ),
+                        decimals: Math.max(0, Math.min(6, Math.trunc($event))),
                       },
                     })
                   "
@@ -2494,47 +3031,90 @@ function writeCodeHeight(height: number): void {
                 />
                 <span>千分位</span>
               </label>
-              <label class="component-row">
-                <span class="component-row__label">仅当……时显示</span>
-                <select
-                  class="field component-input"
-                  :value="spec.numberFormat.visibleWhen?.key ?? ''"
-                  @change="
-                    (() => {
-                      const value = ($event.target as HTMLSelectElement).value;
-                      const { visibleWhen: _drop, ...rest } = spec.numberFormat ?? {};
-                      const dependency = followable.find((field) => field.key === value);
-                      setSpec({
-                        ...spec,
-                        numberFormat:
-                          dependency === undefined
-                            ? rest
-                            : {
-                                ...rest,
-                                visibleWhen: {
-                                  key: dependency.key,
-                                  equals:
-                                    dependency.kind === 'boolean'
-                                      ? true
-                                      : (dependency.options?.[0] ?? ''),
-                                },
-                              },
-                      });
-                    })()
-                  "
-                >
-                  <option value="">始终显示</option>
-                  <option v-for="field in followable" :key="field.key" :value="field.key">
-                    {{ `「${field.label}」打开时` }}
-                  </option>
-                </select>
-              </label>
+              <ConditionEditor
+                :condition="spec.numberFormat.visibleWhen"
+                :candidates="formatConditionCandidates"
+                @change="setFormatCondition($event)"
+              />
             </template>
+            </div>
           </section>
 
-          <section class="component-block" data-block="events" data-component-events="">
+          <section
+            class="component-block component-block--collapsible"
+            data-block="states"
+            data-component-states=""
+          >
+            <button
+              type="button"
+              class="component-block__toggle"
+              :aria-expanded="openBlocks.states"
+              @click="toggleBlock('states')"
+            >
+              <span class="component-block__chevron" aria-hidden="true">▾</span>
+              <span class="component-block__title">状态外观</span>
+              <span v-if="!openBlocks.states" class="component-block__summary">
+                {{ stateChosen.size === 0 ? '由设计器推断' : `已选 ${stateChosen.size} 项` }}
+              </span>
+            </button>
+            <div class="component-block__body" :hidden="!openBlocks.states">
+              <p class="component-hint">
+                画布上「按分级生成状态」时会改写勾选的样式键：颜色与文本写语义色，开关只在危险时打开。一个都不勾时由设计器按样式键推断；舞台工具栏可以逐个分级预览。
+              </p>
+              <div class="component-tone-legend">
+                <span v-for="tone in COMPONENT_STATE_TONES" :key="tone.id" class="component-tone-chip">
+                  <span
+                    class="component-dot"
+                    :data-tone="COMPONENT_STATE_TONE_DOTS[tone.id]"
+                    aria-hidden="true"
+                  />
+                  {{ tone.label }}
+                </span>
+              </div>
+              <span v-if="stateCandidates.length === 0" class="component-hint">
+                没有可参与的样式项：颜色、文本与开关要放在外观类分组里才能参与。
+              </span>
+              <div v-else class="component-check-list">
+                <label v-for="field in stateCandidates" :key="field.key" class="component-check">
+                  <input
+                    type="checkbox"
+                    :checked="stateChosen.has(field.key)"
+                    @change="
+                      toggleStatePresetKey(field.key, ($event.target as HTMLInputElement).checked)
+                    "
+                  />
+                  <span>{{ field.label }}</span>
+                </label>
+              </div>
+              <p v-if="stateChosen.size >= MAX_STATE_PRESET_KEYS" class="component-hint">
+                {{ `最多 ${MAX_STATE_PRESET_KEYS} 项。` }}
+              </p>
+            </div>
+          </section>
+
+          <section
+            class="component-block component-block--collapsible"
+            data-block="events"
+            data-component-events=""
+          >
+            <button
+              type="button"
+              class="component-block__toggle"
+              :aria-expanded="openBlocks.events"
+              @click="toggleBlock('events')"
+            >
+              <span class="component-block__chevron" aria-hidden="true">▾</span>
+              <span class="component-block__title">事件</span>
+              <span v-if="!openBlocks.events" class="component-block__summary">
+                {{
+                  (spec.events ?? []).length === 0
+                    ? '还没有事件'
+                    : `${(spec.events ?? []).length} 个事件`
+                }}
+              </span>
+            </button>
+            <div class="component-block__body" :hidden="!openBlocks.events">
             <div class="component-block__head">
-              <h3 class="component-block__title">事件</h3>
               <span
                 v-if="(spec.events ?? []).length === 0 && codeMode === 'template'"
                 class="component-hint"
@@ -2577,6 +3157,7 @@ function writeCodeHeight(height: number): void {
                   maxlength="40"
                   aria-label="事件名"
                   :value="event.name"
+                  @keydown.enter.prevent="commitOnEnter($event)"
                   @change="renameEvent(event, $event.target as HTMLInputElement)"
                 />
                 <input
@@ -2587,15 +3168,6 @@ function writeCodeHeight(height: number): void {
                   :value="event.label"
                   @input="updateEvent(event.name, { ...event, label: ($event.target as HTMLInputElement).value })"
                 />
-                <button
-                  v-if="codeMode !== 'template'"
-                  type="button"
-                  class="button"
-                  :title="`复制触发代码：${eventTriggerSnippet(event, codeMode)}`"
-                  @click="copyEventTrigger(event)"
-                >
-                  复制触发代码
-                </button>
                 <button
                   type="button"
                   class="button component-icon-button"
@@ -2641,19 +3213,37 @@ function writeCodeHeight(height: number): void {
                   ×
                 </button>
               </div>
-              <button
-                v-if="Object.keys(event.payload ?? {}).length < MAX_EVENT_PAYLOAD_KEYS"
-                type="button"
-                class="button component-add"
-                @click="addPayloadToEvent(event)"
+              <div
+                v-if="
+                  codeMode !== 'template' ||
+                  Object.keys(event.payload ?? {}).length < MAX_EVENT_PAYLOAD_KEYS
+                "
+                class="component-event__actions"
               >
-                + 负载字段
-              </button>
+                <button
+                  v-if="codeMode !== 'template'"
+                  type="button"
+                  class="button"
+                  :title="`复制触发代码：${eventTriggerSnippet(event, codeMode)}`"
+                  @click="copyEventTrigger(event)"
+                >
+                  复制触发代码
+                </button>
+                <button
+                  v-if="Object.keys(event.payload ?? {}).length < MAX_EVENT_PAYLOAD_KEYS"
+                  type="button"
+                  class="button component-add"
+                  @click="addPayloadToEvent(event)"
+                >
+                  + 负载字段
+                </button>
+              </div>
             </div>
             <button type="button" class="button component-add" data-component-add-event="" @click="addEvent()">
               + 新增事件
             </button>
             </template>
+            </div>
           </section>
 
           <section class="component-block" data-block="fields">
@@ -2681,9 +3271,8 @@ function writeCodeHeight(height: number): void {
                 <span>{{ group.section.label }}</span>
                 <span class="component-field-group__prefix">{{ groupPrefix(group.section.target) }}</span>
               </div>
+              <template v-for="{ field, index } in group.members" :key="`${field.key}:${index}`">
               <button
-                v-for="{ field, index } in group.members"
-                :key="`${field.key}:${index}`"
                 type="button"
                 class="component-field"
                 draggable="true"
@@ -2691,21 +3280,43 @@ function writeCodeHeight(height: number): void {
                 :data-selected="String(selected === index)"
                 :aria-pressed="selected === index"
                 :data-component-field="field.key"
+                :data-drop="dropTarget?.index === index ? dropTarget.side : undefined"
                 @click="selectField(index)"
                 @keydown.alt.up.prevent="moveField(index, -1)"
                 @keydown.alt.down.prevent="moveField(index, 1)"
                 @dragstart="
-                  ($event.dataTransfer as DataTransfer | null)?.setData(
-                    'text/x-component-field',
-                    String(index),
-                  )
+                  (() => {
+                    dragFrom = index;
+                    ($event.dataTransfer as DataTransfer | null)?.setData(
+                      'text/x-component-field',
+                      String(index),
+                    );
+                  })()
                 "
-                @dragover.prevent
+                @dragover.prevent="
+                  (() => {
+                    const from = dragFrom;
+                    // 往下拖落在目标行之后，往上拖落在目标行之前——与 reorder 的插入位置一致。
+                    dropTarget =
+                      from === undefined || from === index
+                        ? undefined
+                        : { index, side: from < index ? 'after' : 'before' };
+                  })()
+                "
+                @dragleave="
+                  dropTarget?.index === index ? (dropTarget = undefined) : undefined
+                "
+                @dragend="
+                  dragFrom = undefined;
+                  dropTarget = undefined;
+                "
                 @drop.prevent="
                   (() => {
                     const from = Number(
                       ($event.dataTransfer as DataTransfer | null)?.getData('text/x-component-field'),
                     );
+                    dragFrom = undefined;
+                    dropTarget = undefined;
                     if (Number.isInteger(from) && from !== index) reorder(from, index);
                   })()
                 "
@@ -2745,204 +3356,10 @@ function writeCodeHeight(height: number): void {
                   }}
                 </span>
               </button>
-            </div>
-            <div class="component-add-row">
-              <span class="component-row__label">添加</span>
-              <button
-                v-for="kind in COMPONENT_FIELD_KIND_OPTIONS"
-                :key="kind.id"
-                type="button"
-                class="button component-add-kind"
-                :title="`添加${kind.label}`"
-                :data-component-add-field="kind.id"
-                @click="addField(kind.id)"
-              >
-                {{ `${kind.glyph} ${kind.label}` }}
-              </button>
-            </div>
-          </section>
-        </aside>
-
-        <div ref="center" class="component-editor__center">
-          <section class="component-stage">
-            <div class="component-stage__toolbar">
-              <div class="component-segmented" role="group" aria-label="数据状态">
-                <button
-                  v-for="option in [
-                    { value: 'ready', label: '就绪' },
-                    { value: 'loading', label: '加载中' },
-                    { value: 'empty', label: '空数据' },
-                    { value: 'error', label: '出错' },
-                  ]"
-                  :key="option.value"
-                  type="button"
-                  class="component-segmented__item"
-                  :aria-pressed="previewMode === option.value"
-                  @click="previewMode = option.value as PreviewDataMode"
-                >
-                  {{ option.label }}
-                </button>
-              </div>
-              <div class="component-segmented" role="group" aria-label="背景">
-                <button
-                  v-for="option in [
-                    { value: 'screen', label: '大屏' },
-                    { value: 'dark', label: '深色' },
-                    { value: 'light', label: '浅色' },
-                  ]"
-                  :key="option.value"
-                  type="button"
-                  class="component-segmented__item"
-                  :aria-pressed="backdrop === option.value"
-                  @click="backdrop = option.value as Backdrop"
-                >
-                  {{ option.label }}
-                </button>
-              </div>
-              <div class="component-segmented" role="group" aria-label="缩放">
-                <button
-                  v-for="option in [
-                    { value: 'fit', label: '适应' },
-                    { value: 'actual', label: '100%' },
-                  ]"
-                  :key="option.value"
-                  type="button"
-                  class="component-segmented__item"
-                  :aria-pressed="zoom === option.value"
-                  @click="zoom = option.value as 'fit' | 'actual'"
-                >
-                  {{ option.label }}
-                </button>
-              </div>
-              <span class="component-library__spacer" />
-              <span class="component-stage__size" :data-custom="String(previewCustom)">
-                {{ `${previewSize.width} × ${previewSize.height}` }}
-              </span>
-            </div>
-            <div ref="stageFrame" class="component-stage__frame" :data-backdrop="backdrop">
-              <div
-                class="component-stage__box"
-                data-component-preview=""
-                :data-broken="compileError !== undefined ? 'true' : 'false'"
-                :style="{
-                  width: `${previewSize.width}px`,
-                  height: `${previewSize.height}px`,
-                  transform: `scale(${scale})`,
-                }"
-              >
-                <div ref="stageMount" class="component-stage__mount" />
-                <span
-                  class="component-stage__handle"
-                  aria-hidden="true"
-                  title="拖动改变预览尺寸（Shift 保持比例）"
-                  @pointerdown="startSizeDrag"
-                />
-              </div>
-              <p class="component-stage__note" role="status">
-                {{ compileError ?? (scale < 1 ? `已缩放到 ${Math.round(scale * 100)}%` : '') }}
-              </p>
-            </div>
-          </section>
-
-          <section
-            v-show="problemsOpen"
-            class="component-problems"
-            aria-label="体检结论"
-            data-component-problem-list=""
-          >
-            <div class="component-problems__head">
-              <strong>体检</strong>
-              <span>
-                {{ findings.length === 0 ? '符合组件范式，可以发布。' : '错误会阻止发布，警告只提示。' }}
-              </span>
-              <button type="button" class="button" @click="problemsOpen = false">收起</button>
-            </div>
-            <ul class="component-problems__list">
-              <li
-                v-for="(finding, index) in findings"
-                :key="`${finding.rule}:${index}`"
-                class="component-problems__item"
-                :data-severity="finding.severity"
-              >
-                <span class="component-problems__severity">
-                  {{ finding.severity === 'error' ? '错误' : '警告' }}
-                </span>
-                <span class="component-problems__rule">{{ finding.rule }}</span>
-                <span class="component-problems__message">{{ finding.message }}</span>
-                <span v-if="findingPath(finding) !== ''" class="component-problems__path">
-                  {{ findingPath(finding) }}
-                </span>
-                <button
-                  v-if="findingTarget(finding).kind !== 'general'"
-                  type="button"
-                  class="button component-problems__locate"
-                  @click="locate(finding)"
-                >
-                  定位
-                </button>
-                <span v-else class="component-problems__general">整体问题，没有具体位置</span>
-              </li>
-            </ul>
-          </section>
-
-          <section
-            ref="codePanel"
-            class="component-code"
-            :data-component-code-mode="codeMode"
-            :style="{ height: `${codeHeight}px` }"
-          >
-            <div
-              class="component-code__split"
-              role="separator"
-              aria-orientation="horizontal"
-              aria-label="拖动调整代码面板高度"
-              @pointerdown="startCodeDrag"
-            />
-            <div class="component-code__head">
-              <strong>
-                {{
-                  codeMode === 'template'
-                    ? '模板（JSON）'
-                    : codeMode === 'isolated'
-                      ? '组件代码（沙箱运行）'
-                      : '渲染代码'
-                }}
-              </strong>
-              <span class="component-code__hint">
-                {{
-                  codeMode === 'template'
-                    ? '受限 SVG 图元 + 绑定表达式，不含代码 · Ctrl/⌘+S 保存草稿 · Ctrl/⌘+Enter 刷新预览'
-                    : codeMode === 'isolated'
-                      ? '导出 create(env)，只在沙箱里运行，不能联网 · Ctrl/⌘+S 保存草稿 · Ctrl/⌘+Enter 刷新预览'
-                      : '只在 root 里绘制 · Ctrl/⌘+S 保存草稿 · Ctrl/⌘+Enter 刷新预览'
-                }}
-              </span>
-            </div>
-            <div v-if="unusedFields.length > 0" class="component-code__unused">
-              <span class="component-code__hint">还没在代码里用到（点一下在光标处插入）：</span>
-              <button
-                v-for="field in unusedFields"
-                :key="field.key"
-                type="button"
-                class="button component-code__unused-item"
-                :title="`在光标处插入 ${fieldAccess(field)}`"
-                @click="insertFieldAccess(field)"
-              >
-                {{ fieldAccess(field) }}
-              </button>
-            </div>
-            <div ref="codeHost" class="component-code__host" />
-          </section>
-        </div>
-
-        <aside
-          class="component-editor__right"
-          aria-label="检查器"
-          :inert="legacyReadOnly ? true : undefined"
-        >
+              <div v-if="selected === index" class="component-field-detail">
           <div v-if="selectedField !== undefined" class="component-inspector" :data-component-field-form="selectedField.key">
             <div class="component-inspector__head">
-              <button type="button" class="button" @click="selectField(undefined)">← 检查器</button>
+              <button type="button" class="button" @click="selectField(undefined)">收起</button>
               <strong>可调项</strong>
               <span class="component-library__spacer" />
               <button
@@ -2973,6 +3390,7 @@ function writeCodeHeight(height: number): void {
                     ? ''
                     : '小写字母开头，只用字母和数字（如 fillColor）。'
                 "
+                @keydown.enter.prevent="commitOnEnter($event)"
                 @change="commitFieldKey($event.target as HTMLInputElement)"
               />
             </label>
@@ -3023,44 +3441,23 @@ function writeCodeHeight(height: number): void {
             <template v-if="selectedField.kind === 'number'">
               <label class="component-row">
                 <span class="component-row__label">最小值</span>
-                <input
-                  class="field component-input component-input--number"
-                  type="number"
-                  step="any"
-                  :value="selectedField.min === undefined ? '' : String(selectedField.min)"
-                  @change="
-                    replaceSelectedField(
-                      setBound(selectedField, 'min', numberInputValue($event.target as HTMLInputElement)),
-                    )
-                  "
+                <BoundNumberInput
+                  :value="selectedField.min"
+                  @commit="replaceSelectedField(setBound(selectedField, 'min', $event))"
                 />
               </label>
               <label class="component-row">
                 <span class="component-row__label">最大值</span>
-                <input
-                  class="field component-input component-input--number"
-                  type="number"
-                  step="any"
-                  :value="selectedField.max === undefined ? '' : String(selectedField.max)"
-                  @change="
-                    replaceSelectedField(
-                      setBound(selectedField, 'max', numberInputValue($event.target as HTMLInputElement)),
-                    )
-                  "
+                <BoundNumberInput
+                  :value="selectedField.max"
+                  @commit="replaceSelectedField(setBound(selectedField, 'max', $event))"
                 />
               </label>
               <label class="component-row">
                 <span class="component-row__label">步长</span>
-                <input
-                  class="field component-input component-input--number"
-                  type="number"
-                  step="any"
-                  :value="selectedField.step === undefined ? '' : String(selectedField.step)"
-                  @change="
-                    replaceSelectedField(
-                      setBound(selectedField, 'step', numberInputValue($event.target as HTMLInputElement)),
-                    )
-                  "
+                <BoundNumberInput
+                  :value="selectedField.step"
+                  @commit="replaceSelectedField(setBound(selectedField, 'step', $event))"
                 />
               </label>
               <label class="component-row">
@@ -3125,77 +3522,11 @@ function writeCodeHeight(height: number): void {
               />
               <span>允许渐变</span>
             </label>
-            <label class="component-row">
-              <span class="component-row__label">仅当……时显示</span>
-              <select
-                class="field component-input"
-                :value="selectedDependency?.key ?? ''"
-                @change="
-                  (() => {
-                    const value = ($event.target as HTMLSelectElement).value;
-                    const target = earlierFields.find((item) => item.key === value);
-                    replaceSelectedField(
-                      target === undefined
-                        ? withoutWhen(selectedField)
-                        : {
-                            ...selectedField,
-                            visibleWhen: {
-                              key: target.key,
-                              equals:
-                                target.kind === 'boolean' ? true : (target.options?.[0] ?? ''),
-                            },
-                          },
-                    );
-                  })()
-                "
-              >
-                <option value="">始终显示</option>
-                <option v-for="field in earlierFields" :key="field.key" :value="field.key">
-                  {{ `「${field.label}」` }}
-                </option>
-              </select>
-            </label>
-            <label
-              v-if="selectedDependency !== undefined && selectedField.visibleWhen !== undefined"
-              class="component-row"
-            >
-              <span class="component-row__label">等于</span>
-              <select
-                v-if="selectedDependency.kind === 'boolean'"
-                class="field component-input"
-                :value="String(selectedField.visibleWhen.equals)"
-                @change="
-                  replaceSelectedField({
-                    ...selectedField,
-                    visibleWhen: {
-                      key: selectedDependency.key,
-                      equals: ($event.target as HTMLSelectElement).value === 'true',
-                    },
-                  })
-                "
-              >
-                <option value="true">打开</option>
-                <option value="false">关闭</option>
-              </select>
-              <select
-                v-else
-                class="field component-input"
-                :value="String(selectedField.visibleWhen.equals)"
-                @change="
-                  replaceSelectedField({
-                    ...selectedField,
-                    visibleWhen: {
-                      key: selectedDependency.key,
-                      equals: ($event.target as HTMLSelectElement).value,
-                    },
-                  })
-                "
-              >
-                <option v-for="option in selectedDependency.options ?? []" :key="option" :value="option">
-                  {{ option }}
-                </option>
-              </select>
-            </label>
+            <ConditionEditor
+              :condition="selectedField.visibleWhen"
+              :candidates="conditionCandidates"
+              @change="setSelectedCondition($event)"
+            />
             <label class="component-row">
               <span class="component-row__label">说明（悬停显示）</span>
               <input
@@ -3213,7 +3544,159 @@ function writeCodeHeight(height: number): void {
             </label>
           </div>
 
-          <div v-else class="component-inspector" data-component-inspector="">
+              </div>
+              </template>
+            </div>
+            <div class="component-add-row">
+              <span class="component-row__label">添加</span>
+              <button
+                v-for="kind in COMPONENT_FIELD_KIND_OPTIONS"
+                :key="kind.id"
+                type="button"
+                class="button component-add-kind"
+                :title="`添加${kind.label}`"
+                :data-component-add-field="kind.id"
+                @click="addField(kind.id)"
+              >
+                {{ `${kind.glyph} ${kind.label}` }}
+              </button>
+            </div>
+          </section>
+          <p class="component-hint" role="status" aria-live="polite">{{ announce }}</p>
+        </aside>
+
+        <div ref="center" class="component-editor__center">
+          <div class="component-center__bar">
+            <div class="component-segmented" role="group" aria-label="主区">
+              <button
+                v-for="option in [
+                  { value: 'preview', label: '预览' },
+                  { value: 'inspector', label: '检查器' },
+                ]"
+                :key="option.value"
+                type="button"
+                class="component-segmented__item"
+                :aria-pressed="centerMode === option.value"
+                @click="setCenterMode(option.value)"
+              >
+                {{ option.label }}
+              </button>
+            </div>
+          </div>
+          <section v-show="centerMode === 'preview'" class="component-stage">
+            <div class="component-stage__toolbar">
+              <div class="component-stage__group">
+              <div class="component-segmented" role="group" aria-label="数据状态">
+                <button
+                  v-for="option in [
+                    { value: 'ready', label: '就绪' },
+                    { value: 'loading', label: '加载中' },
+                    { value: 'empty', label: '空数据' },
+                    { value: 'error', label: '出错' },
+                  ]"
+                  :key="option.value"
+                  type="button"
+                  class="component-segmented__item"
+                  :aria-pressed="previewMode === option.value"
+                  @click="previewMode = option.value as PreviewDataMode"
+                >
+                  {{ option.label }}
+                </button>
+              </div>
+              <div class="component-segmented" role="group" aria-label="状态外观">
+                <button
+                  v-for="option in [
+                    { value: 'none', label: '无' },
+                    ...COMPONENT_STATE_TONES.map((tone) => ({
+                      value: tone.id,
+                      label: tone.label,
+                    })),
+                  ]"
+                  :key="option.value"
+                  type="button"
+                  class="component-segmented__item"
+                  :aria-pressed="stateTone === option.value"
+                  @click="
+                    stateTone =
+                      COMPONENT_STATE_TONES.find((tone) => tone.id === option.value)?.id ?? 'none'
+                  "
+                >
+                  {{ option.label }}
+                </button>
+              </div>
+              </div>
+              <span class="component-library__spacer" />
+              <div class="component-stage__group">
+              <div class="component-segmented" role="group" aria-label="背景">
+                <button
+                  v-for="option in [
+                    { value: 'screen', label: '大屏' },
+                    { value: 'dark', label: '深色' },
+                    { value: 'light', label: '浅色' },
+                  ]"
+                  :key="option.value"
+                  type="button"
+                  class="component-segmented__item"
+                  :aria-pressed="backdrop === option.value"
+                  @click="backdrop = option.value as Backdrop"
+                >
+                  {{ option.label }}
+                </button>
+              </div>
+              <div class="component-segmented" role="group" aria-label="缩放">
+                <button
+                  v-for="option in [
+                    { value: 'fit', label: '适应' },
+                    { value: 'actual', label: '100%' },
+                  ]"
+                  :key="option.value"
+                  type="button"
+                  class="component-segmented__item"
+                  :aria-pressed="zoom === option.value"
+                  @click="zoom = option.value as 'fit' | 'actual'"
+                >
+                  {{ option.label }}
+                </button>
+              </div>
+              <span class="component-library__spacer" />
+              <span class="component-stage__size" :data-custom="String(previewCustom)">
+                {{ `${previewSize.width} × ${previewSize.height}` }}
+              </span>
+              </div>
+            </div>
+            <div ref="stageFrame" class="component-stage__frame" :data-backdrop="backdrop">
+              <div
+                class="component-stage__box"
+                data-component-preview=""
+                :data-broken="compileError !== undefined ? 'true' : 'false'"
+                :style="{
+                  width: `${previewSize.width}px`,
+                  height: `${previewSize.height}px`,
+                  transform: `scale(${scale})`,
+                }"
+              >
+                <div ref="stageMount" class="component-stage__mount" />
+                <button
+                  type="button"
+                  class="component-stage__handle"
+                  aria-label="改变预览尺寸：拖动，或用方向键微调（Shift 保持比例）"
+                  title="拖动改变预览尺寸（Shift 保持比例）"
+                  @keydown="onStageHandleKeydown"
+                  @pointerdown="startSizeDrag"
+                />
+              </div>
+              <p class="component-stage__note" role="status">
+                {{ compileError ?? (scale < 1 ? `已缩放到 ${Math.round(scale * 100)}%` : '') }}
+              </p>
+            </div>
+          </section>
+          <section
+            v-show="centerMode === 'inspector'"
+            class="component-inspector-host"
+            aria-label="检查器"
+            :inert="legacyReadOnly ? true : undefined"
+          >
+          <div class="component-inspector" data-component-inspector="">
             <div class="component-inspector__head">
               <strong>检查器</strong>
               <span class="component-hint">使用者看到的就是这里；改动即默认值</span>
@@ -3250,22 +3733,20 @@ function writeCodeHeight(height: number): void {
               <label class="component-row">
                 <span class="component-row__label">默认尺寸</span>
                 <span class="component-inspector__size">
-                  <input
-                    class="field component-input component-input--number"
-                    type="number"
-                    min="8"
-                    max="4096"
+                  <NumberInput
                     :value="spec.defaultSize.width"
-                    @change="commitDefaultSize('width', $event.target as HTMLInputElement)"
+                    :min="8"
+                    :max="4096"
+                    :step="1"
+                    @commit="setDefaultSizeAxis('width', $event)"
                   />
                   <span>×</span>
-                  <input
-                    class="field component-input component-input--number"
-                    type="number"
-                    min="8"
-                    max="4096"
+                  <NumberInput
                     :value="spec.defaultSize.height"
-                    @change="commitDefaultSize('height', $event.target as HTMLInputElement)"
+                    :min="8"
+                    :max="4096"
+                    :step="1"
+                    @commit="setDefaultSizeAxis('height', $event)"
                   />
                 </span>
               </label>
@@ -3376,7 +3857,104 @@ function writeCodeHeight(height: number): void {
               </div>
             </template>
           </div>
-        </aside>
+          </section>
+
+          <section
+            v-show="problemsOpen"
+            class="component-problems"
+            aria-label="体检结论"
+            data-component-problem-list=""
+          >
+            <div class="component-problems__head">
+              <strong>体检</strong>
+              <span>
+                {{ findings.length === 0 ? '符合组件范式，可以发布。' : '错误会阻止发布，警告只提示。' }}
+              </span>
+              <button type="button" class="button" @click="problemsOpen = false">收起</button>
+            </div>
+            <ul class="component-problems__list">
+              <li
+                v-for="(finding, index) in findings"
+                :key="`${finding.rule}:${index}`"
+                class="component-problems__item"
+                :data-severity="finding.severity"
+              >
+                <span class="component-problems__severity">
+                  {{ finding.severity === 'error' ? '错误' : '警告' }}
+                </span>
+                <span class="component-problems__rule">{{ finding.rule }}</span>
+                <span class="component-problems__message">{{ finding.message }}</span>
+                <span v-if="findingPath(finding) !== ''" class="component-problems__path">
+                  {{ findingPath(finding) }}
+                </span>
+                <button
+                  v-if="findingTarget(finding).kind !== 'general'"
+                  type="button"
+                  class="button component-problems__locate"
+                  @click="locate(finding)"
+                >
+                  定位
+                </button>
+                <span v-else class="component-problems__general">整体问题，没有具体位置</span>
+              </li>
+            </ul>
+          </section>
+
+          <section
+            ref="codePanel"
+            class="component-code"
+            :data-component-code-mode="codeMode"
+            :style="{ height: `${codeHeight}px` }"
+          >
+            <div
+              class="component-code__split"
+              role="separator"
+              tabindex="0"
+              aria-orientation="horizontal"
+              aria-label="调整代码面板高度：拖动，或用上下方向键"
+              :aria-valuemin="160"
+              :aria-valuemax="codeHeightMax"
+              :aria-valuenow="Math.round(codeHeight)"
+              @keydown="onCodeSplitKeydown"
+              @pointerdown="startCodeDrag"
+            />
+            <div class="component-code__head">
+              <strong>
+                {{
+                  codeMode === 'template'
+                    ? '模板（JSON）'
+                    : codeMode === 'isolated'
+                      ? '组件代码（沙箱运行）'
+                      : '渲染代码'
+                }}
+              </strong>
+              <span class="component-code__hint">
+                {{
+                  codeMode === 'template'
+                    ? '受限 SVG 图元 + 绑定表达式，不含代码 · Ctrl/⌘+S 保存草稿 · Ctrl/⌘+Enter 刷新预览'
+                    : codeMode === 'isolated'
+                      ? '导出 create(env)，只在沙箱里运行，不能联网 · Ctrl/⌘+S 保存草稿 · Ctrl/⌘+Enter 刷新预览'
+                      : '只在 root 里绘制 · Ctrl/⌘+S 保存草稿 · Ctrl/⌘+Enter 刷新预览'
+                }}
+              </span>
+            </div>
+            <div v-if="unusedFields.length > 0" class="component-code__unused">
+              <span class="component-code__hint">还没在代码里用到（点一下在光标处插入）：</span>
+              <button
+                v-for="field in unusedFields"
+                :key="field.key"
+                type="button"
+                class="button component-code__unused-item"
+                :title="`在光标处插入 ${fieldAccess(field)}`"
+                @click="insertFieldAccess(field)"
+              >
+                {{ fieldAccess(field) }}
+              </button>
+            </div>
+            <div ref="codeHost" class="component-code__host" />
+          </section>
+        </div>
+
       </div>
     </div>
     <div

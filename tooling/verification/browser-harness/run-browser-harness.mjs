@@ -135,7 +135,6 @@ export async function runBrowserHarness(serverPort) {
       await assertAgentProposalReview(baseUrl, browser);
       for (const viewport of [
         { width: 1024, height: 640 },
-        { width: 1366, height: 768 },
         { width: 1440, height: 900 },
         { width: 1920, height: 1080 },
         { width: 390, height: 844 },

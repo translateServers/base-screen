@@ -613,8 +613,9 @@ describe('plugin manifests and catalogs', () => {
             id: 'refresh',
             name: 'Refresh',
             requiredCapability: 'command.execute',
-            menus: ['commandPalette', 'menu.tools', 'context.canvas'],
+            menus: ['commandPalette', 'menu.file', 'menu.tools', 'context.canvas'],
             shortcut: 'Ctrl+Shift+P',
+            icon: 'download',
           },
         ],
       }),
@@ -685,8 +686,9 @@ describe('plugin manifests and catalogs', () => {
     expect(written.ok).toBe(true);
     if (written.ok) {
       expect(written.value.contributions[1]).toMatchObject({
-        menus: ['commandPalette', 'menu.tools', 'context.canvas'],
+        menus: ['commandPalette', 'menu.file', 'menu.tools', 'context.canvas'],
         shortcut: 'Ctrl+Shift+P',
+        icon: 'download',
       });
     }
     expect(emptyMenus.ok).toBe(true);
@@ -716,8 +718,22 @@ describe('plugin manifests and catalogs', () => {
         ],
       }),
     );
+    const invalidIcon = parseBaseScreenPluginManifest(
+      pluginManifest({
+        contributions: [
+          {
+            kind: 'command',
+            id: 'refresh',
+            name: 'Refresh',
+            requiredCapability: 'command.execute',
+            icon: 'Download Icon',
+          },
+        ],
+      }),
+    );
     expect(lowercaseShortcut.ok).toBe(false);
     expect(duplicateMenus.ok).toBe(false);
+    expect(invalidIcon.ok).toBe(false);
     expect(unknownMenu.ok).toBe(false);
     if (!unknownMenu.ok) {
       expect(

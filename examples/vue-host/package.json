@@ -27,6 +27,7 @@
     "base-screen": "workspace:^",
     "codemirror": "^6.0.2",
     "echarts": "^6.1.0",
+    "fflate": "^0.8.3",
     "typescript": "5.9.3",
     "vue": "^3.5.40",
     "vue-router": "^5.3.1",

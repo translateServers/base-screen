@@ -53,7 +53,7 @@ export const BASE_SCREEN_MATERIAL_LIBRARY_ACTION_EVENT: 'base-screen-material-li
 export const BASE_SCREEN_METRIC_EVENT = "base-screen-metric";
 
 // @public
-const BASE_SCREEN_PLUGIN_COMMAND_MENUS: readonly ['commandPalette', 'menu.tools', 'context.canvas', 'context.component', 'context.multi'];
+const BASE_SCREEN_PLUGIN_COMMAND_MENUS: readonly ['commandPalette', 'menu.file', 'menu.tools', 'context.canvas', 'context.component', 'context.multi'];
 
 // @public (undocumented)
 export const BASE_SCREEN_PROJECT_STATE_CHANGE_EVENT = "base-screen-project-state-change";
@@ -1433,6 +1433,7 @@ type BaseScreenPluginContribution = {
     readonly requiredCapability: string;
     readonly menus?: readonly BaseScreenPluginCommandMenu[];
     readonly shortcut?: string;
+    readonly icon?: string;
 } | BaseScreenPluginDataResourceTypeContribution | BaseScreenPluginBlueprintActionContribution | BaseScreenPluginDataProcessorContribution | {
     readonly kind: 'blueprintCapability';
     readonly id: string;
@@ -2880,6 +2881,12 @@ type ScreenIntentReference = {
     readonly kind: 'dataset';
     readonly datasetId: string;
     readonly name?: string;
+}
+/** 参考图：作为模型的多模态输入，用于还原版面与配色，不会被放进屏里。 */
+| {
+    readonly kind: 'image';
+    readonly assetId: string;
+    readonly name?: string;
 };
 
 // @public (undocumented)
@@ -2893,6 +2900,7 @@ interface ScreenIntentReferenceCatalogPage {
 interface ScreenIntentReferenceCatalogPort {
     // (undocumented)
     catalog(request: ScreenIntentReferenceCatalogRequest): Promise<ScreenParseResult<ScreenIntentReferenceCatalogPage>>;
+    upload?(input: ScreenIntentReferenceUpload, signal: ScreenAbortSignal): Promise<ScreenParseResult<ScreenIntentReferenceOption>>;
 }
 
 // @public
@@ -2907,7 +2915,7 @@ interface ScreenIntentReferenceCatalogRequest {
 }
 
 // @public
-type ScreenIntentReferenceKind = 'asset' | 'dataset';
+type ScreenIntentReferenceKind = 'asset' | 'dataset' | 'image';
 
 // @public
 interface ScreenIntentReferenceOption {
@@ -2921,6 +2929,16 @@ interface ScreenIntentReferenceOption {
     readonly note?: string;
     // (undocumented)
     readonly thumbnailUrl?: string;
+}
+
+// @public
+interface ScreenIntentReferenceUpload {
+    // (undocumented)
+    readonly bytes: ArrayBuffer;
+    // (undocumented)
+    readonly mimeType: string;
+    // (undocumented)
+    readonly name: string;
 }
 
 // @public

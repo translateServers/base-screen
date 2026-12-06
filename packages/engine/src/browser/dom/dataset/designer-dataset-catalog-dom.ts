@@ -272,7 +272,8 @@ export function renderDatasetCatalogResults(options: DesignerDataSourcePanelOpti
       results.appendChild(message);
     }
   }
-  if (options.cursor !== undefined) {
+  // 放大选择器用分页控件切换整页，不再追加无限长的列表。
+  if (options.cursor !== undefined && options.catalogPaged !== true) {
     const button = createDesignerButton(ownerDocument, {
       text: DESIGNER_UI_TEXT.dataset.loadMore,
     });

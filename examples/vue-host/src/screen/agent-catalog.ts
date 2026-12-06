@@ -125,7 +125,16 @@ function readProps(
   const output: Record<string, AgentCatalogPropShape> = {};
   for (const [key, property] of Object.entries(schema.properties)) {
     if (property.kind === 'string' || property.kind === 'number' || property.kind === 'boolean') {
-      output[key] = { kind: property.kind };
+      output[key] = {
+        kind: property.kind,
+        // 数值范围必须进摘要：编译器按它夹取值，模型写超范围不会把整份渲染打回。
+        ...(property.kind === 'number' && property.minimum !== undefined
+          ? { min: property.minimum }
+          : {}),
+        ...(property.kind === 'number' && property.maximum !== undefined
+          ? { max: property.maximum }
+          : {}),
+      };
       continue;
     }
     if (property.kind === 'enum') {

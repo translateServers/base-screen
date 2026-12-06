@@ -19,13 +19,14 @@ import {
 } from './designer-variable-references-dom.js';
 import {
   appendIconLabel,
+  type DesignerVariableCatalogStatus,
   type DesignerVariableCreateDraft,
 } from './designer-variables-editor-dom.js';
 import {
   appendVariablesEmptyState,
   appendVariablesToolbar,
 } from './designer-variables-toolbar-dom.js';
-import { createDesignerSection } from './panel/designer-chrome-primitives.js';
+import { createDesignerBadge, createDesignerSection } from './panel/designer-chrome-primitives.js';
 
 export interface DesignerVariablesDraft {
   readonly creating: boolean;
@@ -52,7 +53,11 @@ export interface DesignerVariableCatalogView {
   readonly query: string;
   readonly items: readonly ScreenHostCatalogSummary[];
   readonly nextCursor: string | undefined;
+  readonly pageIndex: number;
+  readonly hasPreviousPage: boolean;
+  readonly hasNextPage: boolean;
   readonly feedback: string;
+  readonly status?: DesignerVariableCatalogStatus | undefined;
   readonly selected: ScreenHostCatalogDescriptor | undefined;
   readonly previewVariableId: string | undefined;
   readonly previewStatus: 'idle' | 'loading' | 'ready' | 'unavailable' | 'error';
@@ -80,9 +85,10 @@ export function renderDesignerVariables(
   }
   const entries = variables
     .map((variable, index) => ({ index, variable }))
-    .filter(({ variable }) => matchesVariableSearch(variable, draft.search));
+    .filter(({ variable }) => matchesVariableSearch(variable, draft.search))
+    .filter(({ variable }) => draft.typeFilter === 'all' || variable.type === draft.typeFilter);
   if (entries.length === 0) {
-    appendVariablesEmptyState(content, false, draft.search);
+    appendVariablesEmptyState(content, false, draft.search, draft.typeFilter);
     panel.appendChild(content);
     return;
   }
@@ -232,6 +238,16 @@ function appendVariableSummary(
   name.textContent = variable.name;
   name.setAttribute('data-tip', variable.name);
   identity.appendChild(name);
+  // 引用数常驻行内：扫读时不必展开就能判断「这个变量有没有被用到」。
+  const referenceCount = draft.referenceCounts.get(variable.id) ?? 0;
+  if (referenceCount > 0) {
+    createDesignerBadge(identity, {
+      ariaLabel: DESIGNER_UI_TEXT.variables.referenceCount(referenceCount),
+      className: 'variable-row-references',
+      text: String(referenceCount),
+      tone: 'neutral',
+    });
+  }
   header.appendChild(identity);
 
   header.appendChild(createRowContext(row.ownerDocument, variable));
@@ -326,15 +342,6 @@ export function appendVariableDetails(
           variable.autoUpdate === undefined
             ? DESIGNER_UI_TEXT.variables.disabled
             : DESIGNER_UI_TEXT.variables.autoUpdateInterval(variable.autoUpdate.intervalSeconds),
-        ),
-      );
-    }
-    if (variable.processorId !== undefined) {
-      runSection.appendChild(
-        createCodeDetail(
-          container.ownerDocument,
-          DESIGNER_UI_TEXT.variables.processor,
-          variable.processorId,
         ),
       );
     }

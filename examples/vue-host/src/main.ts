@@ -27,6 +27,7 @@ import './styles/components.css';
 import './styles/asset-library.css';
 import './styles/online-materials.css';
 import './styles/component-library.css';
+import './styles/screen-bundle.css';
 
 // 线上组件查询按案例隔离：Vue 案例只取 vue-sfc 包。
 configureMaterialPackageCase('vue');

@@ -23,10 +23,12 @@ import type {
 } from 'base-screen/engine';
 import {
   compileScreenIntent,
+  createFreeformStreamAssembler,
   createIntentSession,
   createIntentStreamAssembler,
   describeSession,
   editIntent,
+  type FreeformStreamAssembler,
   type IntentBehaviorSummary,
   type IntentCatalog,
   type IntentDataContext,
@@ -98,6 +100,15 @@ export function readGrantedCapabilities(runtime: {
   return SCREEN_BLUEPRINT_CAPABILITY_IDS.filter((id) =>
     runtime.runtimeContributions.hasBlueprintCapability(id),
   );
+}
+
+/** 流式骨架里的画布底色：只认对象形式的 backgroundColor。 */
+function readFreeformCanvas(value: unknown): { readonly backgroundColor?: string } | undefined {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const backgroundColor = (value as Record<string, unknown>).backgroundColor;
+  return typeof backgroundColor === 'string' && backgroundColor.trim() !== ''
+    ? { backgroundColor: backgroundColor.trim() }
+    : {};
 }
 
 /**
@@ -260,9 +271,13 @@ export function createHostIntentHandler(options: HostIntentOptions): DesignerInt
       // 以前这里只有 generateScreenCandidate，所以"改个背景色"也会被当成新主题重做一屏。
       // 每次请求都从当前 catalog 同步构造物料摘要；图片由后端按 screenId 查询并校验。
       const catalog = options.catalog === undefined ? undefined : readAgentCatalog(options);
-      // 有对得上的会话就把可操作的目标清单带上：非「重做」口吻的整屏指令由后端路由成局部修改。
+      // 参考图是「照着它生成」的多模态输入：后端读取素材内容随请求发给模型。
+      const referenceImages = (request.references ?? []).flatMap((item) =>
+        item.kind === 'image' ? [item.assetId] : [],
+      );
+      // 带参考图时一定整屏重做：局部修改合同里没有「按图重排」这种操作。
       const session =
-        catalog === undefined
+        catalog === undefined || referenceImages.length > 0
           ? undefined
           : pickSession(held, {
               canvas: current.canvas,
@@ -298,7 +313,11 @@ export function createHostIntentHandler(options: HostIntentOptions): DesignerInt
         catalog === undefined ? undefined : toIntentCatalog(catalog, [], dataContext);
       const assembler =
         streamCatalog === undefined ? undefined : createIntentStreamAssembler(streamCatalog);
+      // 参考图还原没有区域骨架：收到 items 事件时按绝对坐标编一帧，逐项扩展同一份草案。
+      let freeformAssembler: FreeformStreamAssembler | undefined;
+      let streamStarted = false;
       const frameDocument = (): unknown => {
+        if (freeformAssembler !== undefined) return freeformAssembler.frame();
         const frame = assembler?.frame();
         if (frame === undefined || streamCatalog === undefined) return undefined;
         const outcome = compileScreenIntent({
@@ -318,6 +337,7 @@ export function createHostIntentHandler(options: HostIntentOptions): DesignerInt
           ...(agentReferences === undefined || agentReferences.length === 0
             ? {}
             : { references: agentReferences }),
+          ...(referenceImages.length === 0 ? {} : { referenceImages }),
           canvas: {
             backgroundColor: current.canvas.backgroundColor,
             // 带上当前填充：后端据此判断"改成渐变"到底是变更还是空操作。
@@ -331,14 +351,48 @@ export function createHostIntentHandler(options: HostIntentOptions): DesignerInt
         },
         {
           onSkeleton: (head) => {
-            if (assembler?.skeleton(head) !== true) return;
+            if (head.freeform === true) {
+              if (streamCatalog === undefined) return;
+              freeformAssembler = createFreeformStreamAssembler({ catalog: streamCatalog });
+              const canvas = readFreeformCanvas(head.canvas);
+              freeformAssembler.skeleton({
+                title: head.title,
+                subtitle: head.subtitle,
+                ...(canvas === undefined ? {} : { canvas }),
+              });
+              return;
+            }
+            if (
+              head.layout === undefined ||
+              assembler?.skeleton({
+                title: head.title,
+                subtitle: head.subtitle,
+                ...(head.style === undefined ? {} : { style: head.style }),
+                layout: head.layout,
+              }) !== true
+            ) {
+              return;
+            }
             const document = frameDocument();
-            if (document !== undefined) streamDraft.onSkeleton(document);
+            if (document !== undefined) {
+              streamDraft.onSkeleton(document);
+              streamStarted = true;
+            }
           },
           onItem: (path, value) => {
-            if (assembler?.item(path, value) !== true) return;
+            if (freeformAssembler !== undefined) {
+              if (freeformAssembler.item(path, value) !== true) return;
+            } else if (assembler?.item(path, value) !== true) {
+              return;
+            }
             const document = frameDocument();
-            if (document !== undefined) streamDraft.onProgress(document);
+            if (document === undefined) return;
+            // 自由版面的第一项才让画布上有内容：草案在这一帧挂出，之后只追加。
+            if (streamStarted) streamDraft.onProgress(document);
+            else {
+              streamDraft.onSkeleton(document);
+              streamStarted = true;
+            }
           },
         },
         streamAbort.signal,
@@ -476,6 +530,7 @@ export function createHostIntentHandler(options: HostIntentOptions): DesignerInt
           agentReferences,
           signal,
           { output: data.output, issues: attempt.issues },
+          referenceImages,
         );
         const lateReason = staleReason();
         if (lateReason !== undefined) return { ok: false, diagnostics: [], reason: lateReason };
@@ -888,7 +943,10 @@ async function attemptWholeScreen(
     mode: data.mode,
     ...(capabilities === undefined ? {} : { capabilities }),
   });
-  if (prepared.compiled === undefined || prepared.intent === undefined) {
+  if (
+    prepared.compiled === undefined ||
+    (prepared.intent === undefined && prepared.freeform === undefined)
+  ) {
     logger.warn('agent intent not compilable', prepared.issues);
     draft?.discard();
     const capacity = prepared.issues.some((issue) => issue.code === 'LAYOUT_CAPACITY_EXCEEDED');
@@ -990,18 +1048,27 @@ async function attemptWholeScreen(
     const behaviorNote = describeRepairedBehaviors(repairedFor, prepared.compiled?.behaviors ?? []);
     const repairedNote =
       rounds > 0 ? `；宿主校验未通过，已请模型修复 ${rounds} 次${backdropNote}${behaviorNote}` : '';
-    const rationale = `${describeMode(data.mode, data.failure, warnings)}${repairedNote}。布局由宿主前端按区域确定性编译，本轮以整屏替换的形式作为候选，未写入文档。${describeIncomingData(document, dataContext)}${describeBehaviors(prepared.compiled?.behaviors ?? [])}${describeDataCheck(dataCheck)}${describeLocked(current)}`;
+    const freeform = prepared.freeform !== undefined;
+    const layoutNote = freeform
+      ? '布局按参考图逐项还原为绝对坐标'
+      : '布局由宿主前端按区域确定性编译';
+    const rationale = `${describeMode(data.mode, data.failure, warnings)}${repairedNote}。${layoutNote}，本轮以整屏替换的形式作为候选，未写入文档。${describeIncomingData(document, dataContext)}${describeBehaviors(prepared.compiled?.behaviors ?? [])}${describeDataCheck(dataCheck)}${describeLocked(current)}`;
     // 流式草案接得上就原地收尾；接不上（最终结果与骨架对不上、或已修复过）先撤掉它，再整屏提交。
     // 提案一旦提交就留下它的会话；是否被采纳由下一次请求时对活文档判断。
-    const kept = createIntentSession({
-      intent: prepared.intent as NonNullable<typeof prepared.intent>,
-      compiled: prepared.compiled as NonNullable<typeof prepared.compiled>,
-      catalog: toIntentCatalog(shape, data.assets, dataContext),
-      references: { assets: data.assets, datasets: intentDatasets(data, dataContext) },
-      mode: data.mode,
-    });
+    // 自由版面（参考图还原）没有区域 IR，不建局部修改会话：下一句话会被当成新的整屏指令。
+    const sessionIntent = prepared.freeform === undefined ? prepared.intent : undefined;
+    const kept =
+      sessionIntent === undefined
+        ? undefined
+        : createIntentSession({
+            intent: sessionIntent,
+            compiled: prepared.compiled as NonNullable<typeof prepared.compiled>,
+            catalog: toIntentCatalog(shape, data.assets, dataContext),
+            references: { assets: data.assets, datasets: intentDatasets(data, dataContext) },
+            mode: data.mode,
+          });
     if (rounds === 0 && !dropped && draft?.finish(parsed.value, rationale) === true) {
-      return { ok: true, session: kept };
+      return { ok: true, ...(kept === undefined ? {} : { session: kept }) };
     }
     draft?.discard();
     const submitted = options.designer.submitChangeProposal({
@@ -1019,7 +1086,7 @@ async function attemptWholeScreen(
         '提案被引擎拒绝（命令或渲染校验未通过），未生成变更。',
       );
     }
-    return { ok: true, session: kept };
+    return { ok: true, ...(kept === undefined ? {} : { session: kept }) };
   };
 
   if (issues.length === 0) return submit(false);

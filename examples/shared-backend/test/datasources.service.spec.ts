@@ -125,7 +125,6 @@ describe('A9 · 引用统计', () => {
     expect(list.items[0]).toMatchObject({ datasetId: created.datasetId, refCount: 2 });
     // catalogVisibleCount 只数「ready 且字段非空」的自建，与 total 不是一回事
     expect(list.catalogVisibleCount).toBeGreaterThanOrEqual(1);
-    expect(list.catalogVisibleCount).toBeLessThanOrEqual(46);
   }, 20_000);
 
   it('ignores variable parameters and non-dataset sources', async () => {
@@ -327,15 +326,15 @@ describe('P0-15 · 示例数据源播种', () => {
   }, 30_000);
 });
 
-describe('Q2 · 设计器目录上限', () => {
-  it('caps catalogVisibleCount at 46 while total still counts every row', async () => {
+describe('Q2 · 设计器目录计数', () => {
+  it('counts every ready catalog entry now that the catalog pages instead of capping', async () => {
     for (let index = 0; index < 47; index += 1) {
       await service.create(staticBody(`Q2 Cap ${index}`));
     }
     const list = await service.list('all', 'Q2 Cap', 200, 0);
     // total = 当前筛选下的条目数（分页用），不能拿它猜目录可见性
     expect(list.total).toBe(47);
-    // 目录上限 = 契约 items 50 - 内置 4；超出部分只在管理页可见
-    expect(list.catalogVisibleCount).toBe(46);
+    // 目录不再截断：本次新建的 47 条全部计入（其余用例的 ready 行只会更多），由 /api/datasets 游标分页取用
+    expect(list.catalogVisibleCount).toBeGreaterThanOrEqual(47);
   }, 120_000);
 });

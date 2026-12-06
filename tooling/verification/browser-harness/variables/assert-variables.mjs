@@ -169,6 +169,7 @@ export async function assertAuthoringVariables(page, designer) {
       focused: root.activeElement === root.querySelector('[data-variable-create-name]'),
       labels: root.querySelectorAll('[data-variable-editor="create"] .designer-field-label-text')
         .length,
+      typeOptions: root.querySelectorAll('[data-variable-action^="create-type-"]').length,
       usesVectorIcon:
         root
           .querySelector('[data-variable-action="confirm-create"] svg')
@@ -181,6 +182,7 @@ export async function assertAuthoringVariables(page, designer) {
     variableActionNames.confirm === variableActionNames.cancel ||
     !variableActionNames.focused ||
     variableActionNames.labels !== 4 ||
+    variableActionNames.typeOptions !== 3 ||
     !variableActionNames.usesVectorIcon
   ) {
     throw new Error(

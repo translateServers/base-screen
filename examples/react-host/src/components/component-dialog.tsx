@@ -17,6 +17,62 @@ export interface ConfirmDialogOptions {
   readonly danger?: boolean;
   readonly cancel?: boolean;
   readonly links?: readonly { readonly label: string; readonly run: () => void }[];
+  /** 只读查看差异时附带的代码改动；不带就不显示。 */
+  readonly diff?: readonly { readonly kind: 'same' | 'add' | 'remove'; readonly text: string }[];
+}
+
+type DiffLine = { readonly kind: 'same' | 'add' | 'remove'; readonly text: string };
+
+/** 只显示改动附近 2 行，中间折叠成一行省略号。 */
+function trimDiff(lines: readonly DiffLine[]): readonly (DiffLine & { readonly gap: boolean })[] {
+  const keep = lines.map((_line, index) =>
+    lines.slice(Math.max(0, index - 2), index + 3).some((near) => near.kind !== 'same'),
+  );
+  const result: (DiffLine & { readonly gap: boolean })[] = [];
+  lines.forEach((line, index) => {
+    if (keep[index] === true) {
+      result.push({ kind: line.kind, text: line.text, gap: false });
+    } else if (index > 0 && keep[index - 1] === true) {
+      result.push({ kind: 'same', text: '  …', gap: true });
+    }
+  });
+  return result;
+}
+
+function DiffBlock({
+  diff,
+  hook,
+  heading,
+}: {
+  readonly diff: readonly DiffLine[];
+  readonly hook: string;
+  readonly heading?: string;
+}): React.ReactElement {
+  const added = diff.filter((line) => line.kind === 'add').length;
+  const removed = diff.filter((line) => line.kind === 'remove').length;
+  return (
+    <>
+      <h3 className="component-review__heading">
+        {heading ?? `代码改动（+${added} / -${removed} 行）`}
+      </h3>
+      {added + removed === 0 ? (
+        <p className="component-hint">代码与已发布版本相同。</p>
+      ) : (
+        <pre className="component-review__diff" {...{ [hook]: '' }}>
+          {trimDiff(diff).map((line, index) => (
+            <span
+              key={index}
+              className={`component-review__line component-review__line--${line.gap ? 'gap' : line.kind}`}
+            >
+              {line.gap
+                ? line.text
+                : `${line.kind === 'add' ? '+' : line.kind === 'remove' ? '-' : ' '} ${line.text}`}
+            </span>
+          ))}
+        </pre>
+      )}
+    </>
+  );
 }
 
 export interface ReviewDialogOptions {
@@ -54,6 +110,9 @@ export function ConfirmDialog({
         {options.lines.map((line) => (
           <p key={line}>{line}</p>
         ))}
+        {options.diff === undefined ? null : (
+          <DiffBlock diff={options.diff} hook="data-component-confirm-diff" />
+        )}
       </div>
       {options.links === undefined || options.links.length === 0 ? null : (
         <ul className="ds-ref-list">
@@ -101,10 +160,6 @@ export function ReviewDialog({
 }): React.ReactElement {
   const added = options.diff.filter((line) => line.kind === 'add').length;
   const removed = options.diff.filter((line) => line.kind === 'remove').length;
-  // 只显示改动附近 2 行；首个版本整段都是新增。
-  const keep = options.diff.map((_line, index) =>
-    options.diff.slice(Math.max(0, index - 2), index + 3).some((near) => near.kind !== 'same'),
-  );
   return (
     <ModalFrame
       label={options.title}
@@ -133,34 +188,15 @@ export function ReviewDialog({
             </figure>
           ))}
         </div>
-        <h3 className="component-review__heading">
-          {options.firstVersion
-            ? `组件代码（首个版本，${added} 行）`
-            : `代码改动（+${added} / -${removed} 行）`}
-        </h3>
-        {added + removed === 0 ? (
-          <p className="component-hint">代码与已发布版本相同。</p>
-        ) : (
-          <pre className="component-review__diff" data-component-review-diff="">
-            {options.diff.flatMap((line, index) =>
-              keep[index] === true ? (
-                <span
-                  key={index}
-                  className={`component-review__line component-review__line--${line.kind}`}
-                >
-                  {`${line.kind === 'add' ? '+' : line.kind === 'remove' ? '-' : ' '} ${line.text}`}
-                </span>
-              ) : index > 0 && keep[index - 1] === true ? (
-                <span
-                  key={`gap-${index}`}
-                  className="component-review__line component-review__line--gap"
-                >
-                  {'  …'}
-                </span>
-              ) : null,
-            )}
-          </pre>
-        )}
+        <DiffBlock
+          diff={options.diff}
+          hook="data-component-review-diff"
+          heading={
+            options.firstVersion
+              ? `组件代码（首个版本，${added} 行）`
+              : `代码改动（+${added} / -${removed} 行）`
+          }
+        />
         <dl className="component-review__facts">
           <dt>预置库</dt>
           <dd>{options.libraries.length === 0 ? '无' : options.libraries.join('、')}</dd>

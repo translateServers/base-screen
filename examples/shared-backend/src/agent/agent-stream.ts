@@ -15,7 +15,7 @@
  */
 
 const REPORTABLE =
-  /^(?:title|subtitle|style|layout|kpis\[\d+\]|blocks\[\d+\]|regions\[\d+\]\.(?:items|blocks|main|rail)\[\d+\])$/;
+  /^(?:title|subtitle|style|canvas|layout|items\[\d+\]|kpis\[\d+\]|blocks\[\d+\]|regions\[\d+\]\.(?:items|blocks|main|rail)\[\d+\])$/;
 
 /** 取不到完整值（还没写完或不是合法 JSON）。 */
 const INCOMPLETE = -1;

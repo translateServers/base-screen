@@ -21,7 +21,7 @@ import type { IntentBlock, IntentKpi, ScreenIntent } from './intent-types.js';
 const MAX_REGIONS = 6;
 const MAX_ITEMS = 8;
 const FLAT_MAX_KPIS = 5;
-const FLAT_MAX_BLOCKS = 4;
+const FLAT_MAX_BLOCKS = 8;
 const SPLIT_RATIOS = new Set(['wide-narrow', 'even']);
 const RAIL_SIDES = new Set(['left', 'right']);
 

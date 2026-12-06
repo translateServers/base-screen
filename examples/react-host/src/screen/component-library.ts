@@ -1,4 +1,10 @@
-import type { ScreenJsonObject, ScreenParseResult, ScreenSize } from 'base-screen/contracts';
+import type {
+  ScreenJsonObject,
+  ScreenJsonValue,
+  ScreenLevelTone,
+  ScreenParseResult,
+  ScreenSize,
+} from 'base-screen/contracts';
 import {
   type BaseScreenFragmentDefinition,
   parseBaseScreenFragmentDefinition,
@@ -13,6 +19,7 @@ import {
   type BaseScreenMaterialSpecEvent,
   type BaseScreenMaterialSpecField,
   type BaseScreenMaterialSpecNumberFormat,
+  type BaseScreenMaterialSpecVisibleWhen,
   compileBaseScreenMaterialSpec,
   hasBaseScreenAuthoringErrors,
   parseBaseScreenMaterialSpec,
@@ -2424,6 +2431,245 @@ export function withoutVisibleWhen(
   return rest as BaseScreenMaterialSpecField;
 }
 
+// ———————————————————————————— 显示条件 ————————————————————————————
+
+export type ComponentConditionOperator = 'eq' | 'neq' | 'in' | 'not-in' | 'exists' | 'not-exists';
+
+/** 显示条件的操作符（作者用语）：与规格 `visibleWhen` 的写法一一对应。 */
+export const COMPONENT_CONDITION_OPERATORS: readonly {
+  readonly id: ComponentConditionOperator;
+  readonly label: string;
+  /** 需要取值（存在性操作符不需要）。 */
+  readonly valued: boolean;
+  /** 多选取值（in / not-in）。 */
+  readonly multiple: boolean;
+}[] = [
+  { id: 'eq', label: '等于', valued: true, multiple: false },
+  { id: 'neq', label: '不等于', valued: true, multiple: false },
+  { id: 'in', label: '属于', valued: true, multiple: true },
+  { id: 'not-in', label: '不属于', valued: true, multiple: true },
+  { id: 'exists', label: '已设置', valued: false, multiple: false },
+  { id: 'not-exists', label: '未设置', valued: false, multiple: false },
+];
+
+/** 条件的可编辑形状：依赖字段 + 操作符 + 取值（取值用字符串表示，写回时按依赖字段的类型还原）。 */
+export interface ComponentConditionDraft {
+  readonly key: string;
+  readonly operator: ComponentConditionOperator;
+  readonly values: readonly string[];
+}
+
+/** 规格条件 → 可编辑形状；`{ key, equals }` 即「等于」。 */
+export function readSpecCondition(
+  condition: BaseScreenMaterialSpecVisibleWhen | undefined,
+): ComponentConditionDraft | undefined {
+  if (condition === undefined) return undefined;
+  if ('equals' in condition) {
+    return { key: condition.key, operator: 'eq', values: [String(condition.equals)] };
+  }
+  switch (condition.operator) {
+    case 'exists':
+    case 'not-exists':
+      return { key: condition.key, operator: condition.operator, values: [] };
+    case 'neq':
+      return { key: condition.key, operator: 'neq', values: [String(condition.value)] };
+    case 'in':
+    case 'not-in':
+      return {
+        key: condition.key,
+        operator: condition.operator,
+        values: condition.value.map((item) => String(item)),
+      };
+  }
+}
+
+/** 可编辑形状 → 规格条件：取值按依赖字段的类型还原（开关还原成布尔）。 */
+export function writeSpecCondition(
+  dependency: BaseScreenMaterialSpecField,
+  draft: ComponentConditionDraft,
+): BaseScreenMaterialSpecVisibleWhen {
+  const restore = (value: string): string | number | boolean =>
+    dependency.kind === 'boolean' ? value === 'true' : value;
+  switch (draft.operator) {
+    case 'exists':
+    case 'not-exists':
+      return { key: dependency.key, operator: draft.operator };
+    case 'eq':
+      return { key: dependency.key, equals: restore(draft.values[0] ?? '') };
+    case 'neq':
+      return { key: dependency.key, operator: 'neq', value: restore(draft.values[0] ?? '') };
+    case 'in':
+    case 'not-in':
+      return { key: dependency.key, operator: draft.operator, value: draft.values.map(restore) };
+  }
+}
+
+/**
+ * 依赖字段的候选：带取值的操作符只认开关 / 选项字段；存在性操作符可以依赖任意更早的字段。
+ * `before` 是被编辑字段在 `fields` 里的位置（条件只能引用更早声明的字段）。
+ */
+export function conditionDependencyFields(
+  fields: readonly BaseScreenMaterialSpecField[],
+  before: number,
+  operator: ComponentConditionOperator,
+): readonly BaseScreenMaterialSpecField[] {
+  const earlier = fields.slice(0, before);
+  return operator === 'exists' || operator === 'not-exists'
+    ? earlier
+    : earlier.filter((field) => field.kind === 'boolean' || field.kind === 'choice');
+}
+
+/** 依赖字段的合法取值（作者用语）：开关是「打开 / 关闭」，选项是它的选项。 */
+export function conditionValueOptions(
+  dependency: BaseScreenMaterialSpecField,
+): readonly { readonly value: string; readonly label: string }[] {
+  if (dependency.kind === 'boolean') {
+    return [
+      { value: 'true', label: '打开' },
+      { value: 'false', label: '关闭' },
+    ];
+  }
+  return (dependency.options ?? []).map((option) => ({ value: option, label: option }));
+}
+
+/** 依赖字段改名后把条件指向新名字：操作符与取值原样保留。 */
+export function retargetVisibleWhen(
+  condition: BaseScreenMaterialSpecVisibleWhen,
+  key: string,
+): BaseScreenMaterialSpecVisibleWhen {
+  if ('equals' in condition) return { key, equals: condition.equals };
+  switch (condition.operator) {
+    case 'exists':
+    case 'not-exists':
+      return { key, operator: condition.operator };
+    case 'neq':
+      return { key, operator: 'neq', value: condition.value };
+    case 'in':
+    case 'not-in':
+      return { key, operator: condition.operator, value: [...condition.value] };
+  }
+}
+
+/** 条件的作者用语摘要（如「当『显示读数』等于 打开 时显示」）；没有条件时返回 undefined。 */
+export function describeSpecCondition(
+  condition: BaseScreenMaterialSpecVisibleWhen | undefined,
+  fields: readonly BaseScreenMaterialSpecField[],
+): string | undefined {
+  const draft = readSpecCondition(condition);
+  if (draft === undefined) return undefined;
+  const dependency = fields.find((field) => field.key === draft.key);
+  const label = dependency === undefined ? draft.key : dependency.label;
+  const optionLabel = (value: string): string =>
+    dependency === undefined
+      ? value
+      : (conditionValueOptions(dependency).find((option) => option.value === value)?.label ??
+        value);
+  const picked = draft.values.map(optionLabel).join('、');
+  switch (draft.operator) {
+    case 'exists':
+      return `当「${label}」已设置时显示`;
+    case 'not-exists':
+      return `当「${label}」未设置时显示`;
+    case 'eq':
+      return `当「${label}」等于 ${optionLabel(draft.values[0] ?? '')} 时显示`;
+    case 'neq':
+      return `当「${label}」不等于 ${optionLabel(draft.values[0] ?? '')} 时显示`;
+    case 'in':
+      return `当「${label}」属于 ${picked === '' ? '（未选）' : picked} 时显示`;
+    case 'not-in':
+      return `当「${label}」不属于 ${picked === '' ? '（未选）' : picked} 时显示`;
+  }
+}
+
+// ———————————————————————————— 状态外观 ————————————————————————————
+
+/** 状态外观预置会改写的样式键上限（与 SDK 规格解析一致）。 */
+export const MAX_STATE_PRESET_KEYS = 8;
+
+/** 状态外观预览的分级：与文档级状态的等级同一套色调。 */
+export const COMPONENT_STATE_TONES: readonly {
+  readonly id: ScreenLevelTone;
+  readonly label: string;
+}[] = [
+  { id: 'danger', label: '危险' },
+  { id: 'warning', label: '警告' },
+  { id: 'info', label: '提示' },
+  { id: 'success', label: '正常' },
+];
+
+/** 分级 → 状态点色调：图例与舞台预览用同一套颜色，不另写色值。 */
+export const COMPONENT_STATE_TONE_DOTS: Readonly<
+  Record<ScreenLevelTone, 'error' | 'warning' | 'busy' | 'ok'>
+> = {
+  danger: 'error',
+  warning: 'warning',
+  info: 'busy',
+  success: 'ok',
+};
+
+/** 数据形状的作者用语（规格摘要条用）。 */
+export function specDataShapeLabel(data: BaseScreenMaterialSpecData): string {
+  return data.kind === 'none' ? '无' : data.kind === 'scalar' ? '单值' : '多行';
+}
+
+/**
+ * 能参与状态外观的字段：样式分区里的颜色 / 文本 / 开关
+ * （清单只认样式里的字符串键与布尔键；数字与选项不参与）。
+ */
+export function statePresetCandidateFields(
+  spec: Pick<BaseScreenMaterialSpec, 'fields' | 'customSections'>,
+): readonly BaseScreenMaterialSpecField[] {
+  return spec.fields.filter(
+    (field) =>
+      resolveBaseScreenMaterialSectionTarget(spec, field.section) === 'style' &&
+      (field.kind === 'color' || field.kind === 'text' || field.kind === 'boolean'),
+  );
+}
+
+/** 勾选 / 取消一个样式键参与状态外观；不是候选、重复或超出上限时原样返回。 */
+export function setStatePresetKey(
+  spec: BaseScreenMaterialSpec,
+  key: string,
+  enabled: boolean,
+): BaseScreenMaterialSpec {
+  const current = spec.statePresetKeys ?? [];
+  if (enabled) {
+    if (
+      current.includes(key) ||
+      current.length >= MAX_STATE_PRESET_KEYS ||
+      !statePresetCandidateFields(spec).some((field) => field.key === key)
+    ) {
+      return spec;
+    }
+    return { ...spec, statePresetKeys: [...current, key] };
+  }
+  if (!current.includes(key)) return spec;
+  const { statePresetKeys: _drop, ...rest } = spec;
+  const next = current.filter((item) => item !== key);
+  return next.length === 0 ? rest : { ...rest, statePresetKeys: next };
+}
+
+/**
+ * 字段增删改之后让状态外观键与当前字段对齐：改名的跟着改名，
+ * 不再是候选（删掉、换到 props 分区、换成数字 / 选项）的去掉。
+ */
+export function alignStatePresetKeys(
+  spec: BaseScreenMaterialSpec,
+  rename?: { readonly from: string; readonly to: string },
+): BaseScreenMaterialSpec {
+  const current = spec.statePresetKeys;
+  if (current === undefined || current.length === 0) return spec;
+  const candidates = new Set(statePresetCandidateFields(spec).map((field) => field.key));
+  const next = current
+    .map((key) => (rename !== undefined && key === rename.from ? rename.to : key))
+    .filter((key, index, all) => candidates.has(key) && all.indexOf(key) === index);
+  if (next.length === current.length && next.every((key, index) => key === current[index])) {
+    return spec;
+  }
+  const { statePresetKeys: _drop, ...rest } = spec;
+  return next.length === 0 ? rest : { ...rest, statePresetKeys: next };
+}
+
 /** 换控件类型：只保留各类型共有的定义，默认值换成该类型的合理初值；颜色只能落在外观类分组。 */
 export function retypeSpecField(
   field: BaseScreenMaterialSpecField,
@@ -2499,10 +2745,14 @@ export function createUniqueFieldKey(base: string, existing: ReadonlySet<string>
   }
 }
 
-/** 描述符字段的显示条件是否成立（只认 `eq`，与检查器一致）。 */
+/**
+ * 描述符字段的显示条件是否成立：与引擎检查器同一套判定
+ * （`eq / neq / in / not-in / exists / not-exists`），条件可以显式读另一侧（`target`）。
+ */
 export function descriptorFieldVisible(
   field: {
     readonly when?: readonly {
+      readonly target?: 'props' | 'style';
       readonly path: readonly (string | number)[];
       readonly operator: string;
       readonly value?: unknown;
@@ -2510,10 +2760,54 @@ export function descriptorFieldVisible(
   },
   defaults: { readonly props: ScreenJsonObject; readonly style: ScreenJsonObject },
 ): boolean {
+  const read = (record: ScreenJsonObject, key: string): ScreenJsonValue | undefined =>
+    Object.hasOwn(record, key) ? record[key] : undefined;
   for (const condition of field.when ?? []) {
     const key = String(condition.path[0] ?? '');
-    const value = defaults.props[key] ?? defaults.style[key];
-    if (condition.operator === 'eq' && value !== condition.value) return false;
+    const value =
+      condition.target === 'props'
+        ? read(defaults.props, key)
+        : condition.target === 'style'
+          ? read(defaults.style, key)
+          : Object.hasOwn(defaults.props, key)
+            ? defaults.props[key]
+            : read(defaults.style, key);
+    const exists = value !== undefined;
+    switch (condition.operator) {
+      case 'eq':
+        if (!exists || !Object.is(condition.value, value)) return false;
+        break;
+      case 'neq':
+        if (exists && Object.is(condition.value, value)) return false;
+        break;
+      case 'in':
+        if (
+          !exists ||
+          !Array.isArray(condition.value) ||
+          !condition.value.some((item) => Object.is(item, value))
+        ) {
+          return false;
+        }
+        break;
+      case 'not-in':
+        if (
+          exists &&
+          Array.isArray(condition.value) &&
+          condition.value.some((item) => Object.is(item, value))
+        ) {
+          return false;
+        }
+        break;
+      case 'exists':
+        if (!exists) return false;
+        break;
+      case 'not-exists':
+        if (exists) return false;
+        break;
+      default:
+        // 未知操作符不隐藏字段：描述符校验不会放行未知操作符，这里只是预览的兜底。
+        break;
+    }
   }
   return true;
 }

@@ -14,7 +14,7 @@ import type { HostAssetShape } from '../types.js';
  * 两类各自独立失败——素材接口挂了不该让数据集也消失。
  */
 export interface HostIntentReferenceCatalogOptions {
-  readonly api: Pick<typeof HostApi, 'listAssets' | 'listDatasets'>;
+  readonly api: Pick<typeof HostApi, 'listAssets' | 'listDatasets' | 'uploadAsset'>;
   readonly screenId: string;
   readonly logger?: { warn: (message: string, detail?: unknown) => void };
 }
@@ -92,6 +92,44 @@ export function createHostIntentReferenceCatalog(
       }
 
       return { ok: true, value: { items, total }, diagnostics: [] };
+    },
+
+    /**
+     * 参考图上传：落到本屏的临时素材，选择器里落成 `image` 引用。
+     * 上传成功后模型会把它当多模态输入读版面，而不是把素材放进屏。
+     */
+    async upload(input, _signal) {
+      const file = new File([input.bytes], input.name, { type: input.mimeType });
+      const uploaded = await options.api.uploadAsset(file, {
+        scope: 'temporary',
+        screenId: options.screenId,
+      });
+      if (!uploaded.ok) {
+        options.logger?.warn('intent reference upload failed', uploaded.error);
+        return {
+          ok: false,
+          diagnostics: [
+            {
+              severity: 'error',
+              code: 'HOST_RESOURCE_FAILED',
+              path: [],
+              message: uploaded.error.message,
+            },
+          ],
+        };
+      }
+      const asset = uploaded.data.asset;
+      return {
+        ok: true,
+        value: {
+          kind: 'image',
+          id: asset.id,
+          label: asset.name,
+          note: '参考图',
+          thumbnailUrl: `${resolveApiBase()}${asset.contentPath}`,
+        },
+        diagnostics: [],
+      };
     },
   };
 }

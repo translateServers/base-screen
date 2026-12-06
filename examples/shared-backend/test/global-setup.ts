@@ -26,6 +26,7 @@ const ISOLATED_DATABASE_URLS: readonly string[] = [
   'file:../data/test.alarms.db',
   'file:../data/test.assets.db',
   'file:../data/test.material-packages.db',
+  'file:../data/test.screen-bundles.db',
 ];
 
 export default function globalSetup(): void {

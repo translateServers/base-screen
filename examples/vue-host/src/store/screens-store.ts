@@ -1,7 +1,7 @@
 import { createStore } from 'zustand/vanilla';
 import { api } from '../lib/api';
 import { createLogger } from '../lib/logger';
-import type { ScreenSummaryShape } from '../types';
+import type { ScreenBundleImportResultShape, ScreenSummaryShape } from '../types';
 
 const logger = createLogger('screens-store');
 
@@ -17,6 +17,8 @@ export interface ScreensState {
   create(name: string): Promise<string | null>;
   /** 一句话生成并落库；成功返回新大屏 id，失败返回 null（错误文案已写入 store.error）。 */
   generate(topic: string): Promise<string | null>;
+  /** 导入资产包；成功后刷新列表并返回导入结果。 */
+  importBundle(file: File): Promise<ScreenBundleImportResultShape | null>;
   remove(id: string): Promise<boolean>;
 }
 
@@ -69,6 +71,16 @@ export const screensStore = createStore<ScreensState>()((set, get) => ({
       error: null,
     }));
     return result.data.screen.id;
+  },
+
+  async importBundle(file: File): Promise<ScreenBundleImportResultShape | null> {
+    const result = await api.importScreenBundle(file);
+    if (!result.ok) {
+      set({ error: result.error.message });
+      return null;
+    }
+    await get().load();
+    return result.data;
   },
 
   async remove(id: string): Promise<boolean> {

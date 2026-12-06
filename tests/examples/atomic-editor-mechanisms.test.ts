@@ -3,9 +3,12 @@ import { describe, expect, it } from 'vitest';
 import {
   type AtomicComponentSource,
   applyReferenceRewrites,
+  COMPONENT_STATE_TONE_DOTS,
+  COMPONENT_STATE_TONES,
   countReferenceMatches,
   countRoleReferences,
   createEventPayloadKey,
+  describeSpecCondition,
   EVENT_KEY_PATTERN,
   eventCallRewrites,
   fieldCompletionGroups,
@@ -17,6 +20,7 @@ import {
   rewriteSampleRoleId,
   rewriteTemplateEventName,
   setEventPayloadType,
+  specDataShapeLabel,
 } from '../../examples/vanilla-host/src/screen/component-library';
 import { buildSpecMaterialModule } from '../../examples/vanilla-host/src/screen/component-workshop';
 import type { BaseScreenMaterialSpec } from '../../packages/plugin-sdk/src/index';
@@ -280,6 +284,79 @@ describe('reference rewrites', () => {
     expect(rewriteTemplateEventName('{ not json', 'a', 'b')).toEqual({
       text: '{ not json',
       count: 0,
+    });
+  });
+});
+
+describe('condition wording', () => {
+  const fields = [
+    {
+      key: 'showValue',
+      label: '显示读数',
+      section: 'format',
+      kind: 'boolean' as const,
+      default: true,
+    },
+    {
+      key: 'mode',
+      label: '模式',
+      section: 'structure',
+      kind: 'choice' as const,
+      default: 'a',
+      options: ['a', 'b'],
+    },
+  ];
+
+  it('reads a condition as one sentence in author wording', () => {
+    expect(describeSpecCondition(undefined, fields)).toBeUndefined();
+    expect(describeSpecCondition({ key: 'showValue', equals: true }, fields)).toBe(
+      '当「显示读数」等于 打开 时显示',
+    );
+    expect(describeSpecCondition({ key: 'showValue', equals: false }, fields)).toBe(
+      '当「显示读数」等于 关闭 时显示',
+    );
+    expect(describeSpecCondition({ key: 'mode', operator: 'neq', value: 'b' }, fields)).toBe(
+      '当「模式」不等于 b 时显示',
+    );
+    expect(describeSpecCondition({ key: 'mode', operator: 'in', value: ['a', 'b'] }, fields)).toBe(
+      '当「模式」属于 a、b 时显示',
+    );
+    expect(describeSpecCondition({ key: 'mode', operator: 'not-in', value: [] }, fields)).toBe(
+      '当「模式」不属于 （未选） 时显示',
+    );
+    expect(describeSpecCondition({ key: 'showValue', operator: 'exists' }, fields)).toBe(
+      '当「显示读数」已设置时显示',
+    );
+    expect(describeSpecCondition({ key: 'showValue', operator: 'not-exists' }, fields)).toBe(
+      '当「显示读数」未设置时显示',
+    );
+    // 依赖字段不在候选里时退回代码名，取值原样输出。
+    expect(describeSpecCondition({ key: 'ghost', equals: true }, fields)).toBe(
+      '当「ghost」等于 true 时显示',
+    );
+  });
+
+  it('labels the data shape and maps state tones to dots', () => {
+    expect(specDataShapeLabel({ kind: 'none' })).toBe('无');
+    expect(specDataShapeLabel({ kind: 'scalar', valueType: 'number', sample: 1 })).toBe('单值');
+    expect(
+      specDataShapeLabel({
+        kind: 'rows',
+        roles: [{ id: 'name', label: '名称', valueType: 'string' }],
+        sample: [],
+      }),
+    ).toBe('多行');
+    expect(COMPONENT_STATE_TONES.map((tone) => tone.id)).toEqual([
+      'danger',
+      'warning',
+      'info',
+      'success',
+    ]);
+    expect(COMPONENT_STATE_TONE_DOTS).toEqual({
+      danger: 'error',
+      warning: 'warning',
+      info: 'busy',
+      success: 'ok',
     });
   });
 });

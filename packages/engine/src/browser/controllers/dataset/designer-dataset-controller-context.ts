@@ -79,6 +79,11 @@ export class DesignerDatasetControllerState {
   catalogOpen = false;
   /** 来源浮层的当前页签；`catalogOpen` 为 false 时不影响渲染。 */
   sourcePickerTab: DesignerSourcePickerTab = 'dataset';
+  /**
+   * 来源选择器是否放大成覆盖工作区的大弹框（仍是同一个浮层，只是换了宿主与布局）。
+   * 默认 false：保留原有的底部浮层用法；大弹框是数据集条目很多时的附加浏览方式。
+   */
+  sourcePickerExpanded = false;
   /** 变量页的搜索词（与数据集查询词分开，两个页签各自保留过滤条件）。 */
   variableQuery = '';
   feedbackText = '';
@@ -127,6 +132,7 @@ export class DesignerDatasetControllerState {
     this.workbenchOpen = false;
     this.catalogOpen = false;
     this.sourcePickerTab = 'dataset';
+    this.sourcePickerExpanded = false;
     this.variableQuery = '';
     this.feedbackText = '';
     this.draftDirty = false;
@@ -189,10 +195,11 @@ export interface DesignerDatasetControllerContext {
  */
 export function createDatasetAuthoringView(
   policy?: ScreenUpdatePolicy | undefined,
+  processorId?: string | undefined,
 ): DesignerDatasetAuthoringView {
   const base: DesignerDatasetAuthoringView = {
     editorMode: 'visual',
-    filterConfigured: false,
+    filterConfigured: processorId !== undefined && processorId !== '',
     loadingDisabled: false,
     controlled: false,
     refreshStrategy: 'manual',

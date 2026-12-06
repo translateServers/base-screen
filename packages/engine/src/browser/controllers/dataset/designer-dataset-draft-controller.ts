@@ -135,6 +135,8 @@ export async function describeDataset(
   context.state.parameterInlineMemory.clear();
   context.state.mode = 'dataset';
   context.state.catalogOpen = false;
+  context.state.sourcePickerExpanded = false;
+  context.catalogController.resetPaging();
   context.state.draftDirty = isDatasetDraftDirty(context);
   context.state.preview = emptyDatasetPreview();
   context.state.activeStep = 'source';
@@ -287,15 +289,18 @@ export function syncDraftToFocusedComponent(
   }
   const sameFocusedComponent = focusedId === context.state.focusedComponentId;
   const activeStep = sameFocusedComponent ? context.state.activeStep : 'source';
-  // 换了组件：「更新方式」按该组件引用的实例策略回显，而不是一律从「手动」起步。
+  // 换了组件：「更新方式」和「过滤器」按该组件引用的实例回显，而不是一律从默认值起步。
+  const instanceView =
+    component === undefined
+      ? undefined
+      : readDesignerDataSourceInstanceView(document, readScreenComponentValueRef(component));
   const authoring = sameFocusedComponent
-    ? context.state.authoring
-    : createDatasetAuthoringView(
-        component === undefined
-          ? undefined
-          : readDesignerDataSourceInstanceView(document, readScreenComponentValueRef(component))
-              ?.updatePolicy,
-      );
+    ? {
+        ...context.state.authoring,
+        filterConfigured:
+          instanceView?.processorId !== undefined && instanceView.processorId !== '',
+      }
+    : createDatasetAuthoringView(instanceView?.updatePolicy, instanceView?.processorId);
   context.state.focusedComponentId = focusedId;
   context.state.clearAutoApply();
   context.state.syncedDataSource = source;

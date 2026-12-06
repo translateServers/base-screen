@@ -104,6 +104,37 @@ export function handleDatasetClick(
     }
     return true;
   }
+  if (target.closest('[data-source-sheet-expand]') !== null) {
+    context.state.sourcePickerExpanded = !context.state.sourcePickerExpanded;
+    // 放大只改变布局：窄浮层与放大视图都按页浏览，不切换追加/分页两种模型。
+    context.renderSurface();
+    const sheet = sourceSheetOf(context);
+    // 放大后直接落在搜索框上；收起后焦点回到展开按钮，键盘流不中断。
+    const focusTarget = context.state.sourcePickerExpanded
+      ? sheet?.querySelector<HTMLElement>('[data-dataset-query]')
+      : sheet?.querySelector<HTMLElement>('[data-source-sheet-expand]');
+    focusTarget?.focus({ preventScroll: true });
+    return true;
+  }
+  const pageAction = target.closest<HTMLElement>('[data-source-sheet-page]')?.dataset
+    .sourceSheetPage;
+  if (pageAction === 'previous' || pageAction === 'next') {
+    if (pageAction === 'previous') context.catalogController.previousPage();
+    else context.catalogController.nextPage();
+    return true;
+  }
+  const groupOption = target.closest<HTMLElement>('[data-source-sheet-group-option]');
+  if (groupOption !== null) {
+    const groupId = groupOption.dataset.sourceSheetGroupOption ?? '';
+    // 分组结果只换右侧列表：分组轨与搜索框保持节点身份，焦点不丢。
+    for (const option of sourceSheetOf(context)?.querySelectorAll<HTMLElement>(
+      '[data-source-sheet-group-option]',
+    ) ?? []) {
+      option.setAttribute('aria-pressed', String(option === groupOption));
+    }
+    context.catalogController.updateGroup(groupId === '' ? undefined : groupId);
+    return true;
+  }
   if (
     target.closest('[data-source-sheet-close]') !== null ||
     // 点遮罩本身才关（点浮层内部不关）。不用 `instanceof Element`：单测把点击目标
@@ -427,6 +458,8 @@ function trapSourceSheetFocus(
 function closeSourceSheet(context: DesignerDatasetControllerContext): void {
   if (!context.state.catalogOpen) return;
   context.state.catalogOpen = false;
+  context.state.sourcePickerExpanded = false;
+  context.catalogController.resetPaging();
   context.renderSurface();
   // 浮层已随重绘消失：焦点交回打开它的那颗按钮，不落回 body。
   // 两个入口在不同模式下互斥出现（配置态固定值/变量只有「更换绑定方式」，
@@ -447,6 +480,9 @@ function closeSourceSheet(context: DesignerDatasetControllerContext): void {
  */
 function openSourceSheet(context: DesignerDatasetControllerContext): void {
   context.state.catalogOpen = true;
+  // 每次打开都从原来的底部浮层开始；放大浏览是用户当次主动选择的附加视图。
+  context.state.sourcePickerExpanded = false;
+  context.catalogController.resetPaging();
   context.state.sourcePickerTab =
     context.state.mode === 'variable'
       ? 'variable'
@@ -454,7 +490,7 @@ function openSourceSheet(context: DesignerDatasetControllerContext): void {
         ? 'fixed'
         : 'dataset';
   context.renderSurface();
-  context.catalogController.ensureList();
+  context.catalogController.ensurePagedList();
   focusSourceSheet(context);
 }
 

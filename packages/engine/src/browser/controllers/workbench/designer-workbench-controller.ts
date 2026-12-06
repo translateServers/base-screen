@@ -33,6 +33,8 @@ interface DesignerWorkbenchCallbacks {
   readonly onLeftPanelGroupChange?: (groupId: string | undefined) => void;
   /** 右栏页签切换完成；数据面板据此按需加载。 */
   readonly onInspectorTabChange?: (tab: DesignerInspectorTab) => void;
+  /** 设计 / 蓝图模式真正变化时通知组合根。 */
+  readonly onAuthoringModeChange?: (mode: BaseScreenDesignerWorkbenchMode) => void;
 }
 
 export class DesignerWorkbenchController {
@@ -88,6 +90,9 @@ export class DesignerWorkbenchController {
       ...(callbacks.onInspectorTabChange === undefined
         ? {}
         : { onInspectorTabChange: callbacks.onInspectorTabChange }),
+      ...(callbacks.onAuthoringModeChange === undefined
+        ? {}
+        : { onAuthoringModeChange: callbacks.onAuthoringModeChange }),
     });
   }
 

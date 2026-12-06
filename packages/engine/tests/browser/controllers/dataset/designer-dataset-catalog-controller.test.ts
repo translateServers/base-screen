@@ -97,6 +97,54 @@ describe('DesignerDatasetCatalogController', () => {
     expect(list.mock.calls.every(([request]) => request.cursor === undefined)).toBe(true);
   });
 
+  it('replaces the page instead of appending when the enlarged picker pages', async () => {
+    const list = vi.fn<ScreenHostDatasetPort['list']>(async (request) => {
+      if (request.cursor === undefined) {
+        return success({
+          items: [{ datasetId: 'page-1', name: '第一页', description: null }],
+          nextCursor: 'page-2',
+        });
+      }
+      if (request.cursor === 'page-2') {
+        return success({
+          items: [{ datasetId: 'page-2', name: '第二页', description: null }],
+          nextCursor: 'page-3',
+        });
+      }
+      return success({
+        items: [{ datasetId: 'page-3', name: '第三页', description: null }],
+      });
+    });
+    const { controller } = createController({ list } as unknown as ScreenHostDatasetPort);
+
+    controller.setPaged(true);
+    await vi.waitFor(() => expect(controller.items[0]?.datasetId).toBe('page-1'));
+    expect(controller.hasNextPage).toBe(true);
+    expect(controller.hasPreviousPage).toBe(false);
+
+    controller.loadMore();
+    expect(list).toHaveBeenCalledTimes(1);
+
+    controller.nextPage();
+    await vi.waitFor(() => expect(controller.items[0]?.datasetId).toBe('page-2'));
+    // 分页视图只保留当前页，不把上一页追加进来。
+    expect(controller.items).toHaveLength(1);
+    expect(controller.pageIndex).toBe(1);
+    expect(controller.hasPreviousPage).toBe(true);
+
+    controller.nextPage();
+    await vi.waitFor(() => expect(controller.items[0]?.datasetId).toBe('page-3'));
+    expect(controller.hasNextPage).toBe(false);
+
+    controller.previousPage();
+    await vi.waitFor(() => expect(controller.items[0]?.datasetId).toBe('page-2'));
+    expect(controller.pageIndex).toBe(1);
+
+    controller.setPaged(false);
+    await vi.waitFor(() => expect(controller.items[0]?.datasetId).toBe('page-1'));
+    expect(controller.paged).toBe(false);
+  });
+
   it('drops the pending query on clear so a stale listing cannot land in a new panel', async () => {
     vi.useFakeTimers();
     const { port, list } = createPort();

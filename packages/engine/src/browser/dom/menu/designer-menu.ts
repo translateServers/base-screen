@@ -15,7 +15,7 @@ import {
   DESIGNER_CONTEXT_MENU,
   type DesignerMenuControllerCallbacks,
 } from './designer-menu-model.js';
-import { pluginCommandMenuSection, renderPluginToolsMenu } from './designer-plugin-command-menu.js';
+import { pluginCommandMenuSection, renderPluginMenu } from './designer-plugin-command-menu.js';
 
 export type {
   DesignerMenuControllerCallbacks,
@@ -59,7 +59,7 @@ export class DesignerMenuController {
     if (isOpening) {
       const menu = root.querySelector<HTMLElement>(`[data-menu="${menuId}"]`);
       if (menu !== null) {
-        renderPluginToolsMenu(menu, this.callbacks);
+        renderPluginMenu(menu, this.callbacks);
         menu.hidden = false;
         positionMenu(menu, toggle, root);
         renderMenuState(this.callbacks, menu);
@@ -219,7 +219,7 @@ export class DesignerMenuController {
         const prevTrigger = triggers[prevIndex];
         if (prevTrigger !== undefined) {
           switchToMenu(this.callbacks, prevTrigger, root, (menu) =>
-            renderPluginToolsMenu(menu, this.callbacks),
+            renderPluginMenu(menu, this.callbacks),
           );
         }
         return true;
@@ -236,7 +236,7 @@ export class DesignerMenuController {
         const nextTrigger = triggers[nextIndex];
         if (nextTrigger !== undefined) {
           switchToMenu(this.callbacks, nextTrigger, root, (menu) =>
-            renderPluginToolsMenu(menu, this.callbacks),
+            renderPluginMenu(menu, this.callbacks),
           );
         }
         return true;

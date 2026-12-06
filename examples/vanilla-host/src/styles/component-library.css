@@ -1,7 +1,12 @@
 /* 组件库与组件编辑器。
    一级页面沿用案例项目的页面令牌（--color-* / --spacing-* / --radius-*）与原语（button、field、ds-*）；
    紧贴设计器的部分（编辑页左栏分组、「存为组合」对话框）用宿主公共令牌 --bs-host-*，与素材库同法。
-   状态切换只改颜色与描边，不改尺寸；滚动容器预留滚动条轨道（AGENTS.md「样式稳定性」）。 */
+   状态切换只改颜色与描边，不改尺寸；滚动容器预留滚动条轨道（AGENTS.md「样式稳定性」）。
+
+   「精密仪器」层：编辑器里的选中、悬停、焦点、禁用、危险只有一套语言——
+   选中 = 中性实底，不描边；悬停 = 6% 中性底；焦点 = --bs-host-focus-ring；
+   禁用走 --bs-host-text-disabled（不用 opacity）；数字与代码名走等宽与 tabular-nums；
+   面板内部分隔用发丝线 --bs-host-border-subtle；过渡统一 --bs-host-motion。 */
 
 /* ———————— 组件库列表 ———————— */
 
@@ -50,8 +55,8 @@
   border-radius: var(--radius-md);
   background: var(--color-surface);
   transition:
-    border-color 160ms ease,
-    box-shadow 160ms ease;
+    border-color var(--bs-host-motion),
+    box-shadow var(--bs-host-motion);
 }
 
 .component-card:hover {
@@ -109,7 +114,7 @@
 }
 
 .component-cover:focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--bs-host-focus-ring);
   outline-offset: -2px;
 }
 
@@ -301,69 +306,125 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+  background: var(--bs-host-surface-workspace);
 }
 
+/*
+ * 顶栏是仪器的铭牌：左边是身份（返回 / 名称 / 类型 / 版本），右边是状态与动作。
+ * 中间留白让「名称」成为唯一的大字，其余都是等宽或小字的状态读数。
+ */
 .component-editor__topbar {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: var(--spacing-3);
-  height: 52px;
-  padding: 0 var(--spacing-4);
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-surface-solid);
+  gap: var(--bs-host-space-4);
+  height: 48px;
+  padding: 0 var(--bs-host-space-5);
+  border-bottom: 1px solid var(--bs-host-border-subtle);
+  background: var(--bs-host-surface-panel);
 }
 
 .component-editor__name {
-  width: 240px;
-  min-height: 32px;
-  padding: 0 var(--spacing-2);
+  width: 264px;
+  min-height: 30px;
+  padding: 0 var(--bs-host-space-3);
   border: 1px solid transparent;
-  border-radius: var(--radius-sm);
+  border-radius: var(--bs-host-radius-control);
   background: transparent;
-  color: var(--color-text);
-  font: 600 var(--bs-host-font-size-lg) var(--font-family);
+  color: var(--bs-host-text-primary);
+  font: 600 var(--bs-host-font-size-lg) / 1.2 var(--bs-host-font-family);
+  letter-spacing: var(--bs-host-tracking-ui);
 }
 
 .component-editor__name:hover {
-  border-color: var(--color-border);
+  border-color: var(--bs-host-border-subtle);
+  background: var(--bs-host-surface-control);
 }
 
 .component-editor__name:focus-visible {
-  border-color: var(--color-accent);
+  border-color: var(--bs-host-focus-ring);
+  background: var(--bs-host-surface-control);
   outline: none;
 }
 
+/* 保存状态是一枚读数胶囊：圆点只做辅助，文字本身已经说明状态。 */
 .component-editor__save {
-  min-width: 140px;
-  color: var(--color-text-muted);
-  font-size: var(--bs-host-font-size-sm);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bs-host-space-2);
+  min-width: 132px;
+  padding: 3px var(--bs-host-space-3);
+  border: 1px solid var(--bs-host-border-subtle);
+  border-radius: var(--bs-host-radius-pill);
+  color: var(--bs-host-text-muted);
+  font-size: var(--bs-host-font-size-xs);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.component-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--bs-host-radius-pill);
+  background: var(--bs-host-text-muted);
+}
+
+.component-dot[data-tone="ok"] {
+  background: var(--bs-host-success);
+}
+
+.component-dot[data-tone="warning"] {
+  background: var(--bs-host-warning);
+}
+
+.component-dot[data-tone="error"] {
+  background: var(--bs-host-danger);
+}
+
+.component-dot[data-tone="busy"] {
+  background: var(--bs-host-accent);
 }
 
 .component-editor__save[data-state="failed"],
 .component-editor__save[data-state="conflict"] {
-  color: var(--color-danger);
+  border-color: color-mix(in srgb, var(--bs-host-danger) 45%, transparent);
+  color: var(--bs-host-danger-text);
 }
 
 .component-editor__version {
-  color: var(--color-text-muted);
-  font-size: var(--bs-host-font-size-sm);
-  font-variant-numeric: tabular-nums;
+  color: var(--bs-host-text-muted);
+  font: var(--bs-host-font-numeric);
+  line-height: 1.4;
 }
 
-.component-editor__problems-toggle[data-tone="error"] {
-  border-color: color-mix(in srgb, var(--bs-host-danger) 60%, transparent);
-  color: var(--color-danger);
+/* 体检入口是一枚随结论变色的胶囊：错误 / 警告 / 通过三态一眼可辨。 */
+.component-editor__topbar .component-editor__problems-toggle {
+  min-height: 26px;
+  padding: 0 var(--bs-host-space-3);
+  border: 1px solid var(--bs-host-border-subtle);
+  border-radius: var(--bs-host-radius-pill);
+  background: var(--bs-host-surface-control);
+  color: var(--bs-host-text-secondary);
+  font-size: var(--bs-host-font-size-xs);
 }
 
-.component-editor__problems-toggle[data-tone="warning"] {
-  border-color: color-mix(in srgb, var(--bs-host-warning) 50%, transparent);
+.component-editor__topbar .component-editor__problems-toggle[data-tone="error"] {
+  border-color: color-mix(in srgb, var(--bs-host-danger) 55%, transparent);
+  background: var(--bs-host-danger-surface);
+  color: var(--bs-host-danger-text);
+}
+
+.component-editor__topbar .component-editor__problems-toggle[data-tone="warning"] {
+  border-color: color-mix(in srgb, var(--bs-host-warning) 45%, transparent);
+  background: var(--bs-host-warning-surface);
   color: var(--bs-host-warning);
 }
 
-.component-editor__problems-toggle[data-tone="ok"] {
-  color: var(--color-success);
+.component-editor__topbar .component-editor__problems-toggle[data-tone="ok"] {
+  border-color: color-mix(in srgb, var(--bs-host-success) 40%, transparent);
+  background: var(--bs-host-success-surface);
+  color: var(--bs-host-success);
 }
 
 .component-editor__menu-anchor {
@@ -378,15 +439,27 @@
   display: flex;
   flex-direction: column;
   min-width: 220px;
-  padding: var(--spacing-1);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-solid);
+  padding: var(--bs-host-space-1);
+  border: 1px solid var(--bs-host-border-default);
+  border-radius: var(--bs-host-radius-overlay);
+  background: var(--bs-host-surface-overlay);
   box-shadow: var(--bs-host-shadow-overlay);
 }
 
 .component-editor__menu[hidden] {
   display: none;
+}
+
+/* 菜单分组：常规动作与危险动作之间用发丝线隔开。 */
+.component-editor__menu-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.component-editor__menu-group + .component-editor__menu-group {
+  margin-top: var(--bs-host-space-1);
+  padding-top: var(--bs-host-space-1);
+  border-top: 1px solid var(--bs-host-border-subtle);
 }
 
 .component-editor__menu-item {
@@ -396,39 +469,46 @@
   background: transparent;
   text-align: left;
   cursor: pointer;
+  transition: background-color var(--bs-host-motion);
 }
 
 .component-editor__menu-item:hover,
 .component-editor__menu-item:focus-visible {
-  background: color-mix(in srgb, var(--bs-host-accent) 12%, transparent);
+  background: color-mix(in srgb, var(--bs-host-text-primary) 8%, transparent);
   outline: none;
 }
 
-.component-editor__menu-item--danger {
-  color: var(--color-danger);
+.component-editor__menu-item:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--bs-host-focus-ring);
 }
 
+.component-editor__menu-item--danger {
+  color: var(--bs-host-danger-text);
+}
+
+.component-editor__menu-item--danger:hover,
+.component-editor__menu-item--danger:focus-visible {
+  background: var(--bs-host-danger-surface);
+}
+
+/*
+ * 两栏：左栏是全部作者面板（入参只在这里定义一次），主区是使用者看到的东西
+ * （预览 / 检查器）+ 底部工作台。取消右栏：入参不再「一个在左一个在右」。
+ */
 .component-editor__workspace {
   display: grid;
   flex: 1 1 auto;
-  grid-template-columns: 280px minmax(480px, 1fr) 320px;
+  grid-template-columns: 380px minmax(0, 1fr);
   min-height: 0;
-}
-
-.component-editor__left,
-.component-editor__right {
-  min-height: 0;
-  overflow-y: auto;
-  scrollbar-gutter: stable;
-  background: var(--color-surface-solid);
 }
 
 .component-editor__left {
-  border-right: 1px solid var(--color-border);
-}
-
-.component-editor__right {
-  border-left: 1px solid var(--color-border);
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  border-right: 1px solid var(--bs-host-border-subtle);
+  background: var(--bs-host-surface-panel);
+  counter-reset: component-block;
 }
 
 .component-editor__center {
@@ -438,34 +518,184 @@
   min-height: 0;
 }
 
+/* 主区频道条：预览 / 检查器是整个主区的两种读法，居中像一台仪器的频道选择。 */
+.component-center__bar {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: var(--bs-host-space-3);
+  min-height: 40px;
+  padding: var(--bs-host-space-2) var(--bs-host-space-4);
+  border-bottom: 1px solid var(--bs-host-border-subtle);
+  background: var(--bs-host-surface-panel);
+}
+
+/* 检查器模式：使用者看到的检查器居中成一张卡片，不再是右栏的窄条。 */
+.component-inspector-host {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  padding: var(--bs-host-space-5);
+  background: var(--bs-host-surface-workspace);
+}
+
+.component-inspector-host > .component-inspector {
+  max-width: 760px;
+  margin: 0 auto;
+  border: 1px solid var(--bs-host-border-subtle);
+  border-radius: var(--bs-host-radius-overlay);
+  background: var(--bs-host-surface-panel);
+}
+
+/* 可调项的行内详情：选中行下方直接展开定义，与列表同平面，不做带描边的浮起卡片。 */
+.component-field-detail {
+  margin: 0 0 var(--bs-host-space-2);
+  background: var(--bs-host-surface-raised);
+}
+
+.component-field-detail > .component-inspector {
+  gap: var(--bs-host-space-2);
+  padding: var(--bs-host-space-3);
+}
+
+.component-field-detail .component-inspector__head {
+  position: static;
+  margin: 0;
+  padding: 0 0 var(--bs-host-space-2);
+  border-bottom: 1px solid var(--bs-host-border-subtle);
+  background: transparent;
+}
+
+/* ———————— 规格摘要（左栏顶部的读数条） ———————— */
+
+.component-spec-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--bs-host-space-2) var(--bs-host-space-5);
+  padding: var(--bs-host-space-4) var(--bs-host-space-5);
+  border-bottom: 1px solid var(--bs-host-border-subtle);
+  background: var(--bs-host-surface-raised);
+}
+
+.component-spec-summary__item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--bs-host-space-2);
+  min-width: 0;
+}
+
+.component-spec-summary__key {
+  color: var(--bs-host-text-muted);
+  font-size: var(--bs-host-font-size-xs);
+  letter-spacing: var(--bs-host-tracking-ui);
+}
+
+.component-spec-summary__value {
+  overflow: hidden;
+  color: var(--bs-host-text-secondary);
+  font: var(--bs-host-font-numeric);
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* ———————— 左右栏原语 ———————— */
 
 .component-block {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-2);
-  padding: var(--spacing-3) var(--spacing-4);
-  border-bottom: 1px solid var(--color-border);
+  gap: var(--bs-host-space-3);
+  padding: var(--bs-host-space-4) var(--bs-host-space-5);
+  border-bottom: 1px solid var(--bs-host-border-subtle);
+  counter-increment: component-block;
 }
 
+.component-fragment__side {
+  counter-reset: component-block;
+}
+
+/* 块标题 = 编号 + 小字标签：左栏因此像一张带序号的规格表。 */
 .component-block__title {
   margin: 0;
-  color: var(--color-text-muted);
+  color: var(--bs-host-text-muted);
   font-size: var(--bs-host-font-size-xs);
   font-weight: 600;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.component-block__title::before {
+  margin-right: var(--bs-host-space-2);
+  color: var(--bs-host-text-disabled);
+  font: var(--bs-host-font-numeric);
+  line-height: 1.4;
+  content: counter(component-block, decimal-leading-zero);
 }
 
 .component-block__head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--spacing-2);
+  gap: var(--bs-host-space-2);
+}
+
+/* 折叠块：标题行整行可点，折叠后只留一行摘要，左栏首屏因此只暴露当前用得到的概念。 */
+.component-block__toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--bs-host-space-2);
+  width: 100%;
+  min-height: 26px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.component-block__toggle > .component-block__title {
+  flex: 1 1 auto;
+}
+
+.component-block__toggle:hover .component-block__title {
+  color: var(--bs-host-text-primary);
+}
+
+.component-block__toggle:focus-visible {
+  outline: 2px solid var(--bs-host-focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--bs-host-radius-control);
+}
+
+.component-block__chevron {
+  flex: none;
+  color: var(--bs-host-text-disabled);
+  font-size: var(--bs-host-font-size-xs);
+  transition: transform var(--bs-host-motion);
+}
+
+.component-block__toggle[aria-expanded="false"] .component-block__chevron {
+  transform: rotate(-90deg);
+}
+
+.component-block__summary {
+  color: var(--bs-host-text-muted);
+  font: var(--bs-host-font-numeric);
+  line-height: 1.4;
+}
+
+.component-block__body[hidden] {
+  display: none;
 }
 
 .component-block__manage {
-  min-height: 26px;
-  padding: 0 var(--spacing-2);
+  min-height: 24px;
+  padding: 0 var(--bs-host-space-3);
   font-size: var(--bs-host-font-size-xs);
 }
 
@@ -478,8 +708,8 @@
 .component-section-manager__list {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-1);
-  margin: 0 0 var(--spacing-3);
+  gap: var(--bs-host-space-1);
+  margin: 0 0 var(--bs-host-space-4);
   padding: 0;
   list-style: none;
 }
@@ -487,10 +717,10 @@
 .component-section-manager__item {
   display: flex;
   align-items: center;
-  gap: var(--spacing-2);
-  padding: var(--spacing-1) var(--spacing-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+  gap: var(--bs-host-space-2);
+  padding: var(--bs-host-space-2);
+  border: 1px solid var(--bs-host-border-subtle);
+  border-radius: var(--bs-host-radius-control);
 }
 
 .component-section-manager__label {
@@ -499,12 +729,12 @@
 }
 
 .component-section-manager__meta {
-  color: var(--color-text-muted);
+  color: var(--bs-host-text-muted);
   font-size: var(--bs-host-font-size-xs);
 }
 
 .component-section-manager__prefix {
-  color: var(--color-text-muted);
+  color: var(--bs-host-text-disabled);
   font-family: var(--bs-host-font-family-mono);
   font-size: var(--bs-host-font-size-xs);
 }
@@ -512,9 +742,9 @@
 .component-section-manager__new {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-2);
-  padding-top: var(--spacing-2);
-  border-top: 1px solid var(--color-border);
+  gap: var(--bs-host-space-2);
+  padding-top: var(--bs-host-space-3);
+  border-top: 1px solid var(--bs-host-border-subtle);
 }
 
 /* ———————————————————————————————————— 事件编辑 ———————————————————————————————————— */
@@ -522,24 +752,26 @@
 .component-event {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-1);
-  padding: var(--spacing-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+  gap: var(--bs-host-space-2);
+  padding: var(--bs-host-space-3);
+  border: 1px solid var(--bs-host-border-subtle);
+  border-radius: var(--bs-host-radius-control);
+  background: var(--bs-host-surface-control);
 }
 
 .component-event + .component-event {
-  margin-top: var(--spacing-2);
+  margin-top: var(--bs-host-space-2);
 }
 
 .component-event__head {
   display: flex;
   align-items: center;
-  gap: var(--spacing-2);
+  gap: var(--bs-host-space-2);
 }
 
 .component-event__head > .component-input {
   flex: 1 1 auto;
+  min-width: 0;
 }
 
 /* 事件名是 `name` 身份（进蓝图事件列表、出现在代码调用里），给定宽，把剩余空间留给展示用的标签。 */
@@ -547,27 +779,37 @@
   flex: 0 0 96px;
 }
 
+/* 事件卡的操作行：复制触发代码与添加负载字段放在身份行下方，避免窄栏里把按钮挤成竖排。 */
+.component-event__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--bs-host-space-2);
+}
+
 .component-event__payload-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 96px 28px;
   align-items: center;
-  gap: var(--spacing-2);
-  padding-left: var(--spacing-2);
+  gap: var(--bs-host-space-2);
+  padding-left: var(--bs-host-space-2);
 }
 
 .component-event__payload-key {
   overflow: hidden;
-  color: var(--color-text-muted);
+  color: var(--bs-host-text-muted);
   font: var(--bs-host-font-size-xs) / 1.3 var(--bs-host-font-family-mono);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+/* 行：标签列定宽，控件吃掉剩余宽度；标签用小字，读数与控件才是这一行的主角。 */
 .component-row {
   display: grid;
-  grid-template-columns: 96px minmax(0, 1fr);
+  grid-template-columns: 104px minmax(0, 1fr);
   align-items: center;
-  gap: var(--spacing-2);
+  gap: var(--bs-host-space-3);
+  min-height: var(--bs-host-row-height-compact);
   font-size: var(--bs-host-font-size-sm);
 }
 
@@ -576,13 +818,14 @@
 }
 
 .component-row__label {
-  color: var(--color-text-muted);
+  color: var(--bs-host-text-muted);
+  font-size: var(--bs-host-font-size-xs);
 }
 
 .component-input {
   width: 100%;
   min-width: 0;
-  min-height: 28px;
+  min-height: var(--bs-host-control-height-compact);
   font-size: var(--bs-host-font-size-sm);
 }
 
@@ -593,15 +836,32 @@
 .component-check {
   display: flex;
   align-items: center;
-  gap: var(--spacing-2);
+  gap: var(--bs-host-space-2);
   font-size: var(--bs-host-font-size-sm);
   cursor: pointer;
 }
 
+/* 勾选框与单选跟随强调色：原生控件不换成自绘，避免各端点击区与键盘行为不一致。 */
+.component-editor input[type="checkbox"],
+.component-editor input[type="radio"] {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--bs-host-accent);
+  cursor: pointer;
+}
+
+.component-check-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bs-host-space-2) var(--bs-host-space-4);
+}
+
 .component-hint {
   margin: 0;
-  color: var(--color-text-muted);
+  color: var(--bs-host-text-muted);
   font-size: var(--bs-host-font-size-xs);
+  line-height: 1.5;
 }
 
 .component-hint--warn {
@@ -612,47 +872,97 @@
   display: none;
 }
 
+/* 条件的作者用语摘要：一句话说明这一项什么时候出现，控件在上、结论在下。 */
+.component-condition__summary {
+  margin: 0;
+  padding: var(--bs-host-space-2) var(--bs-host-space-3);
+  border-left: 2px solid color-mix(in srgb, var(--bs-host-accent) 55%, transparent);
+  background: var(--bs-host-accent-surface);
+  color: var(--bs-host-text-secondary);
+  font-size: var(--bs-host-font-size-xs);
+  line-height: 1.5;
+}
+
+/* 状态外观的色调图例：与舞台上的分级预览同一套颜色。 */
+.component-tone-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bs-host-space-2);
+}
+
+.component-tone-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bs-host-space-2);
+  padding: 2px var(--bs-host-space-3);
+  border: 1px solid var(--bs-host-border-subtle);
+  border-radius: var(--bs-host-radius-pill);
+  color: var(--bs-host-text-muted);
+  font-size: var(--bs-host-font-size-xs);
+}
+
+/* 数据形状三选一、每项都带判据：左栏只有 312px，改成一行一项，标签与判据同一行读。 */
 .component-choice-list {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--spacing-1);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--bs-host-space-2);
 }
 
 .component-choice {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 2px;
-  min-height: 44px;
-  padding: 4px 6px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: transparent;
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: flex-start;
+  gap: var(--bs-host-space-2);
+  min-height: 34px;
+  padding: var(--bs-host-space-2) var(--bs-host-space-3);
+  border: 1px solid var(--bs-host-border-subtle);
+  border-radius: var(--bs-host-radius-control);
+  background: var(--bs-host-surface-control);
   font-size: var(--bs-host-font-size-sm);
-  line-height: 1.3;
+  line-height: 1.35;
   text-align: left;
   cursor: pointer;
+  transition:
+    background-color var(--bs-host-motion),
+    border-color var(--bs-host-motion),
+    box-shadow var(--bs-host-motion);
+}
+
+.component-choice:hover {
+  border-color: var(--bs-host-border-strong);
+}
+
+.component-choice:focus-visible {
+  outline: 2px solid var(--bs-host-focus-ring);
+  outline-offset: 1px;
 }
 
 .component-choice__label {
+  flex: none;
   font-weight: 600;
 }
 
 .component-choice__hint {
-  color: var(--color-text-muted);
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--bs-host-text-muted);
   font-size: var(--bs-host-font-size-xs);
 }
 
+/* 分组管理弹层里的两选一保持并排。 */
+.component-section-manager__new .component-choice-list {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 .component-choice[aria-pressed="true"] {
-  border-color: var(--color-accent);
-  background: color-mix(in srgb, var(--bs-host-accent) 12%, transparent);
+  background: color-mix(in srgb, var(--bs-host-text-primary) 10%, transparent);
 }
 
 .component-roles {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-1);
+  gap: var(--bs-host-space-1);
 }
 
 .component-roles__head,
@@ -660,12 +970,12 @@
   display: grid;
   grid-template-columns: 1fr 1fr 64px 28px;
   align-items: center;
-  gap: var(--spacing-1);
+  gap: var(--bs-host-space-1);
   font-size: var(--bs-host-font-size-xs);
 }
 
 .component-roles__head {
-  color: var(--color-text-muted);
+  color: var(--bs-host-text-muted);
 }
 
 .component-icon-button {
@@ -689,13 +999,13 @@
 .component-sample-table {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-1);
+  gap: var(--bs-host-space-1);
 }
 
 .component-sample-table__row {
   display: flex;
   align-items: center;
-  gap: var(--spacing-1);
+  gap: var(--bs-host-space-1);
 }
 
 .component-sample-table__row > * {
@@ -709,69 +1019,96 @@
 }
 
 .component-sample-table__row--head {
-  color: var(--color-text-muted);
+  color: var(--bs-host-text-muted);
   font-size: var(--bs-host-font-size-xs);
 }
 
 .component-sample-advanced > summary {
-  color: var(--color-text-muted);
+  color: var(--bs-host-text-muted);
   font-size: var(--bs-host-font-size-xs);
   cursor: pointer;
 }
 
+/* 可调项列表：分组标题带代码前缀，行内是「字形 / 名称 / 访问点 / 默认值 / 标记」。 */
 .component-field-group {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
 }
 
 .component-field-group__title {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: var(--spacing-2);
-  padding: var(--spacing-1) 0;
-  color: var(--color-text-muted);
+  gap: var(--bs-host-space-2);
+  padding: var(--bs-host-space-2) var(--bs-host-space-2) var(--bs-host-space-1);
+  color: var(--bs-host-text-muted);
   font-size: var(--bs-host-font-size-xs);
 }
 
 .component-field-group__prefix {
+  color: var(--bs-host-text-disabled);
   font-family: var(--bs-host-font-family-mono);
 }
 
 .component-field {
+  display: grid;
+  grid-template-columns: 18px minmax(72px, 1fr) auto auto auto auto;
+  align-items: center;
+  gap: var(--bs-host-space-2);
   width: 100%;
+  height: 30px;
+  padding: 0 var(--bs-host-space-2);
   border: 0;
+  border-radius: var(--bs-host-radius-control);
   background: transparent;
   color: inherit;
-  text-align: left;
-  display: grid;
-  grid-template-columns: 20px minmax(0, 1fr) auto auto auto auto;
-  align-items: center;
-  gap: var(--spacing-2);
-  height: 32px;
-  padding: 0 var(--spacing-2);
-  border-radius: var(--bs-host-radius-control);
   font-size: var(--bs-host-font-size-sm);
+  text-align: left;
   cursor: pointer;
+  transition:
+    background-color var(--bs-host-motion),
+    box-shadow var(--bs-host-motion);
 }
 
 .component-field:hover {
-  background: color-mix(in srgb, var(--bs-host-accent) 6%, transparent);
+  background: color-mix(in srgb, var(--bs-host-text-primary) 6%, transparent);
 }
 
 .component-field[data-selected="true"] {
-  background: color-mix(in srgb, var(--bs-host-text-primary) 10%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bs-host-text-primary) 16%, transparent);
+  background: color-mix(in srgb, var(--bs-host-text-primary) 12%, transparent);
+}
+
+/* 拖拽落点：行内指示线只在拖动过程中出现，不改行高。 */
+.component-field[data-drop="before"] {
+  box-shadow: inset 0 2px 0 var(--bs-host-accent);
+}
+
+.component-field[data-drop="after"] {
+  box-shadow: inset 0 -2px 0 var(--bs-host-accent);
 }
 
 .component-field:focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--bs-host-focus-ring);
   outline-offset: -2px;
 }
 
+/* 空分组里的落点指示：整行一条强调色细线。 */
+.component-drop-line {
+  height: 2px;
+  margin: 2px var(--bs-host-space-2);
+  border-radius: var(--bs-host-radius-pill);
+  background: var(--bs-host-accent);
+}
+
+.component-drop-line[hidden] {
+  display: none;
+}
+
 .component-field__glyph {
-  color: var(--color-accent);
+  color: var(--bs-host-accent-text);
+  font-family: var(--bs-host-font-family-mono);
+  font-size: var(--bs-host-font-size-xs);
   text-align: center;
 }
 
@@ -782,46 +1119,47 @@
 }
 
 .component-field__default {
-  max-width: 96px;
+  max-width: 76px;
   overflow: hidden;
-  color: var(--color-text-muted);
+  color: var(--bs-host-text-muted);
   font-variant-numeric: tabular-nums;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.component-field__when {
-  padding: 0 6px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--bs-host-radius-pill);
-  color: var(--color-text-muted);
-  font-size: var(--bs-host-font-size-xs);
-}
-
 .component-field__code {
-  max-width: 140px;
+  max-width: 108px;
   overflow: hidden;
-  color: var(--color-text-muted);
+  color: var(--bs-host-text-disabled);
   font-family: var(--bs-host-font-family-mono);
   font-size: var(--bs-host-font-size-xs);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.component-field__when,
 .component-field__issue {
   padding: 0 6px;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--bs-host-border-subtle);
   border-radius: var(--bs-host-radius-pill);
+  color: var(--bs-host-text-muted);
   font-size: var(--bs-host-font-size-xs);
 }
 
+.component-field__when {
+  border-color: color-mix(in srgb, var(--bs-host-accent) 40%, transparent);
+  color: var(--bs-host-accent-text);
+}
+
 .component-field__issue[data-severity="error"] {
-  border-color: var(--color-danger);
-  color: var(--color-danger);
+  border-color: color-mix(in srgb, var(--bs-host-danger) 55%, transparent);
+  background: var(--bs-host-danger-surface);
+  color: var(--bs-host-danger-text);
 }
 
 .component-field__issue[data-severity="warning"] {
-  border-color: var(--bs-host-warning);
+  border-color: color-mix(in srgb, var(--bs-host-warning) 45%, transparent);
+  background: var(--bs-host-warning-surface);
   color: var(--bs-host-warning);
 }
 
@@ -829,127 +1167,176 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--spacing-1);
-  padding-top: var(--spacing-2);
+  gap: var(--bs-host-space-2);
+  padding-top: var(--bs-host-space-2);
 }
 
 .component-add-kind {
   min-height: 26px;
-  padding: 2px 8px;
-  font-size: var(--bs-host-font-size-sm);
+  padding: 0 var(--bs-host-space-3);
+  font-family: var(--bs-host-font-family-mono);
+  font-size: var(--bs-host-font-size-xs);
 }
+
+/* ———————— 右栏：检查器 ———————— */
 
 .component-inspector {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-2);
-  padding: var(--spacing-3) var(--spacing-4);
+  gap: var(--bs-host-space-3);
+  padding: var(--bs-host-space-4) var(--bs-host-space-5) var(--bs-host-space-5);
 }
 
+/* 检查器头部吸顶：滚动到哪一组都看得到「这是使用者看到的检查器」。 */
 .component-inspector__head {
+  position: sticky;
+  top: calc(-1 * var(--bs-host-space-4));
+  z-index: 2;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--spacing-2);
+  gap: var(--bs-host-space-2);
+  margin: calc(-1 * var(--bs-host-space-4)) calc(-1 * var(--bs-host-space-5)) 0;
+  padding: var(--bs-host-space-4) var(--bs-host-space-5);
+  border-bottom: 1px solid var(--bs-host-border-subtle);
+  background: var(--bs-host-surface-panel);
 }
 
 .component-inspector__common {
-  padding: var(--spacing-2);
-  border: 1px dashed var(--color-border);
-  border-radius: var(--radius-sm);
-  color: var(--color-text-muted);
+  padding: var(--bs-host-space-2) var(--bs-host-space-3);
+  border-left: 2px solid var(--bs-host-border-default);
+  color: var(--bs-host-text-muted);
   font-size: var(--bs-host-font-size-xs);
+  line-height: 1.5;
 }
 
 .component-inspector__section {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-2);
-  padding: var(--spacing-2) 0;
-  border-top: 1px solid var(--color-border);
+  gap: var(--bs-host-space-2);
+  padding: var(--bs-host-space-3) 0 0;
+  border-top: 1px solid var(--bs-host-border-subtle);
 }
 
 .component-inspector__section > summary {
-  padding-bottom: var(--spacing-2);
-  font-size: var(--bs-host-font-size-sm);
+  padding-bottom: var(--bs-host-space-2);
+  color: var(--bs-host-text-secondary);
+  font-size: var(--bs-host-font-size-xs);
   font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   cursor: pointer;
 }
 
-.component-inspector__section > .component-row + .component-row {
-  margin-top: var(--spacing-2);
+/* 默认尺寸是「宽 × 高」两个输入；预览尺寸那行是「说明 + 按钮」，两种内容共用这个容器。 */
+.component-inspector__size {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--bs-host-space-2);
 }
 
-.component-inspector__size {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  gap: var(--spacing-1);
+.component-inspector__size > .component-input {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.component-inspector__size > .component-hint {
+  flex: 1 1 10rem;
 }
 
 .component-color-field {
   display: grid;
   grid-template-columns: 28px minmax(0, 1fr);
-  gap: var(--spacing-1);
+  gap: var(--bs-host-space-2);
 }
 
 .component-color {
   width: 28px;
   height: 28px;
   padding: 0;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--bs-host-border-default);
   border-radius: var(--bs-host-radius-control);
   background: transparent;
 }
 
+/* 分段控件 = 仪器的拨档：未选是静音小字，选中项用实底，不描边。 */
 .component-segmented {
   display: inline-flex;
   padding: 2px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+  border: 1px solid var(--bs-host-border-subtle);
+  border-radius: var(--bs-host-radius-control);
+  background: var(--bs-host-surface-control);
 }
 
 .component-segmented__item {
-  min-height: 26px;
-  padding: 0 10px;
+  min-height: 24px;
+  padding: 0 var(--bs-host-space-3);
   border: 0;
-  border-radius: var(--bs-host-radius-control);
+  border-radius: var(--bs-host-radius-2);
   background: transparent;
-  font-size: var(--bs-host-font-size-sm);
+  color: var(--bs-host-text-muted);
+  font-size: var(--bs-host-font-size-xs);
   cursor: pointer;
+  transition:
+    background-color var(--bs-host-motion),
+    color var(--bs-host-motion);
+}
+
+.component-segmented__item:hover {
+  color: var(--bs-host-text-primary);
+}
+
+.component-segmented__item:focus-visible {
+  outline: 2px solid var(--bs-host-focus-ring);
+  outline-offset: -2px;
 }
 
 .component-segmented__item[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--bs-host-text-primary) 12%, transparent);
+  background: var(--bs-host-surface-control-active);
+  color: var(--bs-host-text-primary);
 }
 
-/* ———————— 中栏：预览、问题、代码 ———————— */
+/* ———————— 中栏：预览、体检、代码 ———————— */
 
 .component-stage {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
-  min-height: 160px;
+  min-height: 180px;
 }
 
+/* 工具栏是一条仪表带：左边是「看什么」（数据状态 / 状态外观），右边是「怎么看」（背景 / 缩放 / 尺寸）。 */
 .component-stage__toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--spacing-2);
-  min-height: 44px;
-  padding: var(--spacing-2) var(--spacing-3);
-  border-bottom: 1px solid var(--color-border);
+  gap: var(--bs-host-space-3);
+  min-height: 40px;
+  padding: var(--bs-host-space-2) var(--bs-host-space-4);
+  border-bottom: 1px solid var(--bs-host-border-subtle);
+  background: var(--bs-host-surface-panel);
+}
+
+.component-stage__group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--bs-host-space-2);
 }
 
 .component-stage__size {
-  color: var(--color-text-muted);
-  font-size: var(--bs-host-font-size-sm);
-  font-variant-numeric: tabular-nums;
+  padding: 3px var(--bs-host-space-3);
+  border: 1px solid var(--bs-host-border-subtle);
+  border-radius: var(--bs-host-radius-pill);
+  color: var(--bs-host-text-muted);
+  font: var(--bs-host-font-numeric);
+  line-height: 1.4;
 }
 
 .component-stage__size[data-custom="true"] {
-  color: var(--color-accent);
+  border-color: color-mix(in srgb, var(--bs-host-accent) 45%, transparent);
+  color: var(--bs-host-accent-text);
 }
 
 .component-stage__frame {
@@ -961,11 +1348,36 @@
   overflow: hidden;
 }
 
+/* 坐标纸：细网格 + 每 5 格一条粗线。用强调色混色，三种底色上都看得见，且不写裸色。 */
+.component-stage__frame::before {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(color-mix(in srgb, var(--bs-host-accent) 11%, transparent) 1px, transparent 1px)
+    0 0 / 120px 120px,
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--bs-host-accent) 11%, transparent) 1px,
+      transparent 1px
+    )
+    0 0 / 120px 120px,
+    linear-gradient(color-mix(in srgb, var(--bs-host-accent) 5%, transparent) 1px, transparent 1px)
+    0 0 / 24px 24px,
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--bs-host-accent) 5%, transparent) 1px,
+      transparent 1px
+    )
+    0 0 / 24px 24px;
+  content: "";
+  pointer-events: none;
+}
+
 .component-stage__frame[data-backdrop="screen"] {
   background:
     radial-gradient(
       120% 80% at 50% 0%,
-      color-mix(in srgb, var(--bs-host-accent) 20%, transparent) 0%,
+      color-mix(in srgb, var(--bs-host-accent) 18%, transparent) 0%,
       transparent 60%
     ),
     var(--bs-host-surface-workspace);
@@ -981,8 +1393,35 @@
 
 .component-stage__box {
   position: relative;
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--bs-host-accent) 35%, transparent);
+  z-index: 1;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--bs-host-accent) 40%, transparent),
+    var(--bs-host-shadow-float);
   transform-origin: center;
+}
+
+/* 四角刻度：对角两角各画一个 L 形，另外两角由外框补齐。 */
+.component-stage__box::before,
+.component-stage__box::after {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  content: "";
+  pointer-events: none;
+}
+
+.component-stage__box::before {
+  top: -5px;
+  left: -5px;
+  border-top: 2px solid var(--bs-host-accent);
+  border-left: 2px solid var(--bs-host-accent);
+}
+
+.component-stage__box::after {
+  right: -5px;
+  bottom: -5px;
+  border-right: 2px solid var(--bs-host-accent);
+  border-bottom: 2px solid var(--bs-host-accent);
 }
 
 .component-stage__box[data-broken="true"] {
@@ -994,34 +1433,64 @@
   inset: 0;
 }
 
+/* 缩放手柄：命中区 24px 且可聚焦，可见部分仍是右下角一个小方块。 */
 .component-stage__handle {
   position: absolute;
-  right: -7px;
-  bottom: -7px;
-  width: 14px;
-  height: 14px;
-  border: 2px solid var(--color-accent);
-  border-radius: 3px;
-  background: var(--color-bg);
+  right: -12px;
+  bottom: -12px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
   cursor: nwse-resize;
   touch-action: none;
 }
 
+.component-stage__handle::after {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--bs-host-accent);
+  border-radius: 3px;
+  background: var(--bs-host-surface-workspace);
+  content: "";
+  transition:
+    border-color var(--bs-host-motion),
+    background-color var(--bs-host-motion);
+}
+
+.component-stage__handle:hover::after,
+.component-stage__handle:focus-visible::after {
+  border-color: var(--bs-host-accent);
+  background: var(--bs-host-accent-surface);
+}
+
+.component-stage__handle:focus-visible {
+  outline: 2px solid var(--bs-host-focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--bs-host-radius-control);
+}
+
 .component-stage__note {
   position: absolute;
-  bottom: var(--spacing-2);
-  left: var(--spacing-3);
-  color: var(--color-text-muted);
-  font-size: var(--bs-host-font-size-sm);
+  bottom: var(--bs-host-space-3);
+  left: var(--bs-host-space-4);
+  z-index: 1;
+  color: var(--bs-host-text-muted);
+  font: var(--bs-host-font-numeric);
+  line-height: 1.4;
 }
 
 .component-problems {
   flex: 0 0 auto;
-  max-height: 200px;
+  max-height: 220px;
   overflow-y: auto;
   scrollbar-gutter: stable;
-  border-top: 1px solid var(--color-border);
-  background: var(--color-surface-solid);
+  border-top: 1px solid var(--bs-host-border-subtle);
+  background: var(--bs-host-surface-panel);
 }
 
 .component-problems[hidden] {
@@ -1031,52 +1500,76 @@
 .component-problems__head {
   display: flex;
   align-items: center;
-  gap: var(--spacing-3);
-  padding: var(--spacing-2) var(--spacing-3);
+  gap: var(--bs-host-space-3);
+  padding: var(--bs-host-space-3) var(--bs-host-space-4);
   font-size: var(--bs-host-font-size-sm);
 }
 
 .component-problems__head > span {
   flex: 1 1 auto;
-  color: var(--color-text-muted);
+  color: var(--bs-host-text-muted);
 }
 
 .component-problems__list {
   margin: 0;
-  padding: 0 var(--spacing-3) var(--spacing-2);
+  padding: 0 var(--bs-host-space-4) var(--bs-host-space-3);
   list-style: none;
 }
 
+/* 问题行：原子编辑器一行五段（级别 / 规则号 / 说明 / 路径 / 定位），组合编辑器只有级别与说明——
+   用 flex 让说明吃掉剩余宽度，两种行数都不会挤。级别用左侧色条，一眼分得出错误与警告。 */
 .component-problems__item {
-  display: grid;
-  grid-template-columns: 40px auto minmax(0, 1fr) auto auto;
+  display: flex;
   align-items: center;
-  gap: var(--spacing-2);
-  min-height: 32px;
+  gap: var(--bs-host-space-2);
+  min-height: 30px;
+  padding: 0 var(--bs-host-space-2);
+  border-radius: var(--bs-host-radius-control);
   font-size: var(--bs-host-font-size-sm);
+  transition: background-color var(--bs-host-motion);
+}
+
+.component-problems__item:hover {
+  background: color-mix(in srgb, var(--bs-host-text-primary) 6%, transparent);
+}
+
+.component-problems__severity {
+  flex: 0 0 40px;
+  font-weight: 600;
+}
+
+.component-problems__message {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .component-problems__rule,
 .component-problems__path {
+  flex: none;
   padding: 0 6px;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--bs-host-border-subtle);
   border-radius: var(--bs-host-radius-pill);
-  color: var(--color-text-muted);
+  color: var(--bs-host-text-muted);
   font-family: var(--bs-host-font-family-mono);
   font-size: var(--bs-host-font-size-xs);
 }
 
 .component-problems__general {
-  color: var(--color-text-muted);
+  flex: none;
+  color: var(--bs-host-text-muted);
   font-size: var(--bs-host-font-size-xs);
 }
 
-.component-problems__severity {
-  font-weight: 600;
+.component-problems__item[data-severity="error"] {
+  box-shadow: inset 2px 0 0 var(--bs-host-danger);
 }
 
 .component-problems__item[data-severity="error"] .component-problems__severity {
-  color: var(--color-danger);
+  color: var(--bs-host-danger-text);
+}
+
+.component-problems__item[data-severity="warning"] {
+  box-shadow: inset 2px 0 0 var(--bs-host-warning);
 }
 
 .component-problems__item[data-severity="warning"] .component-problems__severity {
@@ -1084,55 +1577,95 @@
 }
 
 .component-problems__locate {
+  flex: none;
   min-height: 24px;
-  padding: 0 8px;
-  font-size: var(--bs-host-font-size-sm);
+  padding: 0 var(--bs-host-space-3);
+  font-size: var(--bs-host-font-size-xs);
 }
 
+/* 代码控制台：头部一行（模式 + 快捷键），下面是未使用字段芯片与编辑器本体。 */
 .component-code {
   position: relative;
   display: flex;
   flex: 0 0 auto;
   flex-direction: column;
   min-height: 160px;
-  border-top: 1px solid var(--color-border);
+  border-top: 1px solid var(--bs-host-border-subtle);
+  background: var(--bs-host-surface-panel);
 }
 
-.component-code__split {
+/* 分隔条：命中区 24px（可聚焦、可键盘操作），可见的只有居中一枚握把。 */
+.component-code__split,
+.component-split {
   position: absolute;
-  top: -4px;
+  top: -12px;
   right: 0;
   left: 0;
-  height: 8px;
+  height: 24px;
   cursor: ns-resize;
   touch-action: none;
+}
+
+.component-code__split::after,
+.component-split::after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 40px;
+  height: 3px;
+  margin: -1.5px 0 0 -20px;
+  border-radius: var(--bs-host-radius-pill);
+  background: var(--bs-host-border-strong);
+  content: "";
+  transition: background-color var(--bs-host-motion);
+}
+
+.component-code__split:hover::after,
+.component-code__split:focus-visible::after,
+.component-split:hover::after,
+.component-split:focus-visible::after {
+  background: var(--bs-host-accent);
+}
+
+.component-code__split:focus-visible,
+.component-split:focus-visible {
+  outline: 2px solid var(--bs-host-focus-ring);
+  outline-offset: -2px;
 }
 
 .component-code__head {
   display: flex;
   align-items: center;
-  gap: var(--spacing-3);
+  gap: var(--bs-host-space-3);
   height: 32px;
-  padding: 0 var(--spacing-3);
-  font-size: var(--bs-host-font-size-sm);
+  padding: 0 var(--bs-host-space-4);
+  border-bottom: 1px solid var(--bs-host-border-subtle);
+  font-size: var(--bs-host-font-size-xs);
+}
+
+.component-code__head > strong {
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .component-code__hint {
-  color: var(--color-text-muted);
+  color: var(--bs-host-text-muted);
 }
 
 .component-code__unused {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--spacing-1);
-  padding: 0 var(--spacing-3) var(--spacing-1);
+  gap: var(--bs-host-space-2);
+  padding: var(--bs-host-space-2) var(--bs-host-space-4);
   font-size: var(--bs-host-font-size-xs);
 }
 
 .component-code__unused-item {
-  min-height: 24px;
-  padding: 0 8px;
+  min-height: 22px;
+  padding: 0 var(--bs-host-space-3);
+  border-color: var(--bs-host-border-subtle);
+  background: var(--bs-host-surface-control);
   font-family: var(--bs-host-font-family-mono);
   font-size: var(--bs-host-font-size-xs);
 }
@@ -1158,6 +1691,7 @@
 
 .component-fragment__canvas {
   position: relative;
+  flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
 }
@@ -1165,6 +1699,70 @@
 .component-fragment__canvas > * {
   position: absolute;
   inset: 0;
+}
+
+/* 主区画布：上方一条读数带，下面整幅留给内嵌设计器。 */
+.component-fragment__stage {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* 组成大纲：一行一个节点，名称吃掉剩余宽度，右侧是外壳标记与材质类型胶囊。 */
+.component-fragment__nodes {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.component-fragment__node {
+  display: flex;
+  align-items: center;
+  gap: var(--bs-host-space-2);
+  min-height: 26px;
+  padding: 0 var(--bs-host-space-2);
+  border-radius: var(--bs-host-radius-control);
+  font-size: var(--bs-host-font-size-sm);
+  transition: background-color var(--bs-host-motion);
+}
+
+.component-fragment__node:hover {
+  background: color-mix(in srgb, var(--bs-host-text-primary) 6%, transparent);
+}
+
+.component-fragment__node[data-nested="true"] {
+  padding-left: var(--bs-host-space-4);
+}
+
+.component-fragment__node-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.component-fragment__node-tag,
+.component-fragment__node-type {
+  flex: none;
+  padding: 0 6px;
+  border: 1px solid var(--bs-host-border-subtle);
+  border-radius: var(--bs-host-radius-pill);
+  font-family: var(--bs-host-font-family-mono);
+  font-size: var(--bs-host-font-size-xs);
+}
+
+.component-fragment__node-tag {
+  border-color: color-mix(in srgb, var(--bs-host-accent) 45%, transparent);
+  color: var(--bs-host-accent-text);
+}
+
+.component-fragment__node-type {
+  color: var(--bs-host-text-muted);
 }
 
 .component-fragment__side {
@@ -1473,4 +2071,49 @@
   border-bottom: 1px solid var(--color-border);
   color: var(--color-text-muted);
   font-size: var(--bs-host-font-size-sm);
+}
+
+/* ———————— 发布按钮与禁用态 ———————— */
+
+/* 体检有错误时发布按钮不 disabled（仍可点开看原因），只降级成次要按钮。 */
+.component-editor__publish[data-blocked="true"] {
+  border-color: var(--bs-host-border-default);
+  background: var(--bs-host-surface-control);
+  color: var(--bs-host-text-secondary);
+  font-weight: 500;
+}
+
+.component-editor__publish[data-blocked="true"]:hover:not(:disabled) {
+  background: var(--bs-host-surface-control-hover);
+  color: var(--bs-host-text-primary);
+}
+
+/* 禁用态只降文字色，不用 opacity（与工坊同一套约定）。 */
+.component-editor button:disabled {
+  color: var(--bs-host-text-disabled);
+  cursor: not-allowed;
+}
+
+.component-editor .button--primary:disabled {
+  border-color: var(--bs-host-border-subtle);
+  background: var(--bs-host-surface-control);
+  color: var(--bs-host-text-disabled);
+}
+
+/* ———————— 动效降级 ———————— */
+
+/* 宿主用 hidden 属性控制显隐：显式 display 会盖掉它，这里统一兜底。 */
+.component-editor [hidden],
+.component-library [hidden] {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .component-editor,
+  .component-editor *,
+  .component-library,
+  .component-library * {
+    transition: none;
+    animation: none;
+  }
 }

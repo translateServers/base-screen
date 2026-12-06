@@ -521,6 +521,10 @@ export function initializeDesignerElementControllers(
     onInspectorTabChange: (tab) => {
       if (tab === 'data') state.datasetController.ensureLoaded();
     },
+    // 变量表单浮层只属于设计态：切到蓝图后不能再悬在工作区上。
+    onAuthoringModeChange: (mode) => {
+      if (mode === 'blueprint') state.variablesController.closeInspector();
+    },
   });
   state.blueprintWorkbenchController = new DesignerBlueprintWorkbenchController({
     getHost: () => element,
@@ -533,7 +537,11 @@ export function initializeDesignerElementControllers(
     canRedo: () => state.session.canRedo,
     getLeftPanelGroups: () => state.leftPanelGroups,
     setWorkbenchAuthoringMode: (mode) => state.workbenchController.setAuthoringMode(mode),
-    dismissTransientSurfaces: () => state.panelController.dismissTransientSurfaces(),
+    dismissTransientSurfaces: () => {
+      state.panelController.dismissTransientSurfaces();
+      // 蓝图模块异步加载期间也先收起变量表单，不能等加载完成才消失。
+      state.variablesController.closeInspector();
+    },
     expandLeftPanel: () => state.workbenchController.expandLeftPanel(),
     onActiveLeftPanelGroupChange: syncActiveLeftPanelGroup,
     executeCommand: (command) => state.runtime.executeDesignerCommand(element, command),

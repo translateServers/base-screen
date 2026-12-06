@@ -14,6 +14,9 @@ export type IntentCatalogData = 'tabular' | 'scalar' | 'none';
 export interface IntentCatalogProp {
   readonly kind: 'string' | 'number' | 'boolean' | 'enum';
   readonly values?: readonly string[];
+  /** 数值参数的声明范围（宿主的 propsSchema）：编译器据此夹取值，避免渲染器整份拒绝。 */
+  readonly min?: number;
+  readonly max?: number;
 }
 
 export interface IntentCatalogRole {

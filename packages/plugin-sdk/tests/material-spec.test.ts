@@ -242,4 +242,134 @@ describe('material spec', () => {
     // props 落点的分区仍然不是样式字段，维持原有限制。
     expect(parseBaseScreenMaterialSpec({ ...base, statePresetKeys: ['warnAt'] }).ok).toBe(false);
   });
+
+  it('derives every condition operator into the editor descriptor', () => {
+    const fields = (
+      compile({
+        ...RING,
+        numberFormat: {
+          decimals: 1,
+          visibleWhen: { key: 'showValue', operator: 'neq', value: false },
+        },
+        fields: [
+          {
+            key: 'showValue',
+            label: '显示读数',
+            section: 'format',
+            kind: 'boolean',
+            default: true,
+          },
+          {
+            key: 'mode',
+            label: '模式',
+            section: 'structure',
+            kind: 'choice',
+            default: 'a',
+            options: ['a', 'b', 'c'],
+          },
+          { key: 'note', label: '备注', section: 'structure', kind: 'text', default: '' },
+          {
+            key: 'color',
+            label: '读数色',
+            section: 'text',
+            kind: 'color',
+            default: '#e6f1ff',
+            visibleWhen: { key: 'mode', operator: 'in', value: ['a', 'b'] },
+          },
+          {
+            key: 'fill',
+            label: '填充色',
+            section: 'surface',
+            kind: 'color',
+            default: '#38bdf8',
+            visibleWhen: { key: 'mode', operator: 'not-in', value: ['c'] },
+          },
+          {
+            key: 'faultColor',
+            label: '故障色',
+            section: 'semantic',
+            kind: 'color',
+            default: '#f5222d',
+            visibleWhen: { key: 'note', operator: 'exists' },
+          },
+          {
+            key: 'glow',
+            label: '发光',
+            section: 'surface',
+            kind: 'boolean',
+            default: false,
+            visibleWhen: { key: 'showValue', operator: 'not-exists' },
+          },
+        ],
+      }).editorDescriptor?.appearance ?? []
+    ).flatMap((section) => section.fields);
+    const byId = Object.fromEntries(fields.map((field) => [field.id, field]));
+    // 读数格式配置组与依赖字段同在 props：同侧条件不写 target。
+    expect(byId.decimals?.when).toEqual([{ path: ['showValue'], operator: 'neq', value: false }]);
+    // 样式字段依赖 props 字段：跨侧显式写出 target。
+    expect(byId.color?.when).toEqual([
+      { target: 'props', path: ['mode'], operator: 'in', value: ['a', 'b'] },
+    ]);
+    expect(byId.fill?.when).toEqual([
+      { target: 'props', path: ['mode'], operator: 'not-in', value: ['c'] },
+    ]);
+    // 存在性条件不带 value（描述符校验会拒绝带值的存在性条件）。
+    expect(byId.faultColor?.when).toEqual([
+      { target: 'props', path: ['note'], operator: 'exists' },
+    ]);
+    expect(byId.glow?.when).toEqual([
+      { target: 'props', path: ['showValue'], operator: 'not-exists' },
+    ]);
+  });
+
+  it('fails closed on malformed conditions', () => {
+    const paths = (spec: unknown) => {
+      const result = parseBaseScreenMaterialSpec(spec);
+      return result.ok ? [] : result.diagnostics.map((item) => item.path.join('.'));
+    };
+    const conditioned = (visibleWhen: unknown) => ({
+      ...RING,
+      fields: [
+        { key: 'showValue', label: '显示读数', section: 'format', kind: 'boolean', default: true },
+        {
+          key: 'mode',
+          label: '模式',
+          section: 'structure',
+          kind: 'choice',
+          default: 'a',
+          options: ['a', 'b'],
+        },
+        { key: 'size', label: '尺寸', section: 'structure', kind: 'number', default: 12 },
+        {
+          key: 'color',
+          label: '读数色',
+          section: 'text',
+          kind: 'color',
+          default: '#e6f1ff',
+          visibleWhen,
+        },
+      ],
+    });
+    const invalid = (visibleWhen: unknown): void => {
+      expect(paths(conditioned(visibleWhen))).toContain('fields.3.visibleWhen');
+    };
+    invalid({ key: 'mode', operator: 'in', value: [] });
+    invalid({ key: 'mode', operator: 'in', value: ['a', 'z'] });
+    invalid({ key: 'mode', operator: 'in', value: 'a' });
+    invalid({ key: 'mode', operator: 'not-in', value: Array.from({ length: 17 }, () => 'a') });
+    invalid({ key: 'mode', operator: 'neq', value: 'z' });
+    invalid({ key: 'size', operator: 'neq', value: 12 });
+    invalid({ key: 'mode', operator: 'exists', value: 'a' });
+    invalid({ key: 'mode', operator: 'not-exists', value: undefined });
+    invalid({ key: 'mode', equals: 'a', operator: 'neq', value: 'b' });
+    invalid({ key: 'mode', operator: 'gt', value: 'a' });
+    invalid({ key: 'mode', operator: 'exists', extra: 1 });
+    invalid({ key: 'later', operator: 'exists' });
+    // 存在性条件可以引用任意类型的字段；带取值的操作符仍只认开关 / 选项字段的合法值。
+    expect(paths(conditioned({ key: 'size', operator: 'exists' }))).toEqual([]);
+    expect(paths(conditioned({ key: 'size', operator: 'not-exists' }))).toEqual([]);
+    expect(paths(conditioned({ key: 'mode', operator: 'in', value: ['a', 'b'] }))).toEqual([]);
+    expect(paths(conditioned({ key: 'showValue', operator: 'neq', value: true }))).toEqual([]);
+    expect(paths(conditioned({ key: 'showValue', equals: false }))).toEqual([]);
+  });
 });

@@ -46,7 +46,7 @@ const MAX_PROP_TEXT = 80;
 
 /** 平铺写法沿用阶段 1 的上限；区域写法放宽，容量判断归布局求解器。 */
 const FLAT_MAX_KPIS = 5;
-const FLAT_MAX_BLOCKS = 4;
+const FLAT_MAX_BLOCKS = 8;
 const REGION_MAX_REGIONS = 6;
 const REGION_MAX_ITEMS = 8;
 
@@ -84,7 +84,7 @@ export function parseScreenIntent(
   options: ParseScreenIntentOptions,
 ): IntentParseResult {
   const diagnostics: IntentDiagnostic[] = [];
-  const root = readRoot(input);
+  const root = readIntentRoot(input);
   if (root === undefined) {
     return failed(diagnostics, 'AGENT_SPEC_INVALID', '', 'Intent output must be a JSON object.');
   }
@@ -1051,7 +1051,8 @@ function readInteraction(raw: unknown, origin: string): IntentInteraction | stri
   return 'Interaction kind must be "filter", "show" or "state".';
 }
 
-function readRoot(input: unknown): Record<string, unknown> | undefined {
+/** 读模型原文的 JSON 对象：容忍代码块围栏；解析失败或不是对象时返回 undefined。 */
+export function readIntentRoot(input: unknown): Record<string, unknown> | undefined {
   let value = input;
   if (typeof input === 'string') {
     const cleaned = input

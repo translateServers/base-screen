@@ -1611,6 +1611,12 @@ export type ScreenIntentReference = {
     readonly kind: 'dataset';
     readonly datasetId: string;
     readonly name?: string;
+}
+/** 参考图：作为模型的多模态输入，用于还原版面与配色，不会被放进屏里。 */
+| {
+    readonly kind: 'image';
+    readonly assetId: string;
+    readonly name?: string;
 };
 
 // @public (undocumented)
@@ -1624,6 +1630,7 @@ export interface ScreenIntentReferenceCatalogPage {
 export interface ScreenIntentReferenceCatalogPort {
     // (undocumented)
     catalog(request: ScreenIntentReferenceCatalogRequest): Promise<ScreenParseResult<ScreenIntentReferenceCatalogPage>>;
+    upload?(input: ScreenIntentReferenceUpload, signal: ScreenAbortSignal): Promise<ScreenParseResult<ScreenIntentReferenceOption>>;
 }
 
 // @public
@@ -1638,7 +1645,7 @@ export interface ScreenIntentReferenceCatalogRequest {
 }
 
 // @public
-export type ScreenIntentReferenceKind = 'asset' | 'dataset';
+export type ScreenIntentReferenceKind = 'asset' | 'dataset' | 'image';
 
 // @public
 export interface ScreenIntentReferenceOption {
@@ -1652,6 +1659,16 @@ export interface ScreenIntentReferenceOption {
     readonly note?: string;
     // (undocumented)
     readonly thumbnailUrl?: string;
+}
+
+// @public
+export interface ScreenIntentReferenceUpload {
+    // (undocumented)
+    readonly bytes: ArrayBuffer;
+    // (undocumented)
+    readonly mimeType: string;
+    // (undocumented)
+    readonly name: string;
 }
 
 // @public

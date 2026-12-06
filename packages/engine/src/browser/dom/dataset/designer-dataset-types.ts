@@ -174,6 +174,13 @@ export interface DesignerDataSourcePanelOptions {
   readonly catalogOpen: boolean;
   /** 来源选择浮层的当前页签（数据集 / 变量 / 固定值）；`catalogOpen` 为 false 时不渲染。 */
   readonly sourcePickerTab: DesignerSourcePickerTab;
+  /** 来源选择器放大成覆盖工作区的大弹框（数据集页签）。 */
+  readonly sourcePickerExpanded?: boolean | undefined;
+  /** 放大选择器的目录是否按页切换（替代「加载更多」追加）。 */
+  readonly catalogPaged?: boolean | undefined;
+  readonly catalogPageIndex?: number | undefined;
+  readonly catalogHasPreviousPage?: boolean | undefined;
+  readonly catalogHasNextPage?: boolean | undefined;
   /** 变量页的搜索词。与数据集的查询词分开存：两个页签各自保留自己的过滤条件。 */
   readonly variableQuery: string;
   readonly items: readonly ScreenDatasetEntry[];

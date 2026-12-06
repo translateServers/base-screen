@@ -24,7 +24,9 @@ export class ComponentDraftsController {
 
   @Get()
   @ApiOperation({ summary: '原子组件草稿列表（按案例归属隔离）' })
-  async list(@Query() query: HostCaseQueryDto): Promise<{ drafts: readonly ComponentDraftShape[] }> {
+  async list(
+    @Query() query: HostCaseQueryDto,
+  ): Promise<{ drafts: readonly ComponentDraftShape[] }> {
     return { drafts: await this.components.listDrafts(resolveHostCase(query.case)) };
   }
 

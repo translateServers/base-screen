@@ -15,6 +15,7 @@ import { MaterialPackagesModule } from './material-packages/material-packages.mo
 import { MaterialSandboxModule } from './material-sandbox/material-sandbox.module';
 import { MetricsModule } from './metrics/metrics.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { ScreenBundlesModule } from './screen-bundles/screen-bundles.module';
 import { ScreensModule } from './screens/screens.module';
 import { SqliteModule } from './sqlite/sqlite.module';
 
@@ -23,6 +24,7 @@ import { SqliteModule } from './sqlite/sqlite.module';
     ConfigModule.forRoot({ isGlobal: true, envFilePath: ['.env.local', '.env'] }),
     PrismaModule,
     ScreensModule,
+    ScreenBundlesModule,
     AgentModule,
     MetricsModule,
     // 宿主素材库：元数据 + 本地文件；Screen Document 只存 host_image 身份。

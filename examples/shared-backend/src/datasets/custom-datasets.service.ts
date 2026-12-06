@@ -65,16 +65,15 @@ export class CustomDatasetsService {
   }
 
   /**
-   * 目录条目：`ready` 且字段非空的最近 N 条（`updatedAt` desc）。
+   * 目录条目：全部 `ready` 且字段非空的自建（`updatedAt` desc）。
    *
-   * `limit` 由调用方按「目录总上限 50 - 内置条数」算（内置 4 + 最近 46 条）。
+   * 分页由 `DatasetCatalogService` 对合并后的命中集合做游标切片；
+   * 这里不截断，否则搜索与翻页都会看不到较早的条目。
    */
-  async listReady(limit: number): Promise<readonly CustomCatalogEntry[]> {
-    if (limit <= 0) return [];
+  async listReadyAll(): Promise<readonly CustomCatalogEntry[]> {
     const rows = await this.prisma.dataSource.findMany({
       where: { status: 'ready' },
       orderBy: { updatedAt: 'desc' },
-      take: limit,
     });
     const entries: CustomCatalogEntry[] = [];
     for (const row of rows) {

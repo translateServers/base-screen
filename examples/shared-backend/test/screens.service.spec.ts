@@ -107,9 +107,9 @@ describe('ScreensService', () => {
     // 三端各播种同一套演示大屏，行数 = 种子数 × 案例数，且每个案例的名称顺序一致。
     expect(seeded).toHaveLength(SEED_SCREENS.length * HOST_CASES.length);
     expect(new Set(seeded.map((item) => item.caseName))).toEqual(new Set(HOST_CASES));
-    expect(
-      seeded.filter((item) => item.caseName === 'vanilla').map((item) => item.name),
-    ).toEqual([...SEED_NAMES]);
+    expect(seeded.filter((item) => item.caseName === 'vanilla').map((item) => item.name)).toEqual([
+      ...SEED_NAMES,
+    ]);
     const demo = JSON.parse(seeded[0]!.document) as {
       canvas: { width: number; height: number };
       components: Array<{ type: string }>;
@@ -244,9 +244,11 @@ describe('ScreensService', () => {
     const argument = prisma.screen.createMany.mock.calls[0]?.[0];
     const seeded = (argument?.data ?? []) as { caseName: string; name: string }[];
     expect(seeded).toHaveLength(13);
-    expect(
-      seeded.filter((item) => item.caseName === 'vanilla').map((item) => item.name),
-    ).toEqual(['生产监控大屏', '实时告警演示大屏', '空气质量监测大屏']);
+    expect(seeded.filter((item) => item.caseName === 'vanilla').map((item) => item.name)).toEqual([
+      '生产监控大屏',
+      '实时告警演示大屏',
+      '空气质量监测大屏',
+    ]);
     expect(seeded.filter((item) => item.caseName === 'vue')).toHaveLength(5);
     expect(seeded.filter((item) => item.caseName === 'react')).toHaveLength(5);
   });

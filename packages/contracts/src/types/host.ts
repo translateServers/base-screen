@@ -226,10 +226,11 @@ export type ScreenIntentScope =
 /**
  * 可被意图引用的实体类别。
  *
- * 引擎只认这两个枚举值，不解析 id 语义、不发请求——素材与数据集的目录由宿主端口提供，
- * 引擎负责选择器、chip 与结构化上送。
+ * 引擎只认这三个枚举值，不解析 id 语义、不发请求——素材与数据集的目录由宿主端口提供，
+ * 引擎负责选择器、chip 与结构化上送。`image` 是「照着它生成」的参考图（本身不进屏），
+ * 与 `asset`（要放进屏里的素材）语义不同。
  */
-export type ScreenIntentReferenceKind = 'asset' | 'dataset';
+export type ScreenIntentReferenceKind = 'asset' | 'dataset' | 'image';
 
 /**
  * 选择器里的一行。**只用于 UI**：不进 `ScreenIntentRequest`，更不会写进文档。
@@ -271,10 +272,25 @@ export interface ScreenIntentReferenceCatalogPage {
   readonly total?: number;
 }
 
+/**
+ * 参考图上传：引擎只把用户选中的文件字节原样转交，鉴权、落库、缩略图地址都由宿主决定。
+ * 上传成功后返回的 option 由宿主给 kind（参考图通常是 `image`）。
+ */
+export interface ScreenIntentReferenceUpload {
+  readonly name: string;
+  readonly mimeType: string;
+  readonly bytes: ArrayBuffer;
+}
+
 export interface ScreenIntentReferenceCatalogPort {
   catalog(
     request: ScreenIntentReferenceCatalogRequest,
   ): Promise<ScreenParseResult<ScreenIntentReferenceCatalogPage>>;
+  /** 宿主支持「上传参考图」时提供；缺省时选择器不出现上传入口。 */
+  upload?(
+    input: ScreenIntentReferenceUpload,
+    signal: ScreenAbortSignal,
+  ): Promise<ScreenParseResult<ScreenIntentReferenceOption>>;
 }
 
 /**
@@ -283,7 +299,9 @@ export interface ScreenIntentReferenceCatalogPort {
  */
 export type ScreenIntentReference =
   | { readonly kind: 'asset'; readonly assetId: string; readonly name?: string }
-  | { readonly kind: 'dataset'; readonly datasetId: string; readonly name?: string };
+  | { readonly kind: 'dataset'; readonly datasetId: string; readonly name?: string }
+  /** 参考图：作为模型的多模态输入，用于还原版面与配色，不会被放进屏里。 */
+  | { readonly kind: 'image'; readonly assetId: string; readonly name?: string };
 
 /**
  * 一次意图提交：引擎只负责把「一句话 + 作用域 + 引用」结构化后交给宿主。

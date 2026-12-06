@@ -46,6 +46,11 @@ export class DesignerDatasetCatalogController {
   #groupsLoaded = false;
   #status: DesignerHostLinkStatus | undefined;
   #error: string | undefined;
+  /** 放大选择器用分页翻页（每页 50 条）；原浮层仍用「加载更多」追加。 */
+  #paged = false;
+  /** 每一页起始游标；[0] 恒为首页（undefined）。 */
+  #pageCursors: (string | undefined)[] = [undefined];
+  #pageIndex = 0;
 
   constructor(private readonly callbacks: DesignerDatasetCatalogControllerCallbacks) {}
 
@@ -70,11 +75,77 @@ export class DesignerDatasetCatalogController {
     this.#items = [];
     this.#cursor = undefined;
     this.#listedQuery = undefined;
+    this.#pageCursors = [undefined];
+    this.#pageIndex = 0;
     void this.list(undefined);
+  }
+
+  /**
+   * 切换分页视图。进入/离开放大选择器都从第一页重新取：
+   * 不把原浮层「加载更多」累积的多页带进分页视图，也不把放大视图的某一页带回原浮层。
+   */
+  setPaged(paged: boolean): void {
+    if (this.#paged === paged) return;
+    this.#paged = paged;
+    this.#pageCursors = [undefined];
+    this.#pageIndex = 0;
+    void this.list(undefined, true);
+  }
+
+  /**
+   * 来源浮层：固定进入分页视图并从第一页取起。
+   *
+   * 窄浮层与放大视图共用这一条路径，单页时界面仍显示分页条（按钮禁用）；
+   * 工作台内联目录不走这里，继续用「加载更多」追加。
+   */
+  ensurePagedList(): void {
+    this.#cancelPendingQuery();
+    this.#paged = true;
+    this.#pageCursors = [undefined];
+    this.#pageIndex = 0;
+    if (!this.#groupsLoaded && this.#groupsAbort === undefined) void this.loadGroups();
+    void this.list(undefined, true);
+  }
+
+  /** 仅复位分页状态，不触发请求（关闭浮层 / 选中数据集时用）。 */
+  resetPaging(): void {
+    this.#paged = false;
+    this.#pageCursors = [undefined];
+    this.#pageIndex = 0;
+  }
+
+  nextPage(): void {
+    if (!this.#paged || this.#cursor === undefined) return;
+    this.#pageCursors[this.#pageIndex + 1] = this.#cursor;
+    this.#pageIndex += 1;
+    void this.list(this.#cursor, true);
+  }
+
+  previousPage(): void {
+    if (!this.#paged || this.#pageIndex === 0) return;
+    this.#pageIndex -= 1;
+    void this.list(this.#pageCursors[this.#pageIndex], true);
   }
 
   get cursor(): string | undefined {
     return this.#cursor;
+  }
+
+  get paged(): boolean {
+    return this.#paged;
+  }
+
+  /** 当前页序号（0 起）；界面显示时 +1。 */
+  get pageIndex(): number {
+    return this.#pageIndex;
+  }
+
+  get hasPreviousPage(): boolean {
+    return this.#pageIndex > 0;
+  }
+
+  get hasNextPage(): boolean {
+    return this.#cursor !== undefined;
   }
 
   get items(): readonly ScreenDatasetEntry[] {
@@ -96,7 +167,9 @@ export class DesignerDatasetCatalogController {
   retry(): void {
     this.#error = undefined;
     this.#status = this.callbacks.getPort() === undefined ? 'unavailable' : 'loading';
-    void this.list(undefined);
+    this.#pageCursors = [undefined];
+    this.#pageIndex = 0;
+    void this.list(undefined, true);
   }
 
   ensureList(): void {
@@ -112,6 +185,8 @@ export class DesignerDatasetCatalogController {
     if (query === this.#query) return;
     this.#query = query;
     this.#cursor = undefined;
+    this.#pageCursors = [undefined];
+    this.#pageIndex = 0;
     this.#cancelPendingQuery();
     this.#queryTimer = setTimeout(() => {
       this.#queryTimer = undefined;
@@ -120,6 +195,8 @@ export class DesignerDatasetCatalogController {
   }
 
   loadMore(): void {
+    // 分页视图由上一页/下一页接管，不再走追加。
+    if (this.#paged) return;
     // 待触发的搜索会重置游标，此时追加下一页会和新查询的窗口错位。
     if (this.#queryTimer !== undefined) return;
     if (this.#cursor !== undefined) void this.list(this.#cursor);
@@ -181,9 +258,12 @@ export class DesignerDatasetCatalogController {
     this.#describeRequestId++;
     this.#error = undefined;
     this.#status = undefined;
+    this.#paged = false;
+    this.#pageCursors = [undefined];
+    this.#pageIndex = 0;
   }
 
-  private async list(cursor: string | undefined): Promise<void> {
+  private async list(cursor: string | undefined, replace = false): Promise<void> {
     const port = this.callbacks.getPort();
     if (port === undefined) {
       this.#setLinkState('unavailable', undefined);
@@ -235,7 +315,9 @@ export class DesignerDatasetCatalogController {
     this.#status = 'ready';
     this.#error = undefined;
     this.#items =
-      cursor === undefined ? parsed.value.items : [...this.#items, ...parsed.value.items];
+      cursor === undefined || replace
+        ? parsed.value.items
+        : [...this.#items, ...parsed.value.items];
     this.#cursor = parsed.value.nextCursor;
     this.#listedQuery = this.#query;
     this.callbacks.setFeedback(DESIGNER_UI_TEXT.dataset.shown(this.#items.length));
