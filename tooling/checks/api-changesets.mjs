@@ -179,7 +179,6 @@ export function verifyApiChangesets(baseRevision = resolveBaseRevision()) {
     CHANGESET_FILE.test(filePath),
   );
   const recorded = new Set();
-  let releaseDiff = false;
   for (const filePath of changesetPaths) {
     if (existsSync(filePath)) {
       for (const packageName of parseChangesetPackages(readFileSync(filePath, 'utf8'))) {
@@ -187,7 +186,6 @@ export function verifyApiChangesets(baseRevision = resolveBaseRevision()) {
       }
       continue;
     }
-    releaseDiff = true;
     // 发布提交：changeset 已被 `changeset version` 消费，内容只能从 base 里读。
     const source = readFileAtRevision(baseRevision, filePath);
     if (source === undefined) continue;
@@ -197,15 +195,13 @@ export function verifyApiChangesets(baseRevision = resolveBaseRevision()) {
   }
 
   const required = requiredChangesetPackages(reportPaths);
-  // 区间内新建又被消费的 changeset 在 diff 里不留痕迹（文件在 base 与 HEAD 都不存在）。
-  // 这种情形只能以发布痕迹判定：diff 里确有 changeset 删除，且该包的版本与 CHANGELOG
-  // 同批变化。两者同时成立才视为「声明已折进版本号」，普通 PR 删文件仍会失败。
-  if (releaseDiff) {
-    for (const packageName of required) {
-      const directory = directories.get(packageName);
-      if (directory !== undefined && releasedByChangesetVersion(directory, baseRevision)) {
-        recorded.add(packageName);
-      }
+  // changeset 在 base 到 HEAD 之间创建并由 `changeset version` 消费时，不会留下文件 diff。
+  // 对这种首次提交即带版本发布的情况，包版本和 CHANGELOG 同批变化就是消费记录。
+  // 已存在于 base 的 changeset 删除仍需通过上面的路径校验声明和版本提升。
+  for (const packageName of required) {
+    const directory = directories.get(packageName);
+    if (directory !== undefined && releasedByChangesetVersion(directory, baseRevision)) {
+      recorded.add(packageName);
     }
   }
   const missing = missingChangesetPackages(required, recorded);
