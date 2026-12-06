@@ -56,6 +56,8 @@ shared-backend/
 | `GET /api/screens/:id` | — | `{ screen: Screen }` | `404 NOT_FOUND` |
 | `PUT /api/screens/:id` | `{ document, revision }` | `{ screen: Screen }`（revision+1） | `404 NOT_FOUND` / `409 REVISION_CONFLICT` / `400 DOCUMENT_INVALID` |
 | `DELETE /api/screens/:id` | — | `{ ok: true }` | `404 NOT_FOUND` |
+| `GET /api/screens/:id/bundle?case=vue` | — | `application/zip` 资产包（`bundle.json`/`document.json`/`materials/`/`assets/`） | `404` / `413 BUNDLE_TOO_LARGE` |
+| `POST /api/screens/import-bundle?case=vue&assetBaseUrl=/api` | multipart `file` | `{ screen, warnings, installedMaterials, reusedMaterials, importedAssets, requiredHostMaterials }` | `400`（格式/版本/文档/素材） / `413 BUNDLE_TOO_LARGE` |
 | `GET /api/assets` | 可选 `?scope=temporary`、`?screenId=` | `{ assets: [Asset] }`（无参数仅公共；`screenId` 返回公共 + 该屏临时；`scope=temporary` 返回全部临时） | `400 ASSET_SCOPE_INVALID` / `404 SCREEN_NOT_FOUND` |
 | `POST /api/assets` | multipart `file`；可选 `?scope=temporary&screenId=` | `201 { asset: Asset }`（带临时参数时写入当前大屏） | `400 ASSET_TYPE_UNSUPPORTED` / `ASSET_CONTENT_INVALID` / `ASSET_SCOPE_INVALID`；超过 5 MB 为 `413` |
 | `GET /api/assets/:id/content` | — | PNG / JPEG / WebP / GIF 二进制（公共 `Cache-Control: immutable`；临时 `no-store`） | `404 ASSET_NOT_FOUND` |
@@ -75,7 +77,10 @@ shared-backend/
 | `POST /api/demo/alarms/suppress` | `{ key, suppressed }` | `201 { changed }` | `400` |
 | `POST /api/demo/alarms/reset` | — | `201 { revision, alarms }` | — |
 
-`Screen = { id, name, revision, document, createdAt, updatedAt }`（时间为 ISO 字符串）。
+`Screen = { id, name, caseName, revision, document, createdAt, updatedAt }`（时间为 ISO 字符串）。
+资产包导入额外返回 `warnings`（如 `MATERIAL_CONFLICT`、`MATERIAL_CASE_INCOMPATIBLE`、
+`DATASET_MISSING`、`HOST_CASE_DIFFERENT`）；在线物料在目标后端重新签名，数据源只做
+存在性检查，不携带连接配置或密钥。
 `Asset = { id, name, mimeType, byteSize, contentPath, referenceCount, temporary, screenId,
 screenName, expiresAt, createdAt }`。`temporary=true` 是设计器临时上传，绑定当前大屏并默认
 7 天有效；公共素材的 `screenId/screenName/expiresAt` 为 `null`。文档里只保存 `host_image`

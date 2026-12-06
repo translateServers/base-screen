@@ -344,10 +344,7 @@ export interface BaseScreenMaterialSpecField {
     // (undocumented)
     readonly step?: number;
     readonly unit?: string;
-    readonly visibleWhen?: {
-        readonly key: string;
-        readonly equals: string | number | boolean;
-    };
+    readonly visibleWhen?: BaseScreenMaterialSpecVisibleWhen;
 }
 
 // @public (undocumented)
@@ -380,6 +377,23 @@ export type BaseScreenMaterialSpecRow = Readonly<Record<string, string | number 
 
 // @public
 export type BaseScreenMaterialSpecSection = 'format' | 'structure' | 'text' | 'surface' | 'semantic' | 'motion';
+
+// @public
+export type BaseScreenMaterialSpecVisibleWhen = {
+    readonly key: string;
+    readonly equals: string | number | boolean;
+} | {
+    readonly key: string;
+    readonly operator: 'neq';
+    readonly value: string | number | boolean;
+} | {
+    readonly key: string;
+    readonly operator: 'in' | 'not-in';
+    readonly value: readonly (string | number | boolean)[];
+} | {
+    readonly key: string;
+    readonly operator: 'exists' | 'not-exists';
+};
 
 // @public
 export interface BaseScreenMaterialStateViewOptions {
@@ -989,7 +1003,10 @@ export function parseBaseScreenMaterialTemplateExpression(source: string, scope:
 export function resolveBaseScreenMaterialSectionTarget(spec: Pick<BaseScreenMaterialSpec, 'customSections'>, section: string): 'props' | 'style';
 
 // @public
-export function scanBaseScreenDangerousRenderCode(source: string): readonly { readonly message: string; readonly severity: 'error' | 'warning'; }[];
+export function scanBaseScreenDangerousRenderCode(source: string): readonly {
+    readonly message: string;
+    readonly severity: 'error' | 'warning';
+}[];
 
 // @public
 export function sha256(message: Uint8Array): Uint8Array;

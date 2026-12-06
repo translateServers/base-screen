@@ -939,7 +939,11 @@ function sanitizeProps(
       continue;
     }
     if (declared.kind === 'number') {
-      if (typeof value === 'number' && Number.isFinite(value)) output[key] = value;
+      if (typeof value === 'number' && Number.isFinite(value)) {
+        const min = declared.min ?? Number.NEGATIVE_INFINITY;
+        const max = declared.max ?? Number.POSITIVE_INFINITY;
+        output[key] = Math.min(max, Math.max(min, value));
+      }
       continue;
     }
     if (declared.kind === 'boolean') {

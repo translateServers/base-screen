@@ -18,6 +18,7 @@ import {
 } from '../screen/component-entry';
 import { createHostCatalogPort } from '../screen/host-catalog-port';
 import { createHostResourcePort } from '../screen/host-data-channel';
+import { attachDatasetAuthoringActions } from '../screen/dataset-authoring-actions';
 import { createHostDatasetPort } from '../screen/host-dataset-port';
 import { createHostIntentHandler, readGrantedCapabilities } from '../screen/host-intent';
 import { createHostIntentReferenceCatalog } from '../screen/host-intent-reference';
@@ -100,6 +101,7 @@ export const screenEditView: ViewModule = {
         onMounted: (handle: BaseScreenMountHandle<BaseScreenDesignerElement>) => {
           const element = handle.element;
           designer = element;
+          handle.onDispose(attachDatasetAuthoringActions(element));
           handle.onDispose(() => {
             if (designer === element) designer = undefined;
           });

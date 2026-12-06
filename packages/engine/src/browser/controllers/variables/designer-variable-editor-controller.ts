@@ -38,7 +38,8 @@ export interface DesignerVariableEditorView {
   readonly createDescription: string;
   readonly createValueSource: string;
   readonly selectedSourceId: string | undefined;
-  readonly createProcessorId: string;
+  readonly catalogOpen: boolean;
+  readonly catalogExpanded: boolean;
   readonly createControlled: boolean;
   readonly createAutoUpdate: boolean;
   readonly createAutoUpdateInterval: string;
@@ -65,6 +66,8 @@ export class DesignerVariableEditorController {
   #createDescription = '';
   #createValueSource = '';
   #selectedSourceId: string | undefined;
+  #catalogOpen = false;
+  #catalogExpanded = false;
   #createProcessorId = '';
   #createControlled = false;
   #createAutoUpdate = false;
@@ -96,7 +99,8 @@ export class DesignerVariableEditorController {
       createDescription: this.#createDescription,
       createValueSource: this.#createValueSource,
       selectedSourceId: this.#selectedSourceId,
-      createProcessorId: this.#createProcessorId,
+      catalogOpen: this.#catalogOpen,
+      catalogExpanded: this.#catalogExpanded,
       createControlled: this.#createControlled,
       createAutoUpdate: this.#createAutoUpdate,
       createAutoUpdateInterval: this.#createAutoUpdateInterval,
@@ -120,10 +124,36 @@ export class DesignerVariableEditorController {
     this.captureCreateInputs();
     if (type !== this.#createType) this.#selectedSourceId = undefined;
     this.#createType = type;
+    this.#catalogOpen = false;
     if (type !== 'static') this.callbacks.getCatalog().ensureList();
     this.callbacks.renderAndFocus(
       type === 'static' ? '[data-variable-create-name]' : '[data-variable-catalog-summary]',
     );
+  }
+
+  openCatalog(): void {
+    if (this.#createType === 'static') return;
+    this.captureCreateInputs();
+    this.#catalogOpen = true;
+    this.callbacks.getCatalog().ensureList();
+    this.callbacks.renderAndFocus('[data-variable-catalog-search]');
+  }
+
+  closeCatalog(): void {
+    this.#catalogOpen = false;
+    this.callbacks.renderAndFocus('[data-variable-catalog-summary]');
+  }
+
+  expandCatalog(): void {
+    if (!this.#catalogOpen) return;
+    this.#catalogExpanded = true;
+    this.callbacks.renderAndFocus('[data-variable-action="collapse-catalog"]');
+  }
+
+  collapseCatalog(): void {
+    if (!this.#catalogOpen) return;
+    this.#catalogExpanded = false;
+    this.callbacks.renderAndFocus('[data-variable-action="expand-catalog"]');
   }
 
   beginConfiguration(index: number): void {
@@ -153,6 +183,7 @@ export class DesignerVariableEditorController {
 
   beginRowEdit(index: number, kind: 'rename' | 'description' | 'value'): void {
     this.#creating = false;
+    this.#catalogOpen = false;
     this.#renamingIndex = kind === 'rename' ? index : undefined;
     this.#editingDescriptionIndex = kind === 'description' ? index : undefined;
     this.#editingValueIndex = kind === 'value' ? index : undefined;
@@ -198,6 +229,7 @@ export class DesignerVariableEditorController {
       this.#createName = nextDesignerVariableName(document.variables, descriptor.name);
     }
     this.#createDescription = descriptor.description ?? '';
+    this.#catalogOpen = false;
     this.callbacks.renderAndFocus('[data-variable-create-name]');
   }
 
@@ -252,6 +284,7 @@ export class DesignerVariableEditorController {
   requestDelete(index: number): void {
     if (!canDeleteDesignerVariable(index, this.#mutations)) return;
     this.#creating = false;
+    this.#catalogOpen = false;
     this.#renamingIndex = undefined;
     this.#editingDescriptionIndex = undefined;
     this.#editingValueIndex = undefined;
@@ -303,14 +336,12 @@ export class DesignerVariableEditorController {
     }
     const bottom = panel.querySelector<HTMLElement>('[data-variable-error]');
     if (bottom !== null) {
-      const formLevel = errors.find(
-        (error) => error.field === 'source' || error.field === 'filter',
-      );
+      const formLevel = errors.find((error) => error.field === 'source');
       bottom.textContent = formLevel?.message ?? '';
       bottom.hidden = formLevel === undefined;
     }
     for (const error of errors) {
-      if (error.field === 'source' || error.field === 'filter') continue;
+      if (error.field === 'source') continue;
       const input = panel.querySelector<HTMLInputElement>(createFieldSelector(error.field));
       input?.setAttribute('aria-invalid', 'true');
       const fieldError = panel.querySelector<HTMLElement>(
@@ -333,12 +364,12 @@ export class DesignerVariableEditorController {
   }
 
   private collectCreateErrors(document: ScreenDocument): Array<{
-    readonly field: 'name' | 'description' | 'value' | 'interval' | 'source' | 'filter';
+    readonly field: 'name' | 'description' | 'value' | 'interval' | 'source';
     readonly selector: string;
     readonly message: string;
   }> {
     const errors: Array<{
-      field: 'name' | 'description' | 'value' | 'interval' | 'source' | 'filter';
+      field: 'name' | 'description' | 'value' | 'interval' | 'source';
       selector: string;
       message: string;
     }> = [];
@@ -375,13 +406,6 @@ export class DesignerVariableEditorController {
         field: 'source',
         selector: '[data-variable-catalog-summary]',
         message: DESIGNER_UI_TEXT.variables.hostRequired,
-      });
-    }
-    if (this.#createProcessorId.length > 256) {
-      errors.push({
-        field: 'filter',
-        selector: '[data-variable-create-processor]',
-        message: DESIGNER_UI_TEXT.variables.processorInvalid,
       });
     }
     if (this.#createType === 'data-source' && this.#createAutoUpdate) {
@@ -465,23 +489,8 @@ export class DesignerVariableEditorController {
       fieldError.hidden = message === '';
     }
     if (field === 'name') {
-      const count = panel.querySelector<HTMLElement>('[data-variable-name-count]');
-      if (count !== null) count.textContent = `${this.#createName.length}/128`;
       const check = panel.querySelector<HTMLElement>('[data-variable-name-check]');
       if (check !== null) check.hidden = message !== '';
-    } else if (field === 'description') {
-      const count = panel.querySelector<HTMLElement>('[data-variable-description-count]');
-      if (count !== null) {
-        count.textContent = `${[...this.#createDescription].length}/4096`;
-      }
-    } else if (field === 'value') {
-      const type = panel.querySelector<HTMLElement>('[data-variable-value-type]');
-      if (type !== null) {
-        type.textContent =
-          parseDesignerStaticVariableValue(this.#createValueSource) === undefined
-            ? DESIGNER_UI_TEXT.variables.valueTypeInvalid
-            : valueTypeLabel(this.#createValueSource);
-      }
     }
   }
 
@@ -497,9 +506,6 @@ export class DesignerVariableEditorController {
     this.#createValueSource =
       panel.querySelector<HTMLInputElement>('[data-variable-create-value]')?.value ??
       this.#createValueSource;
-    this.#createProcessorId =
-      panel.querySelector<HTMLInputElement>('[data-variable-create-processor]')?.value.trim() ??
-      this.#createProcessorId;
     this.#createControlled =
       panel.querySelector<HTMLInputElement>('[data-variable-create-controlled]')?.checked ??
       this.#createControlled;
@@ -540,6 +546,8 @@ export class DesignerVariableEditorController {
     this.#createDescription = '';
     this.#createValueSource = '';
     this.#selectedSourceId = undefined;
+    this.#catalogOpen = false;
+    this.#catalogExpanded = false;
     this.#createProcessorId = '';
     this.#createControlled = false;
     this.#createAutoUpdate = false;
@@ -625,15 +633,4 @@ function createFieldSelector(field: 'name' | 'description' | 'value' | 'interval
       : field === 'value'
         ? '[data-variable-create-value]'
         : '[data-variable-create-auto-update-interval]';
-}
-
-function valueTypeLabel(raw: string): string {
-  const text = raw.trim();
-  if (text === '') return DESIGNER_UI_TEXT.variables.valueTypeText;
-  if (text === 'true' || text === 'false') return DESIGNER_UI_TEXT.variables.valueTypeBoolean;
-  if (text === 'null') return DESIGNER_UI_TEXT.variables.valueTypeNull;
-  if (/^-?\d+(?:\.\d+)?$/u.test(text)) return DESIGNER_UI_TEXT.variables.valueTypeNumber;
-  if (text.startsWith('[')) return DESIGNER_UI_TEXT.variables.valueTypeArray;
-  if (text.startsWith('{')) return DESIGNER_UI_TEXT.variables.valueTypeObject;
-  return DESIGNER_UI_TEXT.variables.valueTypeText;
 }

@@ -13,6 +13,8 @@ export interface DesignerPluginCommandItem {
   readonly name: string;
   readonly disabled: boolean;
   readonly shortcut?: string;
+  /** 宿主图标词汇表里的名字；渲染时未识别则使用默认图标。 */
+  readonly icon?: string;
 }
 
 export type DesignerPluginCommandPaletteItem = DesignerPluginCommandItem;
@@ -115,6 +117,7 @@ function toCommandItem(
     disabled:
       !hasCommandPort || !isGrantedCommand(command.grantedCapabilities, command.contribution),
     ...(shortcut === undefined ? {} : { shortcut }),
+    ...(command.contribution.icon === undefined ? {} : { icon: command.contribution.icon }),
   };
 }
 

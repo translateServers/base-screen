@@ -711,20 +711,6 @@ export function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
 }
 
-/**
- * 目录截断提示：自建条目挤满 46 个名额时返回提示串，否则 null。
- *
- * `total` 含内置与草稿，`catalogVisibleCount` 只数「ready 且字段非空」的自建——两者不同，
- * 所以判据是"可见数已达上限且还有自建没被算进去"。
- */
-export function catalogHint(total: number, catalogVisibleCount: number): string | null {
-  const customTotal = Math.max(0, total - 4);
-  if (catalogVisibleCount >= 46 && customTotal > catalogVisibleCount) {
-    return '设计器面板仅显示最近 46 个自建数据源。';
-  }
-  return null;
-}
-
 /** 「去解绑」链接目标（与三端 hash 路由一致）。 */
 export function screenEditHref(screenId: string): string {
   return `#/screens/${encodeURIComponent(screenId)}/edit`;

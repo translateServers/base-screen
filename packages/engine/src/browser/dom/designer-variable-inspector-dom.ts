@@ -14,6 +14,7 @@ import {
   appendDescriptionEditor,
   appendRenameEditor,
   appendValueEditor,
+  renderSourcePickerPanel,
 } from './designer-variables-editor-dom.js';
 
 export interface DesignerVariableInspectorSurface {
@@ -27,9 +28,14 @@ export interface DesignerVariableInspectorSurface {
   readonly body: HTMLElement;
   readonly foot: HTMLElement;
   readonly close: HTMLButtonElement;
+  readonly pickerLayer: HTMLElement;
+  readonly pickerPanel: HTMLElement;
   readonly menuLayer: HTMLElement;
   readonly menu: HTMLElement;
 }
+
+/** 浮层可见高度的下限：再小的窗口也让卡片保留一段可滚动内容，而不是压成一条。 */
+const MIN_INSPECTOR_HEIGHT = 240;
 
 /**
  * 变量检查器浮层：锚定左栏、非模态，承载新建/编辑/删除确认。
@@ -51,6 +57,8 @@ export function ensureDesignerVariableInspector(
       body: existing.querySelector<HTMLElement>('[data-variable-inspector-scroll]')!,
       foot: existing.querySelector<HTMLElement>('[data-variable-inspector-foot]')!,
       close: existing.querySelector<HTMLButtonElement>('[data-variable-inspector-close]')!,
+      pickerLayer: existing.querySelector<HTMLElement>('[data-variable-picker-layer]')!,
+      pickerPanel: existing.querySelector<HTMLElement>('[data-variable-source-picker]')!,
       menuLayer: scope.querySelector<HTMLElement>('[data-variable-row-menu-layer]')!,
       menu: scope.querySelector<HTMLElement>('[data-variable-row-menu]')!,
     };
@@ -120,7 +128,25 @@ export function ensureDesignerVariableInspector(
   card.appendChild(head);
   card.appendChild(body);
   card.appendChild(foot);
+
+  const pickerLayer = ownerDocument.createElement('div');
+  pickerLayer.className = 'variable-source-picker-layer';
+  pickerLayer.dataset.variablePickerLayer = '';
+  pickerLayer.hidden = true;
+  const pickerBackdrop = ownerDocument.createElement('div');
+  pickerBackdrop.className = 'variable-source-picker-backdrop';
+  pickerBackdrop.dataset.variableAction = 'close-catalog';
+  pickerBackdrop.setAttribute('aria-hidden', 'true');
+  const pickerPanel = ownerDocument.createElement('div');
+  pickerPanel.className = 'variable-source-picker-panel';
+  pickerPanel.dataset.variableSourcePicker = '';
+  pickerPanel.setAttribute('role', 'dialog');
+  pickerPanel.setAttribute('aria-modal', 'false');
+  pickerPanel.setAttribute('aria-label', DESIGNER_UI_TEXT.variables.pickerTitle);
+  pickerLayer.append(pickerBackdrop, pickerPanel);
+
   layer.appendChild(card);
+  layer.appendChild(pickerLayer);
   scope.appendChild(layer);
 
   const menuLayer = ownerDocument.createElement('div');
@@ -146,6 +172,8 @@ export function ensureDesignerVariableInspector(
     body,
     foot,
     close,
+    pickerLayer,
+    pickerPanel,
     menuLayer,
     menu,
   };
@@ -163,17 +191,20 @@ export function renderDesignerVariableRowMenu(
   if (panel.hidden || draft.menuIndex === undefined) {
     menuLayer.hidden = true;
     menu.replaceChildren();
+    delete menu.dataset.variableIndex;
     return;
   }
   const entry = document?.variables[draft.menuIndex];
   if (document === undefined || entry === undefined) {
     menuLayer.hidden = true;
     menu.replaceChildren();
+    delete menu.dataset.variableIndex;
     return;
   }
   const variable = readDesignerVariableView(document, entry);
   const ownerDocument = menu.ownerDocument;
   menu.replaceChildren();
+  menu.dataset.variableIndex = String(draft.menuIndex);
   const addItem = (
     action: string,
     label: string,
@@ -235,12 +266,16 @@ function positionRowMenu(
     Math.max(8, triggerRect.right - layerRect.left - width),
     Math.max(8, layerRect.width - width - 8),
   );
+  // 与检查器同一可见区：宿主高过窗口或页面滚动时，菜单也只在可见范围内翻转/夹紧。
+  const view = panel.ownerDocument.defaultView;
+  const viewportHeight = view?.innerHeight ?? layerRect.height;
+  const visibleBottom = Math.min(layerRect.bottom, viewportHeight) - layerRect.top;
   let top = triggerRect.bottom - layerRect.top + 4;
-  if (top + height > layerRect.height - 8) {
+  if (top + height > visibleBottom - 8) {
     top = triggerRect.top - layerRect.top - height - 4;
   }
   surface.menu.style.left = `${left}px`;
-  surface.menu.style.top = `${Math.max(8, top)}px`;
+  surface.menu.style.top = `${Math.max(8, Math.min(top, Math.max(8, visibleBottom - height - 8)))}px`;
 }
 
 export function renderDesignerVariableInspector(
@@ -297,7 +332,7 @@ export function renderDesignerVariableInspector(
 
   let title: string = DESIGNER_UI_TEXT.variables.createTitle;
   let eyebrow: string = DESIGNER_UI_TEXT.variables.eyebrowCreate;
-  let sub: string = DESIGNER_UI_TEXT.variables.createIntro;
+  let sub = '';
   let glyphType: ScreenVariable['type'] = draft.create.type;
   let detailMode = false;
 
@@ -306,13 +341,10 @@ export function renderDesignerVariableInspector(
     const editing = draft.configuringIndex !== undefined;
     title = editing
       ? DESIGNER_UI_TEXT.variables.editVariableTitle
-      : DESIGNER_UI_TEXT.variables.createFormTitle(variableTypeLabel(draft.create.type));
-    eyebrow = `${variableTypeShort(draft.create.type)} · ${
-      editing ? DESIGNER_UI_TEXT.variables.eyebrowEdit : DESIGNER_UI_TEXT.variables.eyebrowCreate
-    }`;
-    sub = editing
-      ? draft.create.name || DESIGNER_UI_TEXT.variables.unselectedSource
-      : DESIGNER_UI_TEXT.variables.createFormSub;
+      : DESIGNER_UI_TEXT.variables.createTitle;
+    eyebrow = variableTypeShort(draft.create.type);
+    // 新建态不写引导句：标题与分组已说明这一步要做什么。
+    sub = editing ? draft.create.name || DESIGNER_UI_TEXT.variables.unselectedSource : '';
     glyphType = draft.create.type;
   } else if (draft.renamingIndex !== undefined && variable !== undefined) {
     appendRenameEditor(surface.body, variable, draft.renamingIndex);
@@ -361,6 +393,7 @@ export function renderDesignerVariableInspector(
   surface.title.textContent = title;
   surface.eyebrowText.textContent = eyebrow;
   surface.sub.textContent = sub;
+  surface.sub.hidden = sub === '';
   surface.glyph.replaceChildren();
   if (detailVariable !== undefined && detailMode) {
     surface.glyph.appendChild(createVariableGlyph(surface.glyph.ownerDocument, detailVariable));
@@ -389,7 +422,8 @@ export function renderDesignerVariableInspector(
   surface.body.dataset.variableInspectorMode = surface.layer.dataset.variableInspectorMode;
   surface.body.dataset.variableIndex = String(activeIndex);
   surface.layer.hidden = false;
-  positionInspector(surface, panel, activeIndex);
+  positionInspector(surface, panel);
+  renderDesignerVariableSourcePicker(surface, panel, draft);
 }
 
 function variableTypeLabel(type: ScreenVariable['type']): string {
@@ -449,11 +483,7 @@ function appendDetailFoot(
   surface.foot.hidden = false;
 }
 
-function positionInspector(
-  surface: DesignerVariableInspectorSurface,
-  panel: HTMLElement,
-  index: number,
-): void {
+function positionInspector(surface: DesignerVariableInspectorSurface, panel: HTMLElement): void {
   if (typeof surface.layer.getBoundingClientRect !== 'function') return;
   const view = panel.ownerDocument.defaultView;
   if (view === null) return;
@@ -462,23 +492,95 @@ function positionInspector(
   const panelRect = panel.getBoundingClientRect();
   const rail = typeof panel.closest === 'function' ? panel.closest<HTMLElement>('.rail') : null;
   const railRect = rail?.getBoundingClientRect();
-  const anchor =
-    index >= 0
-      ? panel.querySelector<HTMLElement>(`[data-variable-row="${index}"]`)
-      : panel.querySelector<HTMLElement>('[data-variable-action="add"]');
-  const anchorRect =
-    anchor !== null && typeof anchor.getBoundingClientRect === 'function'
-      ? anchor.getBoundingClientRect()
+  // 卡片固定在可见工作区的顶部：切换变量行时不跟着行位置上下跳。
+  const workspace =
+    typeof panel.closest === 'function'
+      ? (panel.closest<HTMLElement>('.designer')?.querySelector<HTMLElement>('.workspace') ?? null)
       : null;
+  const workspaceRect = workspace?.getBoundingClientRect() ?? null;
   const width = surface.card.offsetWidth || 376;
-  const height = surface.card.offsetHeight || 420;
   const right = railRect?.right ?? panelRect.right;
   const left = Math.min(
     Math.max(8, right + 10 - layerRect.left),
     Math.max(8, layerRect.width - width - 8),
   );
-  const preferredTop = (anchorRect?.top ?? panelRect.top) - 6 - layerRect.top;
-  const top = Math.min(Math.max(8, preferredTop), Math.max(8, layerRect.height - height - 8));
+  // 高度按「工作区 ∩ 浮层宿主 ∩ 视口」的可见区自适应；超出部分在卡片内部滚动。
+  const visibleTop = Math.max(workspaceRect?.top ?? layerRect.top, layerRect.top, 0);
+  const visibleBottom = Math.min(
+    workspaceRect?.bottom ?? layerRect.bottom,
+    layerRect.bottom,
+    view.innerHeight,
+  );
+  const visibleHeight = Math.max(MIN_INSPECTOR_HEIGHT, visibleBottom - visibleTop);
+  surface.card.style.maxHeight = `${visibleHeight - 16}px`;
+  const top = Math.max(8, visibleTop - layerRect.top + 8);
   surface.card.style.left = `${left}px`;
   surface.card.style.top = `${top}px`;
+}
+
+/**
+ * 来源选择浮层：表单保持原位，选择器锚定在「来源」触发器下方/上方，不切换卡片内容。
+ * 选择、点遮罩、关闭按钮或 Escape 收起；查询与翻页仍只替换动态子树。
+ */
+function renderDesignerVariableSourcePicker(
+  surface: DesignerVariableInspectorSurface,
+  panel: HTMLElement,
+  draft: DesignerVariablesDraft,
+): void {
+  const open =
+    draft.creating === true &&
+    draft.create.catalogOpen === true &&
+    draft.create.type !== 'static' &&
+    !panel.hidden;
+  if (!open) {
+    surface.pickerLayer.hidden = true;
+    surface.pickerPanel.replaceChildren();
+    return;
+  }
+  surface.pickerLayer.hidden = false;
+  surface.pickerLayer.dataset.expanded = String(draft.create.catalogExpanded === true);
+  renderSourcePickerPanel(surface.pickerPanel, draft.create);
+  positionSourcePicker(surface, panel);
+}
+
+function positionSourcePicker(surface: DesignerVariableInspectorSurface, panel: HTMLElement): void {
+  if (typeof surface.pickerLayer.getBoundingClientRect !== 'function') return;
+  const view = panel.ownerDocument.defaultView;
+  if (view === null) return;
+  const layerRect = surface.pickerLayer.getBoundingClientRect();
+  if (layerRect.width <= 0 || layerRect.height <= 0) return;
+  const trigger = surface.body.querySelector<HTMLElement>('[data-variable-catalog-summary]');
+  if (trigger === null) return;
+  const triggerRect = trigger.getBoundingClientRect();
+  const width = surface.pickerPanel.offsetWidth || 360;
+  const height = surface.pickerPanel.offsetHeight || 420;
+  const left = Math.min(
+    Math.max(8, triggerRect.left - layerRect.left),
+    Math.max(8, layerRect.width - width - 8),
+  );
+  const visibleBottom = Math.min(layerRect.bottom, view.innerHeight) - layerRect.top;
+  let top = triggerRect.bottom - layerRect.top + 6;
+  if (top + height > visibleBottom - 8) {
+    top = triggerRect.top - layerRect.top - height - 6;
+  }
+  surface.pickerPanel.style.maxHeight = `${Math.max(240, visibleBottom - 16)}px`;
+  surface.pickerPanel.style.left = `${left}px`;
+  surface.pickerPanel.style.top = `${Math.max(8, Math.min(top, Math.max(8, visibleBottom - height - 8)))}px`;
+}
+
+/**
+ * 视口变化时只重算浮层几何，不重建内容：正在输入的字段、折叠态与滚动位置都保持不变。
+ * 索引取渲染时写在 DOM 上的值，避免为此再保留一份状态。
+ */
+export function repositionDesignerVariableOverlays(
+  surface: DesignerVariableInspectorSurface,
+  panel: HTMLElement,
+): void {
+  if (surface.layer.hidden) return;
+  positionInspector(surface, panel);
+  if (!surface.pickerLayer.hidden) positionSourcePicker(surface, panel);
+  const menuIndex = surface.menu.dataset.variableIndex;
+  if (!surface.menuLayer.hidden && menuIndex !== undefined) {
+    positionRowMenu(surface, panel, Number(menuIndex));
+  }
 }

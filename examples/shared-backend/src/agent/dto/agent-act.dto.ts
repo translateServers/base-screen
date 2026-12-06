@@ -17,10 +17,10 @@ import {
  * "property xxx should not exist"，排查成本高。
  */
 export class AgentActDto {
-  @ApiProperty({ description: '用户原话', minLength: 1, maxLength: 300 })
+  @ApiProperty({ description: '用户原话', minLength: 1, maxLength: 1200 })
   @IsString()
   @MinLength(1)
-  @MaxLength(300)
+  @MaxLength(1200)
   text!: string;
 
   @ApiProperty({
@@ -66,6 +66,16 @@ export class AgentActDto {
   @ArrayMaxSize(8)
   @IsObject({ each: true })
   references?: Record<string, unknown>[];
+
+  @ApiPropertyOptional({
+    description: '参考图素材 id（最多 3 张）：后端读取图片内容，作为多模态输入交给模型照着还原版面',
+    type: 'array',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(3)
+  @IsString({ each: true })
+  referenceImages?: string[];
 
   @ApiPropertyOptional({
     description: '画布当前值（backgroundColor / hasBackgroundImage）',

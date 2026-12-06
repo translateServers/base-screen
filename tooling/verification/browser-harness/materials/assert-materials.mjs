@@ -175,7 +175,7 @@ export async function assertMaterialGroupNavigation(browser, baseUrl) {
       accessibility.height !== 28 ||
       // data 分组含子孙：base.chart + 插件图表家族（charts）、
       // harness.semantic-chart（advanced）、base.table（tables），共 14 个。
-      !accessibility.title.endsWith('（14 个素材）') ||
+      !accessibility.title.endsWith('（14 个组件）') ||
       accessibility.description !== accessibility.title ||
       accessibility.countWidth !== 24
     ) {
@@ -822,7 +822,7 @@ async function assertMaterialLibraryGrouping(page, designer) {
     rootState.visual.rootHeight !== 28 ||
     rootState.visual.rootGlyphWidth !== 16 ||
     rootState.visual.rootLabelDisplay !== (compact ? 'none' : 'block') ||
-    rootState.visual.rootTitle !== '基础（5 个素材）' ||
+    rootState.visual.rootTitle !== '基础（5 个组件）' ||
     (!rootState.visual.secondaryHidden &&
       rootState.visual.childrenHeight !== rootState.visual.navigationHeight) ||
     (rootState.visual.secondaryHidden && rootState.visual.childrenHeight !== 0) ||
@@ -848,7 +848,7 @@ async function assertMaterialLibraryGrouping(page, designer) {
     ![1, 2, 3].includes(rootState.visual.firstRowCardCount) ||
     rootState.visual.panelCountRole !== 'status' ||
     rootState.visual.panelCountLive !== 'polite' ||
-    rootState.visual.panelCountLabel !== `素材：${expectedCards.length} 项` ||
+    rootState.visual.panelCountLabel !== `组件：${expectedCards.length} 项` ||
     rootState.visual.searchDescribedBy !== 'designer-left-panel-count'
   ) {
     throw new Error(`BROWSER_HARNESS_MATERIAL_GROUPING_ROOT_FAILED:${JSON.stringify(rootState)}`);
@@ -1084,7 +1084,7 @@ async function assertMaterialLibraryHostState(page, designer, viewport) {
   });
   if (
     state.status !== 'partial' ||
-    !state.text?.includes('1 个素材加载失败') ||
+    !state.text?.includes('1 个组件加载失败') ||
     state.statusHidden !== false ||
     state.statusRole !== 'alert' ||
     state.statusInsideMaterials ||
@@ -1253,8 +1253,8 @@ async function assertMaterialLibraryHostState(page, designer, viewport) {
     ['loading', undefined, null, true, null, 0],
     ['ready', undefined, null, true, null, 0],
     ['offline', '正在使用离线目录', 'status', false, 'offline', 1],
-    ['error', '素材目录加载失败', 'alert', false, 'error', 1],
-    ['update-available', '素材目录有更新', 'status', false, 'update-available', 1],
+    ['error', '组件目录加载失败', 'alert', false, 'error', 1],
+    ['update-available', '组件目录有更新', 'status', false, 'update-available', 1],
   ];
   for (const [status, text, role, hidden, surfaceStatus, actionCount] of expectedStates) {
     const rendered = await page.evaluate((nextStatus) => {

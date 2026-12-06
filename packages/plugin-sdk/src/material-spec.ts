@@ -11,6 +11,7 @@ import {
 import {
   BASE_SCREEN_RESERVED_STYLE_SCHEMAS,
   type BaseScreenMaterialDataBindingRole,
+  type BaseScreenMaterialEditorCondition,
   type BaseScreenMaterialEditorFieldInput,
   type BaseScreenMaterialEditorSectionInput,
   type BaseScreenMaterialManifest,
@@ -52,6 +53,27 @@ export type BaseScreenMaterialSpecSection =
 
 export type BaseScreenMaterialSpecFieldKind = 'number' | 'text' | 'boolean' | 'color' | 'choice';
 
+/**
+ * 显示条件：引用另一个字段，按操作符判定——与编辑器描述符同一套操作符，
+ * 派生时一一对应（`equals` 即描述符的 `eq`）。
+ *
+ * - `{ key, equals }`：等于（既有写法）；
+ * - `{ key, operator: 'neq', value }`：不等于；
+ * - `{ key, operator: 'in' | 'not-in', value: [...] }`：属于 / 不属于（1–16 个取值）；
+ * - `{ key, operator: 'exists' | 'not-exists' }`：该字段有值 / 没有值（不带 `value`）。
+ *
+ * 带取值的操作符只能引用开关 / 选项字段且取值必须是它的合法值；存在性操作符可以引用任意字段。
+ */
+export type BaseScreenMaterialSpecVisibleWhen =
+  | { readonly key: string; readonly equals: string | number | boolean }
+  | { readonly key: string; readonly operator: 'neq'; readonly value: string | number | boolean }
+  | {
+      readonly key: string;
+      readonly operator: 'in' | 'not-in';
+      readonly value: readonly (string | number | boolean)[];
+    }
+  | { readonly key: string; readonly operator: 'exists' | 'not-exists' };
+
 export interface BaseScreenMaterialSpecField {
   /** 文档键：小驼峰 ASCII，组件内唯一。 */
   readonly key: string;
@@ -73,11 +95,8 @@ export interface BaseScreenMaterialSpecField {
   readonly options?: readonly string[];
   /** 仅 color：允许渐变。 */
   readonly allowGradient?: boolean;
-  /** 只在另一个字段取某值时显示（引用更早声明的开关或选项字段）。 */
-  readonly visibleWhen?: {
-    readonly key: string;
-    readonly equals: string | number | boolean;
-  };
+  /** 只在条件成立时显示（引用更早声明的字段）。 */
+  readonly visibleWhen?: BaseScreenMaterialSpecVisibleWhen;
   readonly help?: string;
 }
 
@@ -230,6 +249,15 @@ const MAX_CUSTOM_SECTIONS = 4;
 const MAX_ROLES = 6;
 const MAX_SAMPLE_ROWS = 200;
 const MAX_OPTIONS = 12;
+/** 条件取值个数上限：与描述符的 `MAX_EDITOR_CONDITION_VALUES` 同口径。 */
+const MAX_CONDITION_VALUES = 16;
+const CONDITION_OPERATORS: ReadonlySet<string> = new Set([
+  'neq',
+  'in',
+  'not-in',
+  'exists',
+  'not-exists',
+]);
 const MAX_NAME = 64;
 const MAX_LABEL = 32;
 const MAX_HELP = 200;
@@ -367,19 +395,13 @@ function parseNumberFormat(value: unknown, fields: readonly unknown[], add: AddD
       (field): field is Record<string, unknown> =>
         isRecord(field) && isRecord(condition) && field.key === condition.key,
     );
-    if (
-      !isRecord(condition) ||
-      Object.keys(condition).some((item) => item !== 'key' && item !== 'equals') ||
-      dependency === undefined ||
-      dependency.section !== 'format' ||
-      (dependency.kind !== 'boolean' && dependency.kind !== 'choice') ||
-      !sameKindValue(dependency, condition.equals)
-    ) {
-      add(
-        ['numberFormat', 'visibleWhen'],
-        'visibleWhen 只能引用读数格式分区里的开关或选项字段，equals 取该字段的合法值。',
-      );
-    }
+    parseVisibleWhen(
+      condition,
+      dependency?.section === 'format' ? dependency : undefined,
+      ['numberFormat', 'visibleWhen'],
+      '读数格式分区里声明的字段',
+      add,
+    );
   }
   for (const key of Object.keys(value)) {
     if (!NUMBER_FORMAT_KEYS.has(key)) add(['numberFormat', key], `未知字段 ${key}。`);
@@ -483,15 +505,9 @@ function parseFields(
     } else if (seen.has(key)) {
       add([...path, 'key'], `键名 ${key} 重复。`);
     } else if (reserved.has(key)) {
-      add(
-        [...path, 'key'],
-        `${key} 是引擎保留样式（公共区统一提供），物料不再声明。`,
-      );
+      add([...path, 'key'], `${key} 是引擎保留样式（公共区统一提供），物料不再声明。`);
     } else if (NUMBER_FORMAT_PROP_KEYS.has(key)) {
-      add(
-        [...path, 'key'],
-        `${key} 属于读数格式配置组：开启 numberFormat，不要手写同名字段。`,
-      );
+      add([...path, 'key'], `${key} 属于读数格式配置组：开启 numberFormat，不要手写同名字段。`);
     }
     if (!isBaseScreenBoundedName(field.label, MAX_LABEL))
       add([...path, 'label'], '标签为 1–32 个字符。');
@@ -519,18 +535,7 @@ function parseFields(
         isRecord(condition) && typeof condition.key === 'string'
           ? seen.get(condition.key)
           : undefined;
-      if (
-        !isRecord(condition) ||
-        Object.keys(condition).some((item) => item !== 'key' && item !== 'equals') ||
-        dependency === undefined ||
-        (dependency.kind !== 'boolean' && dependency.kind !== 'choice') ||
-        !sameKindValue(dependency, condition.equals)
-      ) {
-        add(
-          [...path, 'visibleWhen'],
-          'visibleWhen 只能引用更早声明的开关或选项字段，equals 取该字段的合法值。',
-        );
-      }
+      parseVisibleWhen(condition, dependency, [...path, 'visibleWhen'], '更早声明的字段', add);
     }
     if (typeof key === 'string' && !seen.has(key)) seen.set(key, field);
   });
@@ -602,6 +607,67 @@ function parseFieldValue(
         add([...path, 'default'], '默认值必须是选项之一。');
       }
     }
+  }
+}
+
+/**
+ * 显示条件校验：依赖字段必须已声明；带取值的操作符只能引用开关 / 选项字段且取值合法，
+ * 存在性操作符不带取值（任意类型的依赖字段都可以）。
+ */
+function parseVisibleWhen(
+  condition: unknown,
+  dependency: Record<string, unknown> | undefined,
+  path: readonly (string | number)[],
+  scope: string,
+  add: AddDiagnostic,
+): void {
+  const fail = (): void =>
+    add(
+      path,
+      `visibleWhen 只能引用${scope}：equals / neq / in / not-in 取该字段的合法值，exists / not-exists 不带取值。`,
+    );
+  if (!isRecord(condition) || typeof condition.key !== 'string' || dependency === undefined) {
+    fail();
+    return;
+  }
+  const keys = Object.keys(condition);
+  if (
+    keys.some(
+      (item) => item !== 'key' && item !== 'equals' && item !== 'operator' && item !== 'value',
+    )
+  ) {
+    fail();
+    return;
+  }
+  if (Object.hasOwn(condition, 'equals')) {
+    if (Object.hasOwn(condition, 'operator') || Object.hasOwn(condition, 'value')) {
+      fail();
+      return;
+    }
+    if (!sameKindValue(dependency, condition.equals)) fail();
+    return;
+  }
+  const operator = condition.operator;
+  if (typeof operator !== 'string' || !CONDITION_OPERATORS.has(operator)) {
+    fail();
+    return;
+  }
+  if (operator === 'exists' || operator === 'not-exists') {
+    if (Object.hasOwn(condition, 'value')) fail();
+    return;
+  }
+  if (operator === 'neq') {
+    if (!sameKindValue(dependency, condition.value)) fail();
+    return;
+  }
+  const values = condition.value;
+  if (
+    !Array.isArray(values) ||
+    values.length === 0 ||
+    values.length > MAX_CONDITION_VALUES ||
+    values.some((item) => !sameKindValue(dependency, item))
+  ) {
+    fail();
   }
 }
 
@@ -815,10 +881,26 @@ function formatFields(
   const condition = options?.visibleWhen;
   if (condition === undefined) return fields;
   // 依赖字段与配置组同在读数格式分区（props），条件同侧，不写 target。
-  return fields.map((field) => ({
-    ...field,
-    when: [{ path: [condition.key], operator: 'eq' as const, value: condition.equals }],
-  }));
+  return fields.map((field) => ({ ...field, when: [descriptorCondition(condition, undefined)] }));
+}
+
+/** 规格条件 → 描述符条件：操作符与取值一一对应，`equals` 即描述符的 `eq`。 */
+function descriptorCondition(
+  condition: BaseScreenMaterialSpecVisibleWhen,
+  target: 'props' | 'style' | undefined,
+): BaseScreenMaterialEditorCondition {
+  const base = { ...(target === undefined ? {} : { target }), path: [condition.key] };
+  if ('equals' in condition) return { ...base, operator: 'eq', value: condition.equals };
+  switch (condition.operator) {
+    case 'exists':
+    case 'not-exists':
+      return { ...base, operator: condition.operator };
+    case 'neq':
+      return { ...base, operator: 'neq', value: condition.value };
+    case 'in':
+    case 'not-in':
+      return { ...base, operator: condition.operator, value: [...condition.value] };
+  }
 }
 
 /**
@@ -875,15 +957,13 @@ function editorField(
       ? {}
       : {
           when: [
-            {
+            descriptorCondition(
+              condition,
               // 跨侧依赖显式写出（P1）：同侧时省略，与手写描述符一致。
-              ...(conditionTarget !== undefined && conditionTarget !== target
-                ? { target: conditionTarget }
-                : {}),
-              path: [condition.key],
-              operator: 'eq' as const,
-              value: condition.equals,
-            },
+              conditionTarget !== undefined && conditionTarget !== target
+                ? conditionTarget
+                : undefined,
+            ),
           ],
         }),
   };

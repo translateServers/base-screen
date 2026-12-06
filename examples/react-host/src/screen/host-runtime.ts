@@ -17,6 +17,10 @@ import {
 } from 'base-screen/plugin-core';
 import { api } from '../lib/api';
 import type { OnlineMaterialPackageShape } from '../types';
+import {
+  createHostAssetBundleRuntime,
+  HOST_ASSET_BUNDLE_PLUGIN_ID,
+} from './host-asset-bundle-plugin';
 import { createHostResourceRuntime } from './host-resource-plugin';
 import {
   loadOnlineMaterialEntry,
@@ -56,7 +60,11 @@ async function createHostRuntime(): Promise<HostRuntime> {
   const created = await createBaseScreenRuntime({
     instanceId: INSTANCE_ID,
     materials: registerHostMaterials(),
-    plugins: [createPluginMaterialsRuntime(), createHostResourceRuntime()],
+    plugins: [
+      createPluginMaterialsRuntime(),
+      createHostResourceRuntime(),
+      createHostAssetBundleRuntime(),
+    ],
     grantedCapabilities: {
       // 统一物料插件同时承载物料、资源类型、处理器与蓝图动作，四项能力都要显式批准。
       [PLUGIN_MATERIALS_ID]: [
@@ -65,6 +73,8 @@ async function createHostRuntime(): Promise<HostRuntime> {
         PLUGIN_METRICS_BLUEPRINT_CAPABILITY,
         PLUGIN_PIPELINE_ACTION_CAPABILITY,
       ],
+      // 资产包插件只贡献文件菜单/命令面板命令，宿主只批准命令执行。
+      [HOST_ASSET_BUNDLE_PLUGIN_ID]: ['command.execute'],
     },
     blueprintCapabilities: HOST_BLUEPRINT_CAPABILITIES,
   });

@@ -4,7 +4,6 @@ import { openDatasourceDrawer } from '../components/datasource-drawer';
 import { showToast } from '../components/toast';
 import { api } from '../lib/api';
 import {
-  catalogHint,
   DATASOURCE_TEXT,
   DATASOURCE_TYPE_OPTIONS,
   type DatasourceItem,
@@ -37,7 +36,6 @@ interface PageState {
   status: 'loading' | 'ready' | 'error';
   items: readonly DatasourceItem[];
   total: number;
-  visibleCount: number;
   error: string | null;
   type: DatasourceType | 'all';
   query: string;
@@ -54,7 +52,6 @@ export const datasourceListView: ViewModule = {
       status: 'loading',
       items: [],
       total: 0,
-      visibleCount: 0,
       error: null,
       type: 'all',
       query: '',
@@ -161,12 +158,6 @@ export const datasourceListView: ViewModule = {
       meta.replaceChildren(
         el('span', { text: `共 ${state.total} 条`, attrs: { 'data-ds-total': '' } }),
       );
-      const hint = catalogHint(state.total, state.visibleCount);
-      if (hint !== null) {
-        meta.append(
-          el('span', { class: 'ds-meta__hint', text: hint, attrs: { 'data-ds-catalog-hint': '' } }),
-        );
-      }
     };
 
     const renderResult = (): void => {
@@ -381,7 +372,6 @@ export const datasourceListView: ViewModule = {
       }
       state.items = response.data.items;
       state.total = response.data.total;
-      state.visibleCount = response.data.catalogVisibleCount;
       state.status = 'ready';
       state.error = null;
       render();

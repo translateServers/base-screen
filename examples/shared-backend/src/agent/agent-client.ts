@@ -67,6 +67,26 @@ export interface AgentRequestOptions {
   readonly retry?: boolean;
   /** 接在 system / user 之后的对话轮次：修复回环把上一轮产物与诊断作为后续消息发回。 */
   readonly followUp?: readonly AgentChatMessage[];
+  /**
+   * 多模态参考图（`data:` URL）：作为本轮 user 消息的 `image_url` 部分发给模型。
+   * 只给「照着参考图生成」用；路由与组件修改不带图。
+   */
+  readonly images?: readonly string[];
+}
+
+/**
+ * user 消息正文：没有参考图时保持纯字符串（与旧网关最兼容）；
+ * 有图时按 OpenAI 兼容的 content 数组发 `text` + `image_url`。
+ */
+function userMessageContent(
+  text: string,
+  images: readonly string[] | undefined,
+): string | readonly Record<string, unknown>[] {
+  if (images === undefined || images.length === 0) return text;
+  return [
+    { type: 'text', text },
+    ...images.map((url) => ({ type: 'image_url', image_url: { url } })),
+  ];
 }
 
 /**
@@ -110,7 +130,7 @@ export async function requestAgentCompletion(
         response_format: { type: 'json_object' },
         messages: [
           { role: 'system', content: system },
-          { role: 'user', content: user },
+          { role: 'user', content: userMessageContent(user, options.images) },
           ...(options.followUp ?? []),
         ],
       },
@@ -162,7 +182,7 @@ export async function requestAgentCompletionStream(
           response_format: { type: 'json_object' },
           messages: [
             { role: 'system', content: system },
-            { role: 'user', content: user },
+            { role: 'user', content: userMessageContent(user, options.images) },
             ...(options.followUp ?? []),
           ],
         },

@@ -7,7 +7,7 @@ import {
   type OnModuleInit,
 } from '@nestjs/common';
 import { AssetsService } from '../assets/assets.service';
-import { DEFAULT_HOST_CASE, type HostCase, HOST_CASES } from '../common/host-case';
+import { DEFAULT_HOST_CASE, HOST_CASES, type HostCase } from '../common/host-case';
 import type { Screen } from '../generated/prisma-client';
 // 必须是值导入：Nest 的构造器注入依赖 emitDecoratorMetadata 产出 paramtypes，
 // 用 `import type` 会把该引用擦除，导致 DI 解析不到 PrismaService。
@@ -102,6 +102,43 @@ export class ScreensService implements OnModuleInit {
     return toShape(row);
   }
 
+  /**
+   * 带文档创建：资产包导入用。
+   *
+   * 允许调用方指定 id，因为素材可能需要先绑定到新屏（临时素材），再写入屏行；
+   * 文档仍走与 update 相同的结构守卫。名称上限与 CreateScreenDto 对齐。
+   */
+  async createWithDocument(input: {
+    readonly id?: string;
+    readonly name: string;
+    readonly caseName?: HostCase;
+    readonly document: unknown;
+  }): Promise<ScreenShape> {
+    const name = input.name.trim();
+    if (name.length === 0 || name.length > 64) {
+      throw new BadRequestException({
+        error: 'SCREEN_NAME_INVALID',
+        message: '大屏名称长度必须在 1..64 之间。',
+      });
+    }
+    const validation = validateScreenDocumentInput(input.document);
+    if (!validation.ok) {
+      throw new BadRequestException({
+        error: 'DOCUMENT_INVALID',
+        message: `Screen Document rejected: ${validation.reason}`,
+      });
+    }
+    const row = await this.prisma.screen.create({
+      data: {
+        ...(input.id === undefined ? {} : { id: input.id }),
+        name,
+        caseName: input.caseName ?? DEFAULT_HOST_CASE,
+        document: validation.serialized,
+      },
+    });
+    return toShape(row);
+  }
+
   async get(id: string): Promise<ScreenShape> {
     const row = await this.prisma.screen.findUnique({ where: { id } });
     if (row === null) {
@@ -183,6 +220,7 @@ function toShape(row: Screen): ScreenShape {
   return {
     id: row.id,
     name: row.name,
+    caseName: row.caseName,
     revision: row.revision,
     document: JSON.parse(row.document) as unknown,
     createdAt: row.createdAt.toISOString(),

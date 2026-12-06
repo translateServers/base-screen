@@ -672,7 +672,7 @@ function mountPanels(container: HTMLElement, ownerDocument: Document): void {
       <div class="designer-empty">
         <span class="designer-empty-icon" aria-hidden="true">${designerIcon('layers')}</span>
         <p class="designer-empty-title">画布还没有图层</p>
-        <p class="designer-empty-hint">从素材面板添加组件后，这里会列出全部图层。</p>
+        <p class="designer-empty-hint">从左侧面板添加组件后，这里会列出全部图层。</p>
       </div>
     </div>`;
   const toolbar = panel.querySelector<HTMLElement>('[data-mount="toolbar"]');

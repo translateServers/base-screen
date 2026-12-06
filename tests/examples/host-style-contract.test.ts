@@ -36,6 +36,15 @@ describe('host style contracts stay aligned across frameworks', () => {
     }
   });
 
+  it('keeps the component library stylesheet and model byte-identical', () => {
+    const styleBaseline = read('examples/vanilla-host/src/styles/component-library.css');
+    const modelBaseline = read('examples/vanilla-host/src/screen/component-library.ts');
+    for (const host of hosts.slice(1)) {
+      expect(read(`examples/${host}/src/styles/component-library.css`), host).toBe(styleBaseline);
+      expect(read(`examples/${host}/src/screen/component-library.ts`), host).toBe(modelBaseline);
+    }
+  });
+
   it('keeps the modal focus helper byte-identical across hosts', () => {
     const baseline = read('examples/vanilla-host/src/lib/modal-focus.ts');
     for (const host of hosts.slice(1)) {

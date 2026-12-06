@@ -1,4 +1,4 @@
-import type { ScreenJsonObject, ScreenSize } from 'base-screen/contracts';
+import type { ScreenJsonObject, ScreenLevelTone, ScreenSize } from 'base-screen/contracts';
 import type {
   BaseScreenAuthoringFinding,
   BaseScreenMaterialCustomSection,
@@ -7,9 +7,10 @@ import type {
   BaseScreenMaterialSpecEvent,
   BaseScreenMaterialSpecField,
   BaseScreenMaterialSpecNumberFormat,
+  BaseScreenMaterialSpecVisibleWhen,
 } from 'base-screen/plugins';
 import type React from 'react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { AppShell } from '../components/app-shell';
 import { ConfirmDialog, ReviewDialog } from '../components/component-dialog';
@@ -21,13 +22,24 @@ import {
   type AtomicComponentItem,
   type AtomicComponentSource,
   addEventPayloadField,
+  alignStatePresetKeys,
+  applyReferenceRewrites,
   auditAtomicComponent,
+  COMPONENT_CONDITION_OPERATORS,
   COMPONENT_DATA_OPTIONS,
   COMPONENT_FIELD_KIND_OPTIONS,
+  COMPONENT_STATE_TONE_DOTS,
+  COMPONENT_STATE_TONES,
+  type ComponentConditionDraft,
+  type ComponentConditionOperator,
   type ComponentSectionOption,
   clampNumber as clamp,
   componentSectionOptions,
+  conditionDependencyFields,
   descriptorFieldVisible as conditionHolds,
+  conditionValueOptions,
+  countReferenceMatches,
+  countRoleReferences,
   createAtomicComponentType,
   createCustomSection,
   createEventPayloadKey,
@@ -35,15 +47,18 @@ import {
   createDefaultSpecData as defaultData,
   summarizeSpecFieldDefault as defaultSummary,
   deleteAtomicComponent,
+  describeSpecCondition,
   diffSourceLines,
   discardAtomicDraft,
   EVENT_KEY_PATTERN,
   EVENT_PAYLOAD_KIND_OPTIONS,
+  eventCallRewrites,
   eventPayloadFields,
   eventTriggerSnippet,
   FRAMEWORK_CONTEXT_COMPLETIONS,
   fieldCompletionGroups,
   fieldInsertion,
+  fieldReferenceRewrites,
   findingTarget,
   ISOLATED_CONTEXT_COMPLETIONS,
   isFrameworkComponentSource,
@@ -54,28 +69,39 @@ import {
   loadComponentLibrary,
   MAX_CUSTOM_SECTIONS,
   MAX_EVENT_PAYLOAD_KEYS,
+  MAX_STATE_PRESET_KEYS,
   publishAtomicComponent,
   RENDER_CONTEXT_COMPLETIONS,
+  type ReferenceRewrite,
+  readSpecCondition,
   reassignFieldsAfterCustomSectionRemoval,
   removeEventPayloadField,
   renameEventPayloadField,
   renameHighlightTexts,
   renameSpecEvent,
+  retargetVisibleWhen,
   retypeSpecField as retype,
+  rewriteSampleRoleId,
+  rewriteTemplateEventName,
   saveAtomicDraft,
   setNumberFormatAffix as setAffix,
   setAtomicVisibility,
   setSpecFieldBound as setBound,
   setEventPayloadType,
+  setStatePresetKey,
   sortSpecFieldsBySection as sortBySection,
+  specDataShapeLabel,
+  statePresetCandidateFields,
   createUniqueFieldKey as uniqueKey,
   withoutVisibleWhen as withoutWhen,
+  writeSpecCondition,
 } from '../screen/component-library';
 import {
   type CompiledPreview,
   compilePreview,
   type PreviewDataMode,
   renderPreview,
+  stateToneStyle,
 } from '../screen/component-preview';
 import {
   type IsolatedTrialResult,
@@ -125,6 +151,7 @@ interface ConfirmRequest {
     readonly danger?: boolean;
     readonly cancel?: boolean;
     readonly links?: readonly { readonly label: string; readonly run: () => void }[];
+    readonly diff?: readonly { readonly kind: 'same' | 'add' | 'remove'; readonly text: string }[];
   };
   readonly resolve: (value: boolean) => void;
 }
@@ -148,6 +175,8 @@ const AUTOSAVE_DELAY = 1200;
 const REFRESH_DELAY = 500;
 const CODE_HEIGHT_KEY = 'base-screen.host.component-editor.code-height';
 const KEY_PATTERN = /^[a-z][A-Za-z0-9]{0,39}$/;
+/** 草稿还没落库的状态：离开 / 刷新前都要先处理。 */
+const UNSAVED_STATES: readonly SaveState[] = ['dirty', 'saving', 'failed', 'conflict'];
 
 export function ComponentAtomicEditPage(): React.ReactElement {
   const params = useParams<{ type: string }>();
@@ -180,6 +209,10 @@ export function ComponentAtomicEditPage(): React.ReactElement {
   const [findings, setFindings] = useState<readonly BaseScreenAuthoringFinding[]>([]);
   const [selected, setSelected] = useState<number | undefined>();
   const [previewMode, setPreviewMode] = useState<PreviewDataMode>('ready');
+  /** 舞台上的状态外观预览：'none' 表示不套用状态外观（组件自己的默认值）。 */
+  const [stateTone, setStateTone] = useState<ScreenLevelTone | 'none'>('none');
+  /** 主区频道：预览（舞台）或检查器（使用者看到的检查器）。入参定义只在左栏一处。 */
+  const [centerMode, setCenterMode] = useState<'preview' | 'inspector'>('preview');
   const [backdrop, setBackdrop] = useState<Backdrop>('screen');
   const [zoom, setZoom] = useState<'fit' | 'actual'>('fit');
   const [previewSize, setPreviewSize] = useState<ScreenSize>({ ...spec.defaultSize });
@@ -195,6 +228,23 @@ export function ComponentAtomicEditPage(): React.ReactElement {
   const [legacyReadOnly, setLegacyReadOnly] = useState(false);
   const [dialog, setDialog] = useState<ConfirmRequest | ReviewRequest | undefined>();
   const [sectionManagerOpen, setSectionManagerOpen] = useState(false);
+  /** 左栏折叠状态：首屏只留「数据 + 可调项」，其余按当前规格决定展开还是折叠。 */
+  const [openBlocks, setOpenBlocks] = useState({
+    isolated: false,
+    data: true,
+    events: (spec.events ?? []).length > 0,
+    format: spec.numberFormat !== undefined,
+    states: (spec.statePresetKeys ?? []).length > 0,
+  });
+  const toggleBlock = (key: keyof typeof openBlocks): void => {
+    setOpenBlocks((current) => ({ ...current, [key]: !current[key] }));
+  };
+  /** 定位到某个块之前先把它展开：折叠起来的块滚不过去。 */
+  const revealBlock = (key: keyof typeof openBlocks): void => {
+    setOpenBlocks((current) => (current[key] ? current : { ...current, [key]: true }));
+  };
+  /** 重排后的读屏播报：拖拽没有可见的落点结果，靠这条告诉作者字段去了哪儿。 */
+  const [announce, setAnnounce] = useState('');
 
   /** 内置 6 项 + 当前规格的自定义分组，每次渲染检查器都要按当前 spec 重新算。 */
   const sectionOptions = useMemo(() => componentSectionOptions(spec), [spec]);
@@ -232,19 +282,23 @@ export function ComponentAtomicEditPage(): React.ReactElement {
   const saveTimer = useRef<number | undefined>(undefined);
   const refreshTimer = useRef<number | undefined>(undefined);
   const refreshToken = useRef(0);
+  /** 作者已经确认「带着未保存的改动离开」，之后的离开不再重复问。 */
+  const leaveApproved = useRef(false);
   /** F 级编译未结束时不能自动存稿，避免存下「新源码 + 旧产物/旧摘要」。 */
   const compilePending = useRef(false);
   const disposed = useRef(false);
   const stageMount = useRef<HTMLDivElement>(null);
   const stageBox = useRef<HTMLDivElement>(null);
   const stageFrame = useRef<HTMLDivElement>(null);
-  const stageHandle = useRef<HTMLSpanElement>(null);
+  const stageHandle = useRef<HTMLButtonElement>(null);
   const codeHost = useRef<HTMLDivElement>(null);
   const codePanel = useRef<HTMLElement>(null);
   const codeSplit = useRef<HTMLDivElement>(null);
   const code = useRef<CodeEditorHandle | undefined>(undefined);
   const center = useRef<HTMLDivElement>(null);
   const left = useRef<HTMLElement>(null);
+  const menuAnchor = useRef<HTMLDivElement>(null);
+  const menuTrigger = useRef<HTMLButtonElement>(null);
 
   const source = useCallback((): AtomicComponentSource => {
     const current = state.current;
@@ -479,9 +533,23 @@ export function ComponentAtomicEditPage(): React.ReactElement {
   );
 
   const updateFields = useCallback(
-    (fields: readonly Field[], options?: { readonly dismissSelection?: boolean }): Field[] => {
+    (
+      fields: readonly Field[],
+      options?: {
+        readonly dismissSelection?: boolean;
+        readonly rename?: { readonly from: string; readonly to: string };
+      },
+    ): Field[] => {
       const sorted = sortBySection(fields, state.current.spec.customSections);
-      updateSpec({ ...state.current.spec, fields: sorted }, options);
+      // 状态外观键跟着字段走：改名同步、不再合格的（删掉 / 换到 props / 换成数字）去掉。
+      const aligned = alignStatePresetKeys(
+        { ...state.current.spec, fields: sorted },
+        options?.rename,
+      );
+      updateSpec(
+        aligned,
+        options?.dismissSelection === true ? { dismissSelection: true } : undefined,
+      );
       return sorted;
     },
     [updateSpec],
@@ -511,16 +579,20 @@ export function ComponentAtomicEditPage(): React.ReactElement {
     const [moved] = fields.splice(from, 1);
     if (moved === undefined) return;
     const target = fields[Math.min(to, fields.length - 1)];
-    // 拖到别的分组里：跟随落点所在的分组（颜色字段只能落在外观类分组）。
-    const section =
-      target !== undefined &&
-      target.section !== moved.section &&
-      !(moved.kind === 'color' && sectionTargetOf(target.section) === 'props')
-        ? target.section
-        : moved.section;
-    fields.splice(to, 0, { ...moved, section });
+    if (target !== undefined && target.section !== moved.section) {
+      // 跨分组会翻转代码里的访问点（props.名字 ↔ style.名字），拖动不能替作者做这个决定：
+      // 与键盘排序（`moveField` 只在组内移动）保持一致，改为提示去右侧显式改分组。
+      showToast(
+        '跨分组会改变代码里的访问点（props.名字 / style.名字），请在右侧「放在检查器的哪一组」里修改。',
+        'info',
+      );
+      return;
+    }
+    fields.splice(to, 0, moved);
     const next = updateFields(fields);
-    setSelected(next.findIndex((field) => field.key === moved.key));
+    const at = next.findIndex((field) => field.key === moved.key);
+    setSelected(at);
+    setAnnounce(`已把「${moved.label}」移到第 ${at + 1} 位`);
   };
 
   const addField = (kind: Field['kind']): void => {
@@ -542,10 +614,9 @@ export function ComponentAtomicEditPage(): React.ReactElement {
     );
     updateSpec({ ...state.current.spec, fields });
     setSelected(fields.findIndex((item) => item.key === field.key));
-    insertFieldAccess(field);
   };
 
-  /** 新建字段的同一瞬间，代码里长出对应的访问点。 */
+  /** 在光标处长出某个字段的访问点（作者点「还没用到」时用）。 */
   const insertFieldAccess = (field: Field): void => {
     const mode =
       framework !== undefined
@@ -577,16 +648,15 @@ export function ComponentAtomicEditPage(): React.ReactElement {
       .filter((_, at) => at !== index)
       .map((item) => (item.visibleWhen?.key === field.key ? withoutWhen(item) : item));
     const format = state.current.spec.numberFormat;
-    if (format?.visibleWhen?.key === field.key) {
-      const { visibleWhen: _drop, ...rest } = format;
-      updateSpec({
-        ...state.current.spec,
-        numberFormat: rest,
-        fields: sortBySection(fields, state.current.spec.customSections),
-      });
-    } else {
-      updateFields(fields);
-    }
+    const sorted = sortBySection(fields, state.current.spec.customSections);
+    const next =
+      format?.visibleWhen?.key === field.key
+        ? (() => {
+            const { visibleWhen: _drop, ...rest } = format;
+            return { ...state.current.spec, numberFormat: rest, fields: sorted };
+          })()
+        : { ...state.current.spec, fields: sorted };
+    updateSpec(alignStatePresetKeys(next));
     showToast(`已删除「${field.label}」`, 'info');
   };
 
@@ -673,39 +743,58 @@ export function ComponentAtomicEditPage(): React.ReactElement {
 
   /**
    * 改事件名（`{ name, label, payload? }` 里 name 是作者可管理的身份）。
-   * 不重写作者代码里的触发调用——那是源码，不能猜；只提示作者自己同步。
+   * 提交后问作者是否一并改写代码里的触发调用；不改写时高亮旧引用，由作者自己同步。
    */
-  const renameEvent = (from: string, to: string): boolean => {
-    const next = to.trim();
-    if (next === from) return true;
+  const renameEvent = async (
+    event: BaseScreenMaterialSpecEvent,
+    input: HTMLInputElement,
+  ): Promise<void> => {
+    const from = event.name;
+    const next = input.value.trim();
+    if (next === from) return;
     const events = state.current.spec.events ?? [];
     if (!EVENT_KEY_PATTERN.test(next)) {
+      input.value = from;
       showToast('事件名用小写字母开头，只能含字母和数字（最多 32 个字符）。', 'error');
-      return false;
+      return;
     }
-    if (events.some((event) => event.name === next)) {
+    if (events.some((item) => item.name === next)) {
+      input.value = from;
       showToast(`事件名 ${next} 已被其它事件占用。`, 'error');
-      return false;
+      return;
     }
     updateSpec({ ...state.current.spec, events: renameSpecEvent(events, from, next) });
-    showToast(`事件已改名为 ${next}，记得同步代码里的触发名。`, 'info');
-    return true;
+    if (codeMode === 'template') {
+      await syncTemplateEventName(from, next);
+      return;
+    }
+    await syncReferences(eventCallRewrites(codeMode, from, next), `事件改名 ${from} → ${next}`);
   };
 
-  /** 改负载键名：只改声明，不改作者代码里构造 payload 的键。 */
+  /** 改负载键名：只改声明；代码里构造 payload 的键无法从文本判定，只高亮 + 告知。 */
   const renamePayloadKey = (
     event: BaseScreenMaterialSpecEvent,
     from: string,
-    to: string,
-  ): boolean => {
-    const next = to.trim();
-    if (next === from) return true;
+    input: HTMLInputElement,
+  ): void => {
+    const next = input.value.trim();
+    if (next === from) return;
     if (!EVENT_KEY_PATTERN.test(next) || (event.payload !== undefined && next in event.payload)) {
+      input.value = from;
       showToast('负载键用小写字母开头，只能含字母和数字，且不能与已有键重名。', 'error');
-      return false;
+      return;
     }
     updateEvent(event.name, renameEventPayloadField(event, from, next));
-    return true;
+    const text = codeText();
+    // 负载键只会是字母数字（EVENT_KEY_PATTERN），不需要转义。
+    const hits = text === '' ? 0 : (text.match(new RegExp(`\\b${from}\\b`, 'g')) ?? []).length;
+    if (hits > 0) {
+      code.current?.highlightMatches([from]);
+      showToast(
+        `负载键已改名为 ${next}；代码里有 ${hits} 处 ${from} 需要你确认（未自动改写）。`,
+        'info',
+      );
+    }
   };
 
   /** 复制触发代码到剪贴板：L2 模板物料没有代码可触发，不提供复制。 */
@@ -740,9 +829,410 @@ export function ComponentAtomicEditPage(): React.ReactElement {
     }
   };
 
-  const leave = (href: string): void => {
-    if (state.current.saveState === 'dirty') void saveDraft();
-    navigate(href);
+  // ———————————————————————————————————— 引用同步 ————————————————————————————————————
+
+  /** 代码面板当前文本（面板未就绪时退回状态里的那一份）。 */
+  const codeText = (): string =>
+    code.current?.getValue() ??
+    state.current.templateText ??
+    state.current.framework?.authoringSource ??
+    state.current.renderBody;
+
+  /** 把新文本写回代码面板与状态：`setValue` 不触发 onChange，状态要自己同步。 */
+  const writeCodeText = (next: string): void => {
+    if (state.current.templateText !== undefined) {
+      setTemplateText(next);
+      state.current.templateText = next;
+    } else if (state.current.framework !== undefined) {
+      const nextFramework = { ...state.current.framework, authoringSource: next };
+      setFramework(nextFramework);
+      state.current.framework = nextFramework;
+    } else {
+      setRenderBody(next);
+      state.current.renderBody = next;
+    }
+    code.current?.setValue(next);
+    changed();
+  };
+
+  /**
+   * 改名 / 换分组 / 改事件名之后同步代码引用：命中时先问作者，确认才改写；
+   * 不改写时保留旧引用并高亮提示。解构写法与动态访问无法从文本判定，永远不改写。
+   */
+  const syncReferences = async (
+    rewrites: readonly ReferenceRewrite[],
+    title: string,
+  ): Promise<void> => {
+    if (rewrites.length === 0) return;
+    const handle = code.current;
+    if (handle === undefined) return;
+    const source = handle.getValue();
+    const hits = countReferenceMatches(source, rewrites);
+    if (hits === 0) return;
+    const first = rewrites[0] as ReferenceRewrite;
+    const ok = await confirm({
+      title,
+      lines: [
+        `代码里有 ${hits} 处 ${first.from}，要一并改成 ${first.to} 吗？`,
+        '只改写带前缀的访问点；解构写法（const { 名字 } = props）与动态访问（props[名字]）不会被改写。',
+        '选「取消」则只改名字，旧引用会高亮提示，由你自己同步。',
+      ],
+      confirm: '一并更新',
+    });
+    if (!ok) {
+      handle.highlightMatches(rewrites.map((item) => item.from));
+      showToast(`已保留 ${hits} 处旧引用，记得自己同步。`, 'info');
+      return;
+    }
+    const applied = applyReferenceRewrites(source, rewrites);
+    writeCodeText(applied.text);
+    showToast(`已同步 ${applied.count} 处引用。`, 'success');
+  };
+
+  /** L2 模板里 `on` 绑定的事件名：按结构改写（模板是 JSON），同样先问作者。 */
+  const syncTemplateEventName = async (from: string, to: string): Promise<void> => {
+    const applied = rewriteTemplateEventName(state.current.templateText ?? '', from, to);
+    if (applied.count === 0) return;
+    const ok = await confirm({
+      title: `事件改名 ${from} → ${to}`,
+      lines: [`模板里有 ${applied.count} 处 on 绑定，要一并更新吗？`],
+      confirm: '一并更新',
+    });
+    if (!ok) {
+      showToast(`已保留 ${applied.count} 处旧绑定，记得自己同步。`, 'info');
+      return;
+    }
+    writeCodeText(applied.text);
+    showToast(`已同步 ${applied.count} 处模板绑定。`, 'success');
+  };
+
+  /** 替换一个可调项；改名时让引用它的显示条件一起改，避免悬空。 */
+  const replaceField = (
+    index: number,
+    next: Field,
+    options?: { readonly reselect?: boolean },
+  ): void => {
+    const previousKey = state.current.spec.fields[index]?.key ?? '';
+    const renamed = previousKey !== next.key;
+    const fields = state.current.spec.fields.map((item, at) => {
+      if (at === index) return next;
+      if (renamed && item.visibleWhen?.key === previousKey) {
+        return { ...item, visibleWhen: retargetVisibleWhen(item.visibleWhen, next.key) };
+      }
+      return item;
+    });
+    const sorted = updateFields(
+      fields,
+      renamed ? { rename: { from: previousKey, to: next.key } } : undefined,
+    );
+    if (options?.reselect === true) {
+      setSelected(sorted.findIndex((item) => item.key === next.key));
+    }
+  };
+
+  /** 换控件类型：依赖它的显示条件取值会失效，一并去掉。 */
+  const retypeSelectedField = (index: number, next: Field): void => {
+    const previousKey = state.current.spec.fields[index]?.key ?? '';
+    const fields = state.current.spec.fields.map((item, at) =>
+      at === index ? next : item.visibleWhen?.key === previousKey ? withoutWhen(item) : item,
+    );
+    const sorted = updateFields(fields);
+    setSelected(sorted.findIndex((item) => item.key === next.key));
+  };
+
+  /** 「代码里的名字」是身份：失焦 / 回车才提交，提交时一并同步代码引用。 */
+  const commitFieldKey = async (index: number, input: HTMLInputElement): Promise<void> => {
+    const field = state.current.spec.fields[index];
+    if (field === undefined) return;
+    const next = input.value.trim();
+    if (next === field.key) {
+      input.value = field.key;
+      return;
+    }
+    if (!KEY_PATTERN.test(next)) {
+      input.value = field.key;
+      showToast('代码里的名字用小写字母开头，只用字母和数字（如 fillColor）。', 'error');
+      return;
+    }
+    if (state.current.spec.fields.some((item) => item.key === next)) {
+      input.value = field.key;
+      showToast(`名字 ${next} 已被其它可调项占用。`, 'error');
+      return;
+    }
+    const mode = codeMode;
+    const rewrites = fieldReferenceRewrites(
+      mode,
+      state.current.spec,
+      field,
+      { key: next, section: field.section },
+      mode === 'framework' ? 'react' : undefined,
+    );
+    replaceField(index, { ...field, key: next }, { reselect: true });
+    await syncReferences(rewrites, `改名「${field.label}」`);
+  };
+
+  /** 换分组会翻转代码访问点（props.名字 ↔ style.名字）：先问，再改。 */
+  const commitFieldSection = async (index: number, value: string): Promise<void> => {
+    const field = state.current.spec.fields[index];
+    if (field === undefined) return;
+    const section = sectionOptions.find((item) => item.id === value)?.id ?? field.section;
+    if (section === field.section) return;
+    const mode = codeMode;
+    const label = sectionOptions.find((item) => item.id === section)?.label ?? section;
+    const rewrites = fieldReferenceRewrites(
+      mode,
+      state.current.spec,
+      field,
+      { key: field.key, section },
+      mode === 'framework' ? 'react' : undefined,
+    );
+    replaceField(index, { ...field, section }, { reselect: true });
+    await syncReferences(rewrites, `把「${field.label}」移到「${label}」`);
+  };
+
+  /**
+   * 换控件类型会丢掉这一项独有的定义（范围、单位、选项）并重置默认值，
+   * 还会去掉依赖它的显示条件：有东西可丢时先问一次，取消则把下拉恢复原值。
+   */
+  const changeSelectedFieldKind = async (
+    index: number,
+    kind: Field['kind'],
+    select: HTMLSelectElement,
+  ): Promise<void> => {
+    const field = state.current.spec.fields[index];
+    if (field === undefined || field.kind === kind) return;
+    const loses: string[] = [];
+    if (field.kind === 'number' && (field.min !== undefined || field.max !== undefined)) {
+      loses.push('取值范围');
+    }
+    if (field.kind === 'number' && field.unit !== undefined) loses.push('单位');
+    if (field.kind === 'choice' && (field.options?.length ?? 0) > 0) loses.push('选项列表');
+    if (state.current.spec.fields.some((item) => item.visibleWhen?.key === field.key)) {
+      loses.push('依赖它的显示条件');
+    }
+    if (loses.length > 0) {
+      const label = COMPONENT_FIELD_KIND_OPTIONS.find((item) => item.id === kind)?.label ?? kind;
+      const ok = await confirm({
+        title: `把「${field.label}」换成${label}`,
+        lines: [`会丢掉：${loses.join('、')}。`, '默认值会换成新类型的初值；这一步不能撤销。'],
+        confirm: '仍然更换',
+        danger: true,
+      });
+      if (!ok) {
+        select.value = field.kind;
+        return;
+      }
+    }
+    retypeSelectedField(index, retype(field, kind, state.current.spec.customSections));
+  };
+
+  /**
+   * 数据角色的「代码里的名字」：失焦 / 回车才提交。示例行是数据、确定性同步；
+   * 代码里的 `.<id>` 前面不一定是行数据，不能猜，只高亮 + 告知。
+   */
+  const commitRoleId = (index: number, input: HTMLInputElement): void => {
+    const data = state.current.spec.data;
+    if (data.kind !== 'rows') return;
+    const role = data.roles[index];
+    if (role === undefined) return;
+    const next = input.value.trim();
+    if (next === role.id) {
+      input.value = role.id;
+      return;
+    }
+    if (!KEY_PATTERN.test(next) || data.roles.some((item) => item.id === next)) {
+      input.value = role.id;
+      showToast('代码里的名字用小写字母开头、只用字母和数字，且不能与其它列重名。', 'error');
+      return;
+    }
+    const synced = rewriteSampleRoleId(data.sample, role.id, next);
+    updateSpec({
+      ...state.current.spec,
+      data: {
+        ...data,
+        roles: data.roles.map((item, at) => (at === index ? { ...item, id: next } : item)),
+        sample: synced.sample,
+      },
+    });
+    const hits = countRoleReferences(codeText(), role.id);
+    if (hits > 0) {
+      code.current?.highlightMatches([`.${role.id}`]);
+      showToast(`示例行已同步；代码里有 ${hits} 处 .${role.id} 需要你确认（未自动改写）。`, 'info');
+      return;
+    }
+    if (synced.count > 0) showToast(`已同步 ${synced.count} 行示例数据的列名。`, 'success');
+  };
+
+  /** 示例行单元格文本：列即角色，键自动对齐，不必手写 JSON。 */
+  const sampleCellText = (row: ScreenJsonObject, roleId: string): string => {
+    const value = row[roleId];
+    if (value === undefined || value === null) return '';
+    return typeof value === 'string' ? value : JSON.stringify(value);
+  };
+
+  /** 写回一个单元格：按这一列声明的类型归一，非法输入把输入框恢复成原值。 */
+  const setSampleCell = (
+    rowIndex: number,
+    role: { readonly id: string; readonly valueType: 'string' | 'number' },
+    input: HTMLInputElement,
+  ): void => {
+    const data = state.current.spec.data;
+    if (data.kind !== 'rows') return;
+    const row = data.sample[rowIndex];
+    if (row === undefined) return;
+    const text = input.value;
+    let next: string | number;
+    if (role.valueType === 'number') {
+      const parsed = Number(text);
+      if (text.trim() === '' || !Number.isFinite(parsed)) {
+        input.value = sampleCellText(row, role.id);
+        return;
+      }
+      next = parsed;
+    } else {
+      next = text;
+    }
+    updateSpec({
+      ...state.current.spec,
+      data: {
+        ...data,
+        sample: data.sample.map((item, at) =>
+          at === rowIndex ? ({ ...item, [role.id]: next } as ScreenJsonObject) : item,
+        ),
+      },
+    });
+  };
+
+  /** 新增一行示例：每一列按自己的类型给初值。 */
+  const addSampleRow = (): void => {
+    const data = state.current.spec.data;
+    if (data.kind !== 'rows') return;
+    const row: Record<string, string | number> = {};
+    for (const role of data.roles) row[role.id] = role.valueType === 'number' ? 0 : '';
+    updateSpec({
+      ...state.current.spec,
+      data: { ...data, sample: [...data.sample, row as ScreenJsonObject] },
+    });
+  };
+
+  const removeSampleRow = (index: number): void => {
+    const data = state.current.spec.data;
+    if (data.kind !== 'rows') return;
+    updateSpec({
+      ...state.current.spec,
+      data: { ...data, sample: data.sample.filter((_, at) => at !== index) },
+    });
+  };
+
+  /** 换数据形状会丢掉已配的列与示例数据：当前形状已改过时先问一次。 */
+  const changeDataShape = async (kind: BaseScreenMaterialSpecData['kind']): Promise<void> => {
+    const data = state.current.spec.data;
+    if (data.kind === kind) return;
+    if (JSON.stringify(data) !== JSON.stringify(defaultData(data.kind))) {
+      const label = COMPONENT_DATA_OPTIONS.find((item) => item.id === kind)?.label ?? kind;
+      const ok = await confirm({
+        title: `把数据形状换成「${label}」`,
+        lines: ['当前已配置的列与示例数据会被新形状的默认值替换。', '这一步不能撤销。'],
+        confirm: '仍然更换',
+        danger: true,
+      });
+      if (!ok) return;
+    }
+    updateSpec({ ...state.current.spec, data: defaultData(kind) });
+  };
+
+  /** 换值类型会重置示例值：示例值已改过时先问一次，取消则把下拉恢复原值。 */
+  const changeScalarValueType = async (
+    valueType: 'number' | 'string',
+    select: HTMLSelectElement,
+  ): Promise<void> => {
+    const data = state.current.spec.data;
+    if (data.kind !== 'scalar' || data.valueType === valueType) return;
+    if (JSON.stringify(data) !== JSON.stringify(defaultData('scalar'))) {
+      const ok = await confirm({
+        title: `把值的类型换成${valueType === 'string' ? '文字' : '数字'}`,
+        lines: ['示例值会换成新类型的初值。', '这一步不能撤销。'],
+        confirm: '仍然更换',
+        danger: true,
+      });
+      if (!ok) {
+        select.value = data.valueType;
+        return;
+      }
+    }
+    updateSpec({
+      ...state.current.spec,
+      data: { kind: 'scalar', valueType, sample: valueType === 'string' ? '示例' : 0 },
+    });
+  };
+
+  /** 已发布版本的源码文本（用于看差异）；L2 模板按当前 JSON 形态序列化。 */
+  const publishedSourceText = (): string => {
+    const published = state.current.published;
+    if (published === undefined) return '';
+    if (published.framework !== undefined) return published.framework.authoringSource;
+    if (isTemplateComponentSource(published)) {
+      return JSON.stringify(published.spec.template ?? {}, null, 2);
+    }
+    return published.renderBody;
+  };
+
+  /** 只读查看当前代码与已发布版本的差异：不发布、不改任何东西。 */
+  const showPublishedDiff = async (): Promise<void> => {
+    if (state.current.published === undefined) return;
+    const before = publishedSourceText();
+    const after = codeText();
+    await confirm({
+      title: '与已发布版本的差异',
+      lines: [
+        before === after ? '当前代码与已发布版本相同。' : '下面是当前代码相对已发布版本的改动。',
+      ],
+      confirm: '关闭',
+      cancel: false,
+      diff: diffSourceLines(before, after),
+    });
+  };
+
+  /**
+   * 离开前把草稿落库；落不进去（失败 / 冲突 / 编译未回）就问作者是否仍然离开，
+   * 不再无声丢改动。
+   */
+  const guardLeave = async (): Promise<boolean> => {
+    if (leaveApproved.current) return true;
+    if (state.current.saveState === 'dirty' || state.current.saveState === 'saving') {
+      await saveDraft();
+    }
+    if (!UNSAVED_STATES.includes(state.current.saveState)) return true;
+    const ok = await confirm({
+      title: '草稿还没保存成功',
+      lines: [
+        state.current.saveState === 'conflict'
+          ? '草稿已被其他会话修改，当前改动没有保存。'
+          : '草稿保存失败，当前改动没有保存。',
+        '现在离开会丢失这些改动。',
+      ],
+      confirm: '仍然离开',
+      danger: true,
+    });
+    if (ok) leaveApproved.current = true;
+    return ok;
+  };
+
+  const leave = async (href: string): Promise<void> => {
+    if (await guardLeave()) navigate(href);
+  };
+
+  /** 冲突态的重新载入：会覆盖这里未保存的改动，先问一次。 */
+  const reloadPage = async (): Promise<void> => {
+    const ok = await confirm({
+      title: '重新载入会丢弃当前改动',
+      lines: ['草稿已被其他会话修改；重新载入会用服务器上的版本覆盖你在这里的改动。'],
+      confirm: '重新载入',
+      danger: true,
+    });
+    if (!ok) return;
+    leaveApproved.current = true;
+    window.location.reload();
   };
 
   /** 从静态 MetricValue 示例开始：复制出全新的在线草稿，不覆盖当前组件。 */
@@ -963,7 +1453,7 @@ export function ComponentAtomicEditPage(): React.ReactElement {
         showToast(`复制失败：${result.message}`, 'error');
         return;
       }
-      leave(`/components/atomic/${encodeURIComponent(nextType)}`);
+      await leave(`/components/atomic/${encodeURIComponent(nextType)}`);
     });
 
   const remove = (): Promise<void> =>
@@ -1039,9 +1529,11 @@ export function ComponentAtomicEditPage(): React.ReactElement {
         codePanel.current?.scrollIntoView({ block: 'nearest' });
         return;
       case 'data':
+        revealBlock('data');
         left.current?.querySelector('[data-component-data]')?.scrollIntoView({ block: 'start' });
         return;
       case 'format':
+        revealBlock('format');
         left.current?.querySelector('[data-component-format]')?.scrollIntoView({ block: 'start' });
         return;
       default:
@@ -1166,7 +1658,8 @@ export function ComponentAtomicEditPage(): React.ReactElement {
                 codeMode === 'framework' ? 'react' : undefined,
               ),
           }),
-      language: codeMode === 'template' ? 'json' : 'javascript',
+      language:
+        codeMode === 'template' ? 'json' : codeMode === 'framework' ? 'tsx' : 'javascript',
       readOnly: legacyReadOnly,
       onChange: (value) => {
         if (state.current.templateText !== undefined) {
@@ -1193,7 +1686,7 @@ export function ComponentAtomicEditPage(): React.ReactElement {
     };
   }, [codeMode, type, legacyReadOnly, changed, saveDraft, scheduleRefresh]);
 
-  // 预览：编译结果 / 尺寸 / 状态 / 缩放变化时重画。
+  // 预览：编译结果 / 尺寸 / 状态 / 状态外观 / 缩放变化时重画。
   useEffect(() => {
     const mount = stageMount.current;
     if (mount === null || compiled === undefined || compileError !== undefined) return;
@@ -1201,19 +1694,24 @@ export function ComponentAtomicEditPage(): React.ReactElement {
       compiled,
       size: previewSize,
       mode: previewMode,
-      animate: true,
+      animate: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+      // 状态外观与画布上「按分级生成状态」同一套规则：只在选了分级时覆盖样式。
+      ...(stateTone === 'none' ? {} : { style: stateToneStyle(compiled, stateTone) }),
     });
-  }, [compiled, compileError, previewSize, previewMode]);
+  }, [compiled, compileError, previewSize, previewMode, stateTone, centerMode]);
 
   // 预览框尺寸随容器变化（拖窗口、切分栏）。
   useEffect(() => {
     const frame = stageFrame.current;
     if (frame === null) return;
-    const observer = new ResizeObserver(() => {
+    // 舞台被隐藏时尺寸是 0：记下 0 会让缩放按最小值算，切回来组件就变小。零尺寸一律不覆盖。
+    const measure = (): void => {
+      if (frame.clientWidth === 0 || frame.clientHeight === 0) return;
       setFrameSize({ width: frame.clientWidth, height: frame.clientHeight });
-    });
+    };
+    const observer = new ResizeObserver(measure);
     observer.observe(frame);
-    setFrameSize({ width: frame.clientWidth, height: frame.clientHeight });
+    measure();
     return () => observer.disconnect();
   }, []);
 
@@ -1230,6 +1728,93 @@ export function ComponentAtomicEditPage(): React.ReactElement {
     document.addEventListener('click', onDocumentClick);
     return () => document.removeEventListener('click', onDocumentClick);
   }, [menuOpen]);
+
+  // 菜单打开后焦点落到第一项：键盘用户不必再穿过整个顶栏。
+  useEffect(() => {
+    if (!menuOpen) return;
+    menuAnchor.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+  }, [menuOpen]);
+
+  // 刷新 / 关页前：有未落库的改动就拦一次。
+  useEffect(() => {
+    const onBeforeUnload = (event: BeforeUnloadEvent): void => {
+      if (!UNSAVED_STATES.includes(state.current.saveState)) return;
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, []);
+
+  /** 代码面板里的当前文本（状态镜像 CodeMirror 的每一次输入）。 */
+  const codeSource = templateText ?? framework?.authoringSource ?? renderBody;
+
+  /** 字段行上的完整访问点：把「检查器里的名字」和「代码里的名字」摆在一起。 */
+  const fieldAccess = (field: Field): string => {
+    const mode = codeMode === 'template' ? 'render' : codeMode;
+    return (
+      renameHighlightTexts(mode, spec, field, mode === 'framework' ? 'react' : undefined)[0] ?? ''
+    );
+  };
+
+  /** 分组标题右侧的代码前缀：这一组在代码里从哪儿读。 */
+  const groupPrefix = (target: 'props' | 'style'): string => {
+    if (codeMode === 'isolated') return `env.${target}.`;
+    if (codeMode === 'framework') return `${target === 'props' ? 'bsProps' : 'bsStyle'}.`;
+    return `${target}.`;
+  };
+
+  /** 体检结论按可调项下标归组：问题就地标在字段行上，不用先开面板再点「定位」。 */
+  const fieldFindings = useMemo(() => {
+    const map = new Map<number, BaseScreenAuthoringFinding[]>();
+    for (const finding of findings) {
+      const target = findingTarget(finding);
+      if (target.kind !== 'field') continue;
+      const list = map.get(target.index);
+      if (list === undefined) map.set(target.index, [finding]);
+      else list.push(finding);
+    }
+    return map;
+  }, [findings]);
+
+  /** 体检结论的规格路径：下标写成 fields[2].min，开发者可据此检索。 */
+  const findingPath = (finding: BaseScreenAuthoringFinding): string =>
+    (finding.path ?? []).reduce<string>(
+      (text, segment) =>
+        typeof segment === 'number'
+          ? `${text}[${segment}]`
+          : text === ''
+            ? segment
+            : `${text}.${segment}`,
+      '',
+    );
+
+  /** 代码里还没用到的可调项：新建字段不再自动插码，改成在代码面板顶部点一下才插。 */
+  const unusedFields = useMemo(() => {
+    if (codeMode === 'template') return [];
+    const mode = codeMode;
+    if (codeSource === '') return [];
+    return spec.fields.filter((field) => {
+      const texts = renameHighlightTexts(
+        mode,
+        spec,
+        field,
+        mode === 'framework' ? 'react' : undefined,
+      );
+      return !texts.some(
+        (text) => countReferenceMatches(codeSource, [{ from: text, to: text }]) > 0,
+      );
+    });
+  }, [codeMode, codeSource, spec]);
+
+  const errors = findings.filter((item) => item.severity === 'error').length;
+  const warnings = findings.length - errors;
+  const previousErrors = useRef(0);
+  // 从没有错误变成有错误时自动展开体检结论：问题不该默认收起。
+  useEffect(() => {
+    if (errors > 0 && previousErrors.current === 0) setProblemsOpen(true);
+    previousErrors.current = errors;
+  }, [errors]);
 
   const scale = useMemo(() => {
     if (zoom === 'actual') return 1;
@@ -1264,8 +1849,17 @@ export function ComponentAtomicEditPage(): React.ReactElement {
     failed: '草稿保存失败，稍后重试',
     conflict: '已被其他会话修改，请重新载入',
   };
-  const errors = findings.filter((item) => item.severity === 'error').length;
-  const warnings = findings.length - errors;
+  /** 状态圆点的色调：文字已经说明状态，颜色只是辅助。 */
+  const saveTone: Record<SaveState, 'ok' | 'warning' | 'error' | 'busy'> = {
+    clean: 'ok',
+    dirty: 'busy',
+    saving: 'busy',
+    saved: 'ok',
+    failed: 'error',
+    conflict: 'error',
+  };
+  const previewCustom =
+    previewSize.width !== spec.defaultSize.width || previewSize.height !== spec.defaultSize.height;
 
   return (
     <AppShell>
@@ -1302,8 +1896,14 @@ export function ComponentAtomicEditPage(): React.ReactElement {
               data-component-save-state=""
               data-state={saveState}
             >
+              <span className="component-dot" data-tone={saveTone[saveState]} aria-hidden="true" />
               {saveText[saveState]}
             </span>
+            {pkg === undefined ? null : (
+              <span className="component-editor__version">
+                {`第 ${pkg.revision} 版${draft !== undefined ? ' · 有未发布改动' : ''}`}
+              </span>
+            )}
             <span className="component-library__spacer" />
             <button
               type="button"
@@ -1316,8 +1916,9 @@ export function ComponentAtomicEditPage(): React.ReactElement {
               {findings.length === 0 ? '体检通过' : `体检 ${errors} 错误 · ${warnings} 警告`}
             </button>
             {legacyReadOnly ? null : (
-              <div className="component-editor__menu-anchor">
+              <div ref={menuAnchor} className="component-editor__menu-anchor">
                 <button
+                  ref={menuTrigger}
                   type="button"
                   className="button"
                   aria-haspopup="menu"
@@ -1326,70 +1927,113 @@ export function ComponentAtomicEditPage(): React.ReactElement {
                 >
                   更多
                 </button>
-                <div className="component-editor__menu" role="menu" hidden={!menuOpen}>
-                  <MenuItem
-                    text="复制为新组件"
-                    onClick={() => {
+                <div
+                  className="component-editor__menu"
+                  role="menu"
+                  hidden={!menuOpen}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Escape') {
+                      event.preventDefault();
                       setMenuOpen(false);
-                      void duplicate();
-                    }}
-                  />
-                  {pkg === undefined ? null : (
+                      menuTrigger.current?.focus();
+                      return;
+                    }
+                    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+                    event.preventDefault();
+                    const items = Array.from(
+                      event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+                    );
+                    if (items.length === 0) return;
+                    const at = items.indexOf(document.activeElement as HTMLElement);
+                    const next =
+                      event.key === 'ArrowDown'
+                        ? (at + 1) % items.length
+                        : (at - 1 + items.length) % items.length;
+                    items[next]?.focus();
+                  }}
+                >
+                  <div className="component-editor__menu-group">
                     <MenuItem
-                      text={pkg.manifest.libraryVisible === false ? '上架' : '下架'}
+                      text="复制为新组件"
                       onClick={() => {
                         setMenuOpen(false);
-                        void toggleVisibility();
+                        void duplicate();
                       }}
                     />
-                  )}
-                  {pkg !== undefined && draft !== undefined ? (
+                    {pkg === undefined ? null : (
+                      <MenuItem
+                        text={pkg.manifest.libraryVisible === false ? '上架' : '下架'}
+                        onClick={() => {
+                          setMenuOpen(false);
+                          void toggleVisibility();
+                        }}
+                      />
+                    )}
+                    {published === undefined ? null : (
+                      <MenuItem
+                        text="查看与已发布版本的差异"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          void showPublishedDiff();
+                        }}
+                      />
+                    )}
+                    {pkg !== undefined && draft !== undefined ? (
+                      <MenuItem
+                        text="放弃改动，回到已发布版本"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          void discard();
+                        }}
+                      />
+                    ) : null}
+                    {saveState === 'conflict' ? (
+                      <MenuItem
+                        text="重新载入"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          void reloadPage();
+                        }}
+                      />
+                    ) : null}
+                    {framework === undefined ? null : (
+                      <MenuItem
+                        text="以 MetricValue 为起点新建"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          void useMetricSample();
+                        }}
+                      />
+                    )}
+                  </div>
+                  <div className="component-editor__menu-group">
                     <MenuItem
-                      text="放弃改动，回到已发布版本"
+                      text="删除组件"
+                      danger
                       onClick={() => {
                         setMenuOpen(false);
-                        void discard();
+                        void remove();
                       }}
                     />
-                  ) : null}
-                  {saveState === 'conflict' ? (
-                    <MenuItem
-                      text="重新载入"
-                      onClick={() => {
-                        setMenuOpen(false);
-                        window.location.reload();
-                      }}
-                    />
-                  ) : null}
-                  {framework === undefined ? null : (
-                    <MenuItem
-                      text="以 MetricValue 为起点新建"
-                      onClick={() => {
-                        setMenuOpen(false);
-                        void useMetricSample();
-                      }}
-                    />
-                  )}
-                  <MenuItem
-                    text="删除组件"
-                    danger
-                    onClick={() => {
-                      setMenuOpen(false);
-                      void remove();
-                    }}
-                  />
+                  </div>
                 </div>
               </div>
             )}
             {legacyReadOnly ? null : (
               <button
                 type="button"
-                className="button button--primary"
+                className="button button--primary component-editor__publish"
                 data-component-publish=""
+                data-blocked={errors > 0 ? 'true' : 'false'}
+                title={errors > 0 ? `体检还有 ${errors} 个错误，修完才能发布` : undefined}
                 disabled={busy || saveState === 'conflict'}
                 onClick={() => void confirmPublish()}
               >
-                {pkg === undefined ? '发布' : '发布新版本'}
+                {errors > 0
+                  ? `发布（${errors} 个错误待修）`
+                  : pkg === undefined
+                    ? '发布'
+                    : '发布新版本'}
               </button>
             )}
           </header>
@@ -1406,9 +2050,35 @@ export function ComponentAtomicEditPage(): React.ReactElement {
               aria-label="结构"
               inert={legacyReadOnly || undefined}
             >
+              <div className="component-spec-summary" data-component-summary="">
+                <span className="component-spec-summary__item">
+                  <span className="component-spec-summary__key">可调项</span>
+                  <span className="component-spec-summary__value">{spec.fields.length}</span>
+                </span>
+                <span className="component-spec-summary__item">
+                  <span className="component-spec-summary__key">数据</span>
+                  <span className="component-spec-summary__value">
+                    {specDataShapeLabel(spec.data)}
+                  </span>
+                </span>
+                <span className="component-spec-summary__item">
+                  <span className="component-spec-summary__key">事件</span>
+                  <span className="component-spec-summary__value">
+                    {(spec.events ?? []).length}
+                  </span>
+                </span>
+                <span className="component-spec-summary__item">
+                  <span className="component-spec-summary__key">状态外观</span>
+                  <span className="component-spec-summary__value">
+                    {(spec.statePresetKeys ?? []).length}
+                  </span>
+                </span>
+              </div>
               {isolated ? (
                 <IsolatedBlock
                   libraries={spec.isolated?.libraries ?? []}
+                  open={openBlocks.isolated}
+                  onToggle={() => toggleBlock('isolated')}
                   onChange={(libraries) => {
                     updateSpec({ ...state.current.spec, isolated: { libraries } });
                   }}
@@ -1416,30 +2086,75 @@ export function ComponentAtomicEditPage(): React.ReactElement {
               ) : null}
               <DataBlock
                 data={spec.data}
+                open={openBlocks.data}
+                onToggle={() => toggleBlock('data')}
                 onChange={(data) => updateSpec({ ...state.current.spec, data })}
+                onChangeShape={(kind) => void changeDataShape(kind)}
+                onChangeValueType={(valueType, select) =>
+                  void changeScalarValueType(valueType, select)
+                }
+                onCommitRoleId={commitRoleId}
+                sampleCellText={sampleCellText}
+                onSampleCell={setSampleCell}
+                onAddSampleRow={addSampleRow}
+                onRemoveSampleRow={removeSampleRow}
               />
               <EventsBlock
                 events={spec.events ?? []}
                 codeMode={codeMode}
+                open={openBlocks.events}
+                onToggle={() => toggleBlock('events')}
                 onAdd={addEvent}
                 onRemove={removeEvent}
                 onUpdate={updateEvent}
                 onAddPayload={addPayloadToEvent}
                 onCopyTrigger={copyEventTrigger}
-                onRenameEvent={renameEvent}
+                onRenameEvent={(event, input) => void renameEvent(event, input)}
                 onRenamePayloadKey={renamePayloadKey}
               />
-              <FormatBlock spec={spec} onChange={(next) => updateSpec(next)} />
+              <FormatBlock
+                spec={spec}
+                open={openBlocks.format}
+                onToggle={() => toggleBlock('format')}
+                onChange={(next) => updateSpec(next)}
+              />
+              <StateBlock
+                spec={spec}
+                open={openBlocks.states}
+                onToggle={() => toggleBlock('states')}
+                onChange={(next) => updateSpec(next)}
+              />
               <FieldList
                 spec={spec}
                 sectionOptions={sectionOptions}
                 selected={selected}
+                findings={fieldFindings}
+                fieldAccess={fieldAccess}
+                groupPrefix={groupPrefix}
                 onSelect={selectField}
                 onMove={moveField}
                 onReorder={reorder}
                 onAdd={addField}
                 onManageSections={() => setSectionManagerOpen(true)}
+                detail={(field, index) => (
+                  <FieldForm
+                    key={`${field.key}:${index}`}
+                    field={field}
+                    index={index}
+                    fields={spec.fields}
+                    sectionOptions={sectionOptions}
+                    onBack={() => selectField(undefined)}
+                    onRemove={() => removeField(index)}
+                    onReplace={(next, reselect = false) => replaceField(index, next, { reselect })}
+                    onCommitKey={(input) => commitFieldKey(index, input)}
+                    onCommitSection={(value) => commitFieldSection(index, value)}
+                    onChangeKind={(kind, select) => changeSelectedFieldKind(index, kind, select)}
+                  />
+                )}
               />
+              <p className="component-hint" role="status" aria-live="polite">
+                {announce}
+              </p>
             </aside>
 
             {sectionManagerOpen ? (
@@ -1455,56 +2170,75 @@ export function ComponentAtomicEditPage(): React.ReactElement {
             ) : null}
 
             <div ref={center} className="component-editor__center">
-              <section className="component-stage">
+              <div className="component-center__bar">
+                <Segmented
+                  label="主区"
+                  options={[
+                    { value: 'preview', label: '预览' },
+                    { value: 'inspector', label: '检查器' },
+                  ]}
+                  value={centerMode}
+                  onChange={(value) =>
+                    setCenterMode(value === 'inspector' ? 'inspector' : 'preview')
+                  }
+                />
+              </div>
+              <section className="component-stage" hidden={centerMode !== 'preview'}>
                 <div className="component-stage__toolbar">
-                  <Segmented
-                    label="数据状态"
-                    options={[
-                      { value: 'ready', label: '就绪' },
-                      { value: 'loading', label: '加载中' },
-                      { value: 'empty', label: '空数据' },
-                      { value: 'error', label: '出错' },
-                    ]}
-                    value={previewMode}
-                    onChange={(value) => setPreviewMode(value as PreviewDataMode)}
-                  />
-                  <Segmented
-                    label="背景"
-                    options={[
-                      { value: 'screen', label: '大屏' },
-                      { value: 'dark', label: '深色' },
-                      { value: 'light', label: '浅色' },
-                    ]}
-                    value={backdrop}
-                    onChange={(value) => setBackdrop(value as Backdrop)}
-                  />
-                  <Segmented
-                    label="缩放"
-                    options={[
-                      { value: 'fit', label: '适应' },
-                      { value: 'actual', label: '100%' },
-                    ]}
-                    value={zoom}
-                    onChange={(value) => setZoom(value === 'actual' ? 'actual' : 'fit')}
-                  />
+                  <div className="component-stage__group">
+                    <Segmented
+                      label="数据状态"
+                      options={[
+                        { value: 'ready', label: '就绪' },
+                        { value: 'loading', label: '加载中' },
+                        { value: 'empty', label: '空数据' },
+                        { value: 'error', label: '出错' },
+                      ]}
+                      value={previewMode}
+                      onChange={(value) => setPreviewMode(value as PreviewDataMode)}
+                    />
+                    <Segmented
+                      label="状态外观"
+                      options={[
+                        { value: 'none', label: '无' },
+                        ...COMPONENT_STATE_TONES.map((tone) => ({
+                          value: tone.id,
+                          label: tone.label,
+                        })),
+                      ]}
+                      value={stateTone}
+                      onChange={(value) =>
+                        setStateTone(
+                          COMPONENT_STATE_TONES.find((tone) => tone.id === value)?.id ?? 'none',
+                        )
+                      }
+                    />
+                  </div>
                   <span className="component-library__spacer" />
-                  <span
-                    className="component-stage__size"
-                    data-custom={String(
-                      previewSize.width !== spec.defaultSize.width ||
-                        previewSize.height !== spec.defaultSize.height,
-                    )}
-                  >
-                    {`${previewSize.width} × ${previewSize.height}`}
-                  </span>
-                  <button
-                    type="button"
-                    className="button"
-                    data-component-size-default=""
-                    onClick={() => setDefaultSize(previewSize)}
-                  >
-                    设为默认尺寸
-                  </button>
+                  <div className="component-stage__group">
+                    <Segmented
+                      label="背景"
+                      options={[
+                        { value: 'screen', label: '大屏' },
+                        { value: 'dark', label: '深色' },
+                        { value: 'light', label: '浅色' },
+                      ]}
+                      value={backdrop}
+                      onChange={(value) => setBackdrop(value as Backdrop)}
+                    />
+                    <Segmented
+                      label="缩放"
+                      options={[
+                        { value: 'fit', label: '适应' },
+                        { value: 'actual', label: '100%' },
+                      ]}
+                      value={zoom}
+                      onChange={(value) => setZoom(value === 'actual' ? 'actual' : 'fit')}
+                    />
+                    <span className="component-stage__size" data-custom={String(previewCustom)}>
+                      {`${previewSize.width} × ${previewSize.height}`}
+                    </span>
+                  </div>
                 </div>
                 <div ref={stageFrame} className="component-stage__frame" data-backdrop={backdrop}>
                   <div
@@ -1519,11 +2253,31 @@ export function ComponentAtomicEditPage(): React.ReactElement {
                     }}
                   >
                     <div ref={stageMount} className="component-stage__mount" />
-                    <span
+                    <button
                       ref={stageHandle}
+                      type="button"
                       className="component-stage__handle"
-                      aria-hidden="true"
+                      aria-label="改变预览尺寸：拖动，或用方向键微调（Shift 保持比例）"
                       title="拖动改变预览尺寸（Shift 保持比例）"
+                      onKeyDown={(event) => {
+                        const step = event.shiftKey ? 10 : 1;
+                        const delta =
+                          event.key === 'ArrowRight'
+                            ? [step, 0]
+                            : event.key === 'ArrowLeft'
+                              ? [-step, 0]
+                              : event.key === 'ArrowDown'
+                                ? [0, step]
+                                : event.key === 'ArrowUp'
+                                  ? [0, -step]
+                                  : undefined;
+                        if (delta === undefined) return;
+                        event.preventDefault();
+                        setPreviewSize((current) => ({
+                          width: clamp(current.width + (delta[0] ?? 0), 8, 4096),
+                          height: clamp(current.height + (delta[1] ?? 0), 8, 4096),
+                        }));
+                      }}
                       onPointerDown={(event) => {
                         event.preventDefault();
                         const handle = event.currentTarget;
@@ -1569,6 +2323,28 @@ export function ComponentAtomicEditPage(): React.ReactElement {
                   </p>
                 </div>
               </section>
+              <section
+                className="component-inspector-host"
+                aria-label="检查器"
+                inert={legacyReadOnly || undefined}
+                hidden={centerMode !== 'inspector'}
+              >
+                <Inspector
+                  spec={spec}
+                  compiled={compiled}
+                  compileError={compileError}
+                  previewSize={previewSize}
+                  previewCustom={previewCustom}
+                  onAdoptPreviewSize={() => setDefaultSize(previewSize)}
+                  onSpecChange={(next) => updateSpec(next)}
+                  onFieldDefault={(index, value) => {
+                    const fields = state.current.spec.fields.map((item, at) =>
+                      at === index ? ({ ...item, default: value } as Field) : item,
+                    );
+                    updateSpec({ ...state.current.spec, fields });
+                  }}
+                />
+              </section>
 
               <section
                 className="component-problems"
@@ -1597,14 +2373,22 @@ export function ComponentAtomicEditPage(): React.ReactElement {
                       <span className="component-problems__severity">
                         {finding.severity === 'error' ? '错误' : '警告'}
                       </span>
+                      <span className="component-problems__rule">{finding.rule}</span>
                       <span className="component-problems__message">{finding.message}</span>
-                      <button
-                        type="button"
-                        className="button component-problems__locate"
-                        onClick={() => locate(finding)}
-                      >
-                        定位
-                      </button>
+                      {findingPath(finding) === '' ? null : (
+                        <span className="component-problems__path">{findingPath(finding)}</span>
+                      )}
+                      {findingTarget(finding).kind === 'general' ? (
+                        <span className="component-problems__general">整体问题，没有具体位置</span>
+                      ) : (
+                        <button
+                          type="button"
+                          className="button component-problems__locate"
+                          onClick={() => locate(finding)}
+                        >
+                          定位
+                        </button>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -1620,8 +2404,23 @@ export function ComponentAtomicEditPage(): React.ReactElement {
                   ref={codeSplit}
                   className="component-code__split"
                   role="separator"
+                  tabIndex={0}
                   aria-orientation="horizontal"
-                  aria-label="拖动调整代码面板高度"
+                  aria-label="调整代码面板高度：拖动，或用上下方向键"
+                  aria-valuemin={160}
+                  aria-valuemax={Math.max(200, (center.current?.clientHeight ?? 600) - 160)}
+                  aria-valuenow={Math.round(codeHeight)}
+                  onKeyDown={(event) => {
+                    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+                    event.preventDefault();
+                    const next = clamp(
+                      codeHeight + (event.key === 'ArrowUp' ? 16 : -16),
+                      160,
+                      Math.max(200, (center.current?.clientHeight ?? 600) - 160),
+                    );
+                    setCodeHeight(next);
+                    writeCodeHeight(next);
+                  }}
                   onPointerDown={(event) => {
                     event.preventDefault();
                     const handle = event.currentTarget;
@@ -1662,90 +2461,29 @@ export function ComponentAtomicEditPage(): React.ReactElement {
                         : '只在 root 里绘制 · Ctrl/⌘+S 保存草稿 · Ctrl/⌘+Enter 刷新预览'}
                   </span>
                 </div>
+                {unusedFields.length === 0 ? null : (
+                  <div className="component-code__unused">
+                    <span className="component-code__hint">
+                      还没在代码里用到（点一下在光标处插入）：
+                    </span>
+                    {unusedFields.map((field) => (
+                      <button
+                        key={field.key}
+                        type="button"
+                        className="button component-code__unused-item"
+                        title={`在光标处插入 ${fieldAccess(field)}`}
+                        onClick={() => insertFieldAccess(field)}
+                      >
+                        {fieldAccess(field)}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <div ref={codeHost} className="component-code__host" />
               </section>
             </div>
 
-            <aside
-              className="component-editor__right"
-              aria-label="检查器"
-              inert={legacyReadOnly || undefined}
-            >
-              {selectedField !== undefined && selected !== undefined ? (
-                <FieldForm
-                  key={`${selectedField.key}:${selected}`}
-                  field={selectedField}
-                  index={selected}
-                  fields={spec.fields}
-                  sectionOptions={sectionOptions}
-                  customSections={spec.customSections ?? []}
-                  onBack={() => selectField(undefined)}
-                  onRemove={() => removeField(selected)}
-                  onReplace={(next, redrawRight = false) => {
-                    const previous = state.current.spec.fields[selected];
-                    const previousKey = previous?.key ?? '';
-                    const fields = state.current.spec.fields.map((item, at) => {
-                      if (at === selected) return next;
-                      // 改名：引用它的显示条件一起改，避免悬空。
-                      if (previousKey !== next.key && item.visibleWhen?.key === previousKey) {
-                        return {
-                          ...item,
-                          visibleWhen: { key: next.key, equals: item.visibleWhen.equals },
-                        };
-                      }
-                      return item;
-                    });
-                    const sorted = updateFields(fields);
-                    if (redrawRight) setSelected(sorted.findIndex((item) => item.key === next.key));
-                    // 改名后温和高亮源码里的旧引用。
-                    if (previous !== undefined && previousKey !== next.key) {
-                      const mode =
-                        framework !== undefined
-                          ? 'framework'
-                          : templateText !== undefined
-                            ? 'template'
-                            : isolated
-                              ? 'isolated'
-                              : 'render';
-                      if (mode !== 'template') {
-                        code.current?.highlightMatches(
-                          renameHighlightTexts(
-                            mode,
-                            state.current.spec,
-                            previous,
-                            mode === 'framework' ? 'react' : undefined,
-                          ),
-                        );
-                      }
-                    }
-                  }}
-                  onRetype={(next) => {
-                    const fields = state.current.spec.fields.map((item, at) =>
-                      at === selected
-                        ? next
-                        : item.visibleWhen?.key === selectedField.key
-                          ? withoutWhen(item)
-                          : item,
-                    );
-                    const sorted = updateFields(fields);
-                    setSelected(sorted.findIndex((item) => item.key === next.key));
-                  }}
-                />
-              ) : (
-                <Inspector
-                  spec={spec}
-                  compiled={compiled}
-                  compileError={compileError}
-                  onSpecChange={(next) => updateSpec(next)}
-                  onFieldDefault={(index, value) => {
-                    const fields = state.current.spec.fields.map((item, at) =>
-                      at === index ? ({ ...item, default: value } as Field) : item,
-                    );
-                    updateSpec({ ...state.current.spec, fields });
-                  }}
-                />
-              )}
-            </aside>
+            {/* 右栏已取消：入参定义在左栏行内展开，检查器是主区的「检查器」频道。 */}
           </div>
         </div>
       </div>
@@ -1791,18 +2529,73 @@ function MenuItem({
   );
 }
 
+/** 左栏的可折叠块：标题行整行可点，折叠后只留一行摘要，首屏因此只暴露当前用得到的概念。 */
+function CollapsibleBlock({
+  title,
+  summary,
+  open,
+  onToggle,
+  block,
+  hook,
+  children,
+}: {
+  readonly title: string;
+  readonly summary?: string;
+  readonly open: boolean;
+  readonly onToggle: () => void;
+  readonly block: string;
+  readonly hook?: string;
+  readonly children: React.ReactNode;
+}): React.ReactElement {
+  return (
+    <section
+      className="component-block component-block--collapsible"
+      data-block={block}
+      {...(hook === undefined ? {} : { [hook]: '' })}
+    >
+      <button
+        type="button"
+        className="component-block__toggle"
+        aria-expanded={open}
+        onClick={onToggle}
+      >
+        <span className="component-block__chevron" aria-hidden="true">
+          ▾
+        </span>
+        <span className="component-block__title">{title}</span>
+        {open || summary === undefined ? null : (
+          <span className="component-block__summary">{summary}</span>
+        )}
+      </button>
+      <div className="component-block__body" hidden={!open}>
+        {children}
+      </div>
+    </section>
+  );
+}
+
 function IsolatedBlock({
   libraries,
+  open,
+  onToggle,
   onChange,
 }: {
   readonly libraries: readonly string[];
+  readonly open: boolean;
+  readonly onToggle: () => void;
   readonly onChange: (libraries: readonly string[]) => void;
 }): React.ReactElement {
   const names = listIsolatedLibraryNames();
   const chosen = new Set(libraries);
   return (
-    <section className="component-block" data-block="isolated" data-component-isolated="">
-      <h3 className="component-block__title">运行环境</h3>
+    <CollapsibleBlock
+      title="运行环境"
+      summary={`沙箱运行 · 预置库 ${libraries.length} 项`}
+      open={open}
+      onToggle={onToggle}
+      block="isolated"
+      hook="data-component-isolated"
+    >
       <p className="component-hint">
         代码只在沙箱 iframe
         里运行：不能联网、不能读写页面和浏览器存储；数据和可调项由页面注入，事件用 env.emit 派发。
@@ -1828,54 +2621,79 @@ function IsolatedBlock({
           )}
         </div>
       </Row>
-    </section>
+    </CollapsibleBlock>
   );
 }
 
 function DataBlock({
   data,
+  open,
+  onToggle,
   onChange,
+  onChangeShape,
+  onChangeValueType,
+  onCommitRoleId,
+  sampleCellText,
+  onSampleCell,
+  onAddSampleRow,
+  onRemoveSampleRow,
 }: {
   readonly data: BaseScreenMaterialSpecData;
+  readonly open: boolean;
+  readonly onToggle: () => void;
   readonly onChange: (data: BaseScreenMaterialSpecData) => void;
+  readonly onChangeShape: (kind: BaseScreenMaterialSpecData['kind']) => void;
+  readonly onChangeValueType: (valueType: 'number' | 'string', select: HTMLSelectElement) => void;
+  readonly onCommitRoleId: (index: number, input: HTMLInputElement) => void;
+  readonly sampleCellText: (row: ScreenJsonObject, roleId: string) => string;
+  readonly onSampleCell: (
+    rowIndex: number,
+    role: { readonly id: string; readonly valueType: 'string' | 'number' },
+    input: HTMLInputElement,
+  ) => void;
+  readonly onAddSampleRow: () => void;
+  readonly onRemoveSampleRow: (index: number) => void;
 }): React.ReactElement {
+  const shape = COMPONENT_DATA_OPTIONS.find((item) => item.id === data.kind);
   return (
-    <section className="component-block" data-block="data" data-component-data="">
-      <h3 className="component-block__title">数据</h3>
+    <CollapsibleBlock
+      title="数据"
+      summary={shape?.label ?? ''}
+      open={open}
+      onToggle={onToggle}
+      block="data"
+      hook="data-component-data"
+    >
       <div className="component-choice-list" role="group" aria-label="数据形状">
         {COMPONENT_DATA_OPTIONS.map((option) => (
           <button
             key={option.id}
             type="button"
-            className={`component-choice${data.kind === option.id ? ' component-choice--active' : ''}`}
+            className="component-choice"
             aria-pressed={data.kind === option.id}
-            title={option.hint}
-            onClick={() => {
-              if (data.kind !== option.id) onChange(defaultData(option.id));
-            }}
+            onClick={() => onChangeShape(option.id)}
           >
-            {option.label}
+            <span className="component-choice__label">{option.label}</span>
+            <span className="component-choice__hint">{option.hint}</span>
           </button>
         ))}
       </div>
       {data.kind === 'scalar' ? (
         <>
           <Row label="值的类型">
-            <Select
-              options={[
-                { value: 'number', label: '数字' },
-                { value: 'string', label: '文字' },
-              ]}
+            <select
+              className="field component-input"
               value={data.valueType}
-              onChange={(value) => {
-                const valueType = value === 'string' ? 'string' : 'number';
-                onChange({
-                  kind: 'scalar',
-                  valueType,
-                  sample: valueType === 'number' ? 0 : '示例',
-                });
-              }}
-            />
+              onChange={(event) =>
+                onChangeValueType(
+                  event.target.value === 'string' ? 'string' : 'number',
+                  event.currentTarget,
+                )
+              }
+            >
+              <option value="number">数字</option>
+              <option value="string">文字</option>
+            </select>
           </Row>
           <Row label="示例值">
             <TextInput
@@ -1891,22 +2709,46 @@ function DataBlock({
           </Row>
         </>
       ) : null}
-      {data.kind === 'rows' ? <RolesEditor data={data} onChange={onChange} /> : null}
-    </section>
+      {data.kind === 'rows' ? (
+        <RolesEditor
+          data={data}
+          onChange={onChange}
+          onCommitRoleId={onCommitRoleId}
+          sampleCellText={sampleCellText}
+          onSampleCell={onSampleCell}
+          onAddSampleRow={onAddSampleRow}
+          onRemoveSampleRow={onRemoveSampleRow}
+        />
+      ) : null}
+    </CollapsibleBlock>
   );
 }
 
 function RolesEditor({
   data,
   onChange,
+  onCommitRoleId,
+  sampleCellText,
+  onSampleCell,
+  onAddSampleRow,
+  onRemoveSampleRow,
 }: {
   readonly data: Extract<BaseScreenMaterialSpecData, { readonly kind: 'rows' }>;
   readonly onChange: (data: BaseScreenMaterialSpecData) => void;
+  readonly onCommitRoleId: (index: number, input: HTMLInputElement) => void;
+  readonly sampleCellText: (row: ScreenJsonObject, roleId: string) => string;
+  readonly onSampleCell: (
+    rowIndex: number,
+    role: { readonly id: string; readonly valueType: 'string' | 'number' },
+    input: HTMLInputElement,
+  ) => void;
+  readonly onAddSampleRow: () => void;
+  readonly onRemoveSampleRow: (index: number) => void;
 }): React.ReactElement {
-  const [sampleText, setSampleText] = useState(() => JSON.stringify(data.sample, null, 2));
+  const [jsonText, setJsonText] = useState(() => JSON.stringify(data.sample, null, 2));
   const [note, setNote] = useState('');
   useEffect(() => {
-    setSampleText(JSON.stringify(data.sample, null, 2));
+    setJsonText(JSON.stringify(data.sample, null, 2));
   }, [data.sample]);
   const update = (roles: typeof data.roles): void => onChange({ ...data, roles });
   return (
@@ -1922,17 +2764,22 @@ function RolesEditor({
           <div className="component-roles__row" key={`${role.id}:${index}`}>
             <TextInput
               value={role.label}
+              ariaLabel={`第 ${index + 1} 列的名称`}
               onChange={(value) =>
                 update(
                   data.roles.map((item, at) => (at === index ? { ...item, label: value } : item)),
                 )
               }
             />
-            <TextInput
-              value={role.id}
-              onChange={(value) =>
-                update(data.roles.map((item, at) => (at === index ? { ...item, id: value } : item)))
-              }
+            <input
+              className="field component-input"
+              type="text"
+              aria-label={`第 ${index + 1} 列在代码里的名字`}
+              defaultValue={role.id}
+              onBlur={(event) => onCommitRoleId(index, event.currentTarget)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') event.currentTarget.blur();
+              }}
             />
             <Select
               options={[
@@ -1983,26 +2830,70 @@ function RolesEditor({
       </div>
       <div className="component-row component-row--stack">
         <span className="component-row__label">示例行（预览与新插入组件用）</span>
-        <textarea
-          className="field component-sample"
-          rows={6}
-          spellCheck={false}
-          aria-label="示例行"
-          value={sampleText}
-          onChange={(event) => {
-            const value = event.target.value;
-            setSampleText(value);
-            try {
-              const sample: unknown = JSON.parse(value);
-              if (!Array.isArray(sample)) throw new Error('not array');
-              setNote('');
-              onChange({ ...data, sample: sample as ScreenJsonObject[] });
-            } catch {
-              setNote('示例行需要是 JSON 数组，例如 [{ "name": "华东", "value": 120 }]。');
-            }
-          }}
-        />
-        <p className="component-hint">{note}</p>
+        <div className="component-sample-table" role="table" aria-label="示例行">
+          <div className="component-sample-table__row component-sample-table__row--head" role="row">
+            {data.roles.map((role) => (
+              <span key={role.id} role="columnheader">
+                {role.label}
+              </span>
+            ))}
+            <span role="columnheader" className="component-sample-table__spacer" />
+          </div>
+          {data.sample.map((row, rowIndex) => (
+            <div className="component-sample-table__row" role="row" key={rowIndex}>
+              {data.roles.map((role) => {
+                const cell = sampleCellText(row, role.id);
+                return (
+                  <input
+                    key={`${role.id}:${cell}`}
+                    className="field component-input"
+                    type="text"
+                    aria-label={`第 ${rowIndex + 1} 行的${role.label}`}
+                    defaultValue={cell}
+                    onBlur={(event) => onSampleCell(rowIndex, role, event.currentTarget)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') event.currentTarget.blur();
+                    }}
+                  />
+                );
+              })}
+              <button
+                type="button"
+                className="button component-icon-button"
+                aria-label={`删除第 ${rowIndex + 1} 行示例`}
+                onClick={() => onRemoveSampleRow(rowIndex)}
+              >
+                ×
+              </button>
+            </div>
+          ))}
+        </div>
+        <button type="button" className="button component-add" onClick={onAddSampleRow}>
+          + 添加一行
+        </button>
+        <details className="component-sample-advanced">
+          <summary>直接编辑 JSON</summary>
+          <textarea
+            className="field component-sample"
+            rows={6}
+            spellCheck={false}
+            aria-label="示例行 JSON"
+            value={jsonText}
+            onChange={(event) => {
+              const value = event.target.value;
+              setJsonText(value);
+              try {
+                const sample: unknown = JSON.parse(value);
+                if (!Array.isArray(sample)) throw new Error('not array');
+                setNote('');
+                onChange({ ...data, sample: sample as ScreenJsonObject[] });
+              } catch {
+                setNote('示例行需要是 JSON 数组，例如 [{ "name": "华东", "value": 120 }]。');
+              }
+            }}
+          />
+          <p className="component-hint">{note}</p>
+        </details>
       </div>
     </>
   );
@@ -2013,6 +2904,8 @@ function RolesEditor({
 function EventsBlock({
   events,
   codeMode,
+  open,
+  onToggle,
   onAdd,
   onRemove,
   onUpdate,
@@ -2023,21 +2916,29 @@ function EventsBlock({
 }: {
   readonly events: readonly BaseScreenMaterialSpecEvent[];
   readonly codeMode: 'render' | 'isolated' | 'framework' | 'template';
+  readonly open: boolean;
+  readonly onToggle: () => void;
   readonly onAdd: () => void;
   readonly onRemove: (name: string) => void;
   readonly onUpdate: (name: string, next: BaseScreenMaterialSpecEvent) => void;
   readonly onAddPayload: (event: BaseScreenMaterialSpecEvent) => void;
   readonly onCopyTrigger: (event: BaseScreenMaterialSpecEvent) => void;
-  readonly onRenameEvent: (from: string, to: string) => boolean;
+  readonly onRenameEvent: (event: BaseScreenMaterialSpecEvent, input: HTMLInputElement) => void;
   readonly onRenamePayloadKey: (
     event: BaseScreenMaterialSpecEvent,
     from: string,
-    to: string,
-  ) => boolean;
+    input: HTMLInputElement,
+  ) => void;
 }): React.ReactElement {
   return (
-    <section className="component-block" data-block="events" data-component-events="">
-      <h3 className="component-block__title">事件</h3>
+    <CollapsibleBlock
+      title="事件"
+      summary={events.length === 0 ? '还没有事件' : `${events.length} 个事件`}
+      open={open}
+      onToggle={onToggle}
+      block="events"
+      hook="data-component-events"
+    >
       <p className="component-hint">
         组件可以向外派发的事件，进蓝图事件列表；
         {codeMode === 'framework'
@@ -2057,13 +2958,13 @@ function EventsBlock({
               maxLength={40}
               aria-label="事件名"
               defaultValue={event.name}
-              onBlur={(change) => {
-                if (!onRenameEvent(event.name, change.target.value)) {
-                  change.target.value = event.name;
-                }
-              }}
+              onBlur={(change) => onRenameEvent(event, change.currentTarget)}
               onKeyDown={(change) => {
-                if (change.key === 'Enter') change.currentTarget.blur();
+                if (change.key !== 'Enter') return;
+                change.preventDefault();
+                const input = change.currentTarget;
+                // 回车提交放在 keyup：同一串按键不会顺带「确认」刚弹出的引用同步对话框。
+                input.addEventListener('keyup', () => input.blur(), { once: true });
               }}
             />
             <input
@@ -2074,16 +2975,6 @@ function EventsBlock({
               value={event.label}
               onChange={(change) => onUpdate(event.name, { ...event, label: change.target.value })}
             />
-            {codeMode !== 'template' ? (
-              <button
-                type="button"
-                className="button"
-                title={`复制触发代码：${eventTriggerSnippet(event, codeMode)}`}
-                onClick={() => onCopyTrigger(event)}
-              >
-                复制触发代码
-              </button>
-            ) : null}
             <button
               type="button"
               className="button component-icon-button"
@@ -2101,11 +2992,7 @@ function EventsBlock({
                 maxLength={40}
                 aria-label={`负载字段名「${field.key}」`}
                 defaultValue={field.key}
-                onBlur={(change) => {
-                  if (!onRenamePayloadKey(event, field.key, change.target.value)) {
-                    change.target.value = field.key;
-                  }
-                }}
+                onBlur={(change) => onRenamePayloadKey(event, field.key, change.currentTarget)}
                 onKeyDown={(change) => {
                   if (change.key === 'Enter') change.currentTarget.blur();
                 }}
@@ -2140,14 +3027,29 @@ function EventsBlock({
               </button>
             </div>
           ))}
-          {Object.keys(event.payload ?? {}).length < MAX_EVENT_PAYLOAD_KEYS ? (
-            <button
-              type="button"
-              className="button component-add"
-              onClick={() => onAddPayload(event)}
-            >
-              + 负载字段
-            </button>
+          {codeMode !== 'template' ||
+          Object.keys(event.payload ?? {}).length < MAX_EVENT_PAYLOAD_KEYS ? (
+            <div className="component-event__actions">
+              {codeMode !== 'template' ? (
+                <button
+                  type="button"
+                  className="button"
+                  title={`复制触发代码：${eventTriggerSnippet(event, codeMode)}`}
+                  onClick={() => onCopyTrigger(event)}
+                >
+                  复制触发代码
+                </button>
+              ) : null}
+              {Object.keys(event.payload ?? {}).length < MAX_EVENT_PAYLOAD_KEYS ? (
+                <button
+                  type="button"
+                  className="button component-add"
+                  onClick={() => onAddPayload(event)}
+                >
+                  + 负载字段
+                </button>
+              ) : null}
+            </div>
           ) : null}
         </div>
       ))}
@@ -2159,7 +3061,7 @@ function EventsBlock({
       >
         + 新增事件
       </button>
-    </section>
+    </CollapsibleBlock>
   );
 }
 
@@ -2327,17 +3229,18 @@ function SectionManagerDialog({
 
 function FormatBlock({
   spec,
+  open,
+  onToggle,
   onChange,
 }: {
   readonly spec: BaseScreenMaterialSpec;
+  readonly open: boolean;
+  readonly onToggle: () => void;
   readonly onChange: (next: BaseScreenMaterialSpec) => void;
 }): React.ReactElement {
   const format = spec.numberFormat;
   const patch = (next: BaseScreenMaterialSpecNumberFormat): void =>
     onChange({ ...spec, numberFormat: next });
-  const followable = spec.fields.filter(
-    (field) => field.section === 'format' && (field.kind === 'boolean' || field.kind === 'choice'),
-  );
   const affix = (key: 'prefix' | 'unit', label: string): React.ReactElement => {
     const current = format?.[key];
     return (
@@ -2356,8 +3259,14 @@ function FormatBlock({
     );
   };
   return (
-    <section className="component-block" data-block="format" data-component-format="">
-      <h3 className="component-block__title">读数格式</h3>
+    <CollapsibleBlock
+      title="读数格式"
+      summary={format === undefined ? '未启用' : `小数位 ${format.decimals ?? 0}`}
+      open={open}
+      onToggle={onToggle}
+      block="format"
+      hook="data-component-format"
+    >
       <Checkbox
         label="提供读数格式（小数位、单位、千分位）"
         checked={format !== undefined}
@@ -2389,37 +3298,210 @@ function FormatBlock({
               patch(checked ? { ...rest, thousandsSeparator: true } : rest);
             }}
           />
-          <Row label="仅当……时显示">
+          <ConditionEditor
+            condition={format.visibleWhen}
+            candidates={spec.fields.filter((field) => field.section === 'format')}
+            onChange={(next) => {
+              const { visibleWhen: _drop, ...rest } = format;
+              patch(next === undefined ? rest : { ...rest, visibleWhen: next });
+            }}
+          />
+        </>
+      )}
+    </CollapsibleBlock>
+  );
+}
+
+/** 状态外观：勾选哪些样式键参与「按分级生成状态」的预置覆盖。 */
+function StateBlock({
+  spec,
+  open,
+  onToggle,
+  onChange,
+}: {
+  readonly spec: BaseScreenMaterialSpec;
+  readonly open: boolean;
+  readonly onToggle: () => void;
+  readonly onChange: (next: BaseScreenMaterialSpec) => void;
+}): React.ReactElement {
+  const candidates = statePresetCandidateFields(spec);
+  const chosen = new Set(spec.statePresetKeys ?? []);
+  return (
+    <CollapsibleBlock
+      title="状态外观"
+      summary={chosen.size === 0 ? '由设计器推断' : `已选 ${chosen.size} 项`}
+      open={open}
+      onToggle={onToggle}
+      block="states"
+      hook="data-component-states"
+    >
+      <p className="component-hint">
+        画布上「按分级生成状态」时会改写勾选的样式键：颜色与文本写语义色，开关只在危险时打开。一个都不勾时由设计器按样式键推断；舞台工具栏可以逐个分级预览。
+      </p>
+      <div className="component-tone-legend">
+        {COMPONENT_STATE_TONES.map((tone) => (
+          <span className="component-tone-chip" key={tone.id}>
+            <span
+              className="component-dot"
+              data-tone={COMPONENT_STATE_TONE_DOTS[tone.id]}
+              aria-hidden="true"
+            />
+            {tone.label}
+          </span>
+        ))}
+      </div>
+      {candidates.length === 0 ? (
+        <span className="component-hint">
+          没有可参与的样式项：颜色、文本与开关要放在外观类分组里才能参与。
+        </span>
+      ) : (
+        <div className="component-check-list">
+          {candidates.map((field) => (
+            <Checkbox
+              key={field.key}
+              label={field.label}
+              checked={chosen.has(field.key)}
+              onChange={(checked) => onChange(setStatePresetKey(spec, field.key, checked))}
+            />
+          ))}
+        </div>
+      )}
+      {chosen.size >= MAX_STATE_PRESET_KEYS ? (
+        <p className="component-hint">{`最多 ${MAX_STATE_PRESET_KEYS} 项。`}</p>
+      ) : null}
+    </CollapsibleBlock>
+  );
+}
+
+/**
+ * 显示条件：依赖字段 + 操作符 + 取值。带取值的操作符只认开关 / 选项字段，
+ * 存在性操作符可以依赖任意字段——操作符下拉因此按依赖字段的类型收窄，不会写出非法条件。
+ */
+function ConditionEditor({
+  condition,
+  candidates,
+  onChange,
+}: {
+  readonly condition: BaseScreenMaterialSpecVisibleWhen | undefined;
+  readonly candidates: readonly Field[];
+  readonly onChange: (next: BaseScreenMaterialSpecVisibleWhen | undefined) => void;
+}): React.ReactElement {
+  const draft = readSpecCondition(condition);
+  const dependency = candidates.find((field) => field.key === draft?.key);
+  const summary = describeSpecCondition(condition, candidates);
+  const valuedDependency = dependency?.kind === 'boolean' || dependency?.kind === 'choice';
+  const operators = COMPONENT_CONDITION_OPERATORS.filter(
+    (item) => valuedDependency || !item.valued,
+  );
+  const operator =
+    operators.find((item) => item.id === draft?.operator)?.id ?? operators[0]?.id ?? 'exists';
+  const meta = COMPONENT_CONDITION_OPERATORS.find((item) => item.id === operator);
+  const options = dependency === undefined ? [] : conditionValueOptions(dependency);
+  const values = (draft?.values ?? []).filter((value) =>
+    options.some((option) => option.value === value),
+  );
+  const commit = (next: ComponentConditionDraft | undefined): void => {
+    if (next === undefined) {
+      onChange(undefined);
+      return;
+    }
+    const target = candidates.find((field) => field.key === next.key);
+    onChange(target === undefined ? undefined : writeSpecCondition(target, next));
+  };
+  return (
+    <>
+      <Row label="仅当……时显示">
+        <Select
+          options={[
+            { value: '', label: '始终显示' },
+            ...candidates.map((field) => ({ value: field.key, label: `「${field.label}」` })),
+          ]}
+          value={dependency?.key ?? ''}
+          onChange={(value) => {
+            const target = candidates.find((field) => field.key === value);
+            if (target === undefined) {
+              commit(undefined);
+              return;
+            }
+            const targetValued = target.kind === 'boolean' || target.kind === 'choice';
+            const nextOperator =
+              targetValued || meta?.valued !== true ? operator : ('exists' as const);
+            const nextMeta = COMPONENT_CONDITION_OPERATORS.find((item) => item.id === nextOperator);
+            commit({
+              key: target.key,
+              operator: nextOperator,
+              values:
+                nextMeta?.valued === true ? [conditionValueOptions(target)[0]?.value ?? ''] : [],
+            });
+          }}
+        />
+      </Row>
+      {dependency === undefined ? null : (
+        <>
+          <Row label="条件">
             <Select
-              options={[
-                { value: '', label: '始终显示' },
-                ...followable.map((field) => ({
-                  value: field.key,
-                  label: `「${field.label}」打开时`,
-                })),
-              ]}
-              value={format.visibleWhen?.key ?? ''}
+              options={operators.map((item) => ({ value: item.id, label: item.label }))}
+              value={operator}
               onChange={(value) => {
-                const { visibleWhen: _drop, ...rest } = format;
-                const dependency = followable.find((field) => field.key === value);
-                patch(
-                  dependency === undefined
-                    ? rest
-                    : {
-                        ...rest,
-                        visibleWhen: {
-                          key: dependency.key,
-                          equals:
-                            dependency.kind === 'boolean' ? true : (dependency.options?.[0] ?? ''),
-                        },
-                      },
-                );
+                const nextMeta = COMPONENT_CONDITION_OPERATORS.find((item) => item.id === value);
+                if (nextMeta === undefined) return;
+                const first = options[0]?.value ?? '';
+                commit({
+                  key: dependency.key,
+                  operator: nextMeta.id,
+                  values:
+                    nextMeta.valued !== true
+                      ? []
+                      : nextMeta.multiple
+                        ? values.length > 0
+                          ? values
+                          : [first]
+                        : [values[0] ?? first],
+                });
               }}
             />
           </Row>
+          {meta?.valued !== true ? (
+            <p className="component-hint">
+              这一项只在「{dependency.label}」有值 /
+              没有值时出现；预览里每个可调项都有默认值，所以「未设置」在预览中始终不成立。
+            </p>
+          ) : meta.multiple ? (
+            <div className="component-row">
+              <span className="component-row__label">取值</span>
+              <div className="component-check-list">
+                {options.map((option) => (
+                  <Checkbox
+                    key={option.value}
+                    label={option.label}
+                    checked={values.includes(option.value)}
+                    onChange={(checked) => {
+                      const next = new Set(values);
+                      if (checked) next.add(option.value);
+                      else next.delete(option.value);
+                      commit({
+                        key: dependency.key,
+                        operator,
+                        values: options.map((item) => item.value).filter((item) => next.has(item)),
+                      });
+                    }}
+                  />
+                ))}
+              </div>
+            </div>
+          ) : (
+            <Row label="取值">
+              <Select
+                options={options}
+                value={values[0] ?? options[0]?.value ?? ''}
+                onChange={(value) => commit({ key: dependency.key, operator, values: [value] })}
+              />
+            </Row>
+          )}
         </>
       )}
-    </section>
+      {summary === undefined ? null : <p className="component-condition__summary">{summary}</p>}
+    </>
   );
 }
 
@@ -2427,21 +3509,35 @@ function FieldList({
   spec,
   sectionOptions,
   selected,
+  findings,
+  fieldAccess,
+  groupPrefix,
   onSelect,
   onMove,
   onReorder,
   onAdd,
   onManageSections,
+  detail,
 }: {
   readonly spec: BaseScreenMaterialSpec;
   readonly sectionOptions: readonly ComponentSectionOption[];
   readonly selected: number | undefined;
+  readonly findings: ReadonlyMap<number, readonly BaseScreenAuthoringFinding[]>;
+  readonly fieldAccess: (field: Field) => string;
+  readonly groupPrefix: (target: 'props' | 'style') => string;
   readonly onSelect: (index: number | undefined) => void;
   readonly onMove: (index: number, delta: number) => void;
   readonly onReorder: (from: number, to: number) => void;
   readonly onAdd: (kind: Field['kind']) => void;
   readonly onManageSections: () => void;
+  /** 选中行的行内详情：定义就在这一行下面展开，不再跳到另一栏。 */
+  readonly detail?: (field: Field, index: number) => React.ReactNode;
 }): React.ReactElement {
+  /** 正在拖动的行与当前落点：落点线只标在目标行上，不改行高。 */
+  const dragFrom = useRef<number | undefined>(undefined);
+  const [dropTarget, setDropTarget] = useState<
+    { readonly index: number; readonly side: 'before' | 'after' } | undefined
+  >();
   return (
     <section className="component-block" data-block="fields">
       <div className="component-block__head">
@@ -2456,8 +3552,7 @@ function FieldList({
         </button>
       </div>
       <p className="component-hint">
-        每一项都会出现在检查器里；代码里用 props.名字（结构 / 读数格式 / 动效）或
-        style.名字（其余）读取。
+        每一项都会出现在检查器里；分组标题右侧是它在代码里的读取前缀，字段行右侧是这一项的完整访问点。
       </p>
       {sectionOptions.map((section) => {
         const members = spec.fields
@@ -2466,47 +3561,86 @@ function FieldList({
         if (members.length === 0) return null;
         return (
           <div className="component-field-group" data-section={section.id} key={section.id}>
-            <div className="component-field-group__title">{section.label}</div>
+            <div className="component-field-group__title">
+              <span>{section.label}</span>
+              <span className="component-field-group__prefix">{groupPrefix(section.target)}</span>
+            </div>
             {members.map(({ field, index }) => {
               const kind = COMPONENT_FIELD_KIND_OPTIONS.find((item) => item.id === field.kind);
+              const issues = findings.get(index);
+              const hasError = issues?.some((item) => item.severity === 'error') === true;
               return (
-                <button
-                  key={`${field.key}:${index}`}
-                  type="button"
-                  className="component-field"
-                  draggable
-                  title="Alt + ↑ / ↓ 在组内移动"
-                  data-selected={String(selected === index)}
-                  aria-pressed={selected === index}
-                  data-component-field={field.key}
-                  onClick={() => onSelect(index)}
-                  onKeyDown={(event) => {
-                    if (event.altKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+                <Fragment key={`${field.key}:${index}`}>
+                  <button
+                    type="button"
+                    className="component-field"
+                    draggable
+                    title="Alt + ↑ / ↓ 在组内移动"
+                    data-selected={String(selected === index)}
+                    aria-pressed={selected === index}
+                    data-component-field={field.key}
+                    data-drop={dropTarget?.index === index ? dropTarget.side : undefined}
+                    onClick={() => onSelect(index)}
+                    onKeyDown={(event) => {
+                      if (event.altKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+                        event.preventDefault();
+                        onMove(index, event.key === 'ArrowUp' ? -1 : 1);
+                      }
+                    }}
+                    onDragStart={(event) => {
+                      dragFrom.current = index;
+                      event.dataTransfer?.setData('text/x-component-field', String(index));
+                    }}
+                    onDragOver={(event) => {
                       event.preventDefault();
-                      onMove(index, event.key === 'ArrowUp' ? -1 : 1);
+                      const from = dragFrom.current;
+                      // 往下拖落在目标行之后，往上拖落在目标行之前——与 reorder 的插入位置一致。
+                      setDropTarget(
+                        from === undefined || from === index
+                          ? undefined
+                          : { index, side: from < index ? 'after' : 'before' },
+                      );
+                    }}
+                    onDragLeave={() =>
+                      setDropTarget((current) => (current?.index === index ? undefined : current))
                     }
-                  }}
-                  onDragStart={(event) => {
-                    event.dataTransfer?.setData('text/x-component-field', String(index));
-                  }}
-                  onDragOver={(event) => event.preventDefault()}
-                  onDrop={(event) => {
-                    event.preventDefault();
-                    const from = Number(event.dataTransfer?.getData('text/x-component-field'));
-                    if (Number.isInteger(from) && from !== index) onReorder(from, index);
-                  }}
-                >
-                  <span className="component-field__glyph" aria-hidden="true">
-                    {kind?.glyph ?? '?'}
-                  </span>
-                  <span className="component-field__label">{field.label}</span>
-                  <span className="component-field__default">{defaultSummary(field)}</span>
-                  {field.visibleWhen === undefined ? null : (
-                    <span className="component-field__when" title="仅在条件满足时显示">
-                      条件
+                    onDragEnd={() => {
+                      dragFrom.current = undefined;
+                      setDropTarget(undefined);
+                    }}
+                    onDrop={(event) => {
+                      event.preventDefault();
+                      const from = Number(event.dataTransfer?.getData('text/x-component-field'));
+                      dragFrom.current = undefined;
+                      setDropTarget(undefined);
+                      if (Number.isInteger(from) && from !== index) onReorder(from, index);
+                    }}
+                  >
+                    <span className="component-field__glyph" aria-hidden="true">
+                      {kind?.glyph ?? '?'}
                     </span>
-                  )}
-                </button>
+                    <span className="component-field__label">{field.label}</span>
+                    <span className="component-field__code">{fieldAccess(field)}</span>
+                    <span className="component-field__default">{defaultSummary(field)}</span>
+                    {field.visibleWhen === undefined ? null : (
+                      <span className="component-field__when" title="仅在条件满足时显示">
+                        条件
+                      </span>
+                    )}
+                    {issues === undefined ? null : (
+                      <span
+                        className="component-field__issue"
+                        data-severity={hasError ? 'error' : 'warning'}
+                        title={issues.map((item) => `${item.rule}：${item.message}`).join('\n')}
+                      >
+                        {hasError ? '错误' : '警告'}
+                      </span>
+                    )}
+                  </button>
+                  {selected === index && detail !== undefined ? (
+                    <div className="component-field-detail">{detail(field, index)}</div>
+                  ) : null}
+                </Fragment>
               );
             })}
           </div>
@@ -2536,35 +3670,38 @@ function FieldForm({
   index,
   fields,
   sectionOptions,
-  customSections,
   onBack,
   onRemove,
   onReplace,
-  onRetype,
+  onCommitKey,
+  onCommitSection,
+  onChangeKind,
 }: {
   readonly field: Field;
   readonly index: number;
   readonly fields: readonly Field[];
   readonly sectionOptions: readonly ComponentSectionOption[];
-  readonly customSections: readonly BaseScreenMaterialCustomSection[];
   readonly onBack: () => void;
   readonly onRemove: () => void;
-  readonly onReplace: (next: Field, redrawRight?: boolean) => void;
-  readonly onRetype: (next: Field) => void;
+  readonly onReplace: (next: Field, reselect?: boolean) => void;
+  readonly onCommitKey: (input: HTMLInputElement) => void;
+  readonly onCommitSection: (value: string) => void;
+  readonly onChangeKind: (kind: Field['kind'], select: HTMLSelectElement) => void;
 }): React.ReactElement {
   const [keyNote, setKeyNote] = useState('');
+  /** 「代码里的名字」是身份：打字过程中只改本地文本，失焦 / 回车才提交。 */
+  const [keyDraft, setKeyDraft] = useState(field.key);
+  useEffect(() => {
+    setKeyDraft(field.key);
+  }, [field.key]);
   const sections = sectionOptions.filter(
     (section) => field.kind !== 'color' || section.target !== 'props',
   );
-  const earlier = fields
-    .slice(0, index)
-    .filter((item) => item.kind === 'boolean' || item.kind === 'choice');
-  const dependency = earlier.find((item) => item.key === field.visibleWhen?.key);
   return (
     <div className="component-inspector" data-component-field-form={field.key}>
       <div className="component-inspector__head">
         <button type="button" className="button" onClick={onBack}>
-          ← 检查器
+          收起
         </button>
         <strong>可调项</strong>
         <span className="component-library__spacer" />
@@ -2579,41 +3716,58 @@ function FieldForm({
         />
       </Row>
       <Row label="代码里的名字">
-        <TextInput
-          value={field.key}
-          onChange={(value) => {
+        <input
+          className="field component-input"
+          type="text"
+          value={keyDraft}
+          onChange={(event) => {
+            const value = event.target.value;
+            setKeyDraft(value);
             setKeyNote(
               KEY_PATTERN.test(value) ? '' : '小写字母开头，只用字母和数字（如 fillColor）。',
             );
-            onReplace({ ...field, key: value });
+          }}
+          onBlur={(event) => onCommitKey(event.currentTarget)}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter') return;
+            event.preventDefault();
+            const input = event.currentTarget;
+            // 回车提交放在 keyup：同一串按键不会顺带「确认」刚弹出的引用同步对话框。
+            input.addEventListener('keyup', () => input.blur(), { once: true });
           }}
         />
       </Row>
       <p className="component-hint component-hint--warn">{keyNote}</p>
       <Row label="控件类型">
-        <Select
-          options={COMPONENT_FIELD_KIND_OPTIONS.map((kind) => ({
-            value: kind.id,
-            label: `${kind.glyph} ${kind.label}`,
-          }))}
+        <select
+          className="field component-input"
           value={field.kind}
-          onChange={(value) => {
+          onChange={(event) => {
             const kind =
-              COMPONENT_FIELD_KIND_OPTIONS.find((item) => item.id === value)?.id ?? field.kind;
-            // 类型变了：依赖它的显示条件取值也会失效，一并去掉。
-            onRetype(retype(field, kind, customSections));
+              COMPONENT_FIELD_KIND_OPTIONS.find((item) => item.id === event.target.value)?.id ??
+              field.kind;
+            onChangeKind(kind, event.currentTarget);
           }}
-        />
+        >
+          {COMPONENT_FIELD_KIND_OPTIONS.map((kind) => (
+            <option key={kind.id} value={kind.id}>
+              {`${kind.glyph} ${kind.label}`}
+            </option>
+          ))}
+        </select>
       </Row>
       <Row label="放在检查器的哪一组">
-        <Select
-          options={sections.map((section) => ({ value: section.id, label: section.label }))}
+        <select
+          className="field component-input"
           value={field.section}
-          onChange={(value) => {
-            const section = sections.find((item) => item.id === value)?.id ?? field.section;
-            onReplace({ ...field, section }, true);
-          }}
-        />
+          onChange={(event) => onCommitSection(event.target.value)}
+        >
+          {sections.map((section) => (
+            <option key={section.id} value={section.id}>
+              {section.label}
+            </option>
+          ))}
+        </select>
       </Row>
       <Row label="默认值">
         <DefaultEditor
@@ -2624,51 +3778,21 @@ function FieldForm({
       {field.kind === 'number' ? (
         <>
           <Row label="最小值">
-            <TextInput
-              value={field.min === undefined ? '' : String(field.min)}
-              onChange={(value) =>
-                onReplace(
-                  setBound(
-                    field,
-                    'min',
-                    value.trim() === '' || !Number.isFinite(Number(value))
-                      ? undefined
-                      : Number(value),
-                  ),
-                )
-              }
+            <BoundNumberInput
+              value={field.min}
+              onCommit={(value) => onReplace(setBound(field, 'min', value))}
             />
           </Row>
           <Row label="最大值">
-            <TextInput
-              value={field.max === undefined ? '' : String(field.max)}
-              onChange={(value) =>
-                onReplace(
-                  setBound(
-                    field,
-                    'max',
-                    value.trim() === '' || !Number.isFinite(Number(value))
-                      ? undefined
-                      : Number(value),
-                  ),
-                )
-              }
+            <BoundNumberInput
+              value={field.max}
+              onCommit={(value) => onReplace(setBound(field, 'max', value))}
             />
           </Row>
           <Row label="步长">
-            <TextInput
-              value={field.step === undefined ? '' : String(field.step)}
-              onChange={(value) =>
-                onReplace(
-                  setBound(
-                    field,
-                    'step',
-                    value.trim() === '' || !Number.isFinite(Number(value))
-                      ? undefined
-                      : Number(value),
-                  ),
-                )
-              }
+            <BoundNumberInput
+              value={field.step}
+              onCommit={(value) => onReplace(setBound(field, 'step', value))}
             />
           </Row>
           <Row label="单位">
@@ -2718,60 +3842,13 @@ function FieldForm({
           }}
         />
       ) : null}
-      <Row label="仅当……时显示">
-        <Select
-          options={[
-            { value: '', label: '始终显示' },
-            ...earlier.map((item) => ({ value: item.key, label: `「${item.label}」` })),
-          ]}
-          value={dependency?.key ?? ''}
-          onChange={(value) => {
-            const target = earlier.find((item) => item.key === value);
-            onReplace(
-              target === undefined
-                ? withoutWhen(field)
-                : {
-                    ...field,
-                    visibleWhen: {
-                      key: target.key,
-                      equals: target.kind === 'boolean' ? true : (target.options?.[0] ?? ''),
-                    },
-                  },
-              true,
-            );
-          }}
-        />
-      </Row>
-      {dependency === undefined || field.visibleWhen === undefined ? null : (
-        <Row label="等于">
-          {dependency.kind === 'boolean' ? (
-            <Select
-              options={[
-                { value: 'true', label: '打开' },
-                { value: 'false', label: '关闭' },
-              ]}
-              value={String(field.visibleWhen.equals)}
-              onChange={(value) =>
-                onReplace({
-                  ...field,
-                  visibleWhen: { key: dependency.key, equals: value === 'true' },
-                })
-              }
-            />
-          ) : (
-            <Select
-              options={(dependency.options ?? []).map((option) => ({
-                value: option,
-                label: option,
-              }))}
-              value={String(field.visibleWhen.equals)}
-              onChange={(value) =>
-                onReplace({ ...field, visibleWhen: { key: dependency.key, equals: value } })
-              }
-            />
-          )}
-        </Row>
-      )}
+      <ConditionEditor
+        condition={field.visibleWhen}
+        candidates={fields.slice(0, index)}
+        onChange={(next) =>
+          onReplace(next === undefined ? withoutWhen(field) : { ...field, visibleWhen: next }, true)
+        }
+      />
       <Row label="说明（悬停显示）">
         <TextInput
           value={field.help ?? ''}
@@ -2789,12 +3866,18 @@ function Inspector({
   spec,
   compiled,
   compileError,
+  previewSize,
+  previewCustom,
+  onAdoptPreviewSize,
   onSpecChange,
   onFieldDefault,
 }: {
   readonly spec: BaseScreenMaterialSpec;
   readonly compiled: CompiledPreview | undefined;
   readonly compileError: string | undefined;
+  readonly previewSize: ScreenSize;
+  readonly previewCustom: boolean;
+  readonly onAdoptPreviewSize: () => void;
   readonly onSpecChange: (next: BaseScreenMaterialSpec) => void;
   readonly onFieldDefault: (index: number, value: string | number | boolean) => void;
 }): React.ReactElement {
@@ -2859,6 +3942,24 @@ function Inspector({
             />
           </span>
         </Row>
+        {previewCustom ? (
+          <div className="component-row">
+            <span className="component-row__label">预览尺寸</span>
+            <span className="component-inspector__size">
+              <span className="component-hint">
+                {`预览 ${previewSize.width} × ${previewSize.height} ≠ 默认 ${spec.defaultSize.width} × ${spec.defaultSize.height}`}
+              </span>
+              <button
+                type="button"
+                className="button"
+                data-component-size-default=""
+                onClick={onAdoptPreviewSize}
+              >
+                采用预览尺寸
+              </button>
+            </span>
+          </div>
+        ) : null}
         <Checkbox
           label="允许旋转"
           checked={spec.rotate !== false}
@@ -3067,10 +4168,12 @@ function Row({
 function TextInput({
   value,
   disabled,
+  ariaLabel,
   onChange,
 }: {
   readonly value: string;
   readonly disabled?: boolean;
+  readonly ariaLabel?: string;
   readonly onChange: (value: string) => void;
 }): React.ReactElement {
   return (
@@ -3079,11 +4182,16 @@ function TextInput({
       type="text"
       value={value}
       disabled={disabled}
+      aria-label={ariaLabel}
       onChange={(event) => onChange(event.target.value)}
     />
   );
 }
 
+/**
+ * 数字输入：打字过程中只改本地文本，失焦 / 回车才提交——清空不会被旧值顶回去，
+ * 非法输入恢复成原值（不写 0）。
+ */
 function NumberInput({
   value,
   min,
@@ -3097,17 +4205,71 @@ function NumberInput({
   readonly step?: number;
   readonly onChange: (value: number) => void;
 }): React.ReactElement {
+  const [text, setText] = useState(String(value));
+  useEffect(() => {
+    setText(String(value));
+  }, [value]);
+  const commit = (): void => {
+    const trimmed = text.trim();
+    const numeric = Number(trimmed);
+    if (trimmed === '' || !Number.isFinite(numeric)) {
+      setText(String(value));
+      return;
+    }
+    onChange(numeric);
+  };
   return (
     <input
       className="field component-input component-input--number"
       type="number"
-      value={String(value)}
+      value={text}
       {...(min === undefined ? {} : { min })}
       {...(max === undefined ? {} : { max })}
       {...(step === undefined ? {} : { step })}
-      onChange={(event) => {
-        const numeric = Number(event.target.value);
-        if (event.target.value.trim() !== '' && Number.isFinite(numeric)) onChange(numeric);
+      onChange={(event) => setText(event.target.value)}
+      onBlur={commit}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') event.currentTarget.blur();
+      }}
+    />
+  );
+}
+
+/** 可留空的数字输入（最小值 / 最大值 / 步长）：清空即提交 undefined，非法输入恢复原值。 */
+function BoundNumberInput({
+  value,
+  onCommit,
+}: {
+  readonly value: number | undefined;
+  readonly onCommit: (value: number | undefined) => void;
+}): React.ReactElement {
+  const [text, setText] = useState(value === undefined ? '' : String(value));
+  useEffect(() => {
+    setText(value === undefined ? '' : String(value));
+  }, [value]);
+  const commit = (): void => {
+    const trimmed = text.trim();
+    if (trimmed === '') {
+      onCommit(undefined);
+      return;
+    }
+    const numeric = Number(trimmed);
+    if (!Number.isFinite(numeric)) {
+      setText(value === undefined ? '' : String(value));
+      return;
+    }
+    onCommit(numeric);
+  };
+  return (
+    <input
+      className="field component-input component-input--number"
+      type="number"
+      step="any"
+      value={text}
+      onChange={(event) => setText(event.target.value)}
+      onBlur={commit}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') event.currentTarget.blur();
       }}
     />
   );

@@ -34,6 +34,12 @@ export class ListDatasetsDto {
   @Type(() => Number)
   @IsInt()
   limit?: number;
+
+  @ApiProperty({ required: false, description: '下一页游标：把上一页响应的 nextCursor 原样带回' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  cursor?: string;
 }
 
 /**

@@ -19,7 +19,7 @@ import {
   type BaseScreenAuthoringFinding,
   hasBaseScreenAuthoringErrors,
 } from 'base-screen/plugins';
-import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { createLogger } from '../lib/logger';
 import { showToast } from '../lib/toast';
@@ -100,6 +100,106 @@ const statusText = computed(() =>
         : '有未保存的改动'
       : '已保存',
 );
+
+/** 左栏折叠块：首屏只暴露当前用得到的概念，其余折成一行摘要。 */
+type BlockKey = 'meta' | 'outline' | 'usage';
+
+const openBlocks = ref<Record<BlockKey, boolean>>({ meta: true, outline: true, usage: false });
+const problemsOpen = ref(true);
+const menuOpen = ref(false);
+const menuAnchor = ref<HTMLDivElement | null>(null);
+const menuTrigger = ref<HTMLButtonElement | null>(null);
+
+function toggleBlock(key: BlockKey): void {
+  openBlocks.value = { ...openBlocks.value, [key]: !openBlocks.value[key] };
+}
+
+const nodeCount = computed(
+  () => body.value.nodes.length + (body.value.shell === undefined ? 0 : 1),
+);
+
+const canvasSize = computed(() =>
+  runtime.value === undefined ? undefined : canvasSizeState(body.value, runtime.value.catalog),
+);
+
+/** 状态圆点的色调：文字本身已经说明状态，颜色只是辅助。 */
+const saveTone = computed<'ok' | 'warning' | 'busy'>(() =>
+  preset.value ? 'busy' : dirty.value ? 'warning' : 'ok',
+);
+
+const saveState = computed(() =>
+  preset.value
+    ? 'preset'
+    : dirty.value
+      ? revision.value === undefined
+        ? 'new'
+        : 'dirty'
+      : 'clean',
+);
+
+const problemsText = computed(() =>
+  findings.value.length === 0
+    ? '体检通过'
+    : `体检 ${errors.value} 错误 · ${findings.value.length - errors.value} 警告`,
+);
+
+const problemsTone = computed(() =>
+  errors.value > 0 ? 'error' : findings.value.length > 0 ? 'warning' : 'ok',
+);
+
+const problemsSummary = computed(() => {
+  if (findings.value.length === 0) return '通过';
+  return errors.value > 0 ? `${errors.value} 错误` : `${findings.value.length} 警告`;
+});
+
+function setKeywords(value: string): void {
+  keywords.value = value
+    .split(/[,，、\s]+/)
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .slice(0, 16);
+  dirty.value = true;
+}
+
+/** 从没有错误变成有错误时自动展开体检结论：问题不该默认收起。 */
+watch(errors, (count, previous) => {
+  if (count > 0 && previous === 0) problemsOpen.value = true;
+});
+
+// 菜单：点页面其它位置收起；打开后焦点落到第一项，键盘用户不必再穿过整个顶栏。
+watch(menuOpen, (open) => {
+  if (!open) return;
+  void nextTick(() => {
+    menuAnchor.value?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+  });
+  const onDocumentClick = (event: MouseEvent): void => {
+    const target = event.target;
+    if (target instanceof Element && target.closest('.component-editor__menu-anchor') !== null)
+      return;
+    menuOpen.value = false;
+  };
+  document.addEventListener('click', onDocumentClick, { once: true });
+});
+
+/** 菜单键盘：方向键在项之间循环，Escape 收起并把焦点还给触发按钮。 */
+function onMenuKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    menuOpen.value = false;
+    menuTrigger.value?.focus();
+    return;
+  }
+  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+  event.preventDefault();
+  const items = Array.from(
+    (event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[role="menuitem"]'),
+  );
+  if (items.length === 0) return;
+  const at = items.indexOf(document.activeElement as HTMLElement);
+  const next =
+    event.key === 'ArrowDown' ? (at + 1) % items.length : (at - 1 + items.length) % items.length;
+  items[next]?.focus();
+}
 
 function definition(): BaseScreenFragmentDefinition {
   return {
@@ -379,7 +479,11 @@ function createMemoryProjectAdapter(initial: ScreenDocument): ScreenProjectAdapt
   <div v-else class="component-editor-host">
     <div class="component-editor component-editor--fragment">
       <header class="component-editor__topbar">
-        <button type="button" class="button component-editor__back" @click="router.push('/components')">
+        <button
+          type="button"
+          class="button component-editor__back"
+          @click="router.push('/components')"
+        >
           ← 组件库
         </button>
         <input
@@ -393,17 +497,56 @@ function createMemoryProjectAdapter(initial: ScreenDocument): ScreenProjectAdapt
           @input="dirty = true"
         />
         <span class="ds-badge component-badge component-badge--fragment">组合</span>
-        <span class="component-editor__save" aria-live="polite">{{ statusText }}</span>
+        <span class="component-editor__save" aria-live="polite" :data-state="saveState">
+          <span class="component-dot" :data-tone="saveTone" aria-hidden="true" />
+          {{ statusText }}
+        </span>
         <span class="component-library__spacer" />
         <button
-          v-if="!preset && revision !== undefined"
           type="button"
-          class="button button--danger"
-          :disabled="busy"
-          @click="remove()"
+          class="button component-editor__problems-toggle"
+          :aria-expanded="problemsOpen"
+          :data-tone="problemsTone"
+          @click="problemsOpen = !problemsOpen"
         >
-          删除
+          {{ problemsText }}
         </button>
+        <div
+          v-if="!preset && revision !== undefined"
+          ref="menuAnchor"
+          class="component-editor__menu-anchor"
+        >
+          <button
+            ref="menuTrigger"
+            type="button"
+            class="button"
+            aria-haspopup="menu"
+            :aria-expanded="menuOpen"
+            @click="menuOpen = !menuOpen"
+          >
+            更多
+          </button>
+          <div
+            class="component-editor__menu"
+            role="menu"
+            :hidden="!menuOpen"
+            @keydown="onMenuKeydown"
+          >
+            <div class="component-editor__menu-group">
+              <button
+                type="button"
+                role="menuitem"
+                class="component-editor__menu-item component-editor__menu-item--danger"
+                @click="
+                  menuOpen = false;
+                  remove();
+                "
+              >
+                删除组合
+              </button>
+            </div>
+          </div>
+        </div>
         <button
           type="button"
           class="button button--primary"
@@ -414,81 +557,169 @@ function createMemoryProjectAdapter(initial: ScreenDocument): ScreenProjectAdapt
           {{ preset ? '复制为新组合' : '保存' }}
         </button>
       </header>
-      <div class="component-fragment__workspace">
-        <div data-fragment-canvas="" style="display: contents">
-          <BaseScreenDesigner
-            class="component-fragment__canvas"
-            :runtime="runtime ?? null"
-            :mount-options="mountOptions"
-            :on-mounted="onMountedDesigner"
-          />
-        </div>
-        <aside class="component-fragment__side" aria-label="组成">
-          <section class="component-block">
-            <h3 class="component-block__title">组合信息</h3>
-            <label class="component-row">
-              <span class="component-row__label">分类</span>
-              <input
-                v-model="category"
-                class="field component-input"
-                type="text"
-                :readonly="preset"
-                @input="dirty = true"
-              />
-            </label>
-            <label class="component-row">
-              <span class="component-row__label">关键词</span>
-              <input
-                class="field component-input"
-                type="text"
-                :value="keywords.join('，')"
-                :readonly="preset"
-                @input="
-                  (() => {
-                    keywords = ($event.target as HTMLInputElement).value
-                      .split(/[,，、\s]+/)
-                      .map((item) => item.trim())
-                      .filter(Boolean)
-                      .slice(0, 16);
-                    dirty = true;
-                  })()
-                "
-              />
-            </label>
-            <p class="component-hint">
-              插入大屏后展开为普通组件；修改组合不会影响已插入的副本。
-            </p>
+      <p v-if="preset" class="component-readonly-banner">
+        宿主预置组合：这里可以试摆，保存会复制成新组合，不会改动预置本体。
+      </p>
+      <div class="component-editor__workspace">
+        <aside class="component-editor__left" aria-label="组合">
+          <div class="component-spec-summary">
+            <span class="component-spec-summary__item">
+              <span class="component-spec-summary__key">节点</span>
+              <span class="component-spec-summary__value">{{ nodeCount }}</span>
+            </span>
+            <span class="component-spec-summary__item">
+              <span class="component-spec-summary__key">外壳</span>
+              <span class="component-spec-summary__value">
+                {{ body.shell === undefined ? '无' : '有' }}
+              </span>
+            </span>
+            <span class="component-spec-summary__item">
+              <span class="component-spec-summary__key">分类</span>
+              <span class="component-spec-summary__value">{{ category }}</span>
+            </span>
+            <span class="component-spec-summary__item">
+              <span class="component-spec-summary__key">体检</span>
+              <span class="component-spec-summary__value">{{ problemsSummary }}</span>
+            </span>
+          </div>
+
+          <section class="component-block component-block--collapsible" data-block="meta">
+            <button
+              type="button"
+              class="component-block__toggle"
+              :aria-expanded="openBlocks.meta"
+              @click="toggleBlock('meta')"
+            >
+              <span class="component-block__chevron" aria-hidden="true">▾</span>
+              <span class="component-block__title">组合信息</span>
+              <span v-if="!openBlocks.meta" class="component-block__summary">{{ category }}</span>
+            </button>
+            <div class="component-block__body" :hidden="!openBlocks.meta">
+              <label class="component-row">
+                <span class="component-row__label">分类</span>
+                <input
+                  v-model="category"
+                  class="field component-input"
+                  type="text"
+                  :readonly="preset"
+                  @input="dirty = true"
+                />
+              </label>
+              <label class="component-row">
+                <span class="component-row__label">关键词</span>
+                <input
+                  class="field component-input"
+                  type="text"
+                  :value="keywords.join('，')"
+                  :readonly="preset"
+                  @input="setKeywords(($event.target as HTMLInputElement).value)"
+                />
+              </label>
+            </div>
           </section>
-          <section class="component-block">
-            <h3 class="component-block__title">
-              {{ `组成 · ${body.nodes.length + (body.shell === undefined ? 0 : 1)} 个节点` }}
-            </h3>
-            <ol class="component-fragment__outline">
-              <li v-if="body.shell !== undefined" data-shell="true">
-                <strong>{{ body.shell.name ?? '外壳' }}</strong>
-                <span class="component-hint"> 外壳</span>
-              </li>
-              <li
-                v-for="(node, index) in body.nodes"
-                :key="`${node.key}:${index}`"
-                :data-nested="String(node.parent !== undefined || body.shell !== undefined)"
-              >
-                <span>{{ node.name ?? '（未命名）' }}</span>
-                <span class="component-hint">{{ ` ${node.materialType}` }}</span>
-              </li>
-            </ol>
-            <p class="component-hint">
-              在左侧画布里直接编辑：拖入物料、改属性、调层级。组合的边界是全部组件的包围盒。
-            </p>
+
+          <section class="component-block component-block--collapsible" data-block="outline">
+            <button
+              type="button"
+              class="component-block__toggle"
+              :aria-expanded="openBlocks.outline"
+              @click="toggleBlock('outline')"
+            >
+              <span class="component-block__chevron" aria-hidden="true">▾</span>
+              <span class="component-block__title">组成</span>
+              <span v-if="!openBlocks.outline" class="component-block__summary">
+                {{ `${nodeCount} 个节点` }}
+              </span>
+            </button>
+            <div class="component-block__body" :hidden="!openBlocks.outline">
+              <ol class="component-fragment__nodes">
+                <li
+                  v-if="body.shell !== undefined"
+                  class="component-fragment__node"
+                  data-shell="true"
+                >
+                  <span class="component-fragment__node-name">{{ body.shell.name ?? '外壳' }}</span>
+                  <span class="component-fragment__node-tag">外壳</span>
+                  <span class="component-fragment__node-type">{{ body.shell.materialType }}</span>
+                </li>
+                <li
+                  v-for="(node, index) in body.nodes"
+                  :key="`${node.key}:${index}`"
+                  class="component-fragment__node"
+                  :data-nested="String(node.parent !== undefined || body.shell !== undefined)"
+                >
+                  <span class="component-fragment__node-name">{{ node.name ?? '（未命名）' }}</span>
+                  <span class="component-fragment__node-type">{{ node.materialType }}</span>
+                </li>
+              </ol>
+            </div>
           </section>
-          <section class="component-block" data-fragment-audit="">
-            <h3 class="component-block__title">
-              {{
-                findings.length === 0
-                  ? '体检通过'
-                  : `体检 ${errors} 错误 · ${findings.length - errors} 警告`
-              }}
-            </h3>
+
+          <section class="component-block component-block--collapsible" data-block="usage">
+            <button
+              type="button"
+              class="component-block__toggle"
+              :aria-expanded="openBlocks.usage"
+              @click="toggleBlock('usage')"
+            >
+              <span class="component-block__chevron" aria-hidden="true">▾</span>
+              <span class="component-block__title">用法</span>
+            </button>
+            <div class="component-block__body" :hidden="!openBlocks.usage">
+              <p class="component-hint">
+                插入大屏后展开为普通组件；修改组合不会影响已插入的副本。
+              </p>
+              <p class="component-hint">
+                在右侧画布里直接编辑：拖入物料、改属性、调层级。组合的边界是全部组件的包围盒。
+              </p>
+            </div>
+          </section>
+        </aside>
+
+        <div class="component-editor__center">
+          <section class="component-fragment__stage" aria-label="组合画布">
+            <div class="component-stage__toolbar">
+              <div class="component-stage__group">
+                <span class="component-stage__size">
+                  {{
+                    canvasSize === undefined
+                      ? '画布'
+                      : `${canvasSize.width} × ${canvasSize.height}`
+                  }}
+                </span>
+                <span class="component-hint">画布里直接编辑：拖入物料、改属性、调层级</span>
+              </div>
+              <span class="component-library__spacer" />
+              <div class="component-stage__group">
+                <span class="component-stage__size">{{ `${nodeCount} 个节点` }}</span>
+              </div>
+            </div>
+            <div class="component-fragment__canvas" data-fragment-canvas="">
+              <BaseScreenDesigner
+                :runtime="runtime ?? null"
+                :mount-options="mountOptions"
+                :on-mounted="onMountedDesigner"
+              />
+            </div>
+          </section>
+
+          <section
+            v-show="problemsOpen"
+            class="component-problems"
+            aria-label="体检结论"
+            data-fragment-audit=""
+          >
+            <div class="component-problems__head">
+              <strong>体检</strong>
+              <span>
+                {{
+                  findings.length === 0
+                    ? '符合组合范式，可以保存。'
+                    : '错误会阻止保存，警告只提示。'
+                }}
+              </span>
+              <button type="button" class="button" @click="problemsOpen = false">收起</button>
+            </div>
             <ul class="component-problems__list">
               <li
                 v-for="(finding, index) in findings"
@@ -499,11 +730,12 @@ function createMemoryProjectAdapter(initial: ScreenDocument): ScreenProjectAdapt
                 <span class="component-problems__severity">
                   {{ finding.severity === 'error' ? '错误' : '警告' }}
                 </span>
+                <span class="component-problems__rule">{{ finding.rule }}</span>
                 <span class="component-problems__message">{{ finding.message }}</span>
               </li>
             </ul>
           </section>
-        </aside>
+        </div>
       </div>
     </div>
   </div>

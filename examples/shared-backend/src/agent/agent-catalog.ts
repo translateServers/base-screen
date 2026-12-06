@@ -28,6 +28,9 @@ export type AgentCatalogData = 'scalar' | 'tabular' | 'none';
 export interface AgentCatalogProp {
   readonly kind: 'string' | 'number' | 'boolean' | 'enum';
   readonly values?: readonly string[];
+  /** 数值参数的声明范围；宿主上送时才有，用于提示词与夹取值。 */
+  readonly min?: number;
+  readonly max?: number;
 }
 
 export interface AgentCatalogRole {
@@ -392,7 +395,9 @@ export function renderCatalogPrompt(catalog: AgentCatalog): string {
             .map(([key, prop]) =>
               prop.kind === 'enum' && prop.values !== undefined
                 ? `${key}(${prop.values.join('/')})`
-                : `${key}(${prop.kind})`,
+                : prop.kind === 'number' && (prop.min !== undefined || prop.max !== undefined)
+                  ? `${key}(${prop.min ?? '…'}~${prop.max ?? '…'})`
+                  : `${key}(${prop.kind})`,
             )
             .join('、')}`,
         );
@@ -561,7 +566,17 @@ function readMaterial(
       props[key] = { kind: 'enum', values };
       continue;
     }
-    props[key] = { kind: kind as 'string' | 'number' | 'boolean' };
+    if (kind === 'number') {
+      const min = typeof prop?.min === 'number' && Number.isFinite(prop.min) ? prop.min : undefined;
+      const max = typeof prop?.max === 'number' && Number.isFinite(prop.max) ? prop.max : undefined;
+      props[key] = {
+        kind: 'number',
+        ...(min === undefined ? {} : { min }),
+        ...(max === undefined ? {} : { max }),
+      };
+      continue;
+    }
+    props[key] = { kind: kind as 'string' | 'boolean' };
   }
 
   const roles: AgentCatalogRole[] = [];

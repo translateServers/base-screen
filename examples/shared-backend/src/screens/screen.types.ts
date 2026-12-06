@@ -2,6 +2,8 @@
 export interface ScreenShape {
   readonly id: string;
   readonly name: string;
+  /** 归属案例宿主；资产包导出据此校验跨案例读取。 */
+  readonly caseName: string;
   readonly revision: number;
   readonly document: unknown;
   readonly createdAt: string;

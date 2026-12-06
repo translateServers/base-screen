@@ -27,11 +27,18 @@ const TABS: readonly DesignerSourcePickerTab[] = ['dataset', 'variable', 'fixed'
 
 export function renderSourceSheet(options: DesignerDataSourcePanelOptions): HTMLElement {
   const ownerDocument = options.panel.ownerDocument;
+  // 放大态依赖顶层 overlay host：没有宿主时退回原来的面板浮层，不输出跨不出面板的布局。
+  const expanded = options.sourcePickerExpanded === true && options.overlayHost !== undefined;
   const layer = ownerDocument.createElement('div');
-  layer.className = 'designer-source-sheet-layer';
+  layer.className = expanded
+    ? 'designer-source-sheet-layer designer-source-sheet-layer-expanded'
+    : 'designer-source-sheet-layer';
   layer.dataset.sourceSheet = 'true';
+  if (expanded) layer.dataset.sourceSheetExpanded = 'true';
   const sheet = ownerDocument.createElement('section');
-  sheet.className = 'designer-source-sheet';
+  sheet.className = expanded
+    ? 'designer-source-sheet designer-source-sheet-expanded'
+    : 'designer-source-sheet';
   sheet.setAttribute('role', 'dialog');
   sheet.setAttribute('aria-modal', 'true');
   sheet.setAttribute('aria-labelledby', 'designer-source-sheet-title');
@@ -50,7 +57,27 @@ export function renderSourceSheet(options: DesignerDataSourcePanelOptions): HTML
   close.dataset.sourceSheetClose = 'true';
   close.setAttribute('aria-label', DESIGNER_UI_TEXT.dataSource.pickerClose);
   close.innerHTML = designerIcon('close');
-  head.append(heading, close);
+  const headActions = ownerDocument.createElement('div');
+  headActions.className = 'designer-source-sheet-head-actions';
+  // 大弹框是数据集条目很多时的附加浏览方式：数据集页签可放大；展开后各页签都能收起。
+  if (expanded || options.sourcePickerTab === 'dataset') {
+    const expand = ownerDocument.createElement('button');
+    expand.type = 'button';
+    expand.className = 'designer-source-sheet-expand';
+    expand.dataset.sourceSheetExpand = 'true';
+    const label = expanded
+      ? DESIGNER_UI_TEXT.dataSource.pickerCollapse
+      : DESIGNER_UI_TEXT.dataSource.pickerExpand;
+    expand.setAttribute('aria-label', label);
+    expand.title = label;
+    expand.innerHTML = designerIcon('fit');
+    const text = ownerDocument.createElement('span');
+    text.textContent = label;
+    expand.appendChild(text);
+    headActions.appendChild(expand);
+  }
+  headActions.appendChild(close);
+  head.append(heading, headActions);
 
   const tabs = ownerDocument.createElement('div');
   tabs.className = 'designer-source-sheet-tabs';
@@ -92,18 +119,33 @@ export function renderSourceSheet(options: DesignerDataSourcePanelOptions): HTML
     body.appendChild(renderFixedEditor(ownerDocument, fixedDraft));
   } else {
     tools.appendChild(searchField(ownerDocument, options));
-    if (options.sourcePickerTab === 'dataset') {
+    const datasetExpanded = options.sourcePickerTab === 'dataset' && expanded;
+    // 放大态的分组在左轨常驻，不再重复渲染下拉。
+    if (options.sourcePickerTab === 'dataset' && !datasetExpanded) {
       const groupSelect = renderDatasetGroupSelect(options);
       if (groupSelect !== undefined) tools.appendChild(groupSelect);
     }
-    body.appendChild(
-      options.sourcePickerTab === 'variable'
-        ? renderVariableList(options)
-        : renderDatasetCatalogResults(options),
-    );
+    if (datasetExpanded) {
+      const groups = renderSourceSheetGroups(options);
+      if (groups !== undefined) {
+        body.classList.add('designer-source-sheet-split');
+        const results = ownerDocument.createElement('div');
+        results.className = 'designer-source-sheet-results';
+        results.appendChild(renderDatasetCatalogResults(options));
+        body.append(groups, results);
+      } else {
+        body.appendChild(renderDatasetCatalogResults(options));
+      }
+    } else {
+      body.appendChild(
+        options.sourcePickerTab === 'variable'
+          ? renderVariableList(options)
+          : renderDatasetCatalogResults(options),
+      );
+    }
   }
 
-  sheet.append(head, tabs, tools, body, renderFoot(ownerDocument, options, fixedDraft));
+  sheet.append(head, tabs, tools, body, renderFoot(ownerDocument, options, fixedDraft, expanded));
   layer.appendChild(sheet);
   return layer;
 }
@@ -136,6 +178,62 @@ function searchField(
   else input.dataset.datasetQuery = 'true';
   wrap.append(glyph, input);
   return wrap;
+}
+
+/**
+ * 放大选择器的分页控件：上一页 / 第 N 页 / 下一页。
+ * 页面切换由目录控制器按游标取整页，列表不会随着翻页无限追加。
+ */
+function renderDatasetPager(
+  ownerDocument: Document,
+  options: DesignerDataSourcePanelOptions,
+): HTMLElement {
+  const pager = ownerDocument.createElement('div');
+  pager.className = 'designer-source-sheet-pager';
+  pager.hidden = options.items.length === 0;
+  const previous = ownerDocument.createElement('button');
+  previous.type = 'button';
+  previous.className = 'designer-source-sheet-page';
+  previous.dataset.sourceSheetPage = 'previous';
+  previous.textContent = DESIGNER_UI_TEXT.dataSource.pickerPagePrevious;
+  previous.disabled = options.catalogHasPreviousPage !== true;
+  const label = ownerDocument.createElement('span');
+  label.className = 'designer-source-sheet-page-label';
+  label.dataset.sourceSheetPageLabel = '';
+  label.textContent = DESIGNER_UI_TEXT.dataSource.pickerPage((options.catalogPageIndex ?? 0) + 1);
+  const next = ownerDocument.createElement('button');
+  next.type = 'button';
+  next.className = 'designer-source-sheet-page';
+  next.dataset.sourceSheetPage = 'next';
+  next.textContent = DESIGNER_UI_TEXT.dataSource.pickerPageNext;
+  next.disabled = options.catalogHasNextPage !== true;
+  pager.append(previous, label, next);
+  return pager;
+}
+
+/**
+ * 放大态左侧的分组轨：常驻分组列表，替换窄浮层里的分组下拉。
+ * 宿主没有分组时不渲染（与下拉同一判据）。
+ */
+function renderSourceSheetGroups(options: DesignerDataSourcePanelOptions): HTMLElement | undefined {
+  if (options.groups === undefined || options.groups.length === 0) return undefined;
+  const ownerDocument = options.panel.ownerDocument;
+  const rail = ownerDocument.createElement('nav');
+  rail.className = 'designer-source-sheet-groups';
+  rail.setAttribute('aria-label', DESIGNER_UI_TEXT.dataset.group);
+  const current = options.groupId ?? '';
+  const appendOption = (id: string, label: string): void => {
+    const button = ownerDocument.createElement('button');
+    button.type = 'button';
+    button.className = 'designer-source-sheet-group-option';
+    button.dataset.sourceSheetGroupOption = id;
+    button.setAttribute('aria-pressed', String(current === id));
+    button.textContent = label;
+    rail.appendChild(button);
+  };
+  appendOption('', DESIGNER_UI_TEXT.dataset.allGroups);
+  for (const group of options.groups) appendOption(group.id, group.name);
+  return rail;
 }
 
 /** 变量页：一枚按钮一行（名称 + `{{ 路径 }}` 由宿主变量 id 表达）。 */
@@ -239,6 +337,7 @@ function renderFoot(
   ownerDocument: Document,
   options: DesignerDataSourcePanelOptions,
   fixedDraft: string,
+  expanded: boolean,
 ): HTMLElement {
   const foot = ownerDocument.createElement('footer');
   foot.className = 'designer-source-sheet-foot';
@@ -259,10 +358,21 @@ function renderFoot(
     apply.disabled = !checked.ok;
     actions.appendChild(apply);
   } else {
-    note.textContent =
-      options.sourcePickerTab === 'variable'
-        ? DESIGNER_UI_TEXT.dataSource.pickerVariableCount(options.variables.length)
-        : DESIGNER_UI_TEXT.dataSource.pickerDatasetCount(options.items.length);
+    if (options.sourcePickerTab === 'dataset') {
+      // 窄浮层与大选择器同一套分页：单页时按钮禁用但控件常驻，
+      // 作者在任何尺寸下都能看出目录是分页浏览的。脚注只报当前页条数/实时反馈。
+      note.textContent =
+        expanded && options.feedback.trim() !== ''
+          ? options.feedback
+          : DESIGNER_UI_TEXT.dataSource.pickerDatasetCount(options.items.length);
+      if (expanded) note.dataset.sourceSheetFeedback = 'true';
+      else note.dataset.sourceSheetDatasetCount = 'true';
+      // 分页条常驻：首帧目录还在加载时 items 为 0，控件也必须先在，
+      // 目录回包只更新页码与禁用态，不再有机会补建节点。
+      actions.appendChild(renderDatasetPager(ownerDocument, options));
+    } else {
+      note.textContent = DESIGNER_UI_TEXT.dataSource.pickerVariableCount(options.variables.length);
+    }
     const close = ownerDocument.createElement('button');
     close.type = 'button';
     close.className = 'designer-source-sheet-link';

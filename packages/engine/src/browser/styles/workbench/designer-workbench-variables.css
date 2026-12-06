@@ -92,6 +92,12 @@
   place-items: center;
 }
 
+/* 来源筛选独占工具条第二行：窄栏里搜索框与「新建」已经占满第一行。 */
+.variable-panel-filters {
+  flex: 1 0 100%;
+  min-width: 0;
+}
+
 .variable-button-glyph svg,
 .variable-detail-glyph svg,
 .variable-readonly svg,
@@ -330,6 +336,11 @@
   white-space: nowrap;
 }
 
+/* 引用数徽标：形态来自共享徽标原语，这里只保证它不被变量名挤掉。 */
+.variable-row-references {
+  flex: none;
+}
+
 /* 右侧只读值：与原型 .variable-value 同档（等宽 12px、弱文本、右对齐）。 */
 .variable-row-context {
   display: flex;
@@ -352,7 +363,8 @@
   white-space: nowrap;
 }
 
-/* 操作簇与值共位：悬停/聚焦时盖住值，静止态保持单行读数。 */
+/* 操作簇与值共位：悬停/聚焦时盖住值右侧，值本身不再淡出——避免「读数消失」的跳变，
+   被盖住的部分仍有 data-tip 兜底。 */
 .variable-row-actions {
   position: absolute;
   top: 5px;
@@ -363,8 +375,8 @@
   gap: 1px;
   padding: var(--designer-space-1);
   border-radius: var(--designer-radius-3);
-  background: var(--designer-surface-control-hover);
-  box-shadow: -10px 0 12px -5px var(--designer-surface-control-hover);
+  background: var(--designer-surface-panel);
+  box-shadow: -10px 0 12px -5px var(--designer-surface-panel);
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--designer-motion);
@@ -375,12 +387,6 @@
 .variable-row[data-expanded="true"] .variable-row-actions {
   opacity: 1;
   pointer-events: auto;
-}
-
-.variable-row-header:hover .variable-row-context,
-.variable-row-header:focus-within .variable-row-context,
-.variable-row[data-expanded="true"] .variable-row-context {
-  opacity: 0;
 }
 
 .variable-row-actions .variable-button-label,

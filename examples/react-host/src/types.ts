@@ -4,10 +4,61 @@ import type { ScreenDocument } from 'base-screen/contracts';
 export interface ScreenShape {
   readonly id: string;
   readonly name: string;
+  /** 归属案例宿主；资产包导出/导入按它校验。 */
+  readonly caseName: string;
   readonly revision: number;
   readonly document: ScreenDocument;
   readonly createdAt: string;
   readonly updatedAt: string;
+}
+
+/** 资产包清单：与 shared-backend 的 ScreenBundleManifest 逐字段对齐。 */
+export interface ScreenBundleMaterialEntryShape {
+  readonly type: string;
+  readonly name: string;
+  readonly file: string;
+}
+
+export interface ScreenBundleAssetEntryShape {
+  readonly id: string;
+  readonly name: string;
+  readonly mimeType: string;
+  readonly byteSize: number;
+  readonly temporary: boolean;
+  readonly file: string;
+}
+
+export interface ScreenBundleManifestShape {
+  readonly format: string;
+  readonly version: number;
+  readonly exportedAt: string;
+  readonly source: {
+    readonly hostCase: string;
+    readonly screenId: string;
+    readonly screenName: string;
+    readonly revision: number;
+  };
+  readonly documentFile: string;
+  readonly materials: readonly ScreenBundleMaterialEntryShape[];
+  readonly assets: readonly ScreenBundleAssetEntryShape[];
+  readonly datasets: readonly { readonly datasetId: string }[];
+  readonly hostMaterials: readonly { readonly type: string }[];
+  readonly missingAssets: readonly string[];
+}
+
+export interface ScreenBundleWarningShape {
+  readonly code: string;
+  readonly message: string;
+  readonly detail?: Readonly<Record<string, unknown>>;
+}
+
+export interface ScreenBundleImportResultShape {
+  readonly screen: ScreenShape;
+  readonly warnings: readonly ScreenBundleWarningShape[];
+  readonly installedMaterials: readonly string[];
+  readonly reusedMaterials: readonly string[];
+  readonly importedAssets: number;
+  readonly requiredHostMaterials: readonly string[];
 }
 
 export interface ScreenSummaryShape {

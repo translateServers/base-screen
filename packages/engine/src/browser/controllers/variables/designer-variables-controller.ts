@@ -12,11 +12,16 @@ import {
   ensureDesignerVariableInspector,
   renderDesignerVariableInspector,
   renderDesignerVariableRowMenu,
+  repositionDesignerVariableOverlays,
 } from '../../dom/designer-variable-inspector-dom.js';
 import {
   type DesignerVariablesDraft,
   renderDesignerVariables,
 } from '../../dom/designer-variables-dom.js';
+import {
+  syncHostCatalog,
+  syncVariableSourceCard,
+} from '../../dom/designer-variables-editor-dom.js';
 import { DesignerVariableCatalogController } from './designer-variable-catalog-controller.js';
 import { DesignerVariableEditorController } from './designer-variable-editor-controller.js';
 
@@ -40,10 +45,12 @@ export class DesignerVariablesController {
   #expandedReferenceId: string | undefined;
   #menuIndex: number | undefined;
   #lastDocument: ScreenDocument | undefined;
+  #ownerWindow: Window | undefined;
   readonly #touchedFields = new Set<'name' | 'description' | 'value' | 'interval'>();
   readonly #validationTimers: Partial<
     Record<'name' | 'description' | 'value' | 'interval', ReturnType<typeof setTimeout>>
   > = {};
+  #catalogQueryTimer: ReturnType<typeof setTimeout> | undefined;
   readonly #catalog: DesignerVariableCatalogController;
   readonly #editor: DesignerVariableEditorController;
 
@@ -52,6 +59,7 @@ export class DesignerVariablesController {
       getHostCatalogPort: () => callbacks.getHostCatalogPort?.(),
       report: (diagnostics) => callbacks.report({ ok: false, diagnostics }),
       render: () => this.render(),
+      renderCatalog: () => this.patchCatalog(),
     });
     this.#editor = new DesignerVariableEditorController({
       getDocument: () => this.#lastDocument ?? callbacks.getDocument(),
@@ -66,16 +74,23 @@ export class DesignerVariablesController {
 
   connect(panel: HTMLElement): void {
     this.#inspector?.layer.remove?.();
+    this.#detachViewport();
     this.#panel = panel;
     this.#scope =
       this.callbacks.getOverlayHost?.() ??
       (typeof panel.closest === 'function' ? panel.closest<HTMLElement>('.designer') : null) ??
       panel;
     this.#inspector = undefined;
+    this.#ownerWindow = panel.ownerDocument.defaultView ?? undefined;
+    // 浮层几何依赖可见区：窗口尺寸或页面滚动变化时只重算位置，不重建内容。
+    this.#ownerWindow?.addEventListener('resize', this.#onViewportChange);
+    this.#ownerWindow?.addEventListener('scroll', this.#onViewportChange, { passive: true });
     this.render();
   }
 
   release(): void {
+    this.#detachViewport();
+    this.#clearCatalogQueryTimer();
     this.#inspector?.layer.remove?.();
     this.#inspector = undefined;
     this.#panel = undefined;
@@ -89,13 +104,35 @@ export class DesignerVariablesController {
     this.#editor.reset();
   }
 
+  /**
+   * 关闭变量表单浮层：从设计切到蓝图等非画布模式时调用。
+   * 不把焦点交回变量面板（面板已被蓝图替换），只收起编辑器、详情与行菜单。
+   */
+  closeInspector(): void {
+    if (
+      !this.hasActiveEditor() &&
+      this.#expandedVariableId === undefined &&
+      this.#menuIndex === undefined
+    ) {
+      return;
+    }
+    this.#clearCatalogQueryTimer();
+    this.#menuIndex = undefined;
+    this.#expandedVariableId = undefined;
+    this.#expandedReferenceId = undefined;
+    this.#editor.reset();
+    this.#catalog.clear();
+    this.clearLiveValidation();
+    this.render();
+  }
+
   render(): void {
     const panel = this.#panel;
     if (panel === undefined) return;
     if (!this.hasActiveEditor()) this.clearLiveValidation();
     const document = this.callbacks.getDocument();
     this.#lastDocument = document;
-    const draft = this.currentDraft();
+    const draft = this.currentDraft(this.disclosureState());
     renderDesignerVariables(panel, document, draft);
     const scope = this.#scope ?? panel;
     const inspector = ensureDesignerVariableInspector(scope);
@@ -104,7 +141,69 @@ export class DesignerVariablesController {
     renderDesignerVariableRowMenu(inspector, panel, document, draft);
   }
 
-  currentDraft(): DesignerVariablesDraft {
+  /**
+   * 目录局部刷新：只重绘目录子树，搜索框节点与折叠态保持不变。
+   * 目录不在浮层里（例如编辑器已关闭）时退回全量重绘。
+   */
+  private patchCatalog(): void {
+    const scope = this.#scope ?? this.#panel;
+    if (scope === undefined) return;
+    const section = scope.querySelector<HTMLElement>('[data-variable-catalog]') ?? null;
+    if (section !== null) {
+      syncHostCatalog(section, this.currentDraft().create);
+      return;
+    }
+    // 表单态没有目录节点：目录在后台加载完成时只回填来源卡片，不重绘整张表单，
+    // 否则正在输入的名称/说明会随一次目录回包丢焦点。
+    syncVariableSourceCard(scope, this.currentDraft().create);
+  }
+
+  readonly #onViewportChange = (): void => {
+    const panel = this.#panel;
+    const inspector = this.#inspector;
+    if (panel === undefined || inspector === undefined) return;
+    repositionDesignerVariableOverlays(inspector, panel);
+  };
+
+  #detachViewport(): void {
+    this.#ownerWindow?.removeEventListener('resize', this.#onViewportChange);
+    this.#ownerWindow?.removeEventListener('scroll', this.#onViewportChange);
+    this.#ownerWindow = undefined;
+  }
+
+  /**
+   * 目录搜索：输入停顿 220ms 再向后端要第一页。
+   *
+   * 上千条目录靠搜索收窄范围，而不是把整页结果一次拉完；每次键入都发请求会
+   * 让宿主在输入法组合期间反复查询，旧请求即使被 abort 也占用连接与权限校验。
+   */
+  #scheduleCatalogQuery(query: string): void {
+    this.#clearCatalogQueryTimer();
+    this.#catalogQueryTimer = setTimeout(() => {
+      this.#catalogQueryTimer = undefined;
+      this.#catalog.updateQuery(query);
+    }, 220);
+  }
+
+  #clearCatalogQueryTimer(): void {
+    if (this.#catalogQueryTimer === undefined) return;
+    clearTimeout(this.#catalogQueryTimer);
+    this.#catalogQueryTimer = undefined;
+  }
+
+  /** 全量重绘前快照折叠态，重绘后回填，避免用户展开的运行选项被重置为收起。 */
+  private disclosureState(): { runOpen?: boolean | undefined } {
+    const scope = this.#scope ?? this.#panel;
+    if (scope === undefined) return {};
+    const run = scope.querySelector<HTMLElement>('[data-variable-run-section]');
+    return {
+      ...(run === null ? {} : { runOpen: (run as HTMLDetailsElement).open === true }),
+    };
+  }
+
+  currentDraft(
+    disclosure: { catalogOpen?: boolean | undefined; runOpen?: boolean | undefined } = {},
+  ): DesignerVariablesDraft {
     const document = this.#lastDocument ?? this.callbacks.getDocument();
     const catalog = this.#catalog.view;
     const editor = this.#editor.view;
@@ -135,16 +234,22 @@ export class DesignerVariablesController {
         description: editor.createDescription,
         valueSource: editor.createValueSource,
         sourceId: editor.selectedSourceId,
-        processorId: editor.createProcessorId,
+        catalogOpen: editor.catalogOpen,
+        catalogExpanded: editor.catalogExpanded,
         controlled: editor.createControlled,
         autoUpdate: editor.createAutoUpdate,
         autoUpdateInterval: editor.createAutoUpdateInterval,
         catalogQuery: catalog.query,
         catalogItems: catalog.items,
         catalogCursor: catalog.nextCursor,
+        catalogPageIndex: catalog.pageIndex,
+        catalogHasPreviousPage: catalog.hasPreviousPage,
+        catalogHasNextPage: catalog.hasNextPage,
         catalogFeedback: catalog.feedback,
+        catalogStatus: catalog.status,
         previewStatus: catalog.previewStatus,
         previewSummary: catalog.previewSummary,
+        ...disclosure,
       },
       renamingIndex: editor.renamingIndex,
       editingDescriptionIndex: editor.editingDescriptionIndex,
@@ -196,6 +301,7 @@ export class DesignerVariablesController {
       case 'create-type-static':
       case 'create-type-data-source':
       case 'create-type-url-query':
+        this.#clearCatalogQueryTimer();
         this.#editor.switchCreateType(
           action === 'create-type-static'
             ? 'static'
@@ -205,17 +311,66 @@ export class DesignerVariablesController {
         );
         return true;
       case 'select-host':
+        this.#clearCatalogQueryTimer();
         this.#editor.captureCreateInputs();
         void this.#editor.selectHost(actionTarget!.dataset.sourceId ?? '');
         return true;
-      case 'catalog-more':
-        this.#editor.captureCreateInputs();
-        this.#catalog.loadMore();
+      case 'open-catalog':
+        this.#editor.openCatalog();
         return true;
+      case 'close-catalog':
+        this.#clearCatalogQueryTimer();
+        this.#editor.closeCatalog();
+        return true;
+      case 'expand-catalog':
+        this.#editor.expandCatalog();
+        return true;
+      case 'collapse-catalog':
+        this.#editor.collapseCatalog();
+        return true;
+      case 'clear-catalog-search': {
+        this.#clearCatalogQueryTimer();
+        const input =
+          this.#scope?.querySelector<HTMLInputElement>('[data-variable-catalog-search]') ?? null;
+        if (input !== null) input.value = '';
+        this.#catalog.updateQuery('');
+        input?.focus();
+        return true;
+      }
+      case 'catalog-next':
+        this.#editor.captureCreateInputs();
+        this.#catalog.nextPage();
+        return true;
+      case 'catalog-previous':
+        this.#editor.captureCreateInputs();
+        this.#catalog.previousPage();
+        return true;
+      case 'catalog-retry':
+        this.#editor.captureCreateInputs();
+        this.#catalog.retry();
+        return true;
+      case 'filter-all':
+      case 'filter-static':
+      case 'filter-data-source':
+      case 'filter-url-query': {
+        this.#typeFilter =
+          action === 'filter-all'
+            ? 'all'
+            : action === 'filter-static'
+              ? 'static'
+              : action === 'filter-data-source'
+                ? 'data-source'
+                : 'url-query';
+        this.#menuIndex = undefined;
+        this.renderAndFocus(`[data-variable-action="${action}"]`);
+        return true;
+      }
       case 'cancel':
+        this.#clearCatalogQueryTimer();
         this.#editor.cancel(index);
         return true;
       case 'close-inspector':
+        this.#clearCatalogQueryTimer();
         this.#menuIndex = undefined;
         if (this.hasActiveEditor()) {
           this.#editor.cancel(index);
@@ -344,7 +499,7 @@ export class DesignerVariablesController {
     }
     if (target.dataset.variableCatalogSearch !== undefined) {
       this.#editor.captureCreateInputs();
-      this.#catalog.updateQuery(target.value);
+      this.#scheduleCatalogQuery(target.value);
       return true;
     }
     const field = liveFieldForInput(target);
@@ -414,17 +569,7 @@ export class DesignerVariablesController {
       }
       return true;
     }
-    if (target.dataset.variableTypeFilter === undefined) return false;
-    if (
-      target.value !== 'all' &&
-      target.value !== 'static' &&
-      target.value !== 'data-source' &&
-      target.value !== 'url-query'
-    )
-      return false;
-    this.#typeFilter = target.value;
-    this.renderAndFocus('[data-variable-type-filter]');
-    return true;
+    return false;
   }
 
   onKeyDown(event: KeyboardEvent): boolean {
@@ -467,6 +612,49 @@ export class DesignerVariablesController {
           const delta = event.key === 'ArrowDown' ? 1 : -1;
           items[(current + delta + items.length) % items.length]?.focus();
         }
+        return true;
+      }
+    }
+    if (
+      target instanceof HTMLElement &&
+      !event.isComposing &&
+      target.closest('[data-variable-catalog-picker]') !== null
+    ) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        this.#clearCatalogQueryTimer();
+        this.#editor.closeCatalog();
+        return true;
+      }
+      if (
+        !event.altKey &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.shiftKey &&
+        (event.key === 'ArrowDown' ||
+          event.key === 'ArrowUp' ||
+          event.key === 'Home' ||
+          event.key === 'End')
+      ) {
+        event.preventDefault();
+        const options = [
+          ...(this.#scope?.querySelectorAll<HTMLElement>('[data-variable-action="select-host"]') ??
+            []),
+        ];
+        if (options.length === 0) return true;
+        const root = target.getRootNode() as Document | ShadowRoot;
+        const current = options.indexOf(root.activeElement as HTMLElement);
+        let next = current;
+        if (event.key === 'ArrowDown') {
+          next = current < 0 ? 0 : Math.min(current + 1, options.length - 1);
+        } else if (event.key === 'ArrowUp') {
+          next = current < 0 ? options.length - 1 : Math.max(current - 1, 0);
+        } else if (event.key === 'Home') {
+          next = 0;
+        } else {
+          next = options.length - 1;
+        }
+        options[next]?.focus();
         return true;
       }
     }

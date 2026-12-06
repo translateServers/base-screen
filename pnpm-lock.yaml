@@ -177,6 +177,9 @@ importers:
       class-validator:
         specifier: ^0.15.1
         version: 0.15.1
+      fflate:
+        specifier: ^0.8.3
+        version: 0.8.3
       reflect-metadata:
         specifier: ^0.2.2
         version: 0.2.2
@@ -317,6 +320,9 @@ importers:
       echarts:
         specifier: ^6.1.0
         version: 6.1.0
+      fflate:
+        specifier: ^0.8.3
+        version: 0.8.3
       typescript:
         specifier: 5.9.3
         version: 5.9.3

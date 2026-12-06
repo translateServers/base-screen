@@ -160,7 +160,8 @@ details:not([open]) .designer-panel-section-disclosure {
 .designer-empty-actions {
   display: grid;
   justify-items: center;
-  gap: var(--designer-space-1);
+  /* 多个入口纵向堆叠时，2px 会让相邻按钮看起来贴在一起；按 8px 的档位给出可辨间距。 */
+  gap: var(--designer-space-4);
   margin-top: var(--designer-space-3);
 }
 
@@ -299,7 +300,9 @@ details:not([open]) .designer-panel-section-disclosure {
 /* 右栏检查器：分区标题、能力摘要与高级面板的节奏集中在这里。
    标题小号、次级色、不画发丝线——层级由留白与字重承担，长表单不再被一排横线
    切成分段控件清单。 */
-.properties .inspector-pane .designer-panel-section-title {
+.properties .inspector-pane .designer-panel-section-title,
+.variable-editor .designer-panel-section-title,
+.variable-row[data-variable-editor] .designer-panel-section-title {
   margin-bottom: var(--designer-space-3);
   color: var(--designer-text-muted);
   font-size: var(--designer-font-size-xs);
@@ -307,11 +310,15 @@ details:not([open]) .designer-panel-section-disclosure {
   letter-spacing: 0.04em;
 }
 
-.properties .inspector-pane .designer-panel-section-title::after {
+.properties .inspector-pane .designer-panel-section-title::after,
+.variable-editor .designer-panel-section-title::after,
+.variable-row[data-variable-editor] .designer-panel-section-title::after {
   display: none;
 }
 
-.properties .inspector-pane .designer-panel-section + .designer-panel-section {
+.properties .inspector-pane .designer-panel-section + .designer-panel-section,
+.variable-editor .designer-panel-section + .designer-panel-section,
+.variable-row[data-variable-editor] .designer-panel-section + .designer-panel-section {
   border-top: 0;
 }
 
@@ -353,9 +360,9 @@ details:not([open]) .designer-panel-section-disclosure {
   gap: var(--designer-space-2);
 }
 
-.properties
-  .inspector-pane
-  details:not([open])
+/* 收起的分区在标题行显示摘要：分区的折叠态读数属于组件本身，不绑定所在面板。
+   展开时摘要让位给内容，由上面的 display: none 兜底。 */
+.designer-inspector-disclosure:not([open])
   > .designer-inspector-section-title
   > .designer-inspector-section-meta {
   display: inline-block;

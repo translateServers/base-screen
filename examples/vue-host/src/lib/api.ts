@@ -15,6 +15,7 @@ import type {
   MetricRanking,
   MetricSeries,
   OnlineMaterialPackageShape,
+  ScreenBundleImportResultShape,
   ScreenShape,
   ScreenSummaryShape,
   TabularDataset,
@@ -131,6 +132,9 @@ export interface AgentMaterialRepairShape {
 export interface AgentCatalogPropShape {
   readonly kind: 'string' | 'number' | 'boolean' | 'enum';
   readonly values?: readonly string[];
+  /** 数值参数的声明范围：编译器按它夹取值，模型写超范围不会把整份渲染打回。 */
+  readonly min?: number;
+  readonly max?: number;
 }
 
 export interface AgentCatalogMaterialShape {
@@ -245,6 +249,8 @@ export interface AgentActInputShape {
   readonly screenId?: string;
   readonly catalog?: AgentCatalogShape;
   readonly references?: readonly ScreenIntentReference[];
+  /** 参考图素材 id：后端读取图片内容，作为多模态输入交给模型。 */
+  readonly referenceImages?: readonly string[];
   readonly canvas?: {
     readonly backgroundColor?: string;
     readonly background?: ScreenCanvasBackground;
@@ -326,12 +332,17 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<A
 export interface AgentStreamHandlers {
   /** 模型进度态：`thinking` 推理中（不展示推理内容）、`writing` 开始写正文。 */
   readonly onStatus?: (phase: 'thinking' | 'writing') => void;
-  /** 骨架写齐：标题、副标题、风格与版面骨架。 */
+  /**
+   * 骨架写齐：标题、副标题、风格与版面骨架。
+   * 参考图还原没有 `layout`，用 `freeform: true` + 画布底色代替，宿主按 items 逐项落稿。
+   */
   readonly onSkeleton?: (head: {
     readonly title: string;
     readonly subtitle: string;
     readonly style?: string;
-    readonly layout: unknown;
+    readonly layout?: unknown;
+    readonly freeform?: true;
+    readonly canvas?: unknown;
   }) => void;
   /** 又写完一个指标或块：位置路径 + 值。 */
   readonly onItem?: (path: string, value: unknown) => void;
@@ -377,14 +388,18 @@ async function requestStream<T>(
           subtitle?: unknown;
           style?: unknown;
           layout?: unknown;
+          freeform?: unknown;
+          canvas?: unknown;
         } | null;
         if (typeof head?.title !== 'string' || typeof head.subtitle !== 'string') return;
-        if (head.layout === undefined) return;
+        if (head.layout === undefined && head.freeform !== true) return;
         handlers.onSkeleton?.({
           title: head.title,
           subtitle: head.subtitle,
           ...(typeof head.style === 'string' ? { style: head.style } : {}),
-          layout: head.layout,
+          ...(head.layout === undefined ? {} : { layout: head.layout }),
+          ...(head.freeform === true ? { freeform: true as const } : {}),
+          ...(head.canvas === undefined ? {} : { canvas: head.canvas }),
         });
       } else if (event === 'item') {
         const item = data as { path?: unknown; value?: unknown } | null;
@@ -464,6 +479,26 @@ async function requestForm<T>(path: string, body: FormData): Promise<ApiResult<T
   }
 }
 
+/** 二进制下载单独走一条路径：失败时仍读 JSON 错误体，成功时返回 Blob。 */
+async function requestBlob(path: string, signal?: AbortSignal): Promise<ApiResult<Blob>> {
+  try {
+    const response = await fetch(`${resolveApiBase()}${path}`, {
+      headers: { Accept: 'application/zip' },
+      ...(signal === undefined ? {} : { signal }),
+    });
+    if (!response.ok) {
+      const payload: unknown = await response.json().catch(() => null);
+      return { ok: false, error: toApiError(payload, response.status) };
+    }
+    return { ok: true, data: await response.blob() };
+  } catch (error: unknown) {
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      return { ok: false, error: { code: 'ABORTED', message: '请求已取消。', status: 0 } };
+    }
+    return { ok: false, error: NETWORK_ERROR };
+  }
+}
+
 function toApiError(payload: unknown, status: number): ApiError {
   if (payload !== null && typeof payload === 'object') {
     const record = payload as Record<string, unknown>;
@@ -507,6 +542,7 @@ export interface DatasetListQuery {
   readonly query?: string;
   readonly groupId?: string;
   readonly limit?: number;
+  readonly cursor?: string;
 }
 
 /** 数据集 query 参数：键是基座求值后的纯值（字符串/数字），由调用方拼。 */
@@ -592,6 +628,24 @@ export const api = {
     }),
   deleteScreen: (id: string): Promise<ApiResult<{ ok: true }>> =>
     request(`/screens/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  /** 资产包下载：zip 二进制，失败体仍是 JSON。 */
+  getScreenBundle: (id: string, signal?: AbortSignal): Promise<ApiResult<Blob>> =>
+    requestBlob(
+      `/screens/${encodeURIComponent(id)}/bundle${toSearch({ case: materialPackageCase })}`,
+      signal,
+    ),
+  /** 资产包导入：创建新屏；素材 URL 重写按当前 API Base 落地。 */
+  importScreenBundle: (file: File): Promise<ApiResult<ScreenBundleImportResultShape>> => {
+    const form = new FormData();
+    form.append('file', file);
+    return requestForm(
+      `/screens/import-bundle${toSearch({
+        case: materialPackageCase,
+        assetBaseUrl: resolveApiBase(),
+      })}`,
+      form,
+    );
+  },
   /**
    * 示例智能体生成并创建一屏，保留列表页的创建行为。
    *
@@ -612,6 +666,7 @@ export const api = {
     references?: readonly ScreenIntentReference[],
     signal?: AbortSignal,
     repair?: AgentRepairRequestShape,
+    referenceImages?: readonly string[],
   ): Promise<ApiResult<AgentIntentShape>> =>
     request('/agent/candidate', {
       method: 'POST',
@@ -621,6 +676,9 @@ export const api = {
         ...(catalog === undefined ? {} : { catalog }),
         ...(references === undefined || references.length === 0 ? {} : { references }),
         ...(repair === undefined ? {} : { repair }),
+        ...(referenceImages === undefined || referenceImages.length === 0
+          ? {}
+          : { referenceImages }),
       },
       ...(signal === undefined ? {} : { signal }),
     }),
@@ -764,10 +822,13 @@ export const api = {
     type: string,
     body: { readonly name: string; readonly source: string; readonly revision: number },
   ): Promise<ApiResult<{ draft: ComponentDraftShape }>> =>
-    request(`/component-drafts/${encodeURIComponent(type)}${toSearch({ case: materialPackageCase })}`, {
-      method: 'PUT',
-      body,
-    }),
+    request(
+      `/component-drafts/${encodeURIComponent(type)}${toSearch({ case: materialPackageCase })}`,
+      {
+        method: 'PUT',
+        body,
+      },
+    ),
   deleteComponentDraft: (type: string): Promise<ApiResult<{ deleted: true; type: string }>> =>
     request(
       `/component-drafts/${encodeURIComponent(type)}${toSearch({ case: materialPackageCase })}`,
@@ -792,10 +853,13 @@ export const api = {
     definition: Record<string, unknown>,
     revision: number,
   ): Promise<ApiResult<{ fragment: ComponentFragmentShape }>> =>
-    request(`/component-fragments/${encodeURIComponent(id)}${toSearch({ case: materialPackageCase })}`, {
-      method: 'PUT',
-      body: { definition, revision },
-    }),
+    request(
+      `/component-fragments/${encodeURIComponent(id)}${toSearch({ case: materialPackageCase })}`,
+      {
+        method: 'PUT',
+        body: { definition, revision },
+      },
+    ),
   deleteComponentFragment: (id: string): Promise<ApiResult<{ deleted: true; id: string }>> =>
     request(
       `/component-fragments/${encodeURIComponent(id)}${toSearch({ case: materialPackageCase })}`,
@@ -814,7 +878,7 @@ export const api = {
     signal?: AbortSignal,
   ): Promise<ApiResult<DatasetCatalog>> =>
     request(
-      `/datasets${toSearch({ query: query.query, groupId: query.groupId, limit: query.limit })}`,
+      `/datasets${toSearch({ query: query.query, groupId: query.groupId, limit: query.limit, cursor: query.cursor })}`,
       signal === undefined ? {} : { signal },
     ),
   describeDataset: (

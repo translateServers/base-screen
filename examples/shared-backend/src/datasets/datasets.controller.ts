@@ -34,7 +34,7 @@ export class DatasetsController {
   @Get()
   @ApiOperation({ summary: '数据集目录：内置 + 已就绪的自建（含分组）' })
   list(@Query() query: ListDatasetsDto): Promise<CatalogShape> {
-    return this.catalog.list(query.query, query.groupId, query.limit);
+    return this.catalog.list(query.query, query.groupId, query.limit, query.cursor);
   }
 
   /**

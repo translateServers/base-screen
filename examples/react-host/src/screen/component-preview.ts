@@ -1,4 +1,6 @@
-import type { ScreenSize } from 'base-screen/contracts';
+import type { ScreenJsonObject, ScreenLevelTone, ScreenSize } from 'base-screen/contracts';
+import { screenStatePresetStyle } from 'base-screen/core';
+import { readDesignerStatePresetSource } from 'base-screen/engine';
 import type {
   BaseScreenFragmentDefinition,
   BaseScreenMaterialCatalog,
@@ -158,6 +160,17 @@ export function previewDataState(
         ? { status: 'idle' }
         : { status: 'ready', value: manifest.defaultData ?? null };
   }
+}
+
+/**
+ * 「按分级生成状态」会预置覆盖的样式：规则在 core（`screenStatePresetStyle`），
+ * 键表由 engine 从清单读出——预览与画布上生成状态用的是同一套。
+ */
+export function stateToneStyle(compiled: CompiledPreview, tone: ScreenLevelTone): ScreenJsonObject {
+  return {
+    ...(compiled.manifest.defaultStyle ?? {}),
+    ...screenStatePresetStyle(readDesignerStatePresetSource(compiled.manifest), tone),
+  };
 }
 
 export interface PreviewRenderInput {

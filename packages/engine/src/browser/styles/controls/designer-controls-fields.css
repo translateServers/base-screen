@@ -84,6 +84,16 @@
   grid-column: 1 / -1;
 }
 
+/* 字段错误属于控件，不是标签行的一部分：与控件列左对齐，字号降到副文本档。
+   堆叠字段没有独立控件列，仍然横跨整行。 */
+.designer-field:has(> .designer-field-control):not(.designer-field-stacked)
+> .designer-field-message {
+  grid-column: 2;
+  margin-top: var(--designer-space-1);
+  font-size: var(--designer-font-size-xs);
+  line-height: 1.6;
+}
+
 .designer-field-control {
   display: flex;
   min-width: 0;

@@ -18,6 +18,11 @@ interface DesignerVariableCatalogCallbacks {
   readonly getHostCatalogPort: () => ScreenHostCatalogPort | undefined;
   readonly report: (diagnostics: readonly ScreenDiagnostic[]) => void;
   readonly render: () => void;
+  /**
+   * 目录局部刷新：只重绘目录子树。查询与分页走这里，搜索框节点与折叠态因此保持不变；
+   * 缺省时退回全量重绘。
+   */
+  readonly renderCatalog?: () => void;
 }
 
 /**
@@ -32,6 +37,8 @@ export class DesignerVariableCatalogController {
   #listGeneration = 0;
   #detailGeneration = 0;
   #listed = false;
+  #pageCursors: (string | undefined)[] = [undefined];
+  #pageIndex = 0;
   #view: DesignerVariableCatalogView = emptyView();
   readonly #descriptors = new Map<string, ScreenHostCatalogDescriptor>();
 
@@ -49,11 +56,30 @@ export class DesignerVariableCatalogController {
   updateQuery(query: string): void {
     if (query === this.#view.query) return;
     this.#view = { ...emptyView(), query };
-    if (this.#listed) void this.#list(undefined);
+    this.#pageCursors = [undefined];
+    this.#pageIndex = 0;
+    if (this.#listed) void this.#list(undefined, false, 0);
   }
 
-  loadMore(): void {
-    if (this.#view.nextCursor !== undefined) void this.#list(this.#view.nextCursor);
+  nextPage(): void {
+    const cursor = this.#view.nextCursor;
+    if (cursor === undefined) return;
+    this.#pageCursors[this.#pageIndex + 1] = cursor;
+    void this.#list(cursor, true, this.#pageIndex + 1);
+  }
+
+  previousPage(): void {
+    if (this.#pageIndex === 0) return;
+    const pageIndex = this.#pageIndex - 1;
+    void this.#list(this.#pageCursors[pageIndex], true, pageIndex);
+  }
+
+  /** 失败或不可用后的显式重试：重新拉第一页。 */
+  retry(): void {
+    this.#listed = true;
+    this.#pageCursors = [undefined];
+    this.#pageIndex = 0;
+    void this.#list(undefined, true, 0);
   }
 
   async select(sourceId: string): Promise<ScreenHostCatalogDescriptor | undefined> {
@@ -151,6 +177,8 @@ export class DesignerVariableCatalogController {
     this.#detailGeneration++;
     this.#descriptors.clear();
     this.#listed = false;
+    this.#pageCursors = [undefined];
+    this.#pageIndex = 0;
     this.#view = emptyView();
   }
 
@@ -164,19 +192,27 @@ export class DesignerVariableCatalogController {
     this.callbacks.render();
   }
 
-  async #list(cursor: string | undefined): Promise<void> {
+  async #list(cursor: string | undefined, replace = false, pageIndex = 0): Promise<void> {
     const port = this.callbacks.getHostCatalogPort();
     if (port === undefined || !this.#listed) {
-      this.#view = { ...this.#view, feedback: DESIGNER_UI_TEXT.variables.catalogUnavailable };
-      this.callbacks.render();
+      this.#view = {
+        ...this.#view,
+        feedback: DESIGNER_UI_TEXT.variables.catalogUnavailable,
+        status: 'unavailable',
+      };
+      this.#renderList();
       return;
     }
     this.#listController?.abort();
     const controller = new AbortController();
     const generation = ++this.#listGeneration;
     this.#listController = controller;
-    this.#view = { ...this.#view, feedback: DESIGNER_UI_TEXT.variables.catalogLoading };
-    this.callbacks.render();
+    this.#view = {
+      ...this.#view,
+      feedback: DESIGNER_UI_TEXT.variables.catalogLoading,
+      status: 'loading',
+    };
+    this.#renderList();
     try {
       const result = await port.list({
         query: this.#view.query,
@@ -188,42 +224,60 @@ export class DesignerVariableCatalogController {
       this.#listController = undefined;
       if (!result.ok) {
         this.callbacks.report(result.diagnostics);
-        this.#view = { ...this.#view, feedback: DESIGNER_UI_TEXT.variables.catalogFailed };
-        this.callbacks.render();
+        this.#setListFailure();
         return;
       }
       const parsed = parseScreenHostCatalogPage(result.value);
       if (!parsed.ok) {
         this.callbacks.report(parsed.diagnostics);
-        this.#view = { ...this.#view, feedback: DESIGNER_UI_TEXT.variables.catalogFailed };
-        this.callbacks.render();
+        this.#setListFailure();
+        return;
+      }
+      const pageItems = parsed.value.items;
+      const priorIds =
+        replace && cursor !== undefined ? this.#view.items.map((item) => item.sourceId) : [];
+      const pageIds = pageItems.map((item) => item.sourceId);
+      if (new Set([...priorIds, ...pageIds]).size !== priorIds.length + pageIds.length) {
+        this.callbacks.report([catalogDiagnostic('Host catalog page repeats an existing id.')]);
+        this.#setListFailure();
         return;
       }
       const items =
-        cursor === undefined ? parsed.value.items : [...this.#view.items, ...parsed.value.items];
-      if (new Set(items.map(({ sourceId }) => sourceId)).size !== items.length) {
-        this.callbacks.report([catalogDiagnostic('Host catalog page repeats an existing id.')]);
-        this.#view = { ...this.#view, feedback: DESIGNER_UI_TEXT.variables.catalogFailed };
-        this.callbacks.render();
-        return;
-      }
+        cursor === undefined || replace ? pageItems : [...this.#view.items, ...pageItems];
+      this.#pageIndex = pageIndex;
       this.#view = {
         ...this.#view,
         items,
         nextCursor: parsed.value.nextCursor,
+        pageIndex,
+        hasPreviousPage: pageIndex > 0,
+        hasNextPage: parsed.value.nextCursor !== undefined,
         feedback:
           items.length === 0
             ? DESIGNER_UI_TEXT.variables.catalogEmpty
             : DESIGNER_UI_TEXT.variables.catalogShown(items.length),
+        status: items.length === 0 ? 'empty' : 'ready',
       };
-      this.callbacks.render();
+      this.#renderList();
     } catch {
       if (!controller.signal.aborted && generation === this.#listGeneration) {
         this.#listController = undefined;
-        this.#view = { ...this.#view, feedback: DESIGNER_UI_TEXT.variables.catalogFailed };
-        this.callbacks.render();
+        this.#setListFailure();
       }
     }
+  }
+
+  #setListFailure(): void {
+    this.#view = {
+      ...this.#view,
+      feedback: DESIGNER_UI_TEXT.variables.catalogFailed,
+      status: 'failed',
+    };
+    this.#renderList();
+  }
+
+  #renderList(): void {
+    (this.callbacks.renderCatalog ?? this.callbacks.render)();
   }
 
   async #describe(sourceId: string): Promise<ScreenHostCatalogDescriptor | undefined> {
@@ -265,6 +319,9 @@ function emptyView(): DesignerVariableCatalogView {
     query: '',
     items: [],
     nextCursor: undefined,
+    pageIndex: 0,
+    hasPreviousPage: false,
+    hasNextPage: false,
     feedback: '',
     selected: undefined,
     previewVariableId: undefined,

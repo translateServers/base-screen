@@ -110,7 +110,7 @@ export const CONTRIBUTION_KIND_DESCRIPTORS: readonly ContributionKindDescriptor[
   {
     kind: 'command',
     requiredFields: ['kind', 'id', 'name', 'requiredCapability'],
-    optionalFields: ['menus', 'shortcut'],
+    optionalFields: ['menus', 'shortcut', 'icon'],
     identifierFields: ['id', 'requiredCapability'],
     hasDisplayName: true,
     identityField: 'id',
@@ -120,6 +120,7 @@ export const CONTRIBUTION_KIND_DESCRIPTORS: readonly ContributionKindDescriptor[
     validate(contribution, path, collector) {
       validateCommandMenus(contribution.menus, [...path, 'menus'], collector);
       validateCommandShortcut(contribution.shortcut, [...path, 'shortcut'], collector);
+      validateCommandIcon(contribution.icon, [...path, 'icon'], collector);
     },
   },
   {
@@ -418,6 +419,21 @@ function validateCommandMenus(
     } else {
       seen.add(menu);
     }
+  }
+}
+
+function validateCommandIcon(
+  value: ScreenJsonValue | undefined,
+  path: readonly (string | number)[],
+  collector: PluginDiagnosticCollector,
+): void {
+  if (value === undefined) return;
+  if (typeof value !== 'string' || !/^[a-z][a-z0-9-]{0,63}$/.test(value)) {
+    collector.add(
+      'PLUGIN_CORE_MANIFEST_FIELD_INVALID',
+      path,
+      'Command icon must be a lowercase icon name.',
+    );
   }
 }
 

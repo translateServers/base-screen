@@ -16,6 +16,7 @@ import { createLogger } from '../lib/logger';
 import { createHostAssetLibrary, HOST_ASSET_LIBRARY_GROUP_ID } from '../screen/asset-library';
 import { HOST_COMPONENT_LIBRARY_GROUP_ID, HostComponentEntry } from '../screen/component-entry';
 import { loadReactDesignerRuntime } from '../screen/composition-runtime';
+import { attachDatasetAuthoringActions } from '../screen/dataset-authoring-actions';
 import { createHostCatalogPort } from '../screen/host-catalog-port';
 import { createHostResourcePort } from '../screen/host-data-channel';
 import { createHostDatasetPort } from '../screen/host-dataset-port';
@@ -128,6 +129,7 @@ export function ScreenEditorPage(): ReactElement {
     setDesignerElement(element);
 
     handle.on(BASE_SCREEN_DESIGNER_BACK_REQUEST_EVENT, () => navigate('/'));
+    handle.onDispose(attachDatasetAuthoringActions(element));
 
     element.setIntentHandler(
       createHostIntentHandler({

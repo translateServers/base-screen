@@ -248,6 +248,79 @@ export class AssetsService {
     }
   }
 
+  /**
+   * 资产包导入用：直接在服务内接收字节，不经过 multer/临时文件。
+   * 校验口径与 upload 保持一致：MIME 白名单、非空、大小上限、图片签名。
+   */
+  async importAsset(input: {
+    readonly name: string;
+    readonly mimeType: string;
+    readonly buffer: Buffer;
+    readonly temporary: boolean;
+    readonly screenId?: string;
+  }): Promise<AssetShape> {
+    const temporary = input.temporary;
+    if (temporary && input.screenId === undefined) {
+      throw new BadRequestException({
+        error: 'ASSET_SCOPE_INVALID',
+        message: '临时素材必须绑定目标大屏。',
+      });
+    }
+    if (!temporary && input.screenId !== undefined) {
+      throw new BadRequestException({
+        error: 'ASSET_SCOPE_INVALID',
+        message: '公共素材不能绑定大屏。',
+      });
+    }
+    const extension = ASSET_MIME_EXTENSIONS.get(input.mimeType);
+    if (extension === undefined) {
+      throw new BadRequestException({
+        error: 'ASSET_TYPE_UNSUPPORTED',
+        message: '只支持 PNG / JPEG / WebP / GIF 图片。',
+      });
+    }
+    if (input.buffer.length === 0) {
+      throw new BadRequestException({ error: 'ASSET_FILE_EMPTY', message: '图片文件为空。' });
+    }
+    if (input.buffer.length > ASSET_MAX_BYTES) {
+      throw new BadRequestException({
+        error: 'ASSET_TOO_LARGE',
+        message: `图片不能超过 ${ASSET_MAX_BYTES / 1024 / 1024} MB。`,
+      });
+    }
+    if (!matchesImageSignature(input.buffer, input.mimeType)) {
+      throw new BadRequestException({
+        error: 'ASSET_CONTENT_INVALID',
+        message: '文件内容与声明的图片类型不一致。',
+      });
+    }
+
+    const id = randomUUID();
+    const name =
+      input.name.trim().slice(0, 120).length > 0 ? input.name.trim().slice(0, 120) : '导入素材';
+    await this.ensureDirectory();
+    const absolutePath = resolve(hostAssetDir(), `${id}${extension}`);
+    await writeFile(absolutePath, input.buffer);
+    try {
+      const row = await this.prisma.asset.create({
+        data: {
+          id,
+          name,
+          mimeType: input.mimeType,
+          extension,
+          byteSize: input.buffer.length,
+          temporary,
+          screenId: temporary ? (input.screenId ?? null) : null,
+          expiresAt: temporary ? new Date(Date.now() + ASSET_TEMPORARY_TTL_MS) : null,
+        },
+      });
+      return toAssetShape(row, 0, null);
+    } catch (error) {
+      await rm(absolutePath, { force: true });
+      throw error;
+    }
+  }
+
   async remove(id: string): Promise<{ readonly deleted: true; readonly id: string }> {
     const row = await this.prisma.asset.findUnique({ where: { id } });
     if (row === null) throw assetNotFound();

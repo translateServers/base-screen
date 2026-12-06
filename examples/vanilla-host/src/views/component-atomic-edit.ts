@@ -1,4 +1,4 @@
-import type { ScreenJsonObject, ScreenSize } from 'base-screen/contracts';
+import type { ScreenJsonObject, ScreenLevelTone, ScreenSize } from 'base-screen/contracts';
 import type {
   BaseScreenAuthoringFinding,
   BaseScreenMaterialSpec,
@@ -7,6 +7,7 @@ import type {
   BaseScreenMaterialSpecField,
   BaseScreenMaterialSpecNumberFormat,
   BaseScreenMaterialSpecRole,
+  BaseScreenMaterialSpecVisibleWhen,
 } from 'base-screen/plugins';
 import { createAppShell } from '../components/app-shell';
 import { showToast } from '../components/toast';
@@ -20,13 +21,22 @@ import {
   type AtomicComponentItem,
   type AtomicComponentSource,
   addEventPayloadField,
+  alignStatePresetKeys,
+  applyReferenceRewrites,
   auditAtomicComponent,
+  COMPONENT_CONDITION_OPERATORS,
   COMPONENT_DATA_OPTIONS,
   COMPONENT_FIELD_KIND_OPTIONS,
+  COMPONENT_STATE_TONE_DOTS,
+  COMPONENT_STATE_TONES,
+  type ComponentConditionDraft,
   type ComponentSectionOption,
   clampNumber as clamp,
   componentSectionOptions,
   descriptorFieldVisible as conditionHolds,
+  conditionValueOptions,
+  countReferenceMatches,
+  countRoleReferences,
   createAtomicComponentType,
   createCustomSection,
   createEventPayloadKey,
@@ -34,14 +44,17 @@ import {
   createDefaultSpecData as defaultData,
   summarizeSpecFieldDefault as defaultSummary,
   deleteAtomicComponent,
+  describeSpecCondition,
   diffSourceLines,
   discardAtomicDraft,
   EVENT_KEY_PATTERN,
   EVENT_PAYLOAD_KIND_OPTIONS,
+  eventCallRewrites,
   eventPayloadFields,
   eventTriggerSnippet,
   fieldCompletionGroups,
   fieldInsertion,
+  fieldReferenceRewrites,
   findingTarget,
   ISOLATED_CONTEXT_COMPLETIONS,
   isIsolatedComponentSource,
@@ -50,28 +63,39 @@ import {
   loadComponentLibrary,
   MAX_CUSTOM_SECTIONS,
   MAX_EVENT_PAYLOAD_KEYS,
+  MAX_STATE_PRESET_KEYS,
   publishAtomicComponent,
   RENDER_CONTEXT_COMPLETIONS,
+  type ReferenceRewrite,
+  readSpecCondition,
   reassignFieldsAfterCustomSectionRemoval,
   removeEventPayloadField,
   renameEventPayloadField,
   renameHighlightTexts,
   renameSpecEvent,
+  retargetVisibleWhen,
   retypeSpecField as retype,
+  rewriteSampleRoleId,
+  rewriteTemplateEventName,
   saveAtomicDraft,
   setNumberFormatAffix as setAffix,
   setAtomicVisibility,
   setSpecFieldBound as setBound,
   setEventPayloadType,
+  setStatePresetKey,
   sortSpecFieldsBySection as sortBySection,
+  specDataShapeLabel,
+  statePresetCandidateFields,
   createUniqueFieldKey as uniqueKey,
   withoutVisibleWhen as withoutWhen,
+  writeSpecCondition,
 } from '../screen/component-library';
 import {
   type CompiledPreview,
   compilePreview,
   type PreviewDataMode,
   renderPreview,
+  stateToneStyle,
 } from '../screen/component-preview';
 import {
   type IsolatedTrialResult,
@@ -95,6 +119,7 @@ import type { ComponentDraftShape, OnlineMaterialPackageShape } from '../types';
  * 规格词汇（section / kind / visibleWhen …）不出现在界面上，作者用语见 `component-library.ts`。
  */
 type Field = BaseScreenMaterialSpecField;
+type DiffLine = { readonly kind: 'same' | 'add' | 'remove'; readonly text: string };
 
 /** 编译出的检查器字段里本页用到的部分（结构类型：只读，不依赖描述符的完整形状）。 */
 interface DescriptorFieldView {
@@ -110,11 +135,14 @@ interface DescriptorFieldView {
 }
 type Backdrop = 'dark' | 'light' | 'screen';
 type SaveState = 'clean' | 'dirty' | 'saving' | 'saved' | 'failed' | 'conflict';
+type BlockKey = 'isolated' | 'data' | 'events' | 'format' | 'states';
 
 const AUTOSAVE_DELAY = 1200;
 const REFRESH_DELAY = 500;
 const CODE_HEIGHT_KEY = 'base-screen.host.component-editor.code-height';
 const KEY_PATTERN = /^[a-z][A-Za-z0-9]{0,39}$/;
+/** 草稿还没落库的状态：离开 / 刷新前都要先处理。 */
+const UNSAVED_STATES: readonly SaveState[] = ['dirty', 'saving', 'failed', 'conflict'];
 
 export const componentAtomicEditView: ViewModule = {
   mount(container, route: Route): () => void {
@@ -143,6 +171,10 @@ export const componentAtomicEditView: ViewModule = {
     let findings: readonly BaseScreenAuthoringFinding[] = [];
     let selected: number | undefined;
     let previewMode: PreviewDataMode = 'ready';
+    /** 主区频道：预览（舞台）或检查器（使用者看到的检查器）。入参定义只在左栏一处。 */
+    let centerMode: 'preview' | 'inspector' = 'preview';
+    /** 舞台上的状态外观预览：'none' 表示不套用状态外观（组件自己的默认值）。 */
+    let stateTone: ScreenLevelTone | 'none' = 'none';
     let backdrop: Backdrop = 'screen';
     let zoom: 'fit' | 'actual' = 'fit';
     let previewSize: ScreenSize = { ...spec.defaultSize };
@@ -155,26 +187,44 @@ export const componentAtomicEditView: ViewModule = {
     let refreshToken = 0;
     let menuOpen = false;
     let problemsOpen = false;
+    let previousErrors = 0;
     let code: CodeEditorHandle | undefined;
+    let codeHeight = readCodeHeight();
     let sectionManagerOpen = false;
     let sectionManagerOverlay: HTMLElement | undefined;
     let sectionManagerRelease: (() => void) | undefined;
     let editingSectionId: string | undefined;
+    /** 作者已经确认「带着未保存的改动离开」，之后的离开不再重复问。 */
+    let leaveApproved = false;
+    /** 左栏折叠状态：首屏只留「数据 + 可调项」，其余按当前规格决定展开还是折叠。 */
+    const openBlocks: Record<BlockKey, boolean> = {
+      isolated: false,
+      data: true,
+      events: (spec.events ?? []).length > 0,
+      format: spec.numberFormat !== undefined,
+      states: (spec.statePresetKeys ?? []).length > 0,
+    };
+    /** 每个可折叠块当前挂载的开关回调：折叠 / 展开只改这一块，不重建整栏。 */
+    const blockSync = new Map<BlockKey, (open: boolean) => void>();
+    /** 字段行按可调项下标索引：体检角标与拖拽落点只改行内属性，不重建整栏。 */
+    let fieldRows = new Map<number, HTMLElement>();
+    let dragFrom: number | undefined;
+    let dropTarget: { readonly index: number; readonly side: 'before' | 'after' } | undefined;
 
     /** 内置 6 项 + 当前规格自定义分组，每次调用都按当前 spec 重新算。 */
     const sectionOptions = (): readonly ComponentSectionOption[] => componentSectionOptions(spec);
-    const sectionTargetOf = (id: string): 'props' | 'style' =>
-      sectionOptions().find((section) => section.id === id)?.target ?? 'props';
     /** 代码面板当前形态（复制触发代码用得到）：组件的形态打开时定下，页面内不切换。 */
     const codeMode = (): 'render' | 'isolated' | 'template' =>
       templateText !== undefined ? 'template' : isolated ? 'isolated' : 'render';
+    /** 访问点形态：L2 模板的绑定表达式与 L1 同形。 */
+    const accessMode = (): 'render' | 'isolated' => (isolated ? 'isolated' : 'render');
 
     // ———————— 骨架 ————————
     const back = el('button', {
       class: 'button component-editor__back',
       text: '← 组件库',
       attrs: { type: 'button' },
-      on: { click: () => leave(goToComponents) },
+      on: { click: () => void leave(goToComponents) },
     });
     const nameInput = el('input', {
       class: 'component-editor__name',
@@ -184,10 +234,17 @@ export const componentAtomicEditView: ViewModule = {
       spec = { ...spec, name: nameInput.value };
       changed({ left: false, right: selected === undefined });
     });
-    const saveBadge = el('span', {
-      class: 'component-editor__save',
-      attrs: { 'aria-live': 'polite', 'data-component-save-state': '' },
-    });
+    const saveDot = el('span', { class: 'component-dot', attrs: { 'aria-hidden': 'true' } });
+    const saveText = el('span');
+    const saveBadge = el(
+      'span',
+      {
+        class: 'component-editor__save',
+        attrs: { 'aria-live': 'polite', 'data-component-save-state': '' },
+      },
+      [saveDot, saveText],
+    );
+    const versionBadge = el('span', { class: 'component-editor__version' });
     const problemsButton = el('button', {
       class: 'button component-editor__problems-toggle',
       attrs: { type: 'button', 'aria-expanded': 'false', 'data-component-problems': '' },
@@ -206,16 +263,37 @@ export const componentAtomicEditView: ViewModule = {
         click: () => {
           menuOpen = !menuOpen;
           renderMenu();
+          // 打开后焦点落到第一项：键盘用户不必再穿过整个顶栏。
+          if (menuOpen) menu.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
         },
       },
     });
     const menu = el('div', { class: 'component-editor__menu', attrs: { role: 'menu' } });
+    menu.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        menuOpen = false;
+        renderMenu();
+        menuButton.focus();
+        return;
+      }
+      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+      event.preventDefault();
+      const items = [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+      if (items.length === 0) return;
+      const at = items.indexOf(document.activeElement as HTMLElement);
+      const next =
+        event.key === 'ArrowDown'
+          ? (at + 1) % items.length
+          : (at - 1 + items.length) % items.length;
+      items[next]?.focus();
+    });
     const kindBadge = el('span', {
       class: 'ds-badge component-badge component-badge--atomic',
       text: '原子',
     });
     const publishButton = el('button', {
-      class: 'button button--primary',
+      class: 'button button--primary component-editor__publish',
       text: '发布',
       attrs: { type: 'button', 'data-component-publish': '' },
       on: { click: () => void confirmPublish() },
@@ -225,6 +303,7 @@ export const componentAtomicEditView: ViewModule = {
       nameInput,
       kindBadge,
       saveBadge,
+      versionBadge,
       el('span', { class: 'component-library__spacer' }),
       problemsButton,
       el('div', { class: 'component-editor__menu-anchor' }, [menuButton, menu]),
@@ -232,9 +311,17 @@ export const componentAtomicEditView: ViewModule = {
     ]);
 
     const left = el('aside', { class: 'component-editor__left', attrs: { 'aria-label': '结构' } });
-    const right = el('aside', {
-      class: 'component-editor__right',
+    /** 主区频道条：预览 / 检查器是整个主区的两种读法。 */
+    const centerBar = el('div', { class: 'component-center__bar' });
+    /** 检查器频道的容器：使用者看到的检查器居中成一张卡片，不再是右栏窄条。 */
+    const inspectorHost = el('section', {
+      class: 'component-inspector-host',
       attrs: { 'aria-label': '检查器' },
+    });
+    /** 重排后的读屏播报：拖拽没有可见的落点结果，靠这条告诉作者字段去了哪儿。 */
+    const announce = el('p', {
+      class: 'component-hint',
+      attrs: { role: 'status', 'aria-live': 'polite' },
     });
 
     const stageFrame = el('div', { class: 'component-stage__frame' });
@@ -243,9 +330,13 @@ export const componentAtomicEditView: ViewModule = {
       attrs: { 'data-component-preview': '' },
     });
     const stageMount = el('div', { class: 'component-stage__mount' });
-    const sizeHandle = el('span', {
+    const sizeHandle = el('button', {
       class: 'component-stage__handle',
-      attrs: { 'aria-hidden': 'true', title: '拖动改变预览尺寸（Shift 保持比例）' },
+      attrs: {
+        type: 'button',
+        'aria-label': '改变预览尺寸：拖动，或用方向键微调（Shift 保持比例）',
+        title: '拖动改变预览尺寸（Shift 保持比例）',
+      },
     });
     const sizeLabel = el('span', { class: 'component-stage__size' });
     const previewNote = el('p', { class: 'component-stage__note', attrs: { role: 'status' } });
@@ -259,8 +350,9 @@ export const componentAtomicEditView: ViewModule = {
       class: 'component-code__split',
       attrs: {
         role: 'separator',
+        tabindex: '0',
         'aria-orientation': 'horizontal',
-        'aria-label': '拖动调整代码面板高度',
+        'aria-label': '调整代码面板高度：拖动，或用上下方向键',
       },
     });
     const codeHead = el('div', { class: 'component-code__head' }, [
@@ -270,14 +362,27 @@ export const componentAtomicEditView: ViewModule = {
         text: '只在 root 里绘制 · Ctrl/⌘+S 保存草稿 · Ctrl/⌘+Enter 刷新预览',
       }),
     ]);
-    const codePanel = el('section', { class: 'component-code' }, [codeSplit, codeHead, codeHost]);
-    codePanel.style.height = `${readCodeHeight()}px`;
+    /** 「还没在代码里用到」芯片行：新建字段不再自动插码，改成在这里点一下才插。 */
+    const unusedHost = el('div', { class: 'component-code__unused' });
+    const codePanel = el('section', { class: 'component-code' }, [
+      codeSplit,
+      codeHead,
+      unusedHost,
+      codeHost,
+    ]);
+    codePanel.style.height = `${codeHeight}px`;
     const problems = el('section', {
       class: 'component-problems',
       attrs: { 'aria-label': '体检结论', 'data-component-problem-list': '' },
     });
-    const center = el('div', { class: 'component-editor__center' }, [stage, problems, codePanel]);
-    const workspace = el('div', { class: 'component-editor__workspace' }, [left, center, right]);
+    const center = el('div', { class: 'component-editor__center' }, [
+      centerBar,
+      stage,
+      inspectorHost,
+      problems,
+      codePanel,
+    ]);
+    const workspace = el('div', { class: 'component-editor__workspace' }, [left, center]);
     const page = el('div', { class: 'component-editor' }, [topbar, workspace]);
     main.append(page);
 
@@ -303,6 +408,7 @@ export const componentAtomicEditView: ViewModule = {
       if (options.right) renderRight();
       saveState = 'dirty';
       renderSaveBadge();
+      renderUnused();
       window.clearTimeout(saveTimer);
       saveTimer = window.setTimeout(() => void saveDraft(), AUTOSAVE_DELAY);
       scheduleRefresh();
@@ -347,8 +453,15 @@ export const componentAtomicEditView: ViewModule = {
       } else {
         compileError = nextCompiled.message;
       }
+      // 从没有错误变成有错误时自动展开体检结论：问题不该默认收起。
+      const errors = findings.filter((item) => item.severity === 'error').length;
+      if (errors > 0 && previousErrors === 0) problemsOpen = true;
+      previousErrors = errors;
       paintPreview();
+      syncFieldIssues();
       renderProblems();
+      renderSaveBadge();
+      renderUnused();
       if (selected === undefined) renderRight();
     };
 
@@ -366,6 +479,7 @@ export const componentAtomicEditView: ViewModule = {
       if (!result.ok) {
         saveState = result.code === 'REVISION_CONFLICT' ? 'conflict' : 'failed';
         renderSaveBadge();
+        renderMenu();
         if (saveState === 'failed') {
           // 网络抖动：5 秒后重试一次；期间的新改动会让它重新变成「有改动」。
           saveTimer = window.setTimeout(() => {
@@ -388,9 +502,43 @@ export const componentAtomicEditView: ViewModule = {
       renderMenu();
     };
 
-    const leave = (go: () => void): void => {
-      if (saveState === 'dirty') void saveDraft();
-      go();
+    /**
+     * 离开前把草稿落库；落不进去（失败 / 冲突）就问作者是否仍然离开，不再无声丢改动。
+     */
+    const guardLeave = async (): Promise<boolean> => {
+      if (leaveApproved) return true;
+      if (saveState === 'dirty' || saveState === 'saving') await saveDraft();
+      if (!UNSAVED_STATES.includes(saveState)) return true;
+      const ok = await confirmDialog({
+        title: '草稿还没保存成功',
+        lines: [
+          saveState === 'conflict'
+            ? '草稿已被其他会话修改，当前改动没有保存。'
+            : '草稿保存失败，当前改动没有保存。',
+          '现在离开会丢失这些改动。',
+        ],
+        confirm: '仍然离开',
+        danger: true,
+      });
+      if (ok) leaveApproved = true;
+      return ok;
+    };
+
+    const leave = async (go: () => void): Promise<void> => {
+      if (await guardLeave()) go();
+    };
+
+    /** 冲突态的重新载入：会覆盖这里未保存的改动，先问一次。 */
+    const reloadPage = async (): Promise<void> => {
+      const ok = await confirmDialog({
+        title: '重新载入会丢弃当前改动',
+        lines: ['草稿已被其他会话修改；重新载入会用服务器上的版本覆盖你在这里的改动。'],
+        confirm: '重新载入',
+        danger: true,
+      });
+      if (!ok) return;
+      leaveApproved = true;
+      window.location.reload();
     };
 
     // ———————— 顶栏 ————————
@@ -404,16 +552,35 @@ export const componentAtomicEditView: ViewModule = {
         failed: '草稿保存失败，稍后重试',
         conflict: '已被其他会话修改，请重新载入',
       };
-      saveBadge.textContent = text[saveState];
+      /** 状态圆点的色调：文字已经说明状态，颜色只是辅助。 */
+      const tone: Record<SaveState, 'ok' | 'warning' | 'error' | 'busy'> = {
+        clean: 'ok',
+        dirty: 'busy',
+        saving: 'busy',
+        saved: 'ok',
+        failed: 'error',
+        conflict: 'error',
+      };
+      saveText.textContent = text[saveState];
+      saveDot.dataset.tone = tone[saveState];
       saveBadge.dataset.state = saveState;
+      versionBadge.hidden = pkg === undefined;
+      versionBadge.textContent =
+        pkg === undefined
+          ? ''
+          : `第 ${pkg.revision} 版${draft !== undefined ? ' · 有未发布改动' : ''}`;
+      const errors = findings.filter((item) => item.severity === 'error').length;
       publishButton.disabled = busy || saveState === 'conflict';
-      publishButton.textContent = pkg === undefined ? '发布' : '发布新版本';
+      publishButton.dataset.blocked = errors > 0 ? 'true' : 'false';
+      publishButton.title = errors > 0 ? `体检还有 ${errors} 个错误，修完才能发布` : '';
+      publishButton.textContent =
+        errors > 0 ? `发布（${errors} 个错误待修）` : pkg === undefined ? '发布' : '发布新版本';
     };
 
     const renderMenu = (): void => {
       menuButton.setAttribute('aria-expanded', String(menuOpen));
       menu.hidden = !menuOpen;
-      const items: HTMLElement[] = [
+      const regular: HTMLElement[] = [
         menuItem('复制为新组件', () => void duplicate()),
         ...(pkg === undefined
           ? []
@@ -423,13 +590,20 @@ export const componentAtomicEditView: ViewModule = {
                 () => void toggleVisibility(),
               ),
             ]),
+        ...(published === undefined
+          ? []
+          : [menuItem('查看与已发布版本的差异', () => void showPublishedDiff())]),
         ...(pkg !== undefined && draft !== undefined
           ? [menuItem('放弃改动，回到已发布版本', () => void discard())]
           : []),
-        ...(saveState === 'conflict' ? [menuItem('重新载入', () => window.location.reload())] : []),
-        menuItem('删除组件', () => void remove(), true),
+        ...(saveState === 'conflict' ? [menuItem('重新载入', () => void reloadPage())] : []),
       ];
-      menu.replaceChildren(...items);
+      menu.replaceChildren(
+        el('div', { class: 'component-editor__menu-group' }, regular),
+        el('div', { class: 'component-editor__menu-group' }, [
+          menuItem('删除组件', () => void remove(), true),
+        ]),
+      );
     };
 
     const menuItem = (text: string, run: () => void, danger = false): HTMLElement =>
@@ -445,6 +619,18 @@ export const componentAtomicEditView: ViewModule = {
           },
         },
       });
+
+    /** 体检结论的规格路径：下标写成 fields[2].min，开发者可据此检索。 */
+    const findingPath = (finding: BaseScreenAuthoringFinding): string =>
+      (finding.path ?? []).reduce<string>(
+        (text, segment) =>
+          typeof segment === 'number'
+            ? `${text}[${segment}]`
+            : text === ''
+              ? segment
+              : `${text}.${segment}`,
+        '',
+      );
 
     const renderProblems = (): void => {
       const errors = findings.filter((item) => item.severity === 'error').length;
@@ -476,8 +662,9 @@ export const componentAtomicEditView: ViewModule = {
         el(
           'ul',
           { class: 'component-problems__list' },
-          findings.map((finding) =>
-            el(
+          findings.map((finding) => {
+            const path = findingPath(finding);
+            return el(
               'li',
               { class: 'component-problems__item', attrs: { 'data-severity': finding.severity } },
               [
@@ -485,18 +672,39 @@ export const componentAtomicEditView: ViewModule = {
                   class: 'component-problems__severity',
                   text: finding.severity === 'error' ? '错误' : '警告',
                 }),
+                el('span', { class: 'component-problems__rule', text: finding.rule }),
                 el('span', { class: 'component-problems__message', text: finding.message }),
-                el('button', {
-                  class: 'button component-problems__locate',
-                  text: '定位',
-                  attrs: { type: 'button' },
-                  on: { click: () => locate(finding) },
-                }),
+                ...(path === ''
+                  ? []
+                  : [el('span', { class: 'component-problems__path', text: path })]),
+                findingTarget(finding).kind === 'general'
+                  ? el('span', {
+                      class: 'component-problems__general',
+                      text: '整体问题，没有具体位置',
+                    })
+                  : el('button', {
+                      class: 'button component-problems__locate',
+                      text: '定位',
+                      attrs: { type: 'button' },
+                      on: { click: () => locate(finding) },
+                    }),
               ],
-            ),
-          ),
+            );
+          }),
         ),
       );
+    };
+
+    const toggleBlock = (key: BlockKey): void => {
+      openBlocks[key] = !openBlocks[key];
+      blockSync.get(key)?.(openBlocks[key]);
+    };
+
+    /** 定位到某个块之前先把它展开：折叠起来的块滚不过去。 */
+    const revealBlock = (key: BlockKey): void => {
+      if (openBlocks[key]) return;
+      openBlocks[key] = true;
+      blockSync.get(key)?.(true);
     };
 
     const locate = (finding: BaseScreenAuthoringFinding): void => {
@@ -515,9 +723,11 @@ export const componentAtomicEditView: ViewModule = {
           return;
         }
         case 'data':
+          revealBlock('data');
           left.querySelector('[data-component-data]')?.scrollIntoView({ block: 'start' });
           return;
         case 'format':
+          revealBlock('format');
           left.querySelector('[data-component-format]')?.scrollIntoView({ block: 'start' });
           return;
         default:
@@ -529,20 +739,53 @@ export const componentAtomicEditView: ViewModule = {
     // ———————— 左栏：结构 ————————
 
     const renderLeft = (): void => {
+      blockSync.clear();
+      fieldRows = new Map();
+      dragFrom = undefined;
+      dropTarget = undefined;
       left.replaceChildren(
+        renderSpecSummary(),
         ...(isolated ? [renderIsolatedBlock()] : []),
         renderDataBlock(),
         renderEventsBlock(),
         renderFormatBlock(),
+        renderStateBlock(),
         renderFieldList(),
+        announce,
+      );
+    };
+
+    /** 左栏顶部的规格摘要：可调项 / 数据形状 / 事件 / 状态外观各一个读数。 */
+    const renderSpecSummary = (): HTMLElement => {
+      const item = (key: string, value: string): HTMLElement =>
+        el('span', { class: 'component-spec-summary__item' }, [
+          el('span', { class: 'component-spec-summary__key', text: key }),
+          el('span', { class: 'component-spec-summary__value', text: value }),
+        ]);
+      return el(
+        'div',
+        { class: 'component-spec-summary', attrs: { 'data-component-summary': '' } },
+        [
+          item('可调项', String(spec.fields.length)),
+          item('数据', specDataShapeLabel(spec.data)),
+          item('事件', String((spec.events ?? []).length)),
+          item('状态外观', String((spec.statePresetKeys ?? []).length)),
+        ],
       );
     };
 
     /** L3：运行环境——说明沙箱的限制，勾选要用的宿主预置库。 */
     const renderIsolatedBlock = (): HTMLElement => {
-      const block = panelBlock('运行环境', 'isolated');
-      block.dataset.componentIsolated = '';
-      block.append(
+      const { block, body, setOpen } = collapsibleBlock({
+        title: '运行环境',
+        block: 'isolated',
+        hook: 'data-component-isolated',
+        open: openBlocks.isolated,
+        summary: `沙箱运行 · 预置库 ${(spec.isolated?.libraries ?? []).length} 项`,
+        onToggle: () => toggleBlock('isolated'),
+      });
+      blockSync.set('isolated', setOpen);
+      body.append(
         el('p', {
           class: 'component-hint',
           text: '代码只在沙箱 iframe 里运行：不能联网、不能读写页面和浏览器存储；数据和可调项由页面注入，事件用 env.emit 派发。',
@@ -550,7 +793,7 @@ export const componentAtomicEditView: ViewModule = {
       );
       const chosen = new Set(spec.isolated?.libraries ?? []);
       const names = listIsolatedLibraryNames();
-      block.append(
+      body.append(
         row(
           '预置库',
           el(
@@ -576,53 +819,97 @@ export const componentAtomicEditView: ViewModule = {
       return block;
     };
 
+    /** 换数据形状会丢掉已配的列与示例数据：当前形状已改过时先问一次。 */
+    const changeDataShape = async (kind: BaseScreenMaterialSpecData['kind']): Promise<void> => {
+      const data = spec.data;
+      if (data.kind === kind) return;
+      if (JSON.stringify(data) !== JSON.stringify(defaultData(data.kind))) {
+        const label = COMPONENT_DATA_OPTIONS.find((item) => item.id === kind)?.label ?? kind;
+        const ok = await confirmDialog({
+          title: `把数据形状换成「${label}」`,
+          lines: ['当前已配置的列与示例数据会被新形状的默认值替换。', '这一步不能撤销。'],
+          confirm: '仍然更换',
+          danger: true,
+        });
+        if (!ok) return;
+      }
+      spec = { ...spec, data: defaultData(kind) };
+      changed({ left: true, right: true });
+    };
+
+    /** 换值类型会重置示例值：示例值已改过时先问一次，取消则把下拉恢复原值。 */
+    const changeScalarValueType = async (
+      valueType: 'number' | 'string',
+      control: HTMLSelectElement,
+    ): Promise<void> => {
+      const data = spec.data;
+      if (data.kind !== 'scalar' || data.valueType === valueType) return;
+      if (JSON.stringify(data) !== JSON.stringify(defaultData('scalar'))) {
+        const ok = await confirmDialog({
+          title: `把值的类型换成${valueType === 'string' ? '文字' : '数字'}`,
+          lines: ['示例值会换成新类型的初值。', '这一步不能撤销。'],
+          confirm: '仍然更换',
+          danger: true,
+        });
+        if (!ok) {
+          control.value = data.valueType;
+          return;
+        }
+      }
+      spec = {
+        ...spec,
+        data: { kind: 'scalar', valueType, sample: valueType === 'string' ? '示例' : 0 },
+      };
+      changed({ left: true, right: false });
+    };
+
     const renderDataBlock = (): HTMLElement => {
       const data = spec.data;
-      const block = panelBlock('数据', 'data');
-      block.dataset.componentData = '';
-      const options = el(
-        'div',
-        { class: 'component-choice-list', attrs: { role: 'group', 'aria-label': '数据形状' } },
-        COMPONENT_DATA_OPTIONS.map((option) =>
-          el('button', {
-            class: 'component-choice',
-            attrs: {
-              type: 'button',
-              'aria-pressed': String(data.kind === option.id),
-              title: option.hint,
-            },
-            text: option.label,
-            on: {
-              click: () => {
-                if (data.kind === option.id) return;
-                spec = { ...spec, data: defaultData(option.id) };
-                changed({ left: true, right: true });
+      const shape = COMPONENT_DATA_OPTIONS.find((item) => item.id === data.kind);
+      const { block, body, setOpen } = collapsibleBlock({
+        title: '数据',
+        block: 'data',
+        hook: 'data-component-data',
+        open: openBlocks.data,
+        summary: shape?.label ?? '',
+        onToggle: () => toggleBlock('data'),
+      });
+      blockSync.set('data', setOpen);
+      body.append(
+        el(
+          'div',
+          { class: 'component-choice-list', attrs: { role: 'group', 'aria-label': '数据形状' } },
+          COMPONENT_DATA_OPTIONS.map((option) =>
+            el(
+              'button',
+              {
+                class: 'component-choice',
+                attrs: {
+                  type: 'button',
+                  'aria-pressed': String(data.kind === option.id),
+                },
+                on: { click: () => void changeDataShape(option.id) },
               },
-            },
-          }),
-        ),
-      );
-      block.append(options);
-      if (data.kind === 'scalar') {
-        block.append(
-          row(
-            '值的类型',
-            select(
               [
-                { value: 'number', label: '数字' },
-                { value: 'string', label: '文字' },
+                el('span', { class: 'component-choice__label', text: option.label }),
+                el('span', { class: 'component-choice__hint', text: option.hint }),
               ],
-              data.valueType,
-              (value) => {
-                const valueType = value === 'string' ? 'string' : 'number';
-                spec = {
-                  ...spec,
-                  data: { kind: 'scalar', valueType, sample: valueType === 'number' ? 0 : '示例' },
-                };
-                changed({ left: true, right: false });
-              },
             ),
           ),
+        ),
+      );
+      if (data.kind === 'scalar') {
+        const valueTypeSelect = select(
+          [
+            { value: 'number', label: '数字' },
+            { value: 'string', label: '文字' },
+          ],
+          data.valueType,
+          (value) =>
+            void changeScalarValueType(value === 'string' ? 'string' : 'number', valueTypeSelect),
+        );
+        body.append(
+          row('值的类型', valueTypeSelect),
           row(
             '示例值',
             textInput(String(data.sample), (value) => {
@@ -640,7 +927,7 @@ export const componentAtomicEditView: ViewModule = {
         );
       }
       if (data.kind === 'rows') {
-        block.append(renderRoles(data), renderRowsSample(data));
+        body.append(renderRoles(data), renderRowsSample(data));
       }
       return block;
     };
@@ -648,10 +935,18 @@ export const componentAtomicEditView: ViewModule = {
     // ———————— 左栏：事件 ————————
 
     const renderEventsBlock = (): HTMLElement => {
-      const block = panelBlock('事件', 'events');
-      block.dataset.componentEvents = '';
+      const events = spec.events ?? [];
+      const { block, body, setOpen } = collapsibleBlock({
+        title: '事件',
+        block: 'events',
+        hook: 'data-component-events',
+        open: openBlocks.events,
+        summary: events.length === 0 ? '还没有事件' : `${events.length} 个事件`,
+        onToggle: () => toggleBlock('events'),
+      });
+      blockSync.set('events', setOpen);
       const mode = codeMode();
-      block.append(
+      body.append(
         el('p', {
           class: 'component-hint',
           text: `组件可以向外派发的事件，进蓝图事件列表；${
@@ -663,10 +958,10 @@ export const componentAtomicEditView: ViewModule = {
           }`,
         }),
       );
-      for (const event of spec.events ?? []) {
-        block.append(renderEventRow(event, mode));
+      for (const event of events) {
+        body.append(renderEventRow(event, mode));
       }
-      block.append(
+      body.append(
         el('button', {
           class: 'button component-add',
           text: '+ 新增事件',
@@ -688,53 +983,49 @@ export const componentAtomicEditView: ViewModule = {
           type: 'text',
           maxlength: '40',
           'aria-label': '事件名',
-          value: event.name,
-        },
-        on: {
-          change: (change) => renameEvent(event.name, change.target as HTMLInputElement),
         },
       });
+      nameInput.value = event.name;
+      nameInput.addEventListener('blur', () => void renameEvent(event, nameInput));
+      nameInput.addEventListener('keydown', (keyEvent) => {
+        if (keyEvent.key !== 'Enter') return;
+        keyEvent.preventDefault();
+        // 回车提交放在 keyup：同一串按键不会顺带「确认」刚弹出的引用同步对话框。
+        nameInput.addEventListener('keyup', () => nameInput.blur(), { once: true });
+      });
       const label = textInput(event.label, (value) =>
-        updateEvent(event.name, { ...event, label: value }),
+        updateEvent(event.name, { ...event, label: value }, false),
       );
       label.maxLength = 16;
       label.setAttribute('aria-label', '事件标签');
-      const head = el('div', { class: 'component-event__head' }, [nameInput, label]);
-      if (mode !== 'template') {
-        head.append(
-          el('button', {
-            class: 'button',
-            text: '复制触发代码',
-            attrs: { type: 'button', title: `复制触发代码：${eventTriggerSnippet(event, mode)}` },
-            on: { click: () => void copyEventTrigger(event, mode) },
-          }),
-        );
-      }
-      head.append(
+      const head = el('div', { class: 'component-event__head' }, [
+        nameInput,
+        label,
         el('button', {
           class: 'button component-icon-button',
           text: '×',
           attrs: { type: 'button', 'aria-label': `删除事件「${event.label}」` },
           on: { click: () => removeEvent(event.name) },
         }),
-      );
+      ]);
       wrapper.append(head);
       for (const field of eventPayloadFields(event)) {
+        const keyInput = el('input', {
+          class: 'field component-input component-event__payload-key',
+          attrs: {
+            type: 'text',
+            maxlength: '40',
+            'aria-label': `负载字段名「${field.key}」`,
+          },
+        });
+        keyInput.value = field.key;
+        keyInput.addEventListener('blur', () => renamePayloadKey(event, field.key, keyInput));
+        keyInput.addEventListener('keydown', (keyEvent) => {
+          if (keyEvent.key === 'Enter') keyInput.blur();
+        });
         wrapper.append(
           el('div', { class: 'component-event__payload-row' }, [
-            el('input', {
-              class: 'field component-input component-event__payload-key',
-              attrs: {
-                type: 'text',
-                maxlength: '40',
-                'aria-label': `负载字段名「${field.key}」`,
-                value: field.key,
-              },
-              on: {
-                change: (change) =>
-                  renamePayloadKey(event, field.key, change.target as HTMLInputElement),
-              },
-            }),
+            keyInput,
             select(
               EVENT_PAYLOAD_KIND_OPTIONS.map((kind) => ({ value: kind.id, label: kind.label })),
               field.type,
@@ -742,6 +1033,7 @@ export const componentAtomicEditView: ViewModule = {
                 const type = value === 'number' || value === 'boolean' ? value : 'string';
                 updateEvent(event.name, setEventPayloadType(event, field.key, type));
               },
+              `负载字段「${field.key}」的类型`,
             ),
             el('button', {
               class: 'button component-icon-button',
@@ -754,21 +1046,37 @@ export const componentAtomicEditView: ViewModule = {
           ]),
         );
       }
-      if (Object.keys(event.payload ?? {}).length < MAX_EVENT_PAYLOAD_KEYS) {
-        wrapper.append(
-          el('button', {
-            class: 'button component-add',
-            text: '+ 负载字段',
-            attrs: { type: 'button' },
-            on: {
-              click: () => {
-                const existing = new Set(Object.keys(event.payload ?? {}));
-                const key = createEventPayloadKey(existing);
-                updateEvent(event.name, addEventPayloadField(event, key, 'string'));
+      const canCopy = mode !== 'template';
+      const canAddPayload = Object.keys(event.payload ?? {}).length < MAX_EVENT_PAYLOAD_KEYS;
+      if (canCopy || canAddPayload) {
+        const actions = el('div', { class: 'component-event__actions' });
+        if (canCopy) {
+          actions.append(
+            el('button', {
+              class: 'button',
+              text: '复制触发代码',
+              attrs: { type: 'button', title: `复制触发代码：${eventTriggerSnippet(event, mode)}` },
+              on: { click: () => void copyEventTrigger(event, mode) },
+            }),
+          );
+        }
+        if (canAddPayload) {
+          actions.append(
+            el('button', {
+              class: 'button component-add',
+              text: '+ 负载字段',
+              attrs: { type: 'button' },
+              on: {
+                click: () => {
+                  const existing = new Set(Object.keys(event.payload ?? {}));
+                  const key = createEventPayloadKey(existing);
+                  updateEvent(event.name, addEventPayloadField(event, key, 'string'));
+                },
               },
-            },
-          }),
-        );
+            }),
+          );
+        }
+        wrapper.append(actions);
       }
       return wrapper;
     };
@@ -785,51 +1093,76 @@ export const componentAtomicEditView: ViewModule = {
       changed({ left: true, right: false });
     };
 
-    const updateEvent = (name: string, next: BaseScreenMaterialSpecEvent): void => {
+    const updateEvent = (name: string, next: BaseScreenMaterialSpecEvent, redraw = true): void => {
       spec = {
         ...spec,
         events: (spec.events ?? []).map((event) => (event.name === name ? next : event)),
       };
-      changed({ left: true, right: false });
+      changed({ left: redraw, right: false });
     };
 
     /**
      * 改事件名（`{ name, label, payload? }` 里 name 是作者可管理的身份）。
-     * 不重写作者代码里的触发调用——那是源码，不能猜；只提示作者自己同步。
+     * 提交后问作者是否一并改写代码里的触发调用；不改写时高亮旧引用，由作者自己同步。
      */
-    const renameEvent = (from: string, input: HTMLInputElement): void => {
+    const renameEvent = async (
+      event: BaseScreenMaterialSpecEvent,
+      input: HTMLInputElement,
+    ): Promise<void> => {
+      const from = event.name;
       const next = input.value.trim();
-      if (next === from) return;
+      if (next === from) {
+        input.value = from;
+        return;
+      }
       const events = spec.events ?? [];
       if (!EVENT_KEY_PATTERN.test(next)) {
         input.value = from;
         showToast('事件名用小写字母开头，只能含字母和数字（最多 32 个字符）。', 'error');
         return;
       }
-      if (events.some((event) => event.name === next)) {
+      if (events.some((item) => item.name === next)) {
         input.value = from;
         showToast(`事件名 ${next} 已被其它事件占用。`, 'error');
         return;
       }
       spec = { ...spec, events: renameSpecEvent(events, from, next) };
       changed({ left: true, right: false });
-      showToast(`事件已改名为 ${next}，记得同步代码里的触发名。`, 'info');
+      const mode = codeMode();
+      if (mode === 'template') {
+        await syncTemplateEventName(from, next);
+        return;
+      }
+      await syncReferences(eventCallRewrites(mode, from, next), `事件改名 ${from} → ${next}`);
     };
 
-    /** 改负载键名：只改声明，不改作者代码里构造 payload 的键。 */
+    /** 改负载键名：只改声明；代码里构造 payload 的键无法从文本判定，只高亮 + 告知。 */
     const renamePayloadKey = (
       event: BaseScreenMaterialSpecEvent,
       from: string,
       input: HTMLInputElement,
     ): void => {
       const next = input.value.trim();
-      if (next === from) return;
+      if (next === from) {
+        input.value = from;
+        return;
+      }
       if (!EVENT_KEY_PATTERN.test(next) || (event.payload !== undefined && next in event.payload)) {
         input.value = from;
         showToast('负载键用小写字母开头，只能含字母和数字，且不能与已有键重名。', 'error');
         return;
       }
       updateEvent(event.name, renameEventPayloadField(event, from, next));
+      const text = codeText();
+      // 负载键只会是字母数字（EVENT_KEY_PATTERN），不需要转义。
+      const hits = text === '' ? 0 : (text.match(new RegExp(`\\b${from}\\b`, 'g')) ?? []).length;
+      if (hits > 0) {
+        code?.highlightMatches([from]);
+        showToast(
+          `负载键已改名为 ${next}；代码里有 ${hits} 处 ${from} 需要你确认（未自动改写）。`,
+          'info',
+        );
+      }
     };
 
     /** 复制触发代码到剪贴板：L2 模板物料没有代码可触发，调用方已经把按钮藏起来了。 */
@@ -1035,13 +1368,13 @@ export const componentAtomicEditView: ViewModule = {
               [propsChoice, styleChoice],
             ),
             (() => {
-              const checkbox = el('input', { attrs: { type: 'checkbox' } }) as HTMLInputElement;
-              checkbox.checked = newAdvanced;
-              checkbox.addEventListener('change', () => {
-                newAdvanced = checkbox.checked;
+              const box = el('input', { attrs: { type: 'checkbox' } }) as HTMLInputElement;
+              box.checked = newAdvanced;
+              box.addEventListener('change', () => {
+                newAdvanced = box.checked;
               });
               return el('label', { class: 'component-check' }, [
-                checkbox,
+                box,
                 el('span', { text: '高级分组（检查器里默认收起，仅在展开后可见）' }),
               ]);
             })(),
@@ -1100,6 +1433,47 @@ export const componentAtomicEditView: ViewModule = {
       sectionManagerOverlay = overlay;
     };
 
+    /**
+     * 数据角色的「代码里的名字」：失焦 / 回车才提交。示例行是数据、确定性同步；
+     * 代码里的 `.<id>` 前面不一定是行数据，不能猜，只高亮 + 告知。
+     */
+    const commitRoleId = (index: number, input: HTMLInputElement): void => {
+      const data = spec.data;
+      if (data.kind !== 'rows') return;
+      const role = data.roles[index];
+      if (role === undefined) return;
+      const next = input.value.trim();
+      if (next === role.id) {
+        input.value = role.id;
+        return;
+      }
+      if (!KEY_PATTERN.test(next) || data.roles.some((item) => item.id === next)) {
+        input.value = role.id;
+        showToast('代码里的名字用小写字母开头、只用字母和数字，且不能与其它列重名。', 'error');
+        return;
+      }
+      const synced = rewriteSampleRoleId(data.sample, role.id, next);
+      spec = {
+        ...spec,
+        data: {
+          ...data,
+          roles: data.roles.map((item, at) => (at === index ? { ...item, id: next } : item)),
+          sample: synced.sample,
+        },
+      };
+      changed({ left: true, right: false });
+      const hits = countRoleReferences(codeText(), role.id);
+      if (hits > 0) {
+        code?.highlightMatches([`.${role.id}`]);
+        showToast(
+          `示例行已同步；代码里有 ${hits} 处 .${role.id} 需要你确认（未自动改写）。`,
+          'info',
+        );
+        return;
+      }
+      if (synced.count > 0) showToast(`已同步 ${synced.count} 行示例数据的列名。`, 'success');
+    };
+
     const renderRoles = (
       data: Extract<BaseScreenMaterialSpecData, { readonly kind: 'rows' }>,
     ): HTMLElement => {
@@ -1114,20 +1488,30 @@ export const componentAtomicEditView: ViewModule = {
           el('span', { text: '类型' }),
           el('span'),
         ]),
-        ...data.roles.map((role, index) =>
-          el('div', { class: 'component-roles__row' }, [
-            textInput(role.label, (value) =>
-              update(
-                data.roles.map((item, at) => (at === index ? { ...item, label: value } : item)),
-                false,
-              ),
+        ...data.roles.map((role, index) => {
+          const idInput = el('input', {
+            class: 'field component-input',
+            attrs: {
+              type: 'text',
+              'aria-label': `第 ${index + 1} 列在代码里的名字`,
+            },
+          });
+          idInput.value = role.id;
+          idInput.addEventListener('blur', () => commitRoleId(index, idInput));
+          idInput.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter') idInput.blur();
+          });
+          return el('div', { class: 'component-roles__row' }, [
+            textInput(
+              role.label,
+              (value) =>
+                update(
+                  data.roles.map((item, at) => (at === index ? { ...item, label: value } : item)),
+                  false,
+                ),
+              `第 ${index + 1} 列的名称`,
             ),
-            textInput(role.id, (value) =>
-              update(
-                data.roles.map((item, at) => (at === index ? { ...item, id: value } : item)),
-                false,
-              ),
-            ),
+            idInput,
             select(
               [
                 { value: 'number', label: '数字' },
@@ -1145,12 +1529,13 @@ export const componentAtomicEditView: ViewModule = {
                       : item,
                   ),
                 ),
+              `第 ${index + 1} 列的类型`,
             ),
             iconButton('×', `删除列「${role.label}」`, () =>
               update(data.roles.filter((_, at) => at !== index)),
             ),
-          ]),
-        ),
+          ]);
+        }),
         el('button', {
           class: 'button component-add',
           text: '+ 添加一列',
@@ -1171,12 +1556,107 @@ export const componentAtomicEditView: ViewModule = {
       return list;
     };
 
+    /** 示例行单元格文本：列即角色，键自动对齐，不必手写 JSON。 */
+    const sampleCellText = (row: ScreenJsonObject, roleId: string): string => {
+      const value = row[roleId];
+      if (value === undefined || value === null) return '';
+      return typeof value === 'string' ? value : JSON.stringify(value);
+    };
+
+    /** 写回一个单元格：按这一列声明的类型归一，非法输入把输入框恢复成原值。 */
+    const setSampleCell = (
+      rowIndex: number,
+      role: BaseScreenMaterialSpecRole,
+      input: HTMLInputElement,
+    ): void => {
+      const data = spec.data;
+      if (data.kind !== 'rows') return;
+      const row = data.sample[rowIndex];
+      if (row === undefined) return;
+      const text = input.value;
+      let next: string | number;
+      if (role.valueType === 'number') {
+        const parsed = Number(text);
+        if (text.trim() === '' || !Number.isFinite(parsed)) {
+          input.value = sampleCellText(row, role.id);
+          return;
+        }
+        next = parsed;
+      } else {
+        next = text;
+      }
+      spec = {
+        ...spec,
+        data: {
+          ...data,
+          sample: data.sample.map((item, at) =>
+            at === rowIndex ? ({ ...item, [role.id]: next } as ScreenJsonObject) : item,
+          ),
+        },
+      };
+      changed({ left: false, right: false });
+    };
+
+    /** 新增一行示例：每一列按自己的类型给初值。 */
+    const addSampleRow = (): void => {
+      const data = spec.data;
+      if (data.kind !== 'rows') return;
+      const row: Record<string, string | number> = {};
+      for (const role of data.roles) row[role.id] = role.valueType === 'number' ? 0 : '';
+      spec = { ...spec, data: { ...data, sample: [...data.sample, row as ScreenJsonObject] } };
+      changed({ left: true, right: false });
+    };
+
+    const removeSampleRow = (index: number): void => {
+      const data = spec.data;
+      if (data.kind !== 'rows') return;
+      spec = { ...spec, data: { ...data, sample: data.sample.filter((_, at) => at !== index) } };
+      changed({ left: true, right: false });
+    };
+
     const renderRowsSample = (
       data: Extract<BaseScreenMaterialSpecData, { readonly kind: 'rows' }>,
     ): HTMLElement => {
+      const head = el('div', {
+        class: 'component-sample-table__row component-sample-table__row--head',
+        attrs: { role: 'row' },
+      });
+      for (const role of data.roles) {
+        head.append(el('span', { text: role.label, attrs: { role: 'columnheader' } }));
+      }
+      head.append(
+        el('span', { class: 'component-sample-table__spacer', attrs: { role: 'columnheader' } }),
+      );
+      const table = el(
+        'div',
+        { class: 'component-sample-table', attrs: { role: 'table', 'aria-label': '示例行' } },
+        [head],
+      );
+      data.sample.forEach((row, rowIndex) => {
+        const line = el('div', { class: 'component-sample-table__row', attrs: { role: 'row' } });
+        for (const role of data.roles) {
+          const cell = el('input', {
+            class: 'field component-input',
+            attrs: {
+              type: 'text',
+              'aria-label': `第 ${rowIndex + 1} 行的${role.label}`,
+            },
+          });
+          cell.value = sampleCellText(row, role.id);
+          cell.addEventListener('blur', () => setSampleCell(rowIndex, role, cell));
+          cell.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter') cell.blur();
+          });
+          line.append(cell);
+        }
+        line.append(
+          iconButton('×', `删除第 ${rowIndex + 1} 行示例`, () => removeSampleRow(rowIndex)),
+        );
+        table.append(line);
+      });
       const area = el('textarea', {
         class: 'field component-sample',
-        attrs: { rows: '6', spellcheck: 'false', 'aria-label': '示例行' },
+        attrs: { rows: '6', spellcheck: 'false', 'aria-label': '示例行 JSON' },
       });
       area.value = JSON.stringify(data.sample, null, 2);
       const note = el('p', { class: 'component-hint' });
@@ -1193,16 +1673,33 @@ export const componentAtomicEditView: ViewModule = {
       });
       return el('div', { class: 'component-row component-row--stack' }, [
         el('span', { class: 'component-row__label', text: '示例行（预览与新插入组件用）' }),
-        area,
-        note,
+        table,
+        el('button', {
+          class: 'button component-add',
+          text: '+ 添加一行',
+          attrs: { type: 'button' },
+          on: { click: () => addSampleRow() },
+        }),
+        el('details', { class: 'component-sample-advanced' }, [
+          el('summary', { text: '直接编辑 JSON' }),
+          area,
+          note,
+        ]),
       ]);
     };
 
     const renderFormatBlock = (): HTMLElement => {
       const format = spec.numberFormat;
-      const block = panelBlock('读数格式', 'format');
-      block.dataset.componentFormat = '';
-      block.append(
+      const { block, body, setOpen } = collapsibleBlock({
+        title: '读数格式',
+        block: 'format',
+        hook: 'data-component-format',
+        open: openBlocks.format,
+        summary: format === undefined ? '未启用' : `小数位 ${format.decimals ?? 0}`,
+        onToggle: () => toggleBlock('format'),
+      });
+      blockSync.set('format', setOpen);
+      body.append(
         checkbox('提供读数格式（小数位、单位、千分位）', format !== undefined, (checked) => {
           const { numberFormat: _drop, ...rest } = spec;
           spec = checked ? { ...rest, numberFormat: { decimals: 0 } } : rest;
@@ -1216,8 +1713,10 @@ export const componentAtomicEditView: ViewModule = {
       };
       const affix = (key: 'prefix' | 'unit', label: string): HTMLElement => {
         const current = format[key];
-        const text = textInput(typeof current === 'string' ? current : '', (value) =>
-          patch(setAffix(format, key, value === '' ? true : value)),
+        const text = textInput(
+          typeof current === 'string' ? current : '',
+          (value) => patch(setAffix(format, key, value === '' ? true : value)),
+          `${label}内容`,
         );
         text.disabled = current === undefined;
         return el('div', { class: 'component-row' }, [
@@ -1228,11 +1727,8 @@ export const componentAtomicEditView: ViewModule = {
           text,
         ]);
       };
-      const followable = spec.fields.filter(
-        (field) =>
-          field.section === 'format' && (field.kind === 'boolean' || field.kind === 'choice'),
-      );
-      block.append(
+      const followable = spec.fields.filter((field) => field.section === 'format');
+      body.append(
         row(
           '默认小数位',
           numberInput(format.decimals ?? 0, { min: 0, max: 6, step: 1 }, (value) =>
@@ -1245,42 +1741,137 @@ export const componentAtomicEditView: ViewModule = {
           const { thousandsSeparator: _drop, ...rest } = format;
           patch(checked ? { ...rest, thousandsSeparator: true } : rest);
         }),
-        row(
-          '仅当……时显示',
-          select(
-            [
-              { value: '', label: '始终显示' },
-              ...followable.map((field) => ({
-                value: field.key,
-                label: `「${field.label}」打开时`,
-              })),
-            ],
-            format.visibleWhen?.key ?? '',
-            (value) => {
-              const { visibleWhen: _drop, ...rest } = format;
-              const dependency = followable.find((field) => field.key === value);
-              patch(
-                dependency === undefined
-                  ? rest
-                  : {
-                      ...rest,
-                      visibleWhen: {
-                        key: dependency.key,
-                        equals:
-                          dependency.kind === 'boolean' ? true : (dependency.options?.[0] ?? ''),
-                      },
-                    },
-              );
-            },
-          ),
-        ),
+        ...conditionEditor(format.visibleWhen, followable, (next) => {
+          const { visibleWhen: _drop, ...rest } = format;
+          patch(next === undefined ? rest : { ...rest, visibleWhen: next });
+          // 条件行本身在左栏：操作符 / 取值变了要重画这一块。
+          renderLeft();
+        }),
       );
       return block;
     };
 
+    /** 状态外观：勾选哪些样式键参与「按分级生成状态」的预置覆盖。 */
+    const renderStateBlock = (): HTMLElement => {
+      const candidates = statePresetCandidateFields(spec);
+      const chosen = new Set(spec.statePresetKeys ?? []);
+      const { block, body, setOpen } = collapsibleBlock({
+        title: '状态外观',
+        block: 'states',
+        hook: 'data-component-states',
+        open: openBlocks.states,
+        summary: chosen.size === 0 ? '由设计器推断' : `已选 ${chosen.size} 项`,
+        onToggle: () => toggleBlock('states'),
+      });
+      blockSync.set('states', setOpen);
+      body.append(
+        el('p', {
+          class: 'component-hint',
+          text: '画布上「按分级生成状态」时会改写勾选的样式键：颜色与文本写语义色，开关只在危险时打开。一个都不勾时由设计器按样式键推断；舞台工具栏可以逐个分级预览。',
+        }),
+        el(
+          'div',
+          { class: 'component-tone-legend' },
+          COMPONENT_STATE_TONES.map((tone) =>
+            el('span', { class: 'component-tone-chip' }, [
+              el('span', {
+                class: 'component-dot',
+                attrs: { 'data-tone': COMPONENT_STATE_TONE_DOTS[tone.id], 'aria-hidden': 'true' },
+              }),
+              el('span', { text: tone.label }),
+            ]),
+          ),
+        ),
+      );
+      if (candidates.length === 0) {
+        body.append(
+          el('span', {
+            class: 'component-hint',
+            text: '没有可参与的样式项：颜色、文本与开关要放在外观类分组里才能参与。',
+          }),
+        );
+        return block;
+      }
+      body.append(
+        el(
+          'div',
+          { class: 'component-check-list' },
+          candidates.map((field) =>
+            checkbox(field.label, chosen.has(field.key), (checked) => {
+              spec = setStatePresetKey(spec, field.key, checked);
+              changed({ left: true, right: false });
+            }),
+          ),
+        ),
+      );
+      if (chosen.size >= MAX_STATE_PRESET_KEYS) {
+        body.append(
+          el('p', { class: 'component-hint', text: `最多 ${MAX_STATE_PRESET_KEYS} 项。` }),
+        );
+      }
+      return block;
+    };
+
+    /** 字段行上的完整访问点：把「检查器里的名字」和「代码里的名字」摆在一起。 */
+    const fieldAccess = (field: Field): string =>
+      renameHighlightTexts(accessMode(), spec, field)[0] ?? '';
+
+    /** 分组标题右侧的代码前缀：这一组在代码里从哪儿读。 */
+    const groupPrefix = (target: 'props' | 'style'): string =>
+      isolated ? `env.${target}.` : `${target}.`;
+
+    /** 体检结论按可调项下标归组：问题就地标在字段行上，不用先开面板再点「定位」。 */
+    const fieldFindings = (): Map<number, BaseScreenAuthoringFinding[]> => {
+      const map = new Map<number, BaseScreenAuthoringFinding[]>();
+      for (const finding of findings) {
+        const target = findingTarget(finding);
+        if (target.kind !== 'field') continue;
+        const list = map.get(target.index);
+        if (list === undefined) map.set(target.index, [finding]);
+        else list.push(finding);
+      }
+      return map;
+    };
+
+    const issueBadge = (
+      issues: readonly BaseScreenAuthoringFinding[] | undefined,
+    ): HTMLElement | undefined => {
+      if (issues === undefined) return undefined;
+      const hasError = issues.some((item) => item.severity === 'error');
+      return el('span', {
+        class: 'component-field__issue',
+        text: hasError ? '错误' : '警告',
+        attrs: {
+          'data-severity': hasError ? 'error' : 'warning',
+          title: issues.map((item) => `${item.rule}：${item.message}`).join('\n'),
+        },
+      });
+    };
+
+    /** 体检结论变了：只改字段行上的角标，不重建整栏（正在输入的控件不能被打断）。 */
+    const syncFieldIssues = (): void => {
+      const map = fieldFindings();
+      for (const [index, row] of fieldRows) {
+        const current = row.querySelector<HTMLElement>('.component-field__issue');
+        const next = issueBadge(map.get(index));
+        if (next === undefined) current?.remove();
+        else if (current === null) row.append(next);
+        else current.replaceWith(next);
+      }
+    };
+
+    const setDropTarget = (
+      next: { readonly index: number; readonly side: 'before' | 'after' } | undefined,
+    ): void => {
+      if (dropTarget?.index === next?.index && dropTarget?.side === next?.side) return;
+      const previous = dropTarget;
+      dropTarget = next;
+      if (previous !== undefined) fieldRows.get(previous.index)?.removeAttribute('data-drop');
+      if (next !== undefined) fieldRows.get(next.index)?.setAttribute('data-drop', next.side);
+    };
+
     const renderFieldList = (): HTMLElement => {
-      const block = panelBlock('可调项', 'fields');
-      block.replaceChildren(
+      const block = el('section', { class: 'component-block', attrs: { 'data-block': 'fields' } }, [
         el('div', { class: 'component-block__head' }, [
           el('h3', { class: 'component-block__title', text: '可调项' }),
           el('button', {
@@ -1290,13 +1881,12 @@ export const componentAtomicEditView: ViewModule = {
             on: { click: () => openSectionManager() },
           }),
         ]),
-      );
-      block.append(
         el('p', {
           class: 'component-hint',
-          text: '每一项都会出现在检查器里；代码里用 props.名字（结构 / 读数格式 / 动效）或 style.名字（其余）读取。',
+          text: '每一项都会出现在检查器里；分组标题右侧是它在代码里的读取前缀，字段行右侧是这一项的完整访问点。',
         }),
-      );
+      ]);
+      const issues = fieldFindings();
       for (const section of sectionOptions()) {
         const members = spec.fields
           .map((field, index) => ({ field, index }))
@@ -1305,9 +1895,25 @@ export const componentAtomicEditView: ViewModule = {
         const group = el(
           'div',
           { class: 'component-field-group', attrs: { 'data-section': section.id } },
-          [el('div', { class: 'component-field-group__title', text: section.label })],
+          [
+            el('div', { class: 'component-field-group__title' }, [
+              el('span', { text: section.label }),
+              el('span', {
+                class: 'component-field-group__prefix',
+                text: groupPrefix(section.target),
+              }),
+            ]),
+          ],
         );
-        for (const { field, index } of members) group.append(fieldRow(field, index));
+        for (const { field, index } of members) {
+          group.append(fieldRow(field, index, issues));
+          // 入参定义就在这一行下面展开：不再跳到另一栏。
+          if (selected === index) {
+            group.append(
+              el('div', { class: 'component-field-detail' }, [renderFieldForm(field, index)]),
+            );
+          }
+        }
         block.append(group);
       }
       const add = el('div', { class: 'component-add-row' }, [
@@ -1329,8 +1935,13 @@ export const componentAtomicEditView: ViewModule = {
       return block;
     };
 
-    const fieldRow = (field: Field, index: number): HTMLElement => {
+    const fieldRow = (
+      field: Field,
+      index: number,
+      issues: ReadonlyMap<number, readonly BaseScreenAuthoringFinding[]>,
+    ): HTMLElement => {
       const kind = COMPONENT_FIELD_KIND_OPTIONS.find((item) => item.id === field.kind);
+      const badge = issueBadge(issues.get(index));
       const item = el(
         'button',
         {
@@ -1353,14 +1964,30 @@ export const componentAtomicEditView: ViewModule = {
               }
             },
             dragstart: (event) => {
+              dragFrom = index;
               (event as DragEvent).dataTransfer?.setData('text/x-component-field', String(index));
             },
-            dragover: (event) => event.preventDefault(),
+            dragover: (event) => {
+              event.preventDefault();
+              // 往下拖落在目标行之后，往上拖落在目标行之前——与 reorder 的插入位置一致。
+              setDropTarget(
+                dragFrom === undefined || dragFrom === index
+                  ? undefined
+                  : { index, side: dragFrom < index ? 'after' : 'before' },
+              );
+            },
+            dragleave: () => setDropTarget(dropTarget?.index === index ? undefined : dropTarget),
+            dragend: () => {
+              dragFrom = undefined;
+              setDropTarget(undefined);
+            },
             drop: (event) => {
               event.preventDefault();
               const from = Number(
                 (event as DragEvent).dataTransfer?.getData('text/x-component-field'),
               );
+              dragFrom = undefined;
+              setDropTarget(undefined);
               if (Number.isInteger(from) && from !== index) reorder(from, index);
             },
           },
@@ -1372,6 +1999,7 @@ export const componentAtomicEditView: ViewModule = {
             attrs: { 'aria-hidden': 'true' },
           }),
           el('span', { class: 'component-field__label', text: field.label }),
+          el('span', { class: 'component-field__code', text: fieldAccess(field) }),
           el('span', { class: 'component-field__default', text: defaultSummary(field) }),
           ...(field.visibleWhen === undefined
             ? []
@@ -1382,8 +2010,10 @@ export const componentAtomicEditView: ViewModule = {
                   attrs: { title: '仅在条件满足时显示' },
                 }),
               ]),
+          ...(badge === undefined ? [] : [badge]),
         ],
       );
+      fieldRows.set(index, item);
       return item;
     };
 
@@ -1401,8 +2031,13 @@ export const componentAtomicEditView: ViewModule = {
     const setFields = (
       fields: readonly Field[],
       redraw: { left: boolean; right: boolean },
+      rename?: { readonly from: string; readonly to: string },
     ): void => {
-      spec = { ...spec, fields: sortBySection(fields, spec.customSections) };
+      // 状态外观键跟着字段走：改名同步、不再合格的（删掉 / 换到 props / 换成数字）去掉。
+      spec = alignStatePresetKeys(
+        { ...spec, fields: sortBySection(fields, spec.customSections) },
+        rename,
+      );
       changed(redraw);
     };
 
@@ -1423,14 +2058,13 @@ export const componentAtomicEditView: ViewModule = {
       spec = { ...spec, fields };
       selected = fields.findIndex((item) => item.key === field.key);
       changed({ left: true, right: true });
-      insertFieldAccess(field);
     };
 
-    /** 新建字段的同一瞬间，代码里长出对应的访问点。 */
+    /** 在光标处长出某个字段的访问点（作者点「还没用到」时用）。 */
     const insertFieldAccess = (field: Field): void => {
       if (code === undefined || templateText !== undefined) return;
       const insertion = fieldInsertion(
-        isolated ? 'isolated' : 'render',
+        accessMode(),
         undefined,
         code.getValue(),
         code.cursorOffset(),
@@ -1469,66 +2103,171 @@ export const componentAtomicEditView: ViewModule = {
       const [moved] = fields.splice(from, 1);
       if (moved === undefined) return;
       const target = fields[Math.min(to, fields.length - 1)];
-      // 拖到别的分组里：跟随落点所在的分组（颜色字段只能落在外观类分组）。
-      const section =
-        target !== undefined &&
-        target.section !== moved.section &&
-        !(moved.kind === 'color' && sectionTargetOf(target.section) === 'props')
-          ? target.section
-          : moved.section;
-      fields.splice(to, 0, { ...moved, section });
+      if (target !== undefined && target.section !== moved.section) {
+        // 跨分组会翻转代码里的访问点（props.名字 ↔ style.名字），拖动不能替作者做这个决定：
+        // 与键盘排序（`moveField` 只在组内移动）保持一致，改为提示去右侧显式改分组。
+        showToast(
+          '跨分组会改变代码里的访问点（props.名字 / style.名字），请在右侧「放在检查器的哪一组」里修改。',
+          'info',
+        );
+        return;
+      }
+      fields.splice(to, 0, moved);
       const next = sortBySection(fields, spec.customSections);
-      selected = next.findIndex((field) => field.key === moved.key);
+      const at = next.findIndex((field) => field.key === moved.key);
+      selected = at;
       setFields(next, { left: true, right: true });
+      announce.textContent = `已把「${moved.label}」移到第 ${at + 1} 位`;
     };
 
-    // ———————— 右栏：检查器 ————————
+    // ———————— 主区：检查器频道 ————————
 
     const renderRight = (): void => {
-      const field = selected === undefined ? undefined : spec.fields[selected];
-      right.replaceChildren(
-        field === undefined || selected === undefined
-          ? renderInspector()
-          : renderFieldForm(field, selected),
+      inspectorHost.replaceChildren(renderInspector());
+    };
+
+    /** 替换一个可调项；改名时让引用它的显示条件一起改，避免悬空。 */
+    const replaceField = (index: number, next: Field, redrawRight = false): void => {
+      const previousKey = spec.fields[index]?.key ?? '';
+      const renamed = previousKey !== next.key;
+      const fields = spec.fields.map((item, at) => {
+        if (at === index) return next;
+        if (renamed && item.visibleWhen?.key === previousKey) {
+          return { ...item, visibleWhen: retargetVisibleWhen(item.visibleWhen, next.key) };
+        }
+        return item;
+      });
+      const sorted = sortBySection(fields, spec.customSections);
+      if (redrawRight) selected = sorted.findIndex((item) => item.key === next.key);
+      spec = alignStatePresetKeys(
+        { ...spec, fields: sorted },
+        renamed ? { from: previousKey, to: next.key } : undefined,
       );
+      changed({ left: true, right: redrawRight });
+    };
+
+    /** 「代码里的名字」是身份：失焦 / 回车才提交，提交时一并同步代码引用。 */
+    const commitFieldKey = async (index: number, input: HTMLInputElement): Promise<void> => {
+      const field = spec.fields[index];
+      if (field === undefined) return;
+      const next = input.value.trim();
+      if (next === field.key) {
+        input.value = field.key;
+        return;
+      }
+      if (!KEY_PATTERN.test(next)) {
+        input.value = field.key;
+        showToast('代码里的名字用小写字母开头，只用字母和数字（如 fillColor）。', 'error');
+        return;
+      }
+      if (spec.fields.some((item) => item.key === next)) {
+        input.value = field.key;
+        showToast(`名字 ${next} 已被其它可调项占用。`, 'error');
+        return;
+      }
+      const rewrites = fieldReferenceRewrites(codeMode(), spec, field, {
+        key: next,
+        section: field.section,
+      });
+      replaceField(index, { ...field, key: next }, true);
+      await syncReferences(rewrites, `改名「${field.label}」`);
+    };
+
+    /** 换分组会翻转代码访问点（props.名字 ↔ style.名字）：先问，再改。 */
+    const commitFieldSection = async (index: number, value: string): Promise<void> => {
+      const field = spec.fields[index];
+      if (field === undefined) return;
+      const options = sectionOptions();
+      const section = options.find((item) => item.id === value)?.id ?? field.section;
+      if (section === field.section) return;
+      const label = options.find((item) => item.id === section)?.label ?? section;
+      const rewrites = fieldReferenceRewrites(codeMode(), spec, field, {
+        key: field.key,
+        section,
+      });
+      replaceField(index, { ...field, section }, true);
+      await syncReferences(rewrites, `把「${field.label}」移到「${label}」`);
+    };
+
+    /**
+     * 换控件类型会丢掉这一项独有的定义（范围、单位、选项）并重置默认值，
+     * 还会去掉依赖它的显示条件：有东西可丢时先问一次，取消则把下拉恢复原值。
+     */
+    const changeSelectedFieldKind = async (
+      index: number,
+      kind: Field['kind'],
+      control: HTMLSelectElement,
+    ): Promise<void> => {
+      const field = spec.fields[index];
+      if (field === undefined || field.kind === kind) return;
+      const loses: string[] = [];
+      if (field.kind === 'number' && (field.min !== undefined || field.max !== undefined)) {
+        loses.push('取值范围');
+      }
+      if (field.kind === 'number' && field.unit !== undefined) loses.push('单位');
+      if (field.kind === 'choice' && (field.options?.length ?? 0) > 0) loses.push('选项列表');
+      if (spec.fields.some((item) => item.visibleWhen?.key === field.key)) {
+        loses.push('依赖它的显示条件');
+      }
+      if (loses.length > 0) {
+        const label = COMPONENT_FIELD_KIND_OPTIONS.find((item) => item.id === kind)?.label ?? kind;
+        const ok = await confirmDialog({
+          title: `把「${field.label}」换成${label}`,
+          lines: [`会丢掉：${loses.join('、')}。`, '默认值会换成新类型的初值；这一步不能撤销。'],
+          confirm: '仍然更换',
+          danger: true,
+        });
+        if (!ok) {
+          control.value = field.kind;
+          return;
+        }
+      }
+      const next = retype(field, kind, spec.customSections);
+      const fields = spec.fields.map((item, at) =>
+        at === index ? next : item.visibleWhen?.key === field.key ? withoutWhen(item) : item,
+      );
+      const sorted = sortBySection(fields, spec.customSections);
+      selected = sorted.findIndex((item) => item.key === next.key);
+      spec = alignStatePresetKeys({ ...spec, fields: sorted });
+      changed({ left: true, right: true });
     };
 
     const renderFieldForm = (field: Field, index: number): HTMLElement => {
-      const replace = (next: Field, redrawRight = false): void => {
-        const previousKey = field.key;
-        const fields = spec.fields.map((item, at) => {
-          if (at === index) return next;
-          // 改名：引用它的显示条件一起改，避免悬空。
-          if (previousKey !== next.key && item.visibleWhen?.key === previousKey) {
-            return { ...item, visibleWhen: { key: next.key, equals: item.visibleWhen.equals } };
-          }
-          return item;
-        });
-        const sorted = sortBySection(fields, spec.customSections);
-        selected = sorted.findIndex((item) => item.key === next.key);
-        spec = { ...spec, fields: sorted };
-        changed({ left: true, right: redrawRight });
-        // 改名后温和高亮源码里的旧引用。
-        if (previousKey !== next.key && templateText === undefined) {
-          code?.highlightMatches(
-            renameHighlightTexts(isolated ? 'isolated' : 'render', spec, field),
-          );
-        }
-      };
-      const keyInput = textInput(field.key, (value) => {
-        keyNote.textContent = KEY_PATTERN.test(value)
+      const replace = (next: Field, redrawRight = false): void =>
+        replaceField(index, next, redrawRight);
+      const keyInput = el('input', {
+        class: 'field component-input',
+        attrs: { type: 'text' },
+      });
+      keyInput.value = field.key;
+      const keyNote = el('p', { class: 'component-hint component-hint--warn' });
+      keyInput.addEventListener('input', () => {
+        keyNote.textContent = KEY_PATTERN.test(keyInput.value)
           ? ''
           : '小写字母开头，只用字母和数字（如 fillColor）。';
-        replace({ ...field, key: value });
       });
-      const keyNote = el('p', { class: 'component-hint component-hint--warn' });
+      keyInput.addEventListener('blur', () => void commitFieldKey(index, keyInput));
+      keyInput.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter') return;
+        event.preventDefault();
+        // 回车提交放在 keyup：同一串按键不会顺带「确认」刚弹出的引用同步对话框。
+        keyInput.addEventListener('keyup', () => keyInput.blur(), { once: true });
+      });
       const sections = sectionOptions().filter(
         (section) => field.kind !== 'color' || section.target !== 'props',
       );
-      const earlier = spec.fields
-        .slice(0, index)
-        .filter((item) => item.kind === 'boolean' || item.kind === 'choice');
-      const dependency = earlier.find((item) => item.key === field.visibleWhen?.key);
+      const kindSelect = select(
+        COMPONENT_FIELD_KIND_OPTIONS.map((kind) => ({
+          value: kind.id,
+          label: `${kind.glyph} ${kind.label}`,
+        })),
+        field.kind,
+        (value) => {
+          const kind =
+            COMPONENT_FIELD_KIND_OPTIONS.find((item) => item.id === value)?.id ?? field.kind;
+          void changeSelectedFieldKind(index, kind, kindSelect);
+        },
+      );
       const form = el(
         'div',
         { class: 'component-inspector', attrs: { 'data-component-field-form': field.key } },
@@ -1555,42 +2294,13 @@ export const componentAtomicEditView: ViewModule = {
           ),
           row('代码里的名字', keyInput),
           keyNote,
-          row(
-            '控件类型',
-            select(
-              COMPONENT_FIELD_KIND_OPTIONS.map((kind) => ({
-                value: kind.id,
-                label: `${kind.glyph} ${kind.label}`,
-              })),
-              field.kind,
-              (value) => {
-                const kind =
-                  COMPONENT_FIELD_KIND_OPTIONS.find((item) => item.id === value)?.id ?? field.kind;
-                // 类型变了：依赖它的显示条件取值也会失效，一并去掉。
-                const next = retype(field, kind, spec.customSections);
-                const fields = spec.fields.map((item, at) =>
-                  at === index
-                    ? next
-                    : item.visibleWhen?.key === field.key
-                      ? withoutWhen(item)
-                      : item,
-                );
-                const sorted = sortBySection(fields, spec.customSections);
-                selected = sorted.findIndex((item) => item.key === next.key);
-                spec = { ...spec, fields: sorted };
-                changed({ left: true, right: true });
-              },
-            ),
-          ),
+          row('控件类型', kindSelect),
           row(
             '放在检查器的哪一组',
             select(
               sections.map((section) => ({ value: section.id, label: section.label })),
               field.section,
-              (value) => {
-                const section = sections.find((item) => item.id === value)?.id ?? field.section;
-                replace({ ...field, section }, true);
-              },
+              (value) => void commitFieldSection(index, value),
             ),
           ),
           row(
@@ -1598,63 +2308,12 @@ export const componentAtomicEditView: ViewModule = {
             defaultEditor(field, (value) => replace({ ...field, default: value } as Field)),
           ),
           ...kindSpecificRows(field, (next) => replace(next, true)),
-          row(
-            '仅当……时显示',
-            select(
-              [
-                { value: '', label: '始终显示' },
-                ...earlier.map((item) => ({ value: item.key, label: `「${item.label}」` })),
-              ],
-              dependency?.key ?? '',
-              (value) => {
-                const target = earlier.find((item) => item.key === value);
-                replace(
-                  target === undefined
-                    ? withoutWhen(field)
-                    : {
-                        ...field,
-                        visibleWhen: {
-                          key: target.key,
-                          equals: target.kind === 'boolean' ? true : (target.options?.[0] ?? ''),
-                        },
-                      },
-                  true,
-                );
-              },
+          ...conditionEditor(field.visibleWhen, spec.fields.slice(0, index), (next) =>
+            replace(
+              next === undefined ? withoutWhen(field) : { ...field, visibleWhen: next },
+              true,
             ),
           ),
-          ...(dependency === undefined || field.visibleWhen === undefined
-            ? []
-            : [
-                row(
-                  '等于',
-                  dependency.kind === 'boolean'
-                    ? select(
-                        [
-                          { value: 'true', label: '打开' },
-                          { value: 'false', label: '关闭' },
-                        ],
-                        String(field.visibleWhen.equals),
-                        (value) =>
-                          replace({
-                            ...field,
-                            visibleWhen: { key: dependency.key, equals: value === 'true' },
-                          }),
-                      )
-                    : select(
-                        (dependency.options ?? []).map((option) => ({
-                          value: option,
-                          label: option,
-                        })),
-                        String(field.visibleWhen.equals),
-                        (value) =>
-                          replace({
-                            ...field,
-                            visibleWhen: { key: dependency.key, equals: value },
-                          }),
-                      ),
-                ),
-              ]),
           row(
             '说明（悬停显示）',
             textInput(field.help ?? '', (value) => {
@@ -1672,16 +2331,7 @@ export const componentAtomicEditView: ViewModule = {
         const bound = (key: 'min' | 'max' | 'step', label: string): HTMLElement =>
           row(
             label,
-            textInput(field[key] === undefined ? '' : String(field[key]), (value) => {
-              const numeric = Number(value);
-              replace(
-                setBound(
-                  field,
-                  key,
-                  value.trim() === '' || !Number.isFinite(numeric) ? undefined : numeric,
-                ),
-              );
-            }),
+            boundNumberInput(field[key], (value) => replace(setBound(field, key, value))),
           );
         return [
           bound('min', '最小值'),
@@ -1729,6 +2379,28 @@ export const componentAtomicEditView: ViewModule = {
         ];
       }
       return [];
+    };
+
+    /** 「设为默认尺寸」收敛到检查器：预览尺寸 ≠ 默认尺寸时才出现「采用预览尺寸」。 */
+    const adoptSizeNote = el('span', { class: 'component-hint' });
+    const adoptSizeRow = el('div', { class: 'component-row' }, [
+      el('span', { class: 'component-row__label', text: '预览尺寸' }),
+      el('span', { class: 'component-inspector__size' }, [
+        adoptSizeNote,
+        el('button', {
+          class: 'button',
+          text: '采用预览尺寸',
+          attrs: { type: 'button', 'data-component-size-default': '' },
+          on: { click: () => setDefaultSize(previewSize) },
+        }),
+      ]),
+    ]);
+    const syncAdoptSizeRow = (): void => {
+      const custom =
+        previewSize.width !== spec.defaultSize.width ||
+        previewSize.height !== spec.defaultSize.height;
+      adoptSizeRow.hidden = !custom;
+      adoptSizeNote.textContent = `预览 ${previewSize.width} × ${previewSize.height} ≠ 默认 ${spec.defaultSize.width} × ${spec.defaultSize.height}`;
     };
 
     /** 检查器预览：按编译出的描述符分组呈现，作者在这里直接改默认值（所见即所用）。 */
@@ -1817,15 +2489,20 @@ export const componentAtomicEditView: ViewModule = {
         row(
           '默认尺寸',
           el('span', { class: 'component-inspector__size' }, [
-            numberInput(spec.defaultSize.width, { min: 8, max: 4096, step: 1 }, (value) =>
-              setDefaultSize({ ...spec.defaultSize, width: value }),
-            ),
+            numberInput(spec.defaultSize.width, { min: 8, max: 4096, step: 1 }, (value) => {
+              spec = { ...spec, defaultSize: { ...spec.defaultSize, width: value } };
+              changed({ left: false, right: false });
+              syncAdoptSizeRow();
+            }),
             el('span', { text: '×' }),
-            numberInput(spec.defaultSize.height, { min: 8, max: 4096, step: 1 }, (value) =>
-              setDefaultSize({ ...spec.defaultSize, height: value }),
-            ),
+            numberInput(spec.defaultSize.height, { min: 8, max: 4096, step: 1 }, (value) => {
+              spec = { ...spec, defaultSize: { ...spec.defaultSize, height: value } };
+              changed({ left: false, right: false });
+              syncAdoptSizeRow();
+            }),
           ]),
         ),
+        adoptSizeRow,
         checkbox('允许旋转', spec.rotate !== false, (checked) => {
           const { rotate: _drop, ...rest } = spec;
           spec = checked ? rest : { ...rest, rotate: false };
@@ -1863,8 +2540,8 @@ export const componentAtomicEditView: ViewModule = {
         );
       }
       if (key === 'prefix' || key === 'unit') {
-        const current = format[key];
-        return textInput(typeof current === 'string' ? current : '', (value) =>
+        const affixValue = format[key];
+        return textInput(typeof affixValue === 'string' ? affixValue : '', (value) =>
           writeFormat(setAffix(format, key, value === '' ? true : value)),
         );
       }
@@ -1890,58 +2567,93 @@ export const componentAtomicEditView: ViewModule = {
 
     // ———————— 中栏：预览 ————————
 
+    const syncCenterMode = (): void => {
+      stage.hidden = centerMode !== 'preview';
+      inspectorHost.hidden = centerMode !== 'inspector';
+      if (centerMode === 'preview') paintPreview();
+    };
+
+    const renderCenterBar = (): void => {
+      centerBar.replaceChildren(
+        segmented(
+          '主区',
+          [
+            { value: 'preview', label: '预览' },
+            { value: 'inspector', label: '检查器' },
+          ],
+          centerMode,
+          (value) => {
+            centerMode = value === 'inspector' ? 'inspector' : 'preview';
+            renderCenterBar();
+            syncCenterMode();
+          },
+        ),
+      );
+    };
+
     const renderStageToolbar = (): void => {
       stageToolbar.replaceChildren(
-        segmented(
-          '数据状态',
-          [
-            { value: 'ready', label: '就绪' },
-            { value: 'loading', label: '加载中' },
-            { value: 'empty', label: '空数据' },
-            { value: 'error', label: '出错' },
-          ],
-          previewMode,
-          (value) => {
-            previewMode = value as PreviewDataMode;
-            renderStageToolbar();
-            paintPreview();
-          },
-        ),
-        segmented(
-          '背景',
-          [
-            { value: 'screen', label: '大屏' },
-            { value: 'dark', label: '深色' },
-            { value: 'light', label: '浅色' },
-          ],
-          backdrop,
-          (value) => {
-            backdrop = value as Backdrop;
-            renderStageToolbar();
-            paintPreview();
-          },
-        ),
-        segmented(
-          '缩放',
-          [
-            { value: 'fit', label: '适应' },
-            { value: 'actual', label: '100%' },
-          ],
-          zoom,
-          (value) => {
-            zoom = value === 'actual' ? 'actual' : 'fit';
-            renderStageToolbar();
-            paintPreview();
-          },
-        ),
+        el('div', { class: 'component-stage__group' }, [
+          segmented(
+            '数据状态',
+            [
+              { value: 'ready', label: '就绪' },
+              { value: 'loading', label: '加载中' },
+              { value: 'empty', label: '空数据' },
+              { value: 'error', label: '出错' },
+            ],
+            previewMode,
+            (value) => {
+              previewMode = value as PreviewDataMode;
+              renderStageToolbar();
+              paintPreview();
+            },
+          ),
+          segmented(
+            '状态外观',
+            [
+              { value: 'none', label: '无' },
+              ...COMPONENT_STATE_TONES.map((tone) => ({ value: tone.id, label: tone.label })),
+            ],
+            stateTone,
+            (value) => {
+              stateTone = COMPONENT_STATE_TONES.find((tone) => tone.id === value)?.id ?? 'none';
+              renderStageToolbar();
+              paintPreview();
+            },
+          ),
+        ]),
         el('span', { class: 'component-library__spacer' }),
-        sizeLabel,
-        el('button', {
-          class: 'button',
-          text: '设为默认尺寸',
-          attrs: { type: 'button', 'data-component-size-default': '' },
-          on: { click: () => setDefaultSize(previewSize) },
-        }),
+        el('div', { class: 'component-stage__group' }, [
+          segmented(
+            '背景',
+            [
+              { value: 'screen', label: '大屏' },
+              { value: 'dark', label: '深色' },
+              { value: 'light', label: '浅色' },
+            ],
+            backdrop,
+            (value) => {
+              backdrop = value as Backdrop;
+              renderStageToolbar();
+              paintPreview();
+            },
+          ),
+          segmented(
+            '缩放',
+            [
+              { value: 'fit', label: '适应' },
+              { value: 'actual', label: '100%' },
+            ],
+            zoom,
+            (value) => {
+              zoom = value === 'actual' ? 'actual' : 'fit';
+              renderStageToolbar();
+              paintPreview();
+            },
+          ),
+          sizeLabel,
+        ]),
       );
     };
 
@@ -1952,6 +2664,7 @@ export const componentAtomicEditView: ViewModule = {
         previewSize.width === spec.defaultSize.width &&
         previewSize.height === spec.defaultSize.height;
       sizeLabel.dataset.custom = String(!sameAsDefault);
+      syncAdoptSizeRow();
       stageBox.style.width = `${previewSize.width}px`;
       stageBox.style.height = `${previewSize.height}px`;
       const available = {
@@ -1971,10 +2684,38 @@ export const componentAtomicEditView: ViewModule = {
         return;
       }
       stageBox.dataset.broken = 'false';
-      renderPreview(stageMount, { compiled, size: previewSize, mode: previewMode, animate: true });
+      renderPreview(stageMount, {
+        compiled,
+        size: previewSize,
+        mode: previewMode,
+        animate: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+        // 状态外观与画布上「按分级生成状态」同一套规则：只在选了分级时覆盖样式。
+        ...(stateTone === 'none' ? {} : { style: stateToneStyle(compiled, stateTone) }),
+      });
     };
 
-    // 拖拽改尺寸：右下角手柄，Shift 保持比例。
+    // 缩放手柄：方向键微调（Shift 步长 10），拖拽时 Shift 保持比例。
+    sizeHandle.addEventListener('keydown', (event) => {
+      const step = event.shiftKey ? 10 : 1;
+      const delta =
+        event.key === 'ArrowRight'
+          ? [step, 0]
+          : event.key === 'ArrowLeft'
+            ? [-step, 0]
+            : event.key === 'ArrowDown'
+              ? [0, step]
+              : event.key === 'ArrowUp'
+                ? [0, -step]
+                : undefined;
+      if (delta === undefined) return;
+      event.preventDefault();
+      previewSize = {
+        width: clamp(previewSize.width + (delta[0] ?? 0), 8, 4096),
+        height: clamp(previewSize.height + (delta[1] ?? 0), 8, 4096),
+      };
+      paintPreview();
+    });
+
     sizeHandle.addEventListener('pointerdown', (event) => {
       event.preventDefault();
       sizeHandle.setPointerCapture(event.pointerId);
@@ -1997,19 +2738,41 @@ export const componentAtomicEditView: ViewModule = {
       sizeHandle.addEventListener('pointerup', up);
     });
 
-    // 代码面板高度：拖动分隔条，记在本机。
+    // 代码面板高度：拖动分隔条或上下方向键，记在本机。
+    const codeHeightBounds = (): { readonly min: number; readonly max: number } => ({
+      min: 160,
+      max: Math.max(200, center.clientHeight - 160),
+    });
+    const syncCodeSplit = (): void => {
+      const { min, max } = codeHeightBounds();
+      codeSplit.setAttribute('aria-valuemin', String(min));
+      codeSplit.setAttribute('aria-valuemax', String(Math.round(max)));
+      codeSplit.setAttribute('aria-valuenow', String(Math.round(codeHeight)));
+    };
+    const applyCodeHeight = (height: number, remember: boolean): void => {
+      codeHeight = height;
+      codePanel.style.height = `${height}px`;
+      syncCodeSplit();
+      if (remember) writeCodeHeight(height);
+    };
+    syncCodeSplit();
+
+    codeSplit.addEventListener('keydown', (event) => {
+      if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+      event.preventDefault();
+      const { min, max } = codeHeightBounds();
+      applyCodeHeight(clamp(codeHeight + (event.key === 'ArrowUp' ? 16 : -16), min, max), true);
+      paintPreview();
+    });
+
     codeSplit.addEventListener('pointerdown', (event) => {
       event.preventDefault();
       codeSplit.setPointerCapture(event.pointerId);
       const startY = event.clientY;
       const startHeight = codePanel.getBoundingClientRect().height;
       const move = (next: PointerEvent): void => {
-        const height = clamp(
-          startHeight - (next.clientY - startY),
-          160,
-          Math.max(200, center.clientHeight - 160),
-        );
-        codePanel.style.height = `${height}px`;
+        const { min, max } = codeHeightBounds();
+        applyCodeHeight(clamp(startHeight - (next.clientY - startY), min, max), false);
       };
       const up = (): void => {
         codeSplit.removeEventListener('pointermove', move);
@@ -2022,9 +2785,129 @@ export const componentAtomicEditView: ViewModule = {
     });
 
     const resizeObserver = new ResizeObserver(() => {
+      syncCodeSplit();
       if (zoom === 'fit') paintPreview();
     });
     resizeObserver.observe(stageFrame);
+
+    // ———————— 引用同步 ————————
+
+    /** 代码面板里的当前文本（面板未就绪时退回状态里的那一份）。 */
+    const codeText = (): string => code?.getValue() ?? templateText ?? renderBody;
+
+    /** 把新文本写回代码面板与状态：`setValue` 不触发 onChange，状态要自己同步。 */
+    const writeCodeText = (next: string): void => {
+      if (templateText !== undefined) templateText = next;
+      else renderBody = next;
+      code?.setValue(next);
+      changed({ left: false, right: false });
+    };
+
+    /**
+     * 改名 / 换分组 / 改事件名之后同步代码引用：命中时先问作者，确认才改写；
+     * 不改写时保留旧引用并高亮提示。解构写法与动态访问无法从文本判定，永远不改写。
+     */
+    const syncReferences = async (
+      rewrites: readonly ReferenceRewrite[],
+      title: string,
+    ): Promise<void> => {
+      if (rewrites.length === 0) return;
+      const handle = code;
+      if (handle === undefined) return;
+      const text = handle.getValue();
+      const hits = countReferenceMatches(text, rewrites);
+      if (hits === 0) return;
+      const first = rewrites[0] as ReferenceRewrite;
+      const ok = await confirmDialog({
+        title,
+        lines: [
+          `代码里有 ${hits} 处 ${first.from}，要一并改成 ${first.to} 吗？`,
+          '只改写带前缀的访问点；解构写法（const { 名字 } = props）与动态访问（props[名字]）不会被改写。',
+          '选「取消」则只改名字，旧引用会高亮提示，由你自己同步。',
+        ],
+        confirm: '一并更新',
+      });
+      if (!ok) {
+        handle.highlightMatches(rewrites.map((item) => item.from));
+        showToast(`已保留 ${hits} 处旧引用，记得自己同步。`, 'info');
+        return;
+      }
+      const applied = applyReferenceRewrites(text, rewrites);
+      writeCodeText(applied.text);
+      showToast(`已同步 ${applied.count} 处引用。`, 'success');
+    };
+
+    /** L2 模板里 `on` 绑定的事件名：按结构改写（模板是 JSON），同样先问作者。 */
+    const syncTemplateEventName = async (from: string, to: string): Promise<void> => {
+      const applied = rewriteTemplateEventName(templateText ?? '', from, to);
+      if (applied.count === 0) return;
+      const ok = await confirmDialog({
+        title: `事件改名 ${from} → ${to}`,
+        lines: [`模板里有 ${applied.count} 处 on 绑定，要一并更新吗？`],
+        confirm: '一并更新',
+      });
+      if (!ok) {
+        showToast(`已保留 ${applied.count} 处旧绑定，记得自己同步。`, 'info');
+        return;
+      }
+      writeCodeText(applied.text);
+      showToast(`已同步 ${applied.count} 处模板绑定。`, 'success');
+    };
+
+    /** 代码里还没用到的可调项：新建字段不再自动插码，改成在代码面板顶部点一下才插。 */
+    const renderUnused = (): void => {
+      const mode = codeMode();
+      const text = codeText();
+      const fields =
+        mode === 'template' || text === ''
+          ? []
+          : spec.fields.filter(
+              (field) =>
+                !renameHighlightTexts(mode, spec, field).some(
+                  (access) => countReferenceMatches(text, [{ from: access, to: access }]) > 0,
+                ),
+            );
+      unusedHost.hidden = fields.length === 0;
+      unusedHost.replaceChildren(
+        el('span', {
+          class: 'component-code__hint',
+          text: '还没在代码里用到（点一下在光标处插入）：',
+        }),
+        ...fields.map((field) =>
+          el('button', {
+            class: 'button component-code__unused-item',
+            text: fieldAccess(field),
+            attrs: { type: 'button', title: `在光标处插入 ${fieldAccess(field)}` },
+            on: { click: () => insertFieldAccess(field) },
+          }),
+        ),
+      );
+    };
+
+    /** 已发布版本的源码文本（用于看差异）；L2 模板按当前 JSON 形态序列化。 */
+    const publishedSourceText = (): string => {
+      if (published === undefined) return '';
+      if (isTemplateComponentSource(published)) {
+        return JSON.stringify(published.spec.template ?? {}, null, 2);
+      }
+      return published.renderBody;
+    };
+
+    /** 只读查看当前代码与已发布版本的差异：不发布、不改任何东西。 */
+    const showPublishedDiff = async (): Promise<void> => {
+      if (published === undefined) return;
+      const before = publishedSourceText();
+      const after = codeText();
+      await confirmDialog({
+        title: '与已发布版本的差异',
+        lines: [
+          before === after ? '当前代码与已发布版本相同。' : '下面是当前代码相对已发布版本的改动。',
+        ],
+        confirm: '关闭',
+        cancel: false,
+        diff: diffSourceLines(before, after),
+      });
+    };
 
     // ———————— 发布与管理 ————————
 
@@ -2061,7 +2944,7 @@ export const componentAtomicEditView: ViewModule = {
           try {
             trial = await trialRunIsolatedMaterial(spec, renderBody);
           } finally {
-            publishButton.textContent = '发布';
+            renderSaveBadge();
           }
           if (disposed) return;
           const trialErrors = trial.findings.filter((item) => item.severity === 'error');
@@ -2069,6 +2952,7 @@ export const componentAtomicEditView: ViewModule = {
             findings = [...findings, ...trial.findings];
             problemsOpen = true;
             renderProblems();
+            renderSaveBadge();
             showToast(
               `沙箱试运行没有通过（${trialErrors.length} 个错误），修正后再发布。`,
               'error',
@@ -2126,6 +3010,7 @@ export const componentAtomicEditView: ViewModule = {
             findings = result.findings;
             problemsOpen = true;
             renderProblems();
+            renderSaveBadge();
           }
           showToast(`发布失败：${result.message}`, 'error');
           return;
@@ -2193,7 +3078,7 @@ export const componentAtomicEditView: ViewModule = {
           showToast(`复制失败：${result.message}`, 'error');
           return;
         }
-        leave(() => goToAtomicComponent(nextType));
+        await leave(() => goToAtomicComponent(nextType));
       });
 
     const remove = (): Promise<void> =>
@@ -2276,8 +3161,11 @@ export const componentAtomicEditView: ViewModule = {
       renderMenu();
       renderLeft();
       renderRight();
+      renderCenterBar();
+      syncCenterMode();
       renderStageToolbar();
       renderProblems();
+      renderUnused();
       scheduleRefresh(0);
     };
 
@@ -2357,7 +3245,7 @@ export const componentAtomicEditView: ViewModule = {
         ...(template
           ? {}
           : {
-              fieldCompletions: () => fieldCompletionGroups(isolated ? 'isolated' : 'render', spec),
+              fieldCompletions: () => fieldCompletionGroups(accessMode(), spec),
             }),
         language: template ? 'json' : 'javascript',
         onChange: (value) => {
@@ -2372,9 +3260,9 @@ export const componentAtomicEditView: ViewModule = {
     };
 
     const onBeforeUnload = (event: BeforeUnloadEvent): void => {
-      if (saveState === 'dirty' || saveState === 'saving' || saveState === 'failed') {
-        event.preventDefault();
-      }
+      if (!UNSAVED_STATES.includes(saveState)) return;
+      event.preventDefault();
+      event.returnValue = '';
     };
     const onDocumentClick = (event: MouseEvent): void => {
       if (
@@ -2388,6 +3276,8 @@ export const componentAtomicEditView: ViewModule = {
     window.addEventListener('beforeunload', onBeforeUnload);
     document.addEventListener('click', onDocumentClick);
 
+    renderCenterBar();
+    syncCenterMode();
     renderStageToolbar();
     void start();
 
@@ -2434,10 +3324,59 @@ function writeCodeHeight(height: number): void {
 
 // ———————————————————————————— 表单小工具 ————————————————————————————
 
-function panelBlock(title: string, id: string): HTMLElement {
-  return el('section', { class: 'component-block', attrs: { 'data-block': id } }, [
-    el('h3', { class: 'component-block__title', text: title }),
-  ]);
+interface CollapsibleBlock {
+  readonly block: HTMLElement;
+  readonly body: HTMLElement;
+  readonly setOpen: (open: boolean) => void;
+}
+
+/** 左栏的可折叠块：标题行整行可点，折叠后只留一行摘要，首屏因此只暴露当前用得到的概念。 */
+function collapsibleBlock(options: {
+  readonly title: string;
+  readonly block: string;
+  readonly hook?: string;
+  readonly open: boolean;
+  readonly summary?: string;
+  readonly onToggle: () => void;
+}): CollapsibleBlock {
+  const chevron = el('span', {
+    class: 'component-block__chevron',
+    text: '▾',
+    attrs: { 'aria-hidden': 'true' },
+  });
+  const title = el('span', { class: 'component-block__title', text: options.title });
+  const summary =
+    options.summary === undefined
+      ? undefined
+      : el('span', { class: 'component-block__summary', text: options.summary });
+  const toggle = el(
+    'button',
+    {
+      class: 'component-block__toggle',
+      attrs: { type: 'button', 'aria-expanded': String(options.open) },
+      on: { click: () => options.onToggle() },
+    },
+    [chevron, title, ...(summary === undefined ? [] : [summary])],
+  );
+  const body = el('div', { class: 'component-block__body' });
+  const block = el(
+    'section',
+    {
+      class: 'component-block component-block--collapsible',
+      attrs: {
+        'data-block': options.block,
+        ...(options.hook === undefined ? {} : { [options.hook]: '' }),
+      },
+    },
+    [toggle, body],
+  );
+  const setOpen = (open: boolean): void => {
+    toggle.setAttribute('aria-expanded', String(open));
+    body.hidden = !open;
+    if (summary !== undefined) summary.hidden = open;
+  };
+  setOpen(options.open);
+  return { block, body, setOpen };
 }
 
 function row(label: string, control: HTMLElement): HTMLElement {
@@ -2448,17 +3387,163 @@ function row(label: string, control: HTMLElement): HTMLElement {
   return wrapper;
 }
 
-function textInput(value: string, onInput: (value: string) => void): HTMLInputElement {
-  const input = el('input', { class: 'field component-input', attrs: { type: 'text' } });
+/**
+ * 显示条件：依赖字段 + 操作符 + 取值。带取值的操作符只认开关 / 选项字段，
+ * 存在性操作符可以依赖任意字段——操作符下拉因此按依赖字段的类型收窄，不会写出非法条件。
+ */
+function conditionEditor(
+  condition: BaseScreenMaterialSpecVisibleWhen | undefined,
+  candidates: readonly Field[],
+  onChange: (next: BaseScreenMaterialSpecVisibleWhen | undefined) => void,
+): HTMLElement[] {
+  const draft = readSpecCondition(condition);
+  const dependency = candidates.find((field) => field.key === draft?.key);
+  const valuedDependency = dependency?.kind === 'boolean' || dependency?.kind === 'choice';
+  const operators = COMPONENT_CONDITION_OPERATORS.filter(
+    (item) => valuedDependency || !item.valued,
+  );
+  const operator =
+    operators.find((item) => item.id === draft?.operator)?.id ?? operators[0]?.id ?? 'exists';
+  const meta = COMPONENT_CONDITION_OPERATORS.find((item) => item.id === operator);
+  const options = dependency === undefined ? [] : conditionValueOptions(dependency);
+  const values = (draft?.values ?? []).filter((value) =>
+    options.some((option) => option.value === value),
+  );
+  const commit = (next: ComponentConditionDraft | undefined): void => {
+    if (next === undefined) {
+      onChange(undefined);
+      return;
+    }
+    const target = candidates.find((field) => field.key === next.key);
+    onChange(target === undefined ? undefined : writeSpecCondition(target, next));
+  };
+  // 结论句放在控件之后：作者改完操作符与取值，一句话确认这一项什么时候出现。
+  const summary = describeSpecCondition(condition, candidates);
+  const done = (list: HTMLElement[]): HTMLElement[] =>
+    summary === undefined
+      ? list
+      : [...list, el('p', { class: 'component-condition__summary', text: summary })];
+  const rows: HTMLElement[] = [
+    row(
+      '仅当……时显示',
+      select(
+        [
+          { value: '', label: '始终显示' },
+          ...candidates.map((field) => ({ value: field.key, label: `「${field.label}」` })),
+        ],
+        dependency?.key ?? '',
+        (value) => {
+          const target = candidates.find((field) => field.key === value);
+          if (target === undefined) {
+            commit(undefined);
+            return;
+          }
+          const targetValued = target.kind === 'boolean' || target.kind === 'choice';
+          const nextOperator = targetValued || meta?.valued !== true ? operator : 'exists';
+          const nextMeta = COMPONENT_CONDITION_OPERATORS.find((item) => item.id === nextOperator);
+          commit({
+            key: target.key,
+            operator: nextOperator,
+            values:
+              nextMeta?.valued === true ? [conditionValueOptions(target)[0]?.value ?? ''] : [],
+          });
+        },
+      ),
+    ),
+  ];
+  if (dependency === undefined) return done(rows);
+  rows.push(
+    row(
+      '条件',
+      select(
+        operators.map((item) => ({ value: item.id, label: item.label })),
+        operator,
+        (value) => {
+          const nextMeta = COMPONENT_CONDITION_OPERATORS.find((item) => item.id === value);
+          if (nextMeta === undefined) return;
+          const first = options[0]?.value ?? '';
+          commit({
+            key: dependency.key,
+            operator: nextMeta.id,
+            values:
+              nextMeta.valued !== true
+                ? []
+                : nextMeta.multiple
+                  ? values.length > 0
+                    ? values
+                    : [first]
+                  : [values[0] ?? first],
+          });
+        },
+      ),
+    ),
+  );
+  if (meta?.valued !== true) {
+    rows.push(
+      el('p', {
+        class: 'component-hint',
+        text: `这一项只在「${dependency.label}」有值 / 没有值时出现；预览里每个可调项都有默认值，所以「未设置」在预览中始终不成立。`,
+      }),
+    );
+    return done(rows);
+  }
+  if (meta.multiple) {
+    rows.push(
+      el('div', { class: 'component-row' }, [
+        el('span', { class: 'component-row__label', text: '取值' }),
+        el(
+          'div',
+          { class: 'component-check-list' },
+          options.map((option) =>
+            checkbox(option.label, values.includes(option.value), (checked) => {
+              const next = new Set(values);
+              if (checked) next.add(option.value);
+              else next.delete(option.value);
+              commit({
+                key: dependency.key,
+                operator,
+                values: options.map((item) => item.value).filter((item) => next.has(item)),
+              });
+            }),
+          ),
+        ),
+      ]),
+    );
+    return done(rows);
+  }
+  rows.push(
+    row(
+      '取值',
+      select(options, values[0] ?? options[0]?.value ?? '', (value) =>
+        commit({ key: dependency.key, operator, values: [value] }),
+      ),
+    ),
+  );
+  return done(rows);
+}
+
+function textInput(
+  value: string,
+  onInput: (value: string) => void,
+  ariaLabel?: string,
+): HTMLInputElement {
+  const input = el('input', {
+    class: 'field component-input',
+    attrs: { type: 'text', ...(ariaLabel === undefined ? {} : { 'aria-label': ariaLabel }) },
+  });
   input.value = value;
   input.addEventListener('input', () => onInput(input.value));
   return input;
 }
 
+/**
+ * 数字输入：打字过程中只改本地文本，失焦 / 回车才提交——清空不会被旧值顶回去，
+ * 非法输入恢复成原值（不写 0）。
+ */
 function numberInput(
   value: number,
   bounds: { readonly min?: number; readonly max?: number; readonly step?: number },
-  onInput: (value: number) => void,
+  onChange: (value: number) => void,
 ): HTMLInputElement {
   const input = el('input', {
     class: 'field component-input component-input--number',
@@ -2467,10 +3552,66 @@ function numberInput(
   if (bounds.min !== undefined) input.min = String(bounds.min);
   if (bounds.max !== undefined) input.max = String(bounds.max);
   if (bounds.step !== undefined) input.step = String(bounds.step);
-  input.value = String(value);
+  let text = String(value);
+  /** 上一次提交成功的值：非法输入恢复成它，而不是回到控件创建时的初值。 */
+  let committed = value;
+  input.value = text;
+  const commit = (): void => {
+    const trimmed = text.trim();
+    const numeric = Number(trimmed);
+    if (trimmed === '' || !Number.isFinite(numeric)) {
+      text = String(committed);
+      input.value = text;
+      return;
+    }
+    committed = numeric;
+    onChange(numeric);
+  };
   input.addEventListener('input', () => {
-    const numeric = Number(input.value);
-    if (input.value.trim() !== '' && Number.isFinite(numeric)) onInput(numeric);
+    text = input.value;
+  });
+  input.addEventListener('blur', commit);
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') input.blur();
+  });
+  return input;
+}
+
+/** 可留空的数字输入（最小值 / 最大值 / 步长）：清空即提交 undefined，非法输入恢复原值。 */
+function boundNumberInput(
+  value: number | undefined,
+  onCommit: (value: number | undefined) => void,
+): HTMLInputElement {
+  const input = el('input', {
+    class: 'field component-input component-input--number',
+    attrs: { type: 'number', step: 'any' },
+  });
+  let text = value === undefined ? '' : String(value);
+  /** 上一次提交成功的值：非法输入恢复成它，而不是回到控件创建时的初值。 */
+  let committed = value;
+  input.value = text;
+  const commit = (): void => {
+    const trimmed = text.trim();
+    if (trimmed === '') {
+      committed = undefined;
+      onCommit(undefined);
+      return;
+    }
+    const numeric = Number(trimmed);
+    if (!Number.isFinite(numeric)) {
+      text = committed === undefined ? '' : String(committed);
+      input.value = text;
+      return;
+    }
+    committed = numeric;
+    onCommit(numeric);
+  };
+  input.addEventListener('input', () => {
+    text = input.value;
+  });
+  input.addEventListener('blur', commit);
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') input.blur();
   });
   return input;
 }
@@ -2479,10 +3620,14 @@ function select(
   options: readonly { readonly value: string; readonly label: string }[],
   value: string,
   onChange: (value: string) => void,
+  ariaLabel?: string,
 ): HTMLSelectElement {
   const control = el(
     'select',
-    { class: 'field component-input' },
+    {
+      class: 'field component-input',
+      attrs: ariaLabel === undefined ? {} : { 'aria-label': ariaLabel },
+    },
     options.map((option) => {
       const item = el('option', { text: option.label, attrs: { value: option.value } });
       item.selected = option.value === value;
@@ -2586,6 +3731,48 @@ function defaultEditor(
 
 // ———————————————————————————— 对话框 ————————————————————————————
 
+/** 只显示改动附近 2 行，中间折叠成一行省略号。 */
+function diffBlock(
+  diff: readonly DiffLine[],
+  hook: string,
+  heading?: string,
+): readonly HTMLElement[] {
+  const added = diff.filter((line) => line.kind === 'add').length;
+  const removed = diff.filter((line) => line.kind === 'remove').length;
+  const keep = diff.map((_line, index) =>
+    diff.slice(Math.max(0, index - 2), index + 3).some((near) => near.kind !== 'same'),
+  );
+  return [
+    el('h3', {
+      class: 'component-review__heading',
+      text: heading ?? `代码改动（+${added} / -${removed} 行）`,
+    }),
+    added + removed === 0
+      ? el('p', { class: 'component-hint', text: '代码与已发布版本相同。' })
+      : el(
+          'pre',
+          { class: 'component-review__diff', attrs: { [hook]: '' } },
+          diff.flatMap((line, index) =>
+            keep[index] === true
+              ? [
+                  el('span', {
+                    class: `component-review__line component-review__line--${line.kind}`,
+                    text: `${line.kind === 'add' ? '+' : line.kind === 'remove' ? '-' : ' '} ${line.text}`,
+                  }),
+                ]
+              : index > 0 && keep[index - 1] === true
+                ? [
+                    el('span', {
+                      class: 'component-review__line component-review__line--gap',
+                      text: '  …',
+                    }),
+                  ]
+                : [],
+          ),
+        ),
+  ];
+}
+
 /**
  * L3 发布前的人工审核：代码差异、沙箱试运行画面、用到的预置库与事件。
  * 审核人看完点「确认发布」才写包；智能体不能走到这一步。
@@ -2593,7 +3780,7 @@ function defaultEditor(
 function reviewIsolatedDialog(options: {
   readonly title: string;
   readonly lines: readonly string[];
-  readonly diff: readonly { readonly kind: 'same' | 'add' | 'remove'; readonly text: string }[];
+  readonly diff: readonly DiffLine[];
   readonly firstVersion: boolean;
   readonly snapshots: IsolatedTrialResult['snapshots'];
   readonly libraries: readonly string[];
@@ -2610,32 +3797,6 @@ function reviewIsolatedDialog(options: {
       if (event.key === 'Escape') done(false);
     };
     const added = options.diff.filter((line) => line.kind === 'add').length;
-    const removed = options.diff.filter((line) => line.kind === 'remove').length;
-    // 只显示改动附近 2 行；首个版本整段都是新增。
-    const keep = options.diff.map((line, index) =>
-      options.diff.slice(Math.max(0, index - 2), index + 3).some((near) => near.kind !== 'same'),
-    );
-    const diffView = el(
-      'pre',
-      { class: 'component-review__diff', attrs: { 'data-component-review-diff': '' } },
-      options.diff.flatMap((line, index) =>
-        keep[index] === true
-          ? [
-              el('span', {
-                class: `component-review__line component-review__line--${line.kind}`,
-                text: `${line.kind === 'add' ? '+' : line.kind === 'remove' ? '-' : ' '} ${line.text}`,
-              }),
-            ]
-          : index > 0 && keep[index - 1] === true
-            ? [
-                el('span', {
-                  class: 'component-review__line component-review__line--gap',
-                  text: '  …',
-                }),
-              ]
-            : [],
-      ),
-    );
     const shots = el(
       'div',
       { class: 'component-review__shots', attrs: { 'data-component-review-shots': '' } },
@@ -2669,15 +3830,11 @@ function reviewIsolatedDialog(options: {
             ...options.lines.map((line) => el('p', { text: line })),
             el('h3', { class: 'component-review__heading', text: '沙箱试运行（示例数据）' }),
             shots,
-            el('h3', {
-              class: 'component-review__heading',
-              text: options.firstVersion
-                ? `组件代码（首个版本，${added} 行）`
-                : `代码改动（+${added} / -${removed} 行）`,
-            }),
-            added + removed === 0
-              ? el('p', { class: 'component-hint', text: '代码与已发布版本相同。' })
-              : diffView,
+            ...diffBlock(
+              options.diff,
+              'data-component-review-diff',
+              options.firstVersion ? `组件代码（首个版本，${added} 行）` : undefined,
+            ),
             el('dl', { class: 'component-review__facts' }, [
               el('dt', { text: '预置库' }),
               el('dd', {
@@ -2714,6 +3871,8 @@ function confirmDialog(options: {
   readonly danger?: boolean;
   readonly cancel?: boolean;
   readonly links?: readonly { readonly label: string; readonly run: () => void }[];
+  /** 只读查看差异时附带的代码改动；不带就不显示。 */
+  readonly diff?: readonly DiffLine[];
 }): Promise<boolean> {
   return new Promise((resolve) => {
     const overlay = el('div', { class: 'ds-overlay', attrs: { 'data-component-dialog': '' } });
@@ -2740,11 +3899,12 @@ function confirmDialog(options: {
         },
         [
           el('h2', { class: 'ds-dialog__title', text: options.title }),
-          el(
-            'div',
-            { class: 'ds-dialog__body' },
-            options.lines.map((line) => el('p', { text: line })),
-          ),
+          el('div', { class: 'ds-dialog__body' }, [
+            ...options.lines.map((line) => el('p', { text: line })),
+            ...(options.diff === undefined
+              ? []
+              : diffBlock(options.diff, 'data-component-confirm-diff')),
+          ]),
           ...(options.links === undefined || options.links.length === 0
             ? []
             : [

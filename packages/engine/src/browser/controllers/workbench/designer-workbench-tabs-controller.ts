@@ -23,6 +23,8 @@ interface DesignerWorkbenchTabsCallbacks {
   readonly getRoot: () => ShadowRoot | null;
   readonly onLeftPanelGroupChange?: (groupId: string | undefined) => void;
   readonly onInspectorTabChange?: (tab: DesignerInspectorTab) => void;
+  /** 设计 / 蓝图模式真正变化时通知组合根（同一模式重复设置不触发）。 */
+  readonly onAuthoringModeChange?: (mode: BaseScreenDesignerWorkbenchMode) => void;
 }
 
 export class DesignerWorkbenchTabsController {
@@ -95,6 +97,7 @@ export class DesignerWorkbenchTabsController {
   setAuthoringMode(mode: BaseScreenDesignerWorkbenchMode): void {
     if (this.#authoringMode === mode) return;
     this.#authoringMode = mode;
+    this.callbacks.onAuthoringModeChange?.(mode);
     if (mode === 'canvas') {
       this.render();
       return;

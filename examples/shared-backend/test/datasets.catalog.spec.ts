@@ -142,6 +142,43 @@ describe('A2 · 目录合并', () => {
         expect(response.body).toMatchObject({ error: 'INVALID_LIMIT' });
       });
   });
+
+  it('pages the merged catalog with the nextCursor offset', async () => {
+    const first = await request(app.getHttpServer())
+      .get('/api/datasets')
+      .query({ limit: 2 })
+      .expect(200);
+    const firstBody = first.body as {
+      items: { datasetId: string }[];
+      nextCursor?: string;
+    };
+    expect(firstBody.items).toHaveLength(2);
+    expect(firstBody.nextCursor).toBe('2');
+
+    const second = await request(app.getHttpServer())
+      .get('/api/datasets')
+      .query({ limit: 2, cursor: firstBody.nextCursor })
+      .expect(200);
+    const secondBody = second.body as {
+      items: { datasetId: string }[];
+      nextCursor?: string;
+    };
+    expect(secondBody.items).toHaveLength(2);
+    expect(secondBody.nextCursor).toBe('4');
+    // 两页不重复：游标是偏移，不是把上一页再发一遍。
+    const ids = [...firstBody.items, ...secondBody.items].map((item) => item.datasetId);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('rejects a malformed cursor instead of silently serving page one', async () => {
+    await request(app.getHttpServer())
+      .get('/api/datasets')
+      .query({ cursor: 'not-a-number' })
+      .expect(400)
+      .expect((response) => {
+        expect(response.body).toMatchObject({ error: 'INVALID_CURSOR' });
+      });
+  });
 });
 
 describe('A3 · 自建 describe 与内置同构', () => {

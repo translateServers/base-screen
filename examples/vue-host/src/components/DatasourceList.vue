@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { onMounted, ref, watch } from 'vue';
 import { api } from '../lib/api';
 import {
-  catalogHint,
   DATASOURCE_TEXT,
   DATASOURCE_TYPE_OPTIONS,
   type DatasourceItem,
@@ -32,7 +31,6 @@ import SkeletonGrid from './SkeletonGrid.vue';
 const status = ref<'loading' | 'ready' | 'error'>('loading');
 const items = ref<readonly DatasourceItem[]>([]);
 const total = ref(0);
-const visibleCount = ref(0);
 const error = ref<string | null>(null);
 const type = ref<DatasourceType | 'all'>('all');
 const query = ref('');
@@ -56,7 +54,6 @@ const dialog = ref<
     }
 >({ kind: 'none' });
 
-const hint = computed((): string | null => catalogHint(total.value, visibleCount.value));
 const returnTarget = readDatasourceReturn();
 
 async function load(): Promise<void> {
@@ -69,7 +66,6 @@ async function load(): Promise<void> {
   }
   items.value = response.data.items;
   total.value = response.data.total;
-  visibleCount.value = response.data.catalogVisibleCount;
   status.value = 'ready';
   error.value = null;
 }
@@ -239,7 +235,6 @@ watch([type, query], async () => {
 
     <div class="ds-meta">
       <span data-ds-total="">共 {{ total }} 条</span>
-      <span v-if="hint !== null" class="ds-meta__hint" data-ds-catalog-hint="">{{ hint }}</span>
     </div>
 
     <p

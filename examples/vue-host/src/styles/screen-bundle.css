@@ -1,0 +1,163 @@
+/* 卡片更多菜单：导出/删除收进 details，避免操作区无限变宽。 */
+.screen-card__more {
+  position: relative;
+}
+
+.screen-card__more > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.screen-card__more > summary::-webkit-details-marker {
+  display: none;
+}
+
+.screen-card__more-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+  min-width: 140px;
+  padding: var(--spacing-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--bs-host-radius-4);
+  background: var(--color-surface-solid);
+  box-shadow: var(--bs-host-shadow-overlay);
+}
+
+.screen-card__more-menu .button {
+  width: 100%;
+  justify-content: flex-start;
+}
+
+/* 资产包导入预览/结果对话框。 */
+.bundle-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--spacing-5);
+  background: var(--bs-host-surface-scrim);
+}
+
+.bundle-dialog__card {
+  width: min(680px, 100%);
+  max-height: min(760px, 90vh);
+  overflow: auto;
+  padding: var(--spacing-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--bs-host-radius-5);
+  background: var(--color-surface-solid);
+  box-shadow: var(--bs-host-shadow-overlay);
+}
+
+.bundle-dialog__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--spacing-3);
+  margin-bottom: var(--spacing-4);
+}
+
+.bundle-dialog__header h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.bundle-dialog__subtitle {
+  margin: 4px 0 0;
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.bundle-dialog__close {
+  border: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.bundle-dialog__summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--spacing-2);
+  margin-bottom: var(--spacing-4);
+}
+
+.bundle-dialog__summary > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--spacing-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--bs-host-radius-4);
+  background: var(--color-surface);
+}
+
+.bundle-dialog__summary span {
+  color: var(--color-text-muted);
+  font-size: 11px;
+}
+
+.bundle-dialog__section {
+  margin-bottom: var(--spacing-3);
+}
+
+.bundle-dialog__section h3 {
+  margin: 0 0 var(--spacing-1);
+  font-size: 13px;
+}
+
+.bundle-dialog__section ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 180px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.bundle-dialog__section li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--spacing-2);
+  font-size: 12px;
+}
+
+.bundle-dialog__section code {
+  color: var(--color-text-muted);
+  font-family: ui-monospace, "SF Mono", "Cascadia Mono", monospace;
+  font-size: 11px;
+}
+
+.bundle-dialog__hint {
+  margin: 0 0 var(--spacing-1);
+  color: var(--color-text-muted);
+  font-size: 11px;
+}
+
+.bundle-dialog__warnings li {
+  color: var(--color-danger);
+}
+
+.bundle-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--spacing-2);
+  margin-top: var(--spacing-4);
+}
+
+@media (max-width: 720px) {
+  .bundle-dialog__summary {
+    grid-template-columns: 1fr;
+  }
+}

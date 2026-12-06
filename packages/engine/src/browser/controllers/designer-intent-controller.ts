@@ -64,6 +64,7 @@ export class DesignerIntentController {
   #references: readonly ScreenIntentReferenceOption[] = [];
   #picker: ReturnType<typeof createIntentReferencePicker> | undefined;
   #overlayHost: () => HTMLElement | undefined = () => undefined;
+  #uploading = false;
 
   setHandler(handler: DesignerIntentHandler | undefined): void {
     this.#handler = handler;
@@ -223,11 +224,11 @@ export class DesignerIntentController {
   }
 
   get references(): readonly ScreenIntentReference[] {
-    return this.#references.map((item) =>
-      item.kind === 'asset'
-        ? { kind: 'asset', assetId: item.id, name: item.label }
-        : { kind: 'dataset', datasetId: item.id, name: item.label },
-    );
+    return this.#references.map((item) => {
+      if (item.kind === 'asset') return { kind: 'asset', assetId: item.id, name: item.label };
+      if (item.kind === 'image') return { kind: 'image', assetId: item.id, name: item.label };
+      return { kind: 'dataset', datasetId: item.id, name: item.label };
+    });
   }
 
   private openReferencePicker(focusSearch: boolean): void {
@@ -261,6 +262,9 @@ export class DesignerIntentController {
         void this.loadOptions({ query: this.#optionsQuery, append: true });
       },
       onSelect: (option) => this.addReference(option),
+      ...(this.#catalog?.upload === undefined
+        ? {}
+        : { onUpload: (file: File) => void this.uploadReference(file) }),
       onClose: () => this.#refAdd?.setAttribute('aria-expanded', 'false'),
     });
     return this.#picker;
@@ -303,6 +307,37 @@ export class DesignerIntentController {
   private get optionsHasMore(): boolean {
     if (this.#optionsTotal !== undefined) return this.#options.length < this.#optionsTotal;
     return this.#options.length > 0 && this.#options.length % INTENT_REFERENCE_PAGE === 0;
+  }
+
+  /**
+   * 上传一张参考图：字节交给宿主端口，成功后落成一条 `image` 引用。
+   * 引擎不解析图片，上传口径由宿主素材库决定。
+   */
+  private async uploadReference(file: File): Promise<void> {
+    const upload = this.#catalog?.upload;
+    if (upload === undefined || this.#uploading) return;
+    if (this.#references.length >= INTENT_REFERENCE_LIMIT) {
+      this.setStatus(DESIGNER_UI_TEXT.intent.referenceLimit(INTENT_REFERENCE_LIMIT), 'info');
+      return;
+    }
+    this.#uploading = true;
+    this.setStatus(DESIGNER_UI_TEXT.intent.referenceUploading, 'info');
+    try {
+      const bytes = await file.arrayBuffer();
+      const result = await upload(
+        { name: file.name, mimeType: file.type, bytes },
+        new AbortController().signal,
+      );
+      if (!result.ok) {
+        this.setStatus(DESIGNER_UI_TEXT.intent.referenceUploadFailed, 'error');
+        return;
+      }
+      this.addReference(result.value);
+    } catch {
+      this.setStatus(DESIGNER_UI_TEXT.intent.referenceUploadFailed, 'error');
+    } finally {
+      this.#uploading = false;
+    }
   }
 
   /** 加一条引用。除选择器外，宿主也可以在打开输入区前预置引用。 */
@@ -354,7 +389,9 @@ export class DesignerIntentController {
       const icon = host.ownerDocument.createElement('span');
       icon.className = 'intent-ref-chip-icon';
       icon.setAttribute('aria-hidden', 'true');
-      icon.innerHTML = designerIcon(item.kind === 'asset' ? 'image' : 'table');
+      icon.innerHTML = designerIcon(
+        item.kind === 'asset' || item.kind === 'image' ? 'image' : 'table',
+      );
       chip.append(icon);
 
       const name = host.ownerDocument.createElement('span');

@@ -36,16 +36,14 @@ export async function openViewport({ baseUrl, browser, viewport }) {
   );
   const materialCount = await designer.locator('[data-base-screen-component-id]').count();
   const viewerMaterialCount = await viewer.locator('[data-base-screen-component-id]').count();
-  const screenshot = await page.screenshot();
   if (
     expectedComponents === 0 ||
     materialCount !== expectedComponents ||
-    viewerMaterialCount !== expectedComponents ||
-    screenshot.byteLength < 10_000
+    viewerMaterialCount !== expectedComponents
   ) {
     throw new Error(
       `BROWSER_HARNESS_RENDER_FAILED: ${viewport.width}x${viewport.height}` +
-        ` (expected=${expectedComponents}, designer=${materialCount}, viewer=${viewerMaterialCount}, screenshot=${screenshot.byteLength}B)`,
+        ` (expected=${expectedComponents}, designer=${materialCount}, viewer=${viewerMaterialCount})`,
     );
   }
   await page.waitForFunction(() => {

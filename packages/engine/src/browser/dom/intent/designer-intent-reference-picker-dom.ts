@@ -34,6 +34,8 @@ export interface IntentReferencePickerOptions {
   /** 列表滚到底：取下一页。 */
   readonly onLoadMore?: () => void;
   readonly onSelect: (option: ScreenIntentReferenceOption) => void;
+  /** 宿主支持参考图上传时提供；入口只在提供了它的浮层里出现。 */
+  readonly onUpload?: (file: File) => void;
   readonly onClose?: () => void;
 }
 
@@ -68,7 +70,34 @@ export function createIntentReferencePicker(
   list.className = 'intent-ref-list';
   list.setAttribute('role', 'listbox');
   list.setAttribute('aria-label', text.referencePickerTitle);
-  root.append(search, list);
+  root.append(search);
+  if (input.onUpload !== undefined) {
+    // 上传参考图：用户选完文件后先关浮层，结果由控制器以 chip / 状态提示回显。
+    const upload = ownerDocument.createElement('label');
+    upload.className = 'intent-ref-upload';
+    const picker = createDesignerInput(ownerDocument, {
+      type: 'file',
+      className: 'intent-ref-upload-input',
+    });
+    picker.accept = 'image/png,image/jpeg,image/webp,image/gif';
+    picker.hidden = true;
+    const head = ownerDocument.createElement('span');
+    head.className = 'intent-ref-upload-head';
+    head.innerHTML = `${designerIcon('image')}<span>${text.referenceUpload}</span>`;
+    const hint = ownerDocument.createElement('span');
+    hint.className = 'intent-ref-upload-hint';
+    hint.textContent = text.referenceUploadHint;
+    picker.addEventListener('change', () => {
+      const file = picker.files?.[0];
+      picker.value = '';
+      if (file === undefined) return;
+      close(false);
+      input.onUpload?.(file);
+    });
+    upload.append(picker, head, hint);
+    root.append(upload);
+  }
+  root.append(list);
 
   let open = false;
   let query = '';
@@ -108,7 +137,11 @@ export function createIntentReferencePicker(
         group.className = 'intent-ref-group';
         group.setAttribute('role', 'presentation');
         group.textContent =
-          item.kind === 'asset' ? text.referenceKindAsset : text.referenceKindDataset;
+          item.kind === 'asset'
+            ? text.referenceKindAsset
+            : item.kind === 'image'
+              ? text.referenceKindImage
+              : text.referenceKindDataset;
         list.append(group);
       }
       list.append(renderOption(item, index));
@@ -145,7 +178,9 @@ export function createIntentReferencePicker(
       const icon = ownerDocument.createElement('span');
       icon.className = 'intent-ref-option-icon';
       icon.setAttribute('aria-hidden', 'true');
-      icon.innerHTML = designerIcon(item.kind === 'asset' ? 'image' : 'table');
+      icon.innerHTML = designerIcon(
+        item.kind === 'asset' || item.kind === 'image' ? 'image' : 'table',
+      );
       button.append(icon);
     } else {
       const thumb = ownerDocument.createElement('img');

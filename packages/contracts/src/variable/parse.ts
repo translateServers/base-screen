@@ -1,3 +1,4 @@
+import { MAX_NAME_CODE_POINTS } from '../document/limits.js';
 import { isScreenVariableName } from '../document/schema.js';
 import { parseScreenJsonValue } from '../json/parse.js';
 import { listScreenSourceDeliveryIssues, normalizeScreenSourceDelivery } from '../push/delivery.js';
@@ -290,7 +291,12 @@ function validateSummaryFields(
   ) {
     diagnostics.push(diagnostic([...path, 'sourceId'], 'Host catalog source id is invalid.'));
   }
-  if (!isScreenVariableName(value.name)) {
+  if (
+    typeof value.name !== 'string' ||
+    value.name.length === 0 ||
+    [...value.name].length > MAX_NAME_CODE_POINTS ||
+    CONTROL_CHARACTER_PATTERN.test(value.name)
+  ) {
     diagnostics.push(diagnostic([...path, 'name'], 'Host catalog name is invalid.'));
   }
   if (

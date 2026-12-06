@@ -10,7 +10,7 @@ import type {
 } from 'base-screen';
 import type { ScreenDiagnostic } from 'base-screen/contracts';
 import { BASE_SCREEN_DESIGNER_BACK_REQUEST_EVENT } from 'base-screen/designer';
-import { onBeforeUnmount, onMounted, shallowRef } from 'vue';
+import { onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api } from '../lib/api';
 import { resolveApiBase } from '../lib/api-base';
@@ -22,13 +22,23 @@ import {
   HOST_COMPONENT_LIBRARY_GROUP_ID,
 } from '../screen/component-entry';
 import { loadVueDesignerRuntime } from '../screen/composition-runtime';
+import { bindHostAssetBundleBridge } from '../screen/host-asset-bundle-plugin';
 import { createHostCatalogPort } from '../screen/host-catalog-port';
 import { createHostResourcePort } from '../screen/host-data-channel';
 import { createHostDatasetPort } from '../screen/host-dataset-port';
 import { createHostIntentHandler, readGrantedCapabilities } from '../screen/host-intent';
 import { createHostIntentReferenceCatalog } from '../screen/host-intent-reference';
+import { attachDatasetAuthoringActions } from '../screen/dataset-authoring-actions';
 import { createRestProjectAdapter } from '../screen/project-adapter';
 import { TOOL_MATERIAL_TYPES } from '../screen/register';
+import {
+  downloadScreenBundle,
+  previewScreenBundle,
+  type ScreenBundlePreview,
+} from '../screen/screen-bundle';
+import { screensStore } from '../store/screens-store';
+import type { ScreenBundleImportResultShape } from '../types';
+import ScreenBundleImportDialog from './ScreenBundleImportDialog.vue';
 
 interface DesignerStage {
   readonly screenId: string;
@@ -43,9 +53,17 @@ const logger = createLogger('screen-editor');
 const stage = shallowRef<DesignerStage | null>(null);
 // shallowRef：不代理设计器实例（自定义元素内部状态无需 Vue 响应式）。
 const designer = shallowRef<BaseScreenDesignerElement | null>(null);
+const bundleFileInput = ref<HTMLInputElement | null>(null);
+const currentScreenId = ref('');
+const bundleDialogOpen = ref(false);
+const bundlePreview = ref<ScreenBundlePreview | null>(null);
+const bundleResult = ref<ScreenBundleImportResultShape | null>(null);
+const bundleBusy = ref(false);
 
 let disposed = false;
 let lastError: string | undefined;
+let dirty = false;
+let unbindAssetBundleBridge: (() => void) | undefined;
 
 function notifyError(message: string): void {
   if (disposed || message === lastError) return;
@@ -62,6 +80,18 @@ onMounted(() => {
     showToast('缺少大屏 ID。', 'error');
     return;
   }
+  currentScreenId.value = screenId;
+  // 插件命令是全局的；这里把当前编辑器的导入/导出入口绑定给 host-app.asset-bundle 插件。
+  unbindAssetBundleBridge = bindHostAssetBundleBridge({
+    openImport: () => bundleFileInput.value?.click(),
+    export: () => {
+      if (dirty) {
+        showToast('请先保存当前大屏，再导出资产包。', 'error');
+        return;
+      }
+      void exportCurrentScreen();
+    },
+  });
   void (async () => {
     // 1) 插件 manager 激活（全站单例；失败时清缓存供下次重试）
     const runtime = await loadVueDesignerRuntime();
@@ -103,8 +133,73 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   disposed = true;
+  unbindAssetBundleBridge?.();
+  unbindAssetBundleBridge = undefined;
   logger.debug('edit view released');
 });
+
+function onBundleFileChange(event: Event): void {
+  const input = event.target;
+  if (!(input instanceof HTMLInputElement)) return;
+  const file = input.files?.[0];
+  // 清空 value，保证同一个文件取消后再选仍会触发 change。
+  input.value = '';
+  if (file !== undefined) void openBundlePreview(file);
+}
+
+async function openBundlePreview(file: File): Promise<void> {
+  const preview = await previewScreenBundle(file);
+  if (!preview.ok) {
+    showToast(preview.message, 'error');
+    return;
+  }
+  bundlePreview.value = preview.preview;
+  bundleResult.value = null;
+  bundleDialogOpen.value = true;
+}
+
+async function exportCurrentScreen(): Promise<void> {
+  const screenId = currentScreenId.value;
+  if (screenId === '') return;
+  const result = await api.getScreenBundle(screenId);
+  if (!result.ok) {
+    showToast(`导出失败：${result.error.message}`, 'error');
+    return;
+  }
+  const screen = await api.getScreen(screenId);
+  downloadScreenBundle(result.data, screen.ok ? screen.data.screen.name : 'screen');
+  showToast('资产包已导出', 'success');
+}
+
+function closeBundleDialog(): void {
+  if (bundleBusy.value) return;
+  bundleDialogOpen.value = false;
+  bundlePreview.value = null;
+  bundleResult.value = null;
+}
+
+async function confirmBundleImport(): Promise<void> {
+  const preview = bundlePreview.value;
+  if (preview === null || bundleBusy.value) return;
+  bundleBusy.value = true;
+  try {
+    const result = await api.importScreenBundle(preview.normalizedFile);
+    if (!result.ok) {
+      showToast(`导入失败：${result.error.message}`, 'error');
+      return;
+    }
+    bundleResult.value = result.data;
+    await screensStore.getState().load();
+    showToast(`已导入「${result.data.screen.name}」`, 'success');
+  } finally {
+    bundleBusy.value = false;
+  }
+}
+
+function openImportedScreen(id: string): void {
+  closeBundleDialog();
+  void router.push(`/screens/${id}/edit`);
+}
 
 /**
  * 挂载就绪：组合层已完成 configure 与项目 load，这里只做宿主侧接线。
@@ -119,6 +214,7 @@ function onDesignerMounted(
   const element = handle.element;
   const { screenId } = current;
   designer.value = element;
+  handle.onDispose(attachDatasetAuthoringActions(element));
 
   // handle.on 登记的事件监听随句柄释放自动移除，宿主不再手写 add/remove 配对。
   handle.on(BASE_SCREEN_DESIGNER_BACK_REQUEST_EVENT, () => {
@@ -155,6 +251,7 @@ function onDesignerMounted(
 /** 初始状态和后续保存/重载状态均来自同一项目会话，不补请求或维护平行状态机。 */
 function onProjectState(state: ScreenProjectState): void {
   if (disposed) return;
+  dirty = state.dirty;
   if (state.phase === 'conflict') {
     notifyError('文档已被其他会话更新，请刷新页面重新加载。');
   } else if (state.phase === 'ready') {
@@ -196,5 +293,21 @@ function onDiagnostics(
     :on-mounted="onDesignerMounted"
     :on-project-state="onProjectState"
     :on-diagnostics="onDiagnostics"
+  />
+  <input
+    ref="bundleFileInput"
+    type="file"
+    accept=".zip,.bsasset,application/zip"
+    hidden
+    @change="onBundleFileChange"
+  />
+  <ScreenBundleImportDialog
+    :open="bundleDialogOpen"
+    :preview="bundlePreview"
+    :result="bundleResult"
+    :busy="bundleBusy"
+    @cancel="closeBundleDialog"
+    @confirm="confirmBundleImport"
+    @open-screen="openImportedScreen"
   />
 </template>

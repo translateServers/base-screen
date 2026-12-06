@@ -8,6 +8,8 @@
  * 丢弃坏项之后下标会前移，只有 `origin` 能让修复提示和来源表指回模型自己写的那一处。
  */
 
+import type { ScreenJsonValue } from '@base-screen/contracts';
+
 /** 指标的增减量：`direction` 决定涨跌的好坏，颜色由编译器按它取状态色位。 */
 export interface IntentKpiDelta {
   readonly value: number;
@@ -122,6 +124,11 @@ export interface IntentBlock {
   readonly span: number;
   readonly bind: IntentBind;
   readonly props?: Readonly<Record<string, string | number | boolean>>;
+  /**
+   * 样式覆盖（自由版面用）：只写物料 manifest 声明过的键，编译时按声明收敛。
+   * 区域写法不写它，视觉仍由风格预设决定。
+   */
+  readonly style?: Readonly<Record<string, ScreenJsonValue>>;
   /** 目录里没有用户要的物料、用了替代品时，模型写明「本来要的是什么」，编译器据此说明缺口。 */
   readonly substituteFor?: string;
   /** 由本轮候选表展开而来时的候选编号（`c3`）：提案理由与评测据此统计。 */
@@ -246,4 +253,47 @@ export interface IntentParseResult {
 export interface IntentItemResult<T> {
   readonly value: T | undefined;
   readonly diagnostics: readonly IntentDiagnostic[];
+}
+
+// ---------------------------------------------------------------------------
+// 自由版面：参考图还原
+// ---------------------------------------------------------------------------
+
+/**
+ * 自由版面的一项：绝对坐标 + 物料 + 取值 + 样式覆盖。
+ *
+ * 与区域写法的 `IntentBlock` 共用绑定与目录校验，唯一的差别是几何来自模型读图，
+ * 而不是由布局求解器按 span 算出。
+ */
+export interface IntentFreeformItem {
+  /** 目录里真实存在的物料 type。 */
+  readonly type: string;
+  /** 目标内容盒（像素，原点左上角）；与块不同，这里就是组件盒本身。 */
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+  /** 叠放层级；缺省按 items 顺序。 */
+  readonly z?: number;
+  readonly bind: IntentBind;
+  readonly props?: Readonly<Record<string, string | number | boolean>>;
+  /** 样式覆盖：字号 / 字重 / 文字色 / 填充色 / 对齐；编译时只保留物料声明过的键。 */
+  readonly style?: Readonly<Record<string, ScreenJsonValue>>;
+  /** 块标题与说明（自由版面通常不用；模型写了就照常编译）。 */
+  readonly title?: string;
+  readonly note?: string;
+  readonly substituteFor?: string;
+  readonly origin: string;
+}
+
+/** 参考图还原的意图：画布底色 + 一组绝对定位的 item。 */
+export interface IntentFreeform {
+  readonly kind: 'freeform';
+  readonly title: string;
+  readonly subtitle: string;
+  readonly canvas: {
+    /** 十六进制 / CSS 纯色；非法时编译器回退到预设底色并告警。 */
+    readonly backgroundColor?: string;
+  };
+  readonly items: readonly IntentFreeformItem[];
 }

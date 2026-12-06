@@ -364,6 +364,7 @@ export type {
   ScreenIntentReferenceCatalogRequest,
   ScreenIntentReferenceKind,
   ScreenIntentReferenceOption,
+  ScreenIntentReferenceUpload,
   ScreenIntentRequest,
   ScreenIntentScope,
   ScreenProjectAdapter,

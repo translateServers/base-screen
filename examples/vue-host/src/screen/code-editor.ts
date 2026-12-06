@@ -21,6 +21,8 @@ import { basicSetup } from 'codemirror';
  * - `Mod-S` 立即保存草稿，`Mod-Enter` 立即刷新预览。
  * - `language: 'json'`：L2 模板物料的模板面板。沿用 JavaScript 的配色（JSON 是它的子集，
  *   不为此新增依赖），错误改用 `JSON.parse` 判定，不提供渲染上下文补全。
+ * - `language: 'tsx'`：React F 级框架源码（TSX）。启用 JSX 与 TypeScript 解析，
+ *   避免把 JSX 写法误标成语法错误。
  * - `language: 'html'`：F 级框架源码物料的源码面板（目前只有 Vue 案例会用到）。Vue SFC
  *   是带内嵌 <script>/<template> 的 HTML 结构，用官方 `@codemirror/lang-html` 近似高亮（不引入专用
  *   的 Vue 语法包，与仓库已信任的 @codemirror 系列其他包同源，不新增供应链面）；不提供渲染上下文补全。
@@ -43,8 +45,8 @@ export interface CodeEditorFieldCompletion {
 export interface CodeEditorOptions {
   readonly value: string;
   readonly completions: readonly CodeEditorCompletion[];
-  /** 缺省 `javascript`（渲染代码）；`json` 用于模板；`html` 用于 F 级框架源码。 */
-  readonly language?: 'javascript' | 'json' | 'html';
+  /** 缺省 `javascript`（渲染代码）；`tsx` 用于 React 框架源码；`json` 用于模板；`html` 用于 Vue 源码。 */
+  readonly language?: 'javascript' | 'tsx' | 'json' | 'html';
   /** 只读模式（历史 L1/L3 只读预览）。 */
   readonly readOnly?: boolean;
   /** 前缀感知的字段补全；提供时与上下文变量补全并列。每次触发补全时重新取。 */
@@ -188,6 +190,9 @@ function jsonDiagnostics(state: EditorState): Diagnostic[] {
 
 function languageExtension(language: CodeEditorOptions['language']): ReturnType<typeof html> {
   if (language === 'html') return html();
+  if (language === 'tsx') {
+    return javascript({ jsx: true, typescript: true }) as ReturnType<typeof html>;
+  }
   return javascript() as ReturnType<typeof html>;
 }
 

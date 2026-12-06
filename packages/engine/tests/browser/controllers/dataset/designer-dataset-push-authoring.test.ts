@@ -43,6 +43,12 @@ describe('dataset authoring view seeded from the instance update policy', () => 
     expect(bare).not.toHaveProperty('pushRetainRows');
   });
 
+  it('reflects a configured processor on the filter row', () => {
+    expect(createDatasetAuthoringView(undefined, 'processor-1').filterConfigured).toBe(true);
+    expect(createDatasetAuthoringView(undefined, '').filterConfigured).toBe(false);
+    expect(createDatasetAuthoringView().filterConfigured).toBe(false);
+  });
+
   it('explains that push only takes effect outside the design surface', () => {
     expect(refreshStrategyNotice(createDatasetAuthoringView({ mode: 'push' }))).toBe(
       DESIGNER_UI_TEXT.dataSource.refreshPushNotice,

@@ -125,6 +125,21 @@ export interface CompiledScreenDocument {
     readonly variables: readonly Record<string, unknown>[];
 }
 
+// @public
+export function compileFreeformIntent(input: CompileFreeformIntentInput): IntentCompileOutcome;
+
+// @public (undocumented)
+export interface CompileFreeformIntentInput {
+    // (undocumented)
+    readonly catalog: IntentCatalog;
+    // (undocumented)
+    readonly intent: IntentFreeform;
+    // (undocumented)
+    readonly mode?: 'llm' | 'deterministic';
+    // (undocumented)
+    readonly references?: IntentReferences;
+}
+
 // @public (undocumented)
 export function compileIntentBehaviors(input: CompileIntentBehaviorsInput): CompiledBehaviors;
 
@@ -163,6 +178,12 @@ export interface CompileScreenIntentInput {
     readonly references?: IntentReferences;
     readonly stream?: IntentStreamFrame;
 }
+
+// @public
+export function createFreeformStreamAssembler(input: {
+    readonly catalog: IntentCatalog;
+    readonly references?: IntentReferences;
+}): FreeformStreamAssembler;
 
 // @public
 export function createHostDatasetPort<GroupsPayload, ListPayload, DescribePayload, QueryPayload>(options: HostDatasetPortOptions<GroupsPayload, ListPayload, DescribePayload, QueryPayload>): ScreenHostDatasetPort;
@@ -222,6 +243,41 @@ export function formatKpiDelta(kpi: KpiValueInput & {
 
 // @public
 export function formatKpiValue(kpi: KpiValueInput, language?: IntentLanguage): string;
+
+// @public (undocumented)
+interface FreeformParseOptions {
+    // (undocumented)
+    readonly catalog: IntentCatalog;
+}
+
+// @public (undocumented)
+export interface FreeformParseResult {
+    // (undocumented)
+    readonly diagnostics: readonly IntentDiagnostic[];
+    // (undocumented)
+    readonly intent: IntentFreeform | undefined;
+    readonly matched: boolean;
+}
+
+// @public (undocumented)
+export interface FreeformStreamAssembler {
+    readonly frame: () => CompiledScreenDocument | undefined;
+    readonly item: (path: string, value: unknown) => boolean;
+    // (undocumented)
+    readonly skeleton: (head: FreeformStreamHead) => void;
+}
+
+// @public
+export interface FreeformStreamHead {
+    // (undocumented)
+    readonly canvas?: {
+        readonly backgroundColor?: string;
+    };
+    // (undocumented)
+    readonly subtitle: string;
+    // (undocumented)
+    readonly title: string;
+}
 
 // @public (undocumented)
 type GroupsRequest = Parameters<NonNullable<ScreenHostDatasetPort['groups']>>[0];
@@ -465,6 +521,7 @@ export interface IntentBlock {
     // (undocumented)
     readonly props?: Readonly<Record<string, string | number | boolean>>;
     readonly span: number;
+    readonly style?: Readonly<Record<string, ScreenJsonValue>>;
     readonly substituteFor?: string;
     // (undocumented)
     readonly title: string;
@@ -538,6 +595,9 @@ export type IntentCatalogPayloadKind = 'string' | 'number' | 'boolean' | 'object
 export interface IntentCatalogProp {
     // (undocumented)
     readonly kind: 'string' | 'number' | 'boolean' | 'enum';
+    // (undocumented)
+    readonly max?: number;
+    readonly min?: number;
     // (undocumented)
     readonly values?: readonly string[];
 }
@@ -734,6 +794,47 @@ export type IntentEditOutcome = {
     readonly ok: false;
     readonly diagnostics: readonly IntentDiagnostic[];
 };
+
+// @public
+export interface IntentFreeform {
+    // (undocumented)
+    readonly canvas: {
+        readonly backgroundColor?: string;
+    };
+    // (undocumented)
+    readonly items: readonly IntentFreeformItem[];
+    // (undocumented)
+    readonly kind: 'freeform';
+    // (undocumented)
+    readonly subtitle: string;
+    // (undocumented)
+    readonly title: string;
+}
+
+// @public
+export interface IntentFreeformItem {
+    // (undocumented)
+    readonly bind: IntentBind;
+    // (undocumented)
+    readonly height: number;
+    // (undocumented)
+    readonly note?: string;
+    // (undocumented)
+    readonly origin: string;
+    // (undocumented)
+    readonly props?: Readonly<Record<string, string | number | boolean>>;
+    readonly style?: Readonly<Record<string, ScreenJsonValue>>;
+    // (undocumented)
+    readonly substituteFor?: string;
+    readonly title?: string;
+    readonly type: string;
+    // (undocumented)
+    readonly width: number;
+    readonly x: number;
+    // (undocumented)
+    readonly y: number;
+    readonly z?: number;
+}
 
 // @public
 export interface IntentGrid {
@@ -1169,6 +1270,9 @@ export function mapDocumentIssues(diagnostics: readonly {
 }[], componentIds: readonly string[], sources: Readonly<Record<string, string>>): IntentRepairIssue[];
 
 // @public
+export function parseFreeformIntent(input: unknown, options: FreeformParseOptions): FreeformParseResult;
+
+// @public
 export function parseIntentBlock(raw: unknown, catalog: IntentCatalog, origin: string, where: {
     readonly grid: boolean;
 }): IntentItemResult<IntentBlock>;
@@ -1202,7 +1306,7 @@ export interface PreparedIntent {
     // (undocumented)
     readonly compiled: IntentCompileResult | undefined;
     readonly deliverable: boolean;
-    // (undocumented)
+    readonly freeform?: IntentFreeform;
     readonly intent: ScreenIntent | undefined;
     readonly issues: readonly IntentRepairIssue[];
     readonly warnings: readonly IntentDiagnostic[];

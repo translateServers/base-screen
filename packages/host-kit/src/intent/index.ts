@@ -55,6 +55,15 @@ export {
   type KpiValueInput,
 } from './intent-format.js';
 export {
+  type CompileFreeformIntentInput,
+  compileFreeformIntent,
+  createFreeformStreamAssembler,
+  type FreeformParseResult,
+  type FreeformStreamAssembler,
+  type FreeformStreamHead,
+  parseFreeformIntent,
+} from './intent-freeform.js';
+export {
   type LayoutCapacityIssue,
   type LayoutRegion,
   type LayoutSlot,
@@ -112,6 +121,8 @@ export type {
   IntentBind,
   IntentBlock,
   IntentDiagnostic,
+  IntentFreeform,
+  IntentFreeformItem,
   IntentGrid,
   IntentInteraction,
   IntentItemResult,

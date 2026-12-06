@@ -51,6 +51,8 @@ const BLOCK_HINTS: Readonly<Record<string, string>> = {
   AGENT_BLOCK_DATA_MISSING:
     '数据型物料要给 table（columns + rows，至少 1 列 1 行）或引用的 datasetId；文本型物料要给 text。',
   AGENT_ASSET_UNKNOWN: 'assetId 只能用本轮引用里列出的素材 id；没有合适素材就换成文本块。',
+  AGENT_ITEM_GEOMETRY_INVALID:
+    '每个 item 都要有数字 x / y / w / h（像素，原点左上角）；按参考图里的相对位置换算到 1920×1080，不要省略坐标。',
 };
 
 const LAYOUT_HINTS: Readonly<Record<string, string>> = {
@@ -109,7 +111,7 @@ const LAYOUT_HINTS: Readonly<Record<string, string>> = {
 const MAX_REPAIR_OUTPUT_CHARS = 64_000;
 /** 模型原文里的路径：整份、标题、平铺写法的指标 / 块、区域写法的区域与区域里的格子。 */
 const REPAIR_PATH =
-  /^(?:|title|subtitle|kpis\[[0-4]\]|blocks\[[0-3]\]|interactions\[[0-7]\]|regions\[[0-5]\](?:\.(?:items|blocks|main|rail)\[[0-7]\])?)$/;
+  /^(?:|title|subtitle|kpis\[[0-4]\]|blocks\[[0-3]\]|items\[[0-3]?[0-9]\]|interactions\[[0-7]\]|regions\[[0-5]\](?:\.(?:items|blocks|main|rail)\[[0-7]\])?)$/;
 const REPAIR_CODE = /^[A-Z][A-Z0-9_]{2,63}$/;
 
 export interface AgentRepairRequest {

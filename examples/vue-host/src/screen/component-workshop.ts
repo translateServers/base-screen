@@ -26,6 +26,7 @@ import {
   type BaseScreenMaterialSpec,
   type BaseScreenMaterialSpecField,
   type BaseScreenMaterialSpecRole,
+  type BaseScreenMaterialSpecVisibleWhen,
   type BaseScreenRenderedMaterialPresenter,
   compileBaseScreenMaterialSpec,
   createBaseScreenIsolatedMaterialDefinition,
@@ -1510,6 +1511,8 @@ interface FieldDraft extends Omit<BaseScreenMaterialSpecField, 'visibleWhen'> {
   readonly uid: number;
   visibleKey: string;
   visibleEquals: string;
+  /** 非「等于」的条件原样带着：这一页只编辑「等于」，其余操作符在原子组件编辑器里改。 */
+  readonly visibleWhen?: BaseScreenMaterialSpecVisibleWhen;
 }
 
 interface MaterialDraft {
@@ -1950,11 +1953,14 @@ export function createComponentWorkshop(
       formatFollow: spec.numberFormat?.visibleWhen?.key ?? '',
       fields: spec.fields.map((field) => {
         const { visibleWhen, ...rest } = field;
+        const isEquals = visibleWhen !== undefined && 'equals' in visibleWhen;
         return {
           ...rest,
           uid: nextUid(),
           visibleKey: visibleWhen?.key ?? '',
-          visibleEquals: visibleWhen === undefined ? '' : String(visibleWhen.equals),
+          visibleEquals: isEquals ? String(visibleWhen.equals) : '',
+          // 其余操作符原样带回：打开再保存不会把它们悄悄降级成「等于」。
+          ...(visibleWhen !== undefined && !isEquals ? { visibleWhen } : {}),
         };
       }),
       dataKind: data.kind,
@@ -2041,14 +2047,22 @@ export function createComponentWorkshop(
           }
         : {}),
       fields: current.fields.map((field) => {
-        const { uid: _uid, visibleKey, visibleEquals, ...rest } = field;
+        const { uid: _uid, visibleKey, visibleEquals, visibleWhen, ...rest } = field;
         return {
           ...cleanField(rest),
+          // 作者在这一页选了依赖字段或取值时以「等于」为准；没动过就保留原来的条件。
           ...(visibleKey === ''
-            ? {}
-            : {
-                visibleWhen: { key: visibleKey, equals: conditionValue(visibleKey, visibleEquals) },
-              }),
+            ? visibleWhen === undefined
+              ? {}
+              : { visibleWhen }
+            : visibleEquals === '' && visibleWhen?.key === visibleKey
+              ? { visibleWhen }
+              : {
+                  visibleWhen: {
+                    key: visibleKey,
+                    equals: conditionValue(visibleKey, visibleEquals),
+                  },
+                }),
         };
       }),
       data,

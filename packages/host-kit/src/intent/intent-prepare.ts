@@ -2,8 +2,13 @@ import { BEHAVIOR_REPAIRABLE } from './intent-behavior.js';
 import type { IntentCatalog } from './intent-catalog.js';
 import { compileScreenIntent } from './intent-compile.js';
 import type { IntentCompileResult, IntentReferences } from './intent-compile-types.js';
+import {
+  compileFreeformIntent,
+  type FreeformParseResult,
+  parseFreeformIntent,
+} from './intent-freeform.js';
 import { parseScreenIntent } from './intent-parse.js';
-import type { IntentDiagnostic, ScreenIntent } from './intent-types.js';
+import type { IntentDiagnostic, IntentFreeform, ScreenIntent } from './intent-types.js';
 
 /**
  * 从模型原文到可提交文档的一站式准备。
@@ -30,7 +35,10 @@ export interface PrepareIntentInput {
 }
 
 export interface PreparedIntent {
+  /** 区域写法的意图；自由版面（参考图还原）时为 undefined。 */
   readonly intent: ScreenIntent | undefined;
+  /** 参考图还原的自由版面：有它时 `intent` 为 undefined，局部修改会话不适用。 */
+  readonly freeform?: IntentFreeform;
   readonly compiled: IntentCompileResult | undefined;
   /** 值得请模型修的诊断（去重）：解析丢弃的项、容量冲突、列满足不了绑定角色的空图。 */
   readonly issues: readonly IntentRepairIssue[];
@@ -45,7 +53,7 @@ export interface PreparedIntent {
 
 /** 单个指标 / 块的路径：这类问题可以「去掉那一项」收尾。 */
 const ITEM_PATH =
-  /^(?:kpis\[\d+\]|blocks\[\d+\]|interactions\[\d+\]|regions\[\d+\]\.(?:items|blocks|main|rail)\[\d+\])$/;
+  /^(?:kpis\[\d+\]|blocks\[\d+\]|items\[\d+\]|interactions\[\d+\]|regions\[\d+\]\.(?:items|blocks|main|rail)\[\d+\])$/;
 
 /** 编译期降级但值得修的码：块还在、只是退成了空图。 */
 const COMPILE_REPAIRABLE = new Set([
@@ -59,6 +67,8 @@ const COMPILE_REPAIRABLE = new Set([
 ]);
 
 export function prepareIntent(input: PrepareIntentInput): PreparedIntent {
+  const freeform = parseFreeformIntent(input.output, { catalog: input.catalog });
+  if (freeform.matched) return prepareFreeform(input, freeform);
   const parsed = parseScreenIntent(input.output, {
     catalog: input.catalog,
     placeholders: input.mode === 'deterministic',
@@ -105,6 +115,56 @@ export function prepareIntent(input: PrepareIntentInput): PreparedIntent {
   const unique = dedupe(issues);
   return {
     intent: parsed.intent,
+    compiled: outcome.value,
+    issues: unique,
+    warnings,
+    deliverable: unique.every((issue) => ITEM_PATH.test(issue.path)),
+  };
+}
+
+/**
+ * 参考图还原：解析走自由版面，编译走绝对坐标。
+ * 诊断口径与区域写法一致——单项坏项可以「去掉那一项」交出，整份不可用才失败。
+ */
+function prepareFreeform(input: PrepareIntentInput, parsed: FreeformParseResult): PreparedIntent {
+  const warnings: IntentDiagnostic[] = parsed.diagnostics.filter(
+    (item) => item.severity === 'warning',
+  );
+  const issues: IntentRepairIssue[] = parsed.diagnostics
+    .filter((item) => item.severity === 'error')
+    .map((item) => ({ code: item.code, path: item.path }));
+  if (parsed.intent === undefined) {
+    return {
+      intent: undefined,
+      compiled: undefined,
+      issues: dedupe(issues),
+      warnings,
+      deliverable: false,
+    };
+  }
+  const freeform = parsed.intent;
+  const outcome = compileFreeformIntent({
+    intent: parsed.intent,
+    catalog: input.catalog,
+    ...(input.references === undefined ? {} : { references: input.references }),
+    ...(input.mode === undefined ? {} : { mode: input.mode }),
+  });
+  if (!outcome.ok) {
+    for (const item of outcome.diagnostics) issues.push({ code: item.code, path: item.path });
+    return {
+      intent: undefined,
+      freeform,
+      compiled: undefined,
+      issues: dedupe(issues),
+      warnings,
+      deliverable: false,
+    };
+  }
+  warnings.push(...outcome.value.warnings);
+  const unique = dedupe(issues);
+  return {
+    intent: undefined,
+    freeform,
     compiled: outcome.value,
     issues: unique,
     warnings,

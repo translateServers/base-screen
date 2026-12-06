@@ -225,6 +225,7 @@ export interface BaseScreenPluginDependency {
 /** 命令 chrome 位置词汇的唯一来源：由它派生类型与清单校验集合，避免两处手写字面量漂移。 */
 export const BASE_SCREEN_PLUGIN_COMMAND_MENUS = [
   'commandPalette',
+  'menu.file',
   'menu.tools',
   'context.canvas',
   'context.component',
@@ -299,6 +300,8 @@ export type BaseScreenPluginContribution =
       readonly menus?: readonly BaseScreenPluginCommandMenu[];
       /** 与内建操作或工具 chord 冲突时忽略快捷键，命令仍可通过菜单或面板调用。 */
       readonly shortcut?: string;
+      /** 菜单图标名；由宿主解释自己的图标词汇表，缺省或未识别时用默认图标。 */
+      readonly icon?: string;
     }
   | BaseScreenPluginDataResourceTypeContribution
   | BaseScreenPluginBlueprintActionContribution

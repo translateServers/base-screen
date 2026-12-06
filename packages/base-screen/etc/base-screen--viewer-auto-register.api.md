@@ -5,7 +5,7 @@
 ```ts
 
 // @public
-const BASE_SCREEN_PLUGIN_COMMAND_MENUS: readonly ['commandPalette', 'menu.tools', 'context.canvas', 'context.component', 'context.multi'];
+const BASE_SCREEN_PLUGIN_COMMAND_MENUS: readonly ['commandPalette', 'menu.file', 'menu.tools', 'context.canvas', 'context.component', 'context.multi'];
 
 // @public (undocumented)
 export const BASE_SCREEN_VIEWER_TAG_NAME: 'base-screen-viewer';
@@ -517,6 +517,7 @@ type BaseScreenPluginContribution = {
     readonly requiredCapability: string;
     readonly menus?: readonly BaseScreenPluginCommandMenu[];
     readonly shortcut?: string;
+    readonly icon?: string;
 } | BaseScreenPluginDataResourceTypeContribution | BaseScreenPluginBlueprintActionContribution | BaseScreenPluginDataProcessorContribution | {
     readonly kind: 'blueprintCapability';
     readonly id: string;

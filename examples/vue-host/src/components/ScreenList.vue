@@ -2,10 +2,18 @@
 import { onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useScreensStore } from '../composables/use-stores';
+import { api } from '../lib/api';
 import { formatDateTime, formatNumber } from '../lib/format';
 import { showToast } from '../lib/toast';
+import {
+  downloadScreenBundle,
+  previewScreenBundle,
+  type ScreenBundlePreview,
+} from '../screen/screen-bundle';
 import { screensStore } from '../store/screens-store';
+import type { ScreenBundleImportResultShape, ScreenSummaryShape } from '../types';
 import ErrorBanner from './ErrorBanner.vue';
+import ScreenBundleImportDialog from './ScreenBundleImportDialog.vue';
 import SkeletonGrid from './SkeletonGrid.vue';
 
 const router = useRouter();
@@ -15,6 +23,12 @@ const newName = ref('');
 const topic = ref('');
 const generating = ref(false);
 const pendingDeleteId = ref<string | null>(null);
+const bundleInput = ref<HTMLInputElement | null>(null);
+const bundleDialogOpen = ref(false);
+const bundlePreview = ref<ScreenBundlePreview | null>(null);
+const bundleResult = ref<ScreenBundleImportResultShape | null>(null);
+const bundleBusy = ref(false);
+const exportingId = ref<string | null>(null);
 
 // 生成会在后端新建一张屏，重复提交会得到多张重复的屏，所以生成期间整体锁住。
 async function generateFromTopic(): Promise<void> {
@@ -64,6 +78,70 @@ async function removeScreen(id: string, name: string): Promise<void> {
   showToast(`已删除「${name}」`, 'success');
 }
 
+function pickBundle(): void {
+  bundleInput.value?.click();
+}
+
+async function onBundleFile(event: Event): Promise<void> {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = '';
+  if (file === undefined) return;
+  const preview = await previewScreenBundle(file);
+  if (!preview.ok) {
+    showToast(preview.message, 'error');
+    return;
+  }
+  bundlePreview.value = preview.preview;
+  bundleResult.value = null;
+  bundleDialogOpen.value = true;
+}
+
+function closeBundleDialog(): void {
+  if (bundleBusy.value) return;
+  bundleDialogOpen.value = false;
+  bundlePreview.value = null;
+  bundleResult.value = null;
+}
+
+async function confirmBundleImport(): Promise<void> {
+  const preview = bundlePreview.value;
+  if (preview === null || bundleBusy.value) return;
+  bundleBusy.value = true;
+  try {
+    const result = await screensStore.getState().importBundle(preview.normalizedFile);
+    if (result === null) {
+      showToast(`导入失败：${screensStore.getState().error ?? '未知错误'}`, 'error');
+      return;
+    }
+    bundleResult.value = result;
+    showToast(`已导入「${result.screen.name}」`, 'success');
+  } finally {
+    bundleBusy.value = false;
+  }
+}
+
+function openImportedScreen(id: string): void {
+  closeBundleDialog();
+  router.push(`/screens/${id}/edit`);
+}
+
+async function exportScreen(screen: ScreenSummaryShape): Promise<void> {
+  if (exportingId.value !== null) return;
+  exportingId.value = screen.id;
+  try {
+    const result = await api.getScreenBundle(screen.id);
+    if (!result.ok) {
+      showToast(`导出失败：${result.error.message}`, 'error');
+      return;
+    }
+    downloadScreenBundle(result.data, screen.name);
+    showToast(`已导出「${screen.name}」`, 'success');
+  } finally {
+    exportingId.value = null;
+  }
+}
+
 onMounted(() => {
   void screensStore.getState().load();
 });
@@ -101,6 +179,16 @@ onMounted(() => {
             {{ generating ? '生成中…' : '智能生成' }}
           </button>
         </form>
+        <button type="button" class="button" :disabled="bundleBusy" @click="pickBundle">
+          导入资产
+        </button>
+        <input
+          ref="bundleInput"
+          type="file"
+          accept=".zip,.bsasset,application/zip"
+          hidden
+          @change="onBundleFile"
+        />
       </div>
     </header>
 
@@ -138,6 +226,27 @@ onMounted(() => {
             <button type="button" class="button" @click="router.push(`/screens/${screen.id}/view`)">
               查看
             </button>
+            <details class="screen-card__more">
+              <summary class="button">更多</summary>
+              <div class="screen-card__more-menu">
+                <button
+                  type="button"
+                  class="button"
+                  :disabled="exportingId !== null"
+                  @click="exportScreen(screen)"
+                >
+                  {{ exportingId === screen.id ? '导出中…' : '导出资产' }}
+                </button>
+                <button
+                  v-if="pendingDeleteId !== screen.id"
+                  type="button"
+                  class="button button--danger"
+                  @click="pendingDeleteId = screen.id"
+                >
+                  删除
+                </button>
+              </div>
+            </details>
             <template v-if="pendingDeleteId === screen.id">
               <span class="screen-card__confirm">删除后不可撤销</span>
               <button type="button" class="button button--danger" @click="removeScreen(screen.id, screen.name)">
@@ -145,17 +254,19 @@ onMounted(() => {
               </button>
               <button type="button" class="button" @click="pendingDeleteId = null">取消</button>
             </template>
-            <button
-              v-else
-              type="button"
-              class="button button--danger"
-              @click="pendingDeleteId = screen.id"
-            >
-              删除
-            </button>
           </footer>
         </div>
       </article>
     </div>
+
+    <ScreenBundleImportDialog
+      :open="bundleDialogOpen"
+      :preview="bundlePreview"
+      :result="bundleResult"
+      :busy="bundleBusy"
+      @cancel="closeBundleDialog"
+      @confirm="confirmBundleImport"
+      @open-screen="openImportedScreen"
+    />
   </div>
 </template>

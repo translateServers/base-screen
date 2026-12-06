@@ -193,11 +193,11 @@ describe('flat shape (kpis + blocks)', () => {
     expect(codes(result, 'error')).toContain('AGENT_BLOCKS_ALL_INVALID@');
   });
 
-  it('keeps at most five KPIs and four blocks, like the first shape did', () => {
+  it('keeps at most five KPIs and eight blocks', () => {
     const many = parse({
       ...flat,
       kpis: Array.from({ length: 7 }, (_, index) => ({ label: `指标${index}`, value: index })),
-      blocks: Array.from({ length: 6 }, (_, index) => ({
+      blocks: Array.from({ length: 10 }, (_, index) => ({
         type: 'base.text',
         title: `块${index}`,
         span: 1,
@@ -207,7 +207,7 @@ describe('flat shape (kpis + blocks)', () => {
 
     const [band, grid] = many.intent?.regions ?? [];
     expect(band?.kind === 'band' && band.items.length).toBe(5);
-    expect(blocksOf(grid)).toHaveLength(4);
+    expect(blocksOf(grid)).toHaveLength(8);
     expect(many.diagnostics).toEqual([]);
   });
 });

@@ -25,12 +25,9 @@ import { QueryDatasetDto } from './dto/dataset.dto';
  * 两条必须同时成立的性质：
  * - **`groups` 由「过滤后、分页前」的命中集合反推**：三端宿主的 `groups()` 探测用
  *   `limit=1`，如果先分页再算 groups，`custom` 分组就会时有时无；
- * - **目录总上限 50**（契约 `items.max(50)`）：内置 4 + 最近 46 条自建，超出部分在设计器
- *   不可见，但管理页仍能看到全部（它走 `/api/datasources`）。
+ * - **目录按游标分页**（`limit` 上限 50 是单页上限，不是目录上限）：内置与自建合并后
+ *   按稳定顺序切片，`nextCursor` 是下一页的起始偏移；上千条目录也不会一次塞给设计器。
  */
-
-/** 契约 `items` 的硬上限（`packages/contracts` 的 `z.array(entry).max(50)`）。 */
-const CATALOG_ITEM_LIMIT = 50;
 
 export interface CatalogEntryShape {
   readonly datasetId: string;
@@ -43,6 +40,8 @@ export interface CatalogEntryShape {
 export interface CatalogShape {
   readonly groups: readonly { readonly id: string; readonly name: string }[];
   readonly items: readonly CatalogEntryShape[];
+  /** 下一页的起始偏移；到末页时省略。 */
+  readonly nextCursor?: string;
 }
 
 export interface CatalogDefinitionShape {
@@ -82,6 +81,7 @@ export class DatasetCatalogService {
     query: string | undefined,
     groupId: string | undefined,
     limit: number | undefined,
+    cursor: string | undefined,
   ): Promise<CatalogShape> {
     const resolvedLimit = limit ?? DEFAULT_LIST_LIMIT;
     if (!Number.isInteger(resolvedLimit) || resolvedLimit < 1 || resolvedLimit > MAX_LIST_LIMIT) {
@@ -90,12 +90,12 @@ export class DatasetCatalogService {
         message: `limit must be within 1..${MAX_LIST_LIMIT}`,
       });
     }
+    const offset = parseCatalogCursor(cursor);
 
     // 内置侧仍然用既有实现：过滤 + 分组反推的行为一个字都没变
     const builtin = this.datasets.list(query, groupId, MAX_LIST_LIMIT);
-    const customBudget = Math.max(0, CATALOG_ITEM_LIMIT - builtin.items.length);
     const includeCustom = groupId === undefined || groupId === CUSTOM_GROUP_ID;
-    const customEntries = includeCustom ? await this.custom.listReady(customBudget) : [];
+    const customEntries = includeCustom ? await this.custom.listReadyAll() : [];
     const needle = (query ?? '').trim().toLowerCase();
     const matchedCustom = customEntries
       .filter(
@@ -111,19 +111,23 @@ export class DatasetCatalogService {
         groupId: entry.groupId,
       }));
 
-    const items: CatalogEntryShape[] = [...matchedCustom, ...builtin.items]
-      .map((item) => ({
-        datasetId: item.datasetId,
-        name: item.name,
-        description: item.description,
-        groupId: item.groupId,
-      }))
-      .slice(0, resolvedLimit);
+    const matched: CatalogEntryShape[] = [...matchedCustom, ...builtin.items].map((item) => ({
+      datasetId: item.datasetId,
+      name: item.name,
+      description: item.description,
+      groupId: item.groupId,
+    }));
+    const items = matched.slice(offset, offset + resolvedLimit);
+    const nextOffset = offset + items.length;
     const groups = [
       ...builtin.groups,
       ...(matchedCustom.length > 0 ? [{ id: CUSTOM_GROUP_ID, name: CUSTOM_GROUP_NAME }] : []),
     ];
-    return { groups, items };
+    return {
+      groups,
+      items,
+      ...(nextOffset < matched.length ? { nextCursor: String(nextOffset) } : {}),
+    };
   }
 
   async describe(datasetId: string): Promise<CatalogDefinitionShape> {
@@ -178,6 +182,19 @@ export class DatasetCatalogService {
  * （逻辑从 `datasets.controller.ts` 原样搬来：参数校验改到服务层后，注入点必须跟着走，
  * 否则 `?fail=500` 会被 DTO 放行却没人处理。）
  */
+/** 目录游标：非负整数偏移的十进制字符串；其余一律 400，不静默当第一页。 */
+function parseCatalogCursor(cursor: string | undefined): number {
+  if (cursor === undefined || cursor === '') return 0;
+  const offset = Number(cursor);
+  if (!Number.isInteger(offset) || offset < 0 || String(offset) !== cursor) {
+    throw new BadRequestException({
+      error: 'INVALID_CURSOR',
+      message: 'cursor must be a non-negative integer offset',
+    });
+  }
+  return offset;
+}
+
 function assertNoInjectedFailure(fail: string | undefined): void {
   if (fail === undefined || fail === '') return;
   if (process.env.DATASET_FAIL_INJECTION !== '1') {
