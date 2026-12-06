@@ -1,7 +1,10 @@
 import type { ScreenParseResult } from '@base-screen/contracts';
 import { type BaseScreenPluginRuntime, isValidCustomElementName } from '@base-screen/plugin-core';
 import { failure, prefixFailure } from './diagnostics.js';
-import { type BaseScreenMaterialDefinition } from './material-definition.js';
+import {
+  type BaseScreenCustomElementRegistry,
+  type BaseScreenMaterialDefinition,
+} from './material-definition.js';
 import { type BaseScreenMaterialPackage } from './material-package.js';
 import { definePlugin } from './plugin-definition.js';
 import { type BaseScreenPluginPackage } from './plugin-package.js';
@@ -22,10 +25,7 @@ export interface CreatePluginRegistrationOptions {
   /** 面板、检查器控件等由宿主持有的 custom element；与物料共用同一套冲突预检。 */
   readonly elements?: readonly BaseScreenPluginRegistrationElement[];
   /** 缺省为 `customElements`；测试或自定义注册表可注入。 */
-  readonly registry?: {
-    readonly define: (tagName: string, element: CustomElementConstructor) => unknown;
-    readonly get: (tagName: string) => CustomElementConstructor | undefined;
-  };
+  readonly registry?: BaseScreenCustomElementRegistry;
 }
 
 /** define() 成功后交给 `createBaseScreenPluginManager` 的输入：两处登记收敛为一次调用。 */
@@ -45,10 +45,7 @@ interface PlannedTag {
 }
 
 interface RegistrationPlan {
-  readonly registry: {
-    readonly define: (tagName: string, element: CustomElementConstructor) => unknown;
-    readonly get: (tagName: string) => CustomElementConstructor | undefined;
-  };
+  readonly registry: BaseScreenCustomElementRegistry;
   readonly plugins: readonly BaseScreenPluginRuntime[];
   readonly pluginPackages: readonly BaseScreenPluginPackage[];
   readonly materialPackages: readonly BaseScreenMaterialPackage[];
@@ -298,15 +295,15 @@ function defineRegistration(
     }
   }
   for (const pluginPackage of plan.pluginPackages) {
-    const defined = pluginPackage.define();
+    const defined = pluginPackage.define(plan.registry);
     if (!defined.ok) return defined;
   }
   for (const materialPackage of plan.materialPackages) {
-    const defined = materialPackage.define();
+    const defined = materialPackage.define(plan.registry);
     if (!defined.ok) return defined;
   }
   for (const definition of plan.materialDefinitions) {
-    const defined = definition.define();
+    const defined = definition.define(plan.registry);
     if (!defined.ok) return defined;
   }
   for (const tag of plan.plannedTags) {
@@ -352,7 +349,7 @@ function normalizeRegistry(registry: unknown) {
   if (typeof candidate.define !== 'function' || typeof candidate.get !== 'function') {
     return undefined;
   }
-  return candidate as RegistrationPlan['registry'];
+  return candidate as BaseScreenCustomElementRegistry;
 }
 
 function resolvePlugin(

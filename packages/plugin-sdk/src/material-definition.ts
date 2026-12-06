@@ -13,7 +13,14 @@ import { failure } from './diagnostics.js';
 export interface BaseScreenMaterialDefinition {
   readonly manifest: BaseScreenMaterialManifest;
   readonly element: BaseScreenMaterialConstructor;
-  define(): ScreenParseResult<BaseScreenMaterialCatalogEntry>;
+  define(
+    registry?: BaseScreenCustomElementRegistry,
+  ): ScreenParseResult<BaseScreenMaterialCatalogEntry>;
+}
+
+export interface BaseScreenCustomElementRegistry {
+  readonly define: (tagName: string, element: CustomElementConstructor) => unknown;
+  readonly get: (tagName: string) => CustomElementConstructor | undefined;
 }
 
 export interface CreateMaterialDefinitionOptions {
@@ -70,7 +77,7 @@ export function createMaterialDefinition(
     value: {
       manifest: parsedManifest.value,
       element: options.element,
-      define: () => defineMaterial(entry),
+      define: (registry) => defineMaterial(entry, registry),
     },
     diagnostics: [],
   };
@@ -110,8 +117,9 @@ function readStaticTabularDataAdapter(
 
 function defineMaterial(
   entry: BaseScreenMaterialCatalogEntry,
+  registryOverride?: BaseScreenCustomElementRegistry,
 ): ScreenParseResult<BaseScreenMaterialCatalogEntry> {
-  const registry = globalThis.customElements;
+  const registry = registryOverride ?? globalThis.customElements;
   if (registry === undefined) {
     return failure(
       'PLUGIN_CORE_LIFECYCLE_INVALID',

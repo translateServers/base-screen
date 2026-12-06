@@ -22,13 +22,13 @@ import {
   HOST_COMPONENT_LIBRARY_GROUP_ID,
 } from '../screen/component-entry';
 import { loadVueDesignerRuntime } from '../screen/composition-runtime';
+import { attachDatasetAuthoringActions } from '../screen/dataset-authoring-actions';
 import { bindHostAssetBundleBridge } from '../screen/host-asset-bundle-plugin';
 import { createHostCatalogPort } from '../screen/host-catalog-port';
 import { createHostResourcePort } from '../screen/host-data-channel';
 import { createHostDatasetPort } from '../screen/host-dataset-port';
 import { createHostIntentHandler, readGrantedCapabilities } from '../screen/host-intent';
 import { createHostIntentReferenceCatalog } from '../screen/host-intent-reference';
-import { attachDatasetAuthoringActions } from '../screen/dataset-authoring-actions';
 import { createRestProjectAdapter } from '../screen/project-adapter';
 import { TOOL_MATERIAL_TYPES } from '../screen/register';
 import {

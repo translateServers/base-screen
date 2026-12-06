@@ -1,5 +1,6 @@
 import { SCREEN_BLUEPRINT_CAPABILITY_IDS } from '@base-screen/contracts';
-import { contributionCapabilityField, contributionIdentity } from '@base-screen/plugin-core';
+import { contributionIdentity } from '@base-screen/plugin-core';
+import { requiredCapabilityForContribution } from './contribution-kind-plan.js';
 import { DiagnosticCollector } from './diagnostics.js';
 import type { Candidate, ManagerInput } from './preflight-types.js';
 
@@ -192,18 +193,14 @@ function validateContributions(
         );
       }
       identities.add(identity);
-      // 哪些 kind 必须把能力写进清单 `capabilities`，由 plugin-core 的贡献类型描述符回答；
-      // 这里只读取答案。命令与蓝图动作共用同一条声明门，不再各自持有 kind 清单。
-      const capabilityField = contributionCapabilityField(contribution.kind);
-      if (capabilityField !== undefined) {
-        const declared = (contribution as unknown as Record<string, unknown>)[capabilityField];
-        if (typeof declared === 'string' && !capabilities.includes(declared)) {
-          diagnostics.add(
-            'PLUGIN_CORE_CAPABILITY_UNDECLARED',
-            path,
-            'Contribution requires an undeclared capability.',
-          );
-        }
+      // 所有贡献共用 manager 侧能力计划，包含由 kind 固定绑定的能力。
+      const requiredCapability = requiredCapabilityForContribution(contribution);
+      if (requiredCapability !== undefined && !capabilities.includes(requiredCapability)) {
+        diagnostics.add(
+          'PLUGIN_CORE_CAPABILITY_UNDECLARED',
+          path,
+          'Contribution requires an undeclared capability.',
+        );
       }
       if (contribution.kind === 'blueprintCapability') {
         if (CAPABILITY_TABLE.get(contribution.id)?.blueprint !== true) {
@@ -211,13 +208,6 @@ function validateContributions(
             'PLUGIN_CORE_CONTRIBUTION_UNKNOWN',
             path,
             'Blueprint contribution is not supported by this host.',
-          );
-        }
-        if (!capabilities.includes(contribution.id)) {
-          diagnostics.add(
-            'PLUGIN_CORE_CAPABILITY_UNDECLARED',
-            path,
-            'Blueprint contribution requires a declared capability.',
           );
         }
       }

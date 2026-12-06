@@ -1570,6 +1570,80 @@ describe('runtime contribution routing', () => {
     expect(executed.ok).toBe(false);
   });
 
+  it('requires data.process to be declared and granted for data processors', async () => {
+    const undeclaredProcessorCapability = {
+      ...pipelineRuntime(),
+      manifest: {
+        ...pipelineManifest(),
+        capabilities: ['blueprint.action.execute'],
+      },
+    };
+    const undeclaredManager = createBaseScreenPluginManager({
+      ...managerOptions([undeclaredProcessorCapability]),
+      grantedCapabilities: { 'acme.pipeline': ['blueprint.action.execute'] },
+    });
+    const undeclared = await undeclaredManager.activate();
+    expect(undeclared.ok).toBe(true);
+    if (!undeclared.ok) return;
+    expect(
+      undeclared.value.failures.some((item) =>
+        item.diagnostics.some(
+          (diagnostic) => diagnostic.code === 'PLUGIN_CORE_CAPABILITY_UNDECLARED',
+        ),
+      ),
+    ).toBe(true);
+
+    const ungrantedManager = createBaseScreenPluginManager({
+      ...managerOptions([pipelineRuntime()]),
+      grantedCapabilities: { 'acme.pipeline': ['blueprint.action.execute'] },
+    });
+    const ungranted = await ungrantedManager.activate();
+    expect(ungranted.ok).toBe(true);
+    if (!ungranted.ok) return;
+    expect(
+      ungranted.value.failures.some((item) =>
+        item.diagnostics.some(
+          (diagnostic) => diagnostic.code === 'PLUGIN_CORE_CAPABILITY_UNAUTHORIZED',
+        ),
+      ),
+    ).toBe(true);
+    expect(ungranted.value.contributions.getDataProcessor?.('topBy')).toBeUndefined();
+  });
+
+  it('rejects malformed data processor and blueprint action results', async () => {
+    const plugin = pipelineRuntime();
+    Object.defineProperties(plugin, {
+      dataProcessors: { value: { topBy: () => ({ ok: true }) } },
+      blueprintActions: { value: { 'acme.pipeline.spotlight': () => ({ ok: true }) } },
+    });
+    const manager = createBaseScreenPluginManager({
+      ...managerOptions([plugin]),
+      grantedCapabilities: {
+        'acme.pipeline': ['data.process', 'blueprint.action.execute'],
+      },
+    });
+    expect((await manager.activate()).ok).toBe(true);
+
+    const processed = await manager.applyDataProcessor({
+      processorId: 'topBy',
+      value: [1, 2, 3],
+      config: { field: 'value' },
+    });
+    expect(processed.ok).toBe(false);
+    if (!processed.ok) {
+      expect(processed.diagnostics[0]?.code).toBe('PLUGIN_CORE_COMMAND_RESULT_INVALID');
+    }
+
+    const action = await manager.executeBlueprintAction({
+      actionId: 'acme.pipeline.spotlight',
+      payload: { color: '#fff' },
+    });
+    expect(action.ok).toBe(false);
+    if (!action.ok) {
+      expect(action.diagnostics[0]?.code).toBe('PLUGIN_CORE_COMMAND_RESULT_INVALID');
+    }
+  });
+
   it('exposes both runtime surfaces through the contribution index', async () => {
     const manager = await activatedManager();
     const index = manager.snapshot!.contributions;

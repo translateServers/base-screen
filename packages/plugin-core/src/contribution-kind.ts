@@ -307,11 +307,11 @@ export function contributionHandlerField(
 
 /**
  * 该 kind 的能力字段名：字段值必须同时出现在清单 `capabilities` 中（声明 ∩ 授权）。
- * 返回 undefined 表示该 kind 不把能力写成贡献字段——`blueprintCapability` 以自身 id 作为
- * 能力，`dataProcessor` 没有能力门槛。
+ * 返回 undefined 表示该 kind 没有专属能力字段。`blueprintCapability` 以自身 id 作为能力；
+ * `dataProcessor` 的固定 `data.process` 门槛由 plugin-manager 的贡献计划声明。
  *
- * 消费方是 manager 预检：哪些 kind 必须声明能力这件事只在描述符表里写一次，预检读取它，
- * 而不是另立一份 kind 清单——两份清单必然漂移，`blueprintAction` 的声明校验曾因此缺失。
+ * 消费方是 manager 预检：哪些 kind 在贡献里携带能力字段由这里定义；manager 另有少量固定能力
+ * 绑定，统一由其贡献计划管理。
  */
 export function contributionCapabilityField(
   kind: BaseScreenPluginContributionKind,

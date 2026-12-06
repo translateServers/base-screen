@@ -6,6 +6,7 @@ import type {
   BaseScreenPluginDataResourceTypeContribution,
   BaseScreenPluginFragmentContribution,
 } from '@base-screen/plugin-core';
+import { contributionCapabilityField } from '@base-screen/plugin-core';
 
 /**
  * 贡献类型的 manager 侧解释表。
@@ -32,9 +33,11 @@ export interface ContributionIndexBuckets {
 export interface ContributionKindPlanEntry<K extends BaseScreenPluginContributionKind> {
   /**
    * 该 kind 的贡献必须以声明的能力已获授权为前提才可见（声明 ∩ 批准 ∩ 支持）。
-   * blueprintAction 与 blueprintCapability 适用；dataResourceType / dataProcessor 不适用。
+   * blueprintAction、dataProcessor 与 blueprintCapability 适用；dataResourceType 不适用。
    */
   readonly requiresGrant?: boolean;
+  /** 不由贡献字段携带的固定能力，例如数据处理器统一要求 data.process。 */
+  readonly requiredCapability?: string;
   /** 写入运行时贡献索引的哪个桶；缺省表示该 kind 不进入索引。 */
   readonly index?: (contribution: ContributionOfKind<K>, buckets: ContributionIndexBuckets) => void;
 }
@@ -58,6 +61,8 @@ export const CONTRIBUTION_KIND_PLAN: ContributionKindPlan = {
     },
   },
   dataProcessor: {
+    requiresGrant: true,
+    requiredCapability: 'data.process',
     index(contribution, buckets) {
       buckets.dataProcessors.set(contribution.id, contribution);
     },
@@ -93,6 +98,20 @@ export function planForContribution(
   ] as ContributionKindPlanEntry<BaseScreenPluginContributionKind>;
 }
 
+/** 返回某项贡献必须在插件清单中声明并由宿主授予的能力。 */
+export function requiredCapabilityForContribution(
+  contribution: BaseScreenPluginContribution,
+): string | undefined {
+  const plan = planForContribution(contribution);
+  if (plan.requiredCapability !== undefined) return plan.requiredCapability;
+  const capabilityField = contributionCapabilityField(contribution.kind);
+  if (capabilityField !== undefined) {
+    const required = (contribution as unknown as Record<string, unknown>)[capabilityField];
+    if (typeof required === 'string') return required;
+  }
+  return contribution.kind === 'blueprintCapability' ? contribution.id : undefined;
+}
+
 /** 按计划表把一项贡献写入索引桶；未配置 `index` 的 kind 静默跳过（不参与投影）。 */
 export function indexContribution(
   contribution: BaseScreenPluginContribution,
@@ -110,20 +129,11 @@ export function indexContribution(
   );
 }
 
-/** 该贡献的授权门：只有声明了 `requiredCapability` 的 kind 需要命中授权集合。 */
+/** 该贡献所需能力必须已包含在插件的授权集合中。 */
 function hasGrantedCapability(
   contribution: BaseScreenPluginContribution,
   grantedCapabilities: readonly string[],
 ): boolean {
-  const required = (contribution as { readonly requiredCapability?: unknown }).requiredCapability;
-  if (typeof required === 'string') {
-    return grantedCapabilities.includes(required);
-  }
-  // blueprintCapability 以自身 id 作为能力：授权集合里出现该 id 才可见。
-  return grantedCapabilities.includes(contributionIdentityId(contribution));
-}
-
-function contributionIdentityId(contribution: BaseScreenPluginContribution): string {
-  const identity = contribution as { readonly id?: unknown; readonly type?: unknown };
-  return typeof identity.id === 'string' ? identity.id : '';
+  const required = requiredCapabilityForContribution(contribution);
+  return required !== undefined && grantedCapabilities.includes(required);
 }
