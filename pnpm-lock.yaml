@@ -546,6 +546,18 @@ importers:
         specifier: ^6.1.0
         version: 6.1.0
 
+  tooling/screen-mcp-server:
+    dependencies:
+      '@modelcontextprotocol/sdk':
+        specifier: ^1.30.0
+        version: 1.30.0(supports-color@8.1.1)(zod@4.4.3)
+      base-screen:
+        specifier: workspace:^
+        version: link:../../packages/base-screen
+      zod:
+        specifier: ^4.4.3
+        version: 4.4.3
+
 packages:
 
   '@andrewbranch/untar.js@1.0.3':

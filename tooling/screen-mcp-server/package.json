@@ -1,0 +1,39 @@
+{
+  "name": "@base-screen/mcp-server",
+  "version": "0.0.0",
+  "description": "MCP tools for validating and preparing Base Screen document changes",
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/translateServers/base-screen.git",
+    "directory": "tooling/screen-mcp-server"
+  },
+  "homepage": "https://github.com/translateServers/base-screen/tree/master/tooling/screen-mcp-server",
+  "bugs": "https://github.com/translateServers/base-screen/issues",
+  "type": "module",
+  "engines": {
+    "node": ">=22.20.0"
+  },
+  "files": [
+    "apis.mjs",
+    "provider.mjs",
+    "server.mjs",
+    "README.md"
+  ],
+  "bin": {
+    "base-screen-mcp": "./server.mjs"
+  },
+  "scripts": {
+    "lint": "biome check apis.mjs provider.mjs server.mjs",
+    "test": "node smoke.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.30.0",
+    "base-screen": "workspace:^",
+    "zod": "^4.4.3"
+  }
+}
