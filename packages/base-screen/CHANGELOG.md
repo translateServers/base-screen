@@ -1,5 +1,20 @@
 # base-screen
 
+## 0.4.1
+
+### Patch Changes
+
+- 8158217: 意图输入区支持上传参考图：参考图落到宿主临时素材，作为多模态输入随整屏请求发给模型。
+  模型按参考图输出绝对定位的自由版面（`items`），宿主按目录物料编译、审计后走既有整屏提案；
+  意图引用新增 `image` 类别，数值参数范围随目录上送并在编译时夹取值。
+- 78d03ad: 组件工坊：新增框架源码物料（F 级）的事件出口 `emit` / `bsEmit`，规格新增作者自定义分组
+  `customSections`。
+- 8158217: 组件规格的显示条件扩到与编辑器描述符同一套操作符：`visibleWhen` 除了既有的 `equals`，
+  还可以写 `neq` / `in` / `not-in` / `exists` / `not-exists`。
+- 8158217: 插件命令新增 `menu.file` 贡献位置与可选 `icon` 菜单图标；Vue 示例的资产包导入/导出入口
+  改由宿主 `host-app.asset-bundle` 插件命令提供，移除引擎专用的 `assetBundleActions` 配置。
+- 7168d67: 将对外定位调整为“可视化应用设计器与运行时基座”，明确大屏是成熟预设场景而非产品边界；保留现有包名与公共 API。
+
 ## 0.4.0
 
 ### Minor Changes
@@ -50,7 +65,7 @@
   - `host-kit`：`IntentCatalogMaterial.statePreset` 可选；阈值状态按它生成外观，与设计器「按分级生成状态」一致，缺省退回只换文字色。三端示例宿主的目录摘要带上键表。
   - `tooling/screen-mcp-server`：`compile_screen_intent` 接受 `capabilities` 与数据集样本 `values`，返回编译出的 `behaviors`，说明里写明联动、阈值状态与 `gaps`；新增 `simulate_blueprint`（一个事件及其级联的模拟，返回各层触发的规则与结束时变了的变量、显隐、数据源参数）。冒烟检查更新为 17 个工具。
 
-- 2dd17d3: 行为生成补齐  D2 推迟项，修复浏览器核对中发现的问题。
+- 2dd17d3: 行为生成补齐 D2 推迟项，修复浏览器核对中发现的问题。
 
   - `host-kit`：
     - 筛选联动支持 `reset: true`（再点同一项恢复原值，编译成蓝图条件分支）；

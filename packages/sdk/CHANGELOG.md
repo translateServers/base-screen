@@ -1,5 +1,23 @@
 # @base-screen/sdk
 
+## 0.2.2
+
+### Patch Changes
+
+- 8158217: 意图输入区支持上传参考图：参考图落到宿主临时素材，作为多模态输入随整屏请求发给模型。
+  模型按参考图输出绝对定位的自由版面（`items`），宿主按目录物料编译、审计后走既有整屏提案；
+  意图引用新增 `image` 类别，数值参数范围随目录上送并在编译时夹取值。
+- 78d03ad: 组件工坊：新增框架源码物料（F 级）的事件出口 `emit` / `bsEmit`，规格新增作者自定义分组
+  `customSections`。
+- 8158217: 组件规格的显示条件扩到与编辑器描述符同一套操作符：`visibleWhen` 除了既有的 `equals`，
+  还可以写 `neq` / `in` / `not-in` / `exists` / `not-exists`。
+- 8158217: 插件命令新增 `menu.file` 贡献位置与可选 `icon` 菜单图标；Vue 示例的资产包导入/导出入口
+  改由宿主 `host-app.asset-bundle` 插件命令提供，移除引擎专用的 `assetBundleActions` 配置。
+- Updated dependencies [78d03ad]
+- Updated dependencies [8158217]
+- Updated dependencies [8158217]
+  - @base-screen/plugin-sdk@0.3.1
+
 ## 0.2.1
 
 ### Patch Changes

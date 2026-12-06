@@ -1,5 +1,16 @@
 # @base-screen/plugin-sdk
 
+## 0.3.1
+
+### Patch Changes
+
+- 78d03ad: 组件工坊：新增框架源码物料（F 级）的事件出口 `emit` / `bsEmit`，规格新增作者自定义分组
+  `customSections`。
+- 8158217: 组件规格的显示条件扩到与编辑器描述符同一套操作符：`visibleWhen` 除了既有的 `equals`，
+  还可以写 `neq` / `in` / `not-in` / `exists` / `not-exists`。
+- 8158217: 插件命令新增 `menu.file` 贡献位置与可选 `icon` 菜单图标；Vue 示例的资产包导入/导出入口
+  改由宿主 `host-app.asset-bundle` 插件命令提供，移除引擎专用的 `assetBundleActions` 配置。
+
 ## 0.3.0
 
 ### Minor Changes
