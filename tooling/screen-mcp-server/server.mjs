@@ -1,3 +1,6 @@
+#!/usr/bin/env node
+
+import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -6,9 +9,15 @@ import * as z from 'zod/v4';
 import { createScreenProvider } from './provider.mjs';
 
 const SCREEN_VIEW = z.enum(['summary', 'full']);
+const packageManifest = JSON.parse(
+  await readFile(new URL('./package.json', import.meta.url), 'utf8'),
+);
 
 export function createScreenMcpServer(provider) {
-  const server = new McpServer({ name: 'base-screen-screen', version: '0.0.0' });
+  const server = new McpServer({
+    name: 'base-screen-mcp-server',
+    version: packageManifest.version,
+  });
 
   registerJsonResource(server, 'screen-document', 'base-screen://screen/document', () =>
     unwrap(provider.getScreen({ view: 'full' })),

@@ -1,6 +1,6 @@
-import { createRequire } from 'node:module';
-import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import * as contracts from 'base-screen/contracts';
+import * as core from 'base-screen/core';
+import * as hostKit from 'base-screen/host-kit';
 
 const CONTRACTS_EXPORTS = [
   'diagnoseDataSourceCycles',
@@ -39,26 +39,10 @@ const CORE_EXPORTS = [
 const HOST_KIT_EXPORTS = ['mapDocumentIssues', 'prepareIntent', 'repairKey', 'solveLayout'];
 
 export async function loadScreenApis() {
-  const [contracts, core, hostKit] = await Promise.all([
-    loadPackage('@base-screen/contracts', 'packages/contracts/dist/index.js'),
-    loadPackage('@base-screen/core', 'packages/core/dist/index.js'),
-    loadPackage('@base-screen/host-kit', 'packages/host-kit/dist/index.js'),
-  ]);
   assertExports(contracts, CONTRACTS_EXPORTS, '@base-screen/contracts');
   assertExports(core, CORE_EXPORTS, '@base-screen/core');
   assertExports(hostKit, HOST_KIT_EXPORTS, '@base-screen/host-kit');
   return { ...contracts, ...core, intent: hostKit };
-}
-
-async function loadPackage(specifier, fallback) {
-  let module;
-  try {
-    const require = createRequire(resolve('package.json'));
-    module = await import(pathToFileURL(require.resolve(specifier)).href);
-  } catch {
-    module = await import(pathToFileURL(resolve(fallback)).href);
-  }
-  return module;
 }
 
 function assertExports(module, names, specifier) {

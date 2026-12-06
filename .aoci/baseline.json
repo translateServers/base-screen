@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-11-21T03:27:31Z",
-  "updated_at": "2026-12-06T07:50:45Z",
+  "updated_at": "2026-12-06T09:43:47Z",
   "files": {
     ".changeset/agent-layout-audit.md": {
       "role": "index",
@@ -44,6 +44,12 @@
       "sha256": "45e7249f5132973f2def7e35817ec717798c9bf32c35b1d2d8b64cfd9b38d63d",
       "size": 337,
       "normalized_sha256": "45e7249f5132973f2def7e35817ec717798c9bf32c35b1d2d8b64cfd9b38d63d"
+    },
+    ".changeset/base-screen-mcp-server.md": {
+      "role": "index",
+      "sha256": "03da70889a972acfd22981b1aad11b5a1040151a14ecf5f7d5adab9561e63a11",
+      "size": 133,
+      "normalized_sha256": "03da70889a972acfd22981b1aad11b5a1040151a14ecf5f7d5adab9561e63a11"
     },
     ".changeset/blueprint-node-graph.md": {
       "role": "index",
@@ -497,9 +503,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "35c5b748f9fc9309c8187ce8d73ed90a430f92ebd8376aeb163d1e7301cd397f",
-      "size": 482545,
-      "normalized_sha256": "35c5b748f9fc9309c8187ce8d73ed90a430f92ebd8376aeb163d1e7301cd397f"
+      "sha256": "b0c12d5bc42cddd3ab6d014acfeee4a02d23bb5cba43137cb3148a0ef2184f28",
+      "size": 486055,
+      "normalized_sha256": "b0c12d5bc42cddd3ab6d014acfeee4a02d23bb5cba43137cb3148a0ef2184f28"
     },
     "aoci.meta.txt": {
       "role": "index",
@@ -3005,9 +3011,9 @@
     },
     "package.json": {
       "role": "index",
-      "sha256": "b538cd81fcb8d325afe6e70f68e712557d2ad16d7250b53ff5c735493a240d42",
-      "size": 4533,
-      "normalized_sha256": "b538cd81fcb8d325afe6e70f68e712557d2ad16d7250b53ff5c735493a240d42"
+      "sha256": "a6b85638eecd43f89955acb74dc4a2cae1d34caebb1fcce2f59960ba71d3f2d1",
+      "size": 4550,
+      "normalized_sha256": "a6b85638eecd43f89955acb74dc4a2cae1d34caebb1fcce2f59960ba71d3f2d1"
     },
     "packages/base-screen/CHANGELOG.md": {
       "role": "index",
@@ -10043,21 +10049,45 @@
     },
     "pnpm-lock.yaml": {
       "role": "observe",
-      "sha256": "619aed8ee7b92ff8381205d56e43316217aa5671c11eea523818001c93502212",
-      "size": 327599,
-      "normalized_sha256": "619aed8ee7b92ff8381205d56e43316217aa5671c11eea523818001c93502212"
+      "sha256": "5e64f28e4e17580edcfa7a0beb4b77831f4cfb9e52768e49551b296d161465c3",
+      "size": 327925,
+      "normalized_sha256": "5e64f28e4e17580edcfa7a0beb4b77831f4cfb9e52768e49551b296d161465c3"
     },
     "pnpm-workspace.yaml": {
       "role": "index",
-      "sha256": "c148e93a381e197f0a6368513369518cf843788e53d947bb595adf2f51883793",
-      "size": 523,
-      "normalized_sha256": "c148e93a381e197f0a6368513369518cf843788e53d947bb595adf2f51883793"
+      "sha256": "ef5aca70481e7e4032a5ff816bbf1575f75aeab59854fa8fe17c09a0a7eb98ed",
+      "size": 553,
+      "normalized_sha256": "ef5aca70481e7e4032a5ff816bbf1575f75aeab59854fa8fe17c09a0a7eb98ed"
     },
     "sites/base-screen-landing/index.html": {
       "role": "index",
       "sha256": "08f9d10f42a91c862c7e93f6c88e65e3005920bcb958aef15d56f902bb1a23c3",
       "size": 62166,
       "normalized_sha256": "08f9d10f42a91c862c7e93f6c88e65e3005920bcb958aef15d56f902bb1a23c3"
+    },
+    "skills/base-screen-host-integration/SKILL.md": {
+      "role": "index",
+      "sha256": "c56d90ce86868c1a89343178462e5903e2b1f8095e6b4b31725d93938b8bc90a",
+      "size": 12400,
+      "normalized_sha256": "c56d90ce86868c1a89343178462e5903e2b1f8095e6b4b31725d93938b8bc90a"
+    },
+    "skills/base-screen-host-integration/references/integration-recipes.md": {
+      "role": "index",
+      "sha256": "af983434b29405c1b849c24891e521476eb93e3bbbf264bf81302bd1d6265717",
+      "size": 10972,
+      "normalized_sha256": "af983434b29405c1b849c24891e521476eb93e3bbbf264bf81302bd1d6265717"
+    },
+    "skills/base-screen-host-integration/references/mcp-server.md": {
+      "role": "index",
+      "sha256": "a01977f98f01070da4a29864f645b5e7cf50ac4652eef2e6e02200937a65283d",
+      "size": 1424,
+      "normalized_sha256": "a01977f98f01070da4a29864f645b5e7cf50ac4652eef2e6e02200937a65283d"
+    },
+    "skills/base-screen-host-integration/references/troubleshooting.md": {
+      "role": "index",
+      "sha256": "55a8bfdbed2d6b252e22cce60e2774f744fdf0e4e42d0a5da7eb9cfb35152104",
+      "size": 8280,
+      "normalized_sha256": "55a8bfdbed2d6b252e22cce60e2774f744fdf0e4e42d0a5da7eb9cfb35152104"
     },
     "skills/base-screen-online-component-authoring/SKILL.md": {
       "role": "index",
@@ -10563,11 +10593,17 @@
       "size": 8547,
       "normalized_sha256": "661f7e45bacbafed96c385603ff51d727a7a85f82fca0766e4b5f722615bbc26"
     },
+    "tooling/screen-mcp-server/README.md": {
+      "role": "index",
+      "sha256": "04570f5ee22e1dfc8d32e97c0b12f33218f4c3c66612073302f17e05efb0d73f",
+      "size": 2252,
+      "normalized_sha256": "04570f5ee22e1dfc8d32e97c0b12f33218f4c3c66612073302f17e05efb0d73f"
+    },
     "tooling/screen-mcp-server/apis.mjs": {
       "role": "index",
-      "sha256": "b47554b4eb9d87ffae313d75ddd58eabb86e1bb47e402a8e2d782366a8812e70",
-      "size": 2323,
-      "normalized_sha256": "b47554b4eb9d87ffae313d75ddd58eabb86e1bb47e402a8e2d782366a8812e70"
+      "sha256": "7d7ec666f9e92016cc91af410629cfdbb3cb87863332f294385cd12e28e35e6c",
+      "size": 1745,
+      "normalized_sha256": "7d7ec666f9e92016cc91af410629cfdbb3cb87863332f294385cd12e28e35e6c"
     },
     "tooling/screen-mcp-server/document.mjs": {
       "role": "index",
@@ -10587,6 +10623,12 @@
       "size": 703,
       "normalized_sha256": "cd1a8cd31772f3ac139b90efa56bd615eabf8c02a9bcc65ae68d188b01f2f58d"
     },
+    "tooling/screen-mcp-server/package.json": {
+      "role": "index",
+      "sha256": "f82626c80056103cb8d3a80d40f5ebe6edb47703aff32a593dafb65fd23d4456",
+      "size": 1032,
+      "normalized_sha256": "f82626c80056103cb8d3a80d40f5ebe6edb47703aff32a593dafb65fd23d4456"
+    },
     "tooling/screen-mcp-server/provider.mjs": {
       "role": "index",
       "sha256": "3113cdcbfdd4d9ef07d5edbd64563d68737e8b3b63829a2ac95f583a71a60a43",
@@ -10595,9 +10637,9 @@
     },
     "tooling/screen-mcp-server/server.mjs": {
       "role": "index",
-      "sha256": "bd73a4d3f6b8c82968ea15e0d1c88831e247f58b03704a727e0d918d6c726bca",
-      "size": 18838,
-      "normalized_sha256": "bd73a4d3f6b8c82968ea15e0d1c88831e247f58b03704a727e0d918d6c726bca"
+      "sha256": "76cbc8c0cf840ea36eff261c7132e622ddf13b17ae76666f6cc0e6a445beaefd",
+      "size": 19044,
+      "normalized_sha256": "76cbc8c0cf840ea36eff261c7132e622ddf13b17ae76666f6cc0e6a445beaefd"
     },
     "tooling/screen-mcp-server/smoke.mjs": {
       "role": "index",

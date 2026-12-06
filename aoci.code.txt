@@ -11,14 +11,15 @@ CONTRIBUTING.md[SG8L]: F:面向人类贡献者的参与指南：环境、验证�
 LICENSE[SZ3T]: F:MIT 开源许可证 | R:- | A:- | S:Copyright 2026 zhouan190
 README.md[SG9M]: F:Base Screen 可视化应用项目总览与接入指南 | R:code:CONTEXT.md,code:CONTRIBUTING.md | A:适用场景 / 核心能力 / 快速体验 / 在你的应用中使用 / 核心模型 / 与宿主的职责划分 / 示例 / 包结构 / 参与贡献 | S:定位为可嵌入的可视化应用设计器与运行时；以 Screen Document 为统一文档、Web Components 为集成边界；单包 base-screen 构建期内联内部包；宿主负责项目、数据、资产与发布；贡献流程入口为 CONTRIBUTING.md
 biome.json[FC5T]: F:Biome 格式化与检查配置 | R:- | A:- | S:2 空格 LF 100 列单引号始终分号；preset=none 仅 noDebugger=error；includes 排除 docs 软链接、.aoci、generated、host-tokens、vendor、数据库、签名私钥、tmp-dev-logs 与 pnpm-lock，避免格式工具覆盖托管或本机资产。
-package.json[FV5T]: F:monorepo 根包清单与验证脚本入口 | R:code:pnpm-workspace.yaml,code:tooling/checks/packages.mjs,code:tooling/checks/host-styles.mjs | A:工作区脚本 / 包管理 / 引擎约束 / 验证与发布 / 根开发依赖 | S:根包 private 不发布；定位为可视化应用设计器与运行时；packageManager 锁 pnpm 11.18.0 且 Node≥22.20；lint 串联 boundaries/material-atomicity/host-styles，verify:m0 以 verify:tarball 收尾；jsdom 供根级 DOM 测试。
-pnpm-workspace.yaml[FO4T]: F:monorepo 的工作区包声明 | R:- | A:- | S:声明 packages 与 plugins 下的工作区范围供 pnpm 统一安装与链接
+package.json[FV5T]: F:monorepo 根包清单与验证脚本入口 | R:code:pnpm-workspace.yaml,code:tooling/screen-mcp-server/package.json,code:tooling/checks/packages.mjs | A:工作区脚本 / 包管理 / 引擎约束 / MCP server 冒烟验证 / 发布门禁 | S:根包 private 不发布；定位为可视化应用设计器与运行时；pnpm 11.18.0，Node≥22.20；lint 串联 boundaries/material-atomicity/host-styles；verify:m0 以 verify:tarball 收尾；verify:screen-mcp 运行 MCP stdio 冒烟。
+pnpm-workspace.yaml[FO4T]: F:monorepo 的工作区包声明 | R:- | A:声明 packages、plugins、examples 与独立 screen-mcp-server 工作区包 | S:tooling/screen-mcp-server 是唯一加入工作区的 tooling 子目录。
 tsconfig.base.json[FO5T]: F:全仓共享的 TypeScript 编译基线 | R:- | A:- | S:ES2022 目标 Bundler 解析，strict 全开含 noUncheckedIndexedAccess 与 exactOptionalPropertyTypes；verbatimModuleSyntax 与 isolatedModules，types 为空不引入全局类型
 turbo.json[FO5T]: F:monorepo 任务编排的配置 | R:- | A:- | S:build lint typecheck 依赖上游构建，test 纳入测试范围配置并输出报告，clean 关闭缓存
 vitest.config.ts[FO4T]: F:单元测试的运行配置 | R:code:packages/engine/vite.config.ts | A:- | S:配置 vitest 的测试范围与环境，体量极小
 
 ===/<repository>/.changeset/===
 agent-reference-image-freeform.md[SV2T]: F:记录参考图与自由版面能力的发布变更说明 | R:code:examples/react-host/src/screen/host-intent.ts,code:packages/host-kit/src/intent/intent-freeform.ts | A:参考图落宿主临时素材作多模态输入 / 模型输出绝对定位 items / 宿主编译审计后走整屏提案 / 意图引用新增 image 类别 / 数值参数范围随目录上送并在编译时夹取 | S:两个 patch 版本声明须同时保留，只改一个包会漏记发布
+base-screen-mcp-server.md[SV2T]: F:声明 Base Screen MCP server 首发版本 | R:code:tooling/screen-mcp-server/package.json | A:发布独立 Screen Document MCP 工具包 | S:-
 component-workshop-framework-authoring.md[SV3T]: F:组件工坊框架源码物料与自定义分组的发布补丁 Changeset | R:code:packages/base-screen/package.json,code:packages/plugin-sdk/package.json,code:packages/sdk/package.json | A:base-screen patch / plugin-sdk patch / sdk patch | S:-
 config.json[FC3T]: F:Changesets 版本发布配置 | R:- | A:- | S:baseBranch=master；access=public；内部依赖升级用 patch
 material-spec-condition-operators.md[FV3T]: F:规格显示条件操作符扩展的发布声明 | R:code:packages/plugin-sdk/src/material-spec.ts,code:packages/plugin-sdk/etc/plugin-sdk.api.md | A:声明 base-screen、plugin-sdk 与 sdk 的 patch 版本 / 记录 visibleWhen 新增的 neq、in、not-in、exists、not-exists | S:API 报告变更须同时声明这三个包，缺声明会被 check:api-changesets 拦下。
@@ -1637,12 +1638,14 @@ scope-report.mjs[FO7M]: F:测试范围报告的落盘与历史 | R:code:tooling/
 stable-global-variables.mjs[FO7M]: F:全局变量稳定 id 的一次性迁移脚本 | R:code:tooling/checks/packages.mjs | A:- | S:把按名字寻址的变量及组件、蓝图中的引用迁成稳定 id；名字歧义、静态值缺失或未知引用即抛错
 
 ===/<repository>/tooling/screen-mcp-server/===
-apis.mjs[FB6T]: F:屏幕 MCP 所需 contracts、core 与 host-kit 导出清单 | R:code:tooling/screen-mcp-server/provider.mjs | A:契约与几何命令 / 数据画像与候选 / 蓝图模拟 / 意图编译与布局 / 缺失导出断言 | S:优先按包解析并回退 dist；任一清单缺项立即失败；MCP 与设计器共用 host-kit 意图实现，新增被引用的公共导出必须同步此清单。
+README.md[SG7T]: F:@base-screen/mcp-server 消费者安装、运行与能力说明 | R:code:tooling/screen-mcp-server/package.json,code:tooling/screen-mcp-server/server.mjs,code:tooling/screen-mcp-server/provider.mjs | A:npm 安装 / MCP 客户端配置 / 17 个文档工具与 3 个资源 / 本地冒烟验证 | S:Screen Document 与候选由服务处理，业务查询、项目 API 与候选保存归宿主。
+apis.mjs[FB6T]: F:从 base-screen 公开子路径装载 MCP 所需 API 并验证导出 | R:code:tooling/screen-mcp-server/provider.mjs | A:contracts / core / host-kit 导出集合 / 缺失导出断言 | S:只从 base-screen/contracts、core 与 host-kit 公开子路径导入，任何必需导出缺失即启动失败。
 document.mjs[FB5T]: F:屏幕文档的读取辅助 | R:code:tooling/screen-mcp-server/provider.mjs | A:- | S:从 provider 读取 canonical 文档并提供摘要与完整视图
 export-host-screen.mjs[FB6S]: F:宿主屏幕的导出脚本 | R:code:tooling/screen-mcp-server/provider.mjs | A:- | S:把当前宿主屏幕导出为可复用的文档或 fixture 文件
 fixture-screen.json[FB4T]: F:屏幕 MCP 的示例文档 | R:- | A:- | S:含一个文本组件、一个文档级数据集实例，蓝图为空 nodes/edges
+package.json[FV7T]: F:独立发布的 @base-screen/mcp-server CLI 包清单 | R:code:tooling/screen-mcp-server/server.mjs,code:tooling/screen-mcp-server/apis.mjs | A:公开包元数据 / base-screen 与 MCP 运行依赖 / base-screen-mcp 命令 / 发布文件 / Node 版本 / 测试脚本 | S:服务只依赖 base-screen 发布子路径和本地 Screen Document JSON，不依赖宿主应用源码。
 provider.mjs[FB9L]: F:屏幕 MCP 的只读快照操作、意图与数据分析提供者 | R:code:tooling/screen-mcp-server/apis.mjs | A:校验命令差异布局 / 无障碍与分辨率 / 意图编译与布局求解 / 数据画像与候选 / 蓝图模拟 / 导入导出 | S:命令只作用于不可变快照，持久化归宿主；布局与差异复用 core，意图编译复用 host-kit；复杂度只计数不声称渲染耗时；MCP 自身不取数。
-server.mjs[FB7M]: F:屏幕 MCP server 的资源、工具 schema 与 stdio 装配 | R:code:tooling/screen-mcp-server/provider.mjs | A:三个 JSON 资源 / 17 个工具 / zod 入参 / 结构化结果 / stdio 启动 | S:能力面由 server 与 smoke 双处锁定；当前必须暴露 17 个工具与 3 个资源；新增或删除工具须同批更新冒烟与能力面断言。
+server.mjs[FB7M]: F:Base Screen 文档 MCP server 的资源、17 个工具 schema 与 stdio CLI | R:code:tooling/screen-mcp-server/apis.mjs,code:tooling/screen-mcp-server/provider.mjs,code:tooling/screen-mcp-server/package.json | A:3 个 JSON 资源 / 文档校验与候选命令 / 审计、布局、数据画像、意图编译与蓝图模拟 / --screen 启动 | S:服务读取 Screen Document 快照；apply 与 export 返回候选或规范 JSON，不写回宿主文件。
 smoke.mjs[FB6M]: F:屏幕 MCP 资源与全部工具的真实 stdio 冒烟 | R:code:tooling/screen-mcp-server/server.mjs | A:能力面计数 / 读取 schema / 命令差异审计 / 意图编译与布局 / 数据画像候选 / 蓝图模拟 | S:固定校验 3 个资源与 17 个工具；意图编译与布局不依赖已加载快照；数据画像与蓝图模拟只用调用方样本，不访问网络。
 
 ===/<repository>/tooling/testing/===
@@ -1835,4 +1838,12 @@ screen-bundles.service.ts[DB7L]: F:大屏资产包的导出打包与导入落地
 
 ===/<repository>/examples/shared-backend/src/screen-bundles/dto/===
 import-bundle.dto.ts[IB4T]: F:资产包导入查询 DTO | R:code:examples/shared-backend/src/common/host-case.dto.ts,code:examples/shared-backend/src/screen-bundles/screen-bundles.service.ts | A:继承 case 查询参数 / 可选 assetBaseUrl（≤512） | S:assetBaseUrl 仅接受 / 开头的相对路径或 http(s) 地址；实际净化在 sanitizeAssetBaseUrl，缺省回落 /api，不要在控制器另行拼接
+
+===/<repository>/skills/base-screen-host-integration/===
+SKILL.md[SG7M]: F:Base Screen 宿主集成与可选文档 MCP 使用指引 | R:code:skills/base-screen-host-integration/references/integration-recipes.md,code:skills/base-screen-host-integration/references/mcp-server.md,code:skills/base-screen-host-integration/references/troubleshooting.md,code:packages/base-screen/README.md | A:消费者环境 / Viewer 与 Designer 模式 / 文档和端口 / React/Vue / 插件与释放 / MCP 任务分流 | S:屏幕 MCP 只处理 Screen Document 候选，宿主仍负责权限、业务数据查询与持久化。
+
+===/<repository>/skills/base-screen-host-integration/references/===
+integration-recipes.md[SG7M]: F:Base Screen 宿主接入代码配方，覆盖 Viewer、Designer、React/Vue、项目与数据端口、推送、物料插件和已有 runtime 适配 | R:code:skills/base-screen-host-integration/SKILL.md,code:packages/base-screen/README.md,code:packages/host-kit/README.md | A:createBaseScreenRuntime / createBaseScreenViewerRuntime / createHostDatasetPort / createSseSubscribe / createSubscriptionHub / adoptBaseScreenRuntime | S:示例只使用公开入口；默认 REST helper 对接示例协议，真实后端用 createHostProjectAdapter 或 createHostDatasetPort 映射；resourcePort.resolve 第二参是 options 且 signal 位于 options 内；推送复用键不得混入凭证
+mcp-server.md[SG6T]: F:Base Screen MCP server 的宿主配置与文档操作边界参考 | R:code:skills/base-screen-host-integration/SKILL.md,code:tooling/screen-mcp-server/README.md,code:tooling/screen-mcp-server/server.mjs | A:安装 / 客户端配置 / 文档快照工具 / 宿主候选持久化 | S:MCP 工具只返回文档候选，不查询业务数据或持久化宿主项目。
+troubleshooting.md[SG6S]: F:Base Screen 宿主接入排查手册，按安装、挂载、文档保存、数据变量、物料插件与性能症状给出检查路径 | R:code:skills/base-screen-host-integration/SKILL.md,code:skills/base-screen-host-integration/references/integration-recipes.md,code:packages/base-screen/README.md | A:parseScreenDocument / mountDesigner / mountViewer / setCatalog / createHostDatasetPort / createSseSubscribe | S:先读当前安装版本公共类型与诊断；不修改 dist/_internal 或 Shadow DOM 绕过契约；保存冲突必须重载审查，禁止重置 revision 或覆盖服务端；报告问题前必须脱敏
 
