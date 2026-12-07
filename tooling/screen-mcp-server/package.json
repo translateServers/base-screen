@@ -20,6 +20,7 @@
   },
   "files": [
     "apis.mjs",
+    "document.mjs",
     "provider.mjs",
     "server.mjs",
     "README.md"
