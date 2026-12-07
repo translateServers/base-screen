@@ -1,0 +1,78 @@
+name: Mirror to Gitee
+
+# 单向镜像：GitHub 为唯一写入端，Gitee 只读跟随。
+# 目的：让 gitee 镜像仓库不再长期落后；push 即时同步，schedule 作为兜底。
+# 前置条件：仓库 Secrets 中必须存在 GITEE_TOKEN（Gitee 私人令牌，需 projects 权限）。
+# 可选覆盖：仓库 Variables 中可设 GITEE_REPO（默认 nebula_78/base-screen）。
+
+on:
+  push:
+    branches: [master]
+    tags: ['v*']
+  schedule:
+    # UTC 01:00 / 13:00 = 北京时间 09:00 / 21:00
+    - cron: '0 1,13 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mirror-gitee
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    name: Push to Gitee
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Assert GITEE_TOKEN is configured
+        env:
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+        run: |
+          if [ -z "${GITEE_TOKEN}" ]; then
+            echo "::error::GitHub secret GITEE_TOKEN is missing. Create a Gitee personal access token with 'projects' scope and store it as GITEE_TOKEN."
+            exit 1
+          fi
+
+      - name: Mirror refs to Gitee
+        env:
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+          GITEE_REPO: ${{ vars.GITEE_REPO }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          export GIT_TERMINAL_PROMPT=0
+          repo="${GITEE_REPO:-nebula_78/base-screen}"
+          git remote add gitee "https://oauth2:${GITEE_TOKEN}@gitee.com/${repo}.git"
+
+          # 标签事件只同步该标签，避免把旧标签所指提交回推到 master
+          if [ "${REF_TYPE}" = "tag" ]; then
+            git push gitee "refs/tags/${REF_NAME}:refs/tags/${REF_NAME}"
+            exit 0
+          fi
+
+          # 失败关闭：Gitee 侧若存在本地独有提交（分叉），拒绝覆盖并要求人工裁决
+          if git ls-remote --exit-code --heads gitee master >/dev/null 2>&1; then
+            git fetch --no-tags gitee '+refs/heads/master:refs/remotes/gitee/master'
+            if ! git merge-base --is-ancestor refs/remotes/gitee/master HEAD; then
+              echo "::error::Gitee master has commits not present here. Refusing to overwrite; resolve divergence manually."
+              exit 1
+            fi
+          fi
+
+          # 只快进，不使用 --force；若远端前进则 push 会因 non-fast-forward 失败
+          git push gitee "HEAD:refs/heads/master"
+
+          # 标签同步为尽力而为：已存在且内容不同的标签不阻断主分支同步，但会显式告警
+          if ! git push gitee --tags 2>/tmp/tags.log; then
+            echo "::warning::Some tags were not mirrored:"
+            cat /tmp/tags.log
+          fi
