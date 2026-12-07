@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-11-21T03:27:31Z",
-  "updated_at": "2026-12-06T10:50:44Z",
+  "updated_at": "2026-12-07T00:45:35Z",
   "files": {
     ".changeset/agent-layout-audit.md": {
       "role": "index",
@@ -273,6 +273,12 @@
       "size": 1052,
       "normalized_sha256": "75c1fa56c8103ed0039da0e605c4fdc91af2e4b4536680d05c7afbe3e7b1c39e"
     },
+    ".changeset/mcp-server-includes-document-helper.md": {
+      "role": "index",
+      "sha256": "d7f2095ccb561f58d82b5418f10d0df956b04ae52a1301da4c05b1e6aeedfabd",
+      "size": 114,
+      "normalized_sha256": "d7f2095ccb561f58d82b5418f10d0df956b04ae52a1301da4c05b1e6aeedfabd"
+    },
     ".changeset/official-material-descriptors.md": {
       "role": "index",
       "sha256": "eaf7e9e697347beeb6b7f2a9474f455706c67b3a5d20335b9400f1d6851af308",
@@ -417,6 +423,12 @@
       "size": 7640,
       "normalized_sha256": "6ddeef7272157d96d98520fcc45640ef2de6ace2b5c32bf35cfc8c0e4b0c5f80"
     },
+    ".github/workflows/mirror-gitee.yml": {
+      "role": "index",
+      "sha256": "c33a30e4b72d20e10c2aead169911d0aa2c6e186fe702170be50359c915b1a44",
+      "size": 2883,
+      "normalized_sha256": "c33a30e4b72d20e10c2aead169911d0aa2c6e186fe702170be50359c915b1a44"
+    },
     ".github/workflows/release.yml": {
       "role": "index",
       "sha256": "64beff7b98a65b9eb8de3aa58da88345826ccd1c411529301a849d2a1d825cf7",
@@ -467,9 +479,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "abbb15df493ff8b03d77cbc07d5667c0d6d6183665d6371ac50cbfe3f602c445",
-      "size": 485597,
-      "normalized_sha256": "abbb15df493ff8b03d77cbc07d5667c0d6d6183665d6371ac50cbfe3f602c445"
+      "sha256": "4e7c1490cce180f7d0b55c36eae8f89af21961723e2c86a8b6441dff533e62f2",
+      "size": 486381,
+      "normalized_sha256": "4e7c1490cce180f7d0b55c36eae8f89af21961723e2c86a8b6441dff533e62f2"
     },
     "aoci.meta.txt": {
       "role": "index",
@@ -10445,9 +10457,9 @@
     },
     "tooling/checks/api-changesets.mjs": {
       "role": "index",
-      "sha256": "3e858ab6f2e46ecaeb8b3ab69cb4691f1aca91a15eddca09d0deed5e92714d1e",
-      "size": 8012,
-      "normalized_sha256": "3e858ab6f2e46ecaeb8b3ab69cb4691f1aca91a15eddca09d0deed5e92714d1e"
+      "sha256": "074de588ae78edee1b1605961900baaa557b6681e1a861a48a2d1b80de3c64a4",
+      "size": 7975,
+      "normalized_sha256": "074de588ae78edee1b1605961900baaa557b6681e1a861a48a2d1b80de3c64a4"
     },
     "tooling/checks/api.mjs": {
       "role": "index",
@@ -10595,9 +10607,9 @@
     },
     "tooling/screen-mcp-server/package.json": {
       "role": "index",
-      "sha256": "afe2665544852f39dfef04d73777bd48e005a9995dfbbe4286aef1c43b1a723b",
-      "size": 1032,
-      "normalized_sha256": "afe2665544852f39dfef04d73777bd48e005a9995dfbbe4286aef1c43b1a723b"
+      "sha256": "837afe2f105217a57d28dab043f843056a1fe33e0c081a30d4cb4cd066003609",
+      "size": 1052,
+      "normalized_sha256": "837afe2f105217a57d28dab043f843056a1fe33e0c081a30d4cb4cd066003609"
     },
     "tooling/screen-mcp-server/provider.mjs": {
       "role": "index",
