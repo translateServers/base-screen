@@ -1,5 +1,11 @@
 # @base-screen/mcp-server
 
+## 0.1.1
+
+### Patch Changes
+
+- 8448193: Include the MCP document normalization helper in the published package.
+
 ## 0.1.0
 
 ### Minor Changes
