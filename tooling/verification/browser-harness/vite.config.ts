@@ -66,6 +66,17 @@ export default defineConfig({
   },
   plugins: [
     {
+      name: 'serve-harness-catalog-at-root',
+      // 根路径无场景参数时展示导航目录（cases.html）；带 `?designer`、`?campaign` 等参数的
+      // 请求仍落到 index.html 的 harness 本体，Playwright 断言路径不受影响。
+      configureServer(server) {
+        server.middlewares.use((request, _response, next) => {
+          if (request.url === '/') request.url = '/cases.html';
+          next();
+        });
+      },
+    },
+    {
       name: 'watch-monorepo-packages',
       configureServer(server) {
         server.watcher.add(resolve(import.meta.dirname, '../../../packages'));
