@@ -19,6 +19,7 @@ vitest.config.ts[FO4T]: F:单元测试的运行配置 | R:code:packages/engine/v
 
 ===/<repository>/.changeset/===
 config.json[FC3T]: F:Changesets 版本发布配置 | R:- | A:- | S:baseBranch=master；access=public；内部依赖升级用 patch
+mcp-server-includes-document-helper.md[FV3T]: F:声明 @base-screen/mcp-server 补丁发布的 changeset | R:code:tooling/screen-mcp-server/package.json | A:- | S:发版时被 changeset version 消费并删除，CI 仅在包版本同批提升时才把它算作声明
 
 ===/<repository>/.github/===
 CODEOWNERS[FC2T]: F:全仓库代码所有者 | R:- | A:- | S:所有文件的 owner 为 @zhouan190
@@ -31,6 +32,7 @@ feature_request.md[SQ2T]: F:功能建议 issue 模板 | R:- | A:- | S:要求先�
 
 ===/<repository>/.github/workflows/===
 ci.yml[OV8S]: F:主干与 PR 的 CI 校验流水线 | R:- | A:verify-m0 / coverage-signal / browser-verification / 门禁缓存 | S:固定 Node 22.23.2 与 pnpm 11.18.0；build 后恢复 .base-screen/local/cache 供 check:api 与 verify:tarball 复用；verify:m0 后跑 check:api-changesets 与 git diff --exit-code 确保验证不改 tracked 文件。
+mirror-gitee.yml[OV5T]: F:把 master 与 v* 标签单向镜像到 Gitee 的推送流水线 | R:code:.github/workflows/release.yml | A:触发面 / 令牌与目标仓库注入 / 分叉失败关闭 / 标签尽力同步 | S:需 GITEE_TOKEN secret，缺失即失败；Gitee 出现独有提交时拒绝覆盖且不 force；另以 UTC 01:00/13:00 定时兜底
 release.yml[OV8T]: F:发布标签触发的 GitHub Release 自动创建 | R:code:.github/workflows/ci.yml,code:packages/base-screen/CHANGELOG.md | A:v* 标签触发 / 变更日志抽取 / 幂等创建 Release | S:推送 v* 标签后从 base-screen CHANGELOG 抽取对应版本，使用 contents:write 创建 GitHub Release；已存在则幂等跳过
 
 ===/<repository>/examples/===
@@ -1603,7 +1605,7 @@ vite-library-config.ts[FO5T]: F:库模式 Vite 配置的公共工厂 | R:- | A:-
 write-schema-artifact.mjs[FO4T]: F:schema 产物的写入脚本 | R:code:tooling/build/emit-schema-golden.mjs | A:- | S:把生成的 schema 写入目标产物路径，体量极小
 
 ===/<repository>/tooling/checks/===
-api-changesets.mjs[FO6M]: F:API 报告变更与 changeset 声明的一致性门禁 | R:code:tooling/checks/packages.mjs | A:- | S:已删除 changeset 仅在包版本提升时算声明；无痕消费须有 changeset 删除且版本与 CHANGELOG 同批变化，普通 PR 删文件仍失败；SDK 再导出目录也纳入
+api-changesets.mjs[FO6M]: F:API 报告变更与 changeset 声明的一致性门禁 | R:code:tooling/checks/packages.mjs | A:changeset 声明解析 / 已消费判定 / 版本与日志兜底 / CLI 入口 | S:已删除 changeset 仅在包版本提升时算声明；仅当 diff 无任何 changeset 路径时才用版本与 CHANGELOG 同批变化兜底；base 由 --base 或 BASE_SCREEN_API_BASE 指定，无效 base 直接失败
 api.mjs[FO5T]: F:公共生命周期 API 的门禁 | R:code:tooling/build/api-reports.mjs | A:- | S:按包核验必需的生命周期 API 集合是否存在，复用 API 报告校验能力
 boundaries.mjs[FO8M]: F:工作区依赖边界与源导入门禁 | R:code:tooling/checks/packages.mjs | A:包依赖白名单 / 外围插件边界 / 源导入与未声明依赖 / ESM 扩展检查 / 运行时图环检测 | S:packages 区禁止依赖 plugins；外围插件只可依赖 contracts、plugin-core、plugin-sdk；运行时图只收 dependencies、peer 与 optional，devDependencies 不进图但 Turbo 仍会计算反向 dev 边。
 designer-style-scan.mjs[FO6S]: F:设计器样式门禁的轻量 CSS 块扫描器 | R:code:tooling/checks/designer-styles.mjs | A:- | S:保留每条规则块的直接声明并解析嵌套选择器，忽略注释与引号字符串使 data URL 中的分号不切分声明
@@ -1638,7 +1640,7 @@ apis.mjs[FB6T]: F:从 base-screen 公开子路径装载 MCP 所需 API 并验证
 document.mjs[FB5T]: F:屏幕文档的读取辅助 | R:code:tooling/screen-mcp-server/provider.mjs | A:- | S:从 provider 读取 canonical 文档并提供摘要与完整视图
 export-host-screen.mjs[FB6S]: F:宿主屏幕的导出脚本 | R:code:tooling/screen-mcp-server/provider.mjs | A:- | S:把当前宿主屏幕导出为可复用的文档或 fixture 文件
 fixture-screen.json[FB4T]: F:屏幕 MCP 的示例文档 | R:- | A:- | S:含一个文本组件、一个文档级数据集实例，蓝图为空 nodes/edges
-package.json[FV7T]: F:独立发布的 @base-screen/mcp-server CLI 包清单 | R:code:tooling/screen-mcp-server/server.mjs,code:tooling/screen-mcp-server/apis.mjs | A:公开包元数据 / base-screen 与 MCP 运行依赖 / base-screen-mcp 命令 / 发布文件 / Node 版本 / 测试脚本 | S:当前 0.1.0；服务只依赖 base-screen 发布子路径和 Screen Document JSON，不依赖宿主应用源码。
+package.json[FV7T]: F:独立发布的 @base-screen/mcp-server CLI 包清单 | R:code:tooling/screen-mcp-server/server.mjs,code:tooling/screen-mcp-server/apis.mjs | A:公开包元数据 / MCP 与 base-screen 运行依赖 / base-screen-mcp 命令 / 发布文件 / Node 版本 / 测试脚本 | S:当前 0.1.0；files 白名单须含 document.mjs，否则安装后 provider 导入缺失；服务只依赖 base-screen 发布子路径与文档 JSON，不依赖宿主源码
 provider.mjs[FB9L]: F:屏幕 MCP 的只读快照操作、意图与数据分析提供者 | R:code:tooling/screen-mcp-server/apis.mjs | A:校验命令差异布局 / 无障碍与分辨率 / 意图编译与布局求解 / 数据画像与候选 / 蓝图模拟 / 导入导出 | S:命令只作用于不可变快照，持久化归宿主；布局与差异复用 core，意图编译复用 host-kit；复杂度只计数不声称渲染耗时；MCP 自身不取数。
 server.mjs[FB7M]: F:Base Screen 文档 MCP server 的资源、17 个工具 schema 与 stdio CLI | R:code:tooling/screen-mcp-server/apis.mjs,code:tooling/screen-mcp-server/provider.mjs,code:tooling/screen-mcp-server/package.json | A:3 个 JSON 资源 / 文档校验与候选命令 / 审计、布局、数据画像、意图编译与蓝图模拟 / --screen 启动 | S:服务读取 Screen Document 快照；apply 与 export 返回候选或规范 JSON，不写回宿主文件。
 smoke.mjs[FB6M]: F:屏幕 MCP 资源与全部工具的真实 stdio 冒烟 | R:code:tooling/screen-mcp-server/server.mjs | A:能力面计数 / 读取 schema / 命令差异审计 / 意图编译与布局 / 数据画像候选 / 蓝图模拟 | S:固定校验 3 个资源与 17 个工具；意图编译与布局不依赖已加载快照；数据画像与蓝图模拟只用调用方样本，不访问网络。
