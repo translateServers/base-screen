@@ -558,6 +558,34 @@ export async function createScreenProvider(screenFile) {
         diagnostics: target.diagnostics,
       });
     },
+    auditMaterialSpec({ spec, tagName }) {
+      const parsed = apis.pluginSdk.parseBaseScreenMaterialSpec(spec);
+      const findings = apis.pluginSdk.auditBaseScreenMaterialSpec(spec);
+      const compiled = parsed.ok
+        ? apis.pluginSdk.compileBaseScreenMaterialSpec(parsed.value, {
+            tagName: tagName ?? 'base-screen-mcp-audit',
+          })
+        : undefined;
+      let kind = 'invalid';
+      if (parsed.ok) {
+        kind = 'unspecified';
+        if (parsed.value.template !== undefined) kind = 'L2';
+        else if (parsed.value.isolated !== undefined) kind = 'L3';
+      }
+      return ok({
+        kind,
+        specParsed: parsed.ok,
+        blockingFindings: findings.filter((finding) => finding.severity === 'error'),
+        warnings: findings.filter((finding) => finding.severity === 'warning'),
+        findings,
+        normalizedSpec: parsed.ok ? parsed.value : null,
+        compiledManifest: compiled?.ok === true ? compiled.value : null,
+        manifestPreviewOnly: tagName === undefined,
+        tagNameIsPlaceholder: tagName === undefined,
+        runtimeSandboxRequired: parsed.ok && parsed.value.isolated !== undefined,
+        hostValidationRequired: true,
+      });
+    },
   });
 }
 

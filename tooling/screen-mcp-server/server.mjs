@@ -344,6 +344,13 @@ export function createScreenMcpServer(provider) {
     'Normalize an external Screen Document into the canonical form. Current documents pass through unchanged; legacy documents go through the one-way migration and report decisions.',
     (input) => provider.importScreen(input),
   );
+  registerTool(
+    server,
+    'audit_material_spec',
+    { spec: z.unknown(), tagName: z.string().min(1).max(128).optional() },
+    'Parse, compile, and run the Base Screen plugin SDK authoring audit for an L2 template or L3 isolated material spec. Pass a host-proposed tagName to preview the complete manifest identity; if omitted, the returned manifest uses a placeholder tagName. Returns the normalized spec, compiled manifest preview, blocking findings, and warnings. This is a read-only static check: it does not validate a host catalog or allowed libraries, scan or execute L3 source, run a sandbox trial, save a draft, review, or publish. Complete those steps with the host material workflow.',
+    (input) => provider.auditMaterialSpec(input),
+  );
 
   return server;
 }

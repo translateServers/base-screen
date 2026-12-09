@@ -1,6 +1,7 @@
 import * as contracts from 'base-screen/contracts';
 import * as core from 'base-screen/core';
 import * as hostKit from 'base-screen/host-kit';
+import * as pluginSdk from 'base-screen/plugin-sdk';
 
 const CONTRACTS_EXPORTS = [
   'diagnoseDataSourceCycles',
@@ -37,12 +38,18 @@ const CORE_EXPORTS = [
 
 /** 意图层：编译与布局求解与设计器宿主前端同一份实现。 */
 const HOST_KIT_EXPORTS = ['mapDocumentIssues', 'prepareIntent', 'repairKey', 'solveLayout'];
+const PLUGIN_SDK_EXPORTS = [
+  'auditBaseScreenMaterialSpec',
+  'compileBaseScreenMaterialSpec',
+  'parseBaseScreenMaterialSpec',
+];
 
 export async function loadScreenApis() {
   assertExports(contracts, CONTRACTS_EXPORTS, '@base-screen/contracts');
   assertExports(core, CORE_EXPORTS, '@base-screen/core');
   assertExports(hostKit, HOST_KIT_EXPORTS, '@base-screen/host-kit');
-  return { ...contracts, ...core, intent: hostKit };
+  assertExports(pluginSdk, PLUGIN_SDK_EXPORTS, '@base-screen/plugin-sdk');
+  return { ...contracts, ...core, intent: hostKit, pluginSdk };
 }
 
 function assertExports(module, names, specifier) {
