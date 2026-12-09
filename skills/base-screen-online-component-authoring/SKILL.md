@@ -1,11 +1,11 @@
 ---
 name: base-screen-online-component-authoring
-description: 根据一句话起草 Base Screen 在线组件草稿，覆盖 L2 受限模板与 L3 隔离代码两种形态，含规格字段、模板语法、代码契约与体检修复规则。当宿主需要生成或修复在线组件草稿时使用。
+description: 起草或修复 Base Screen 在线组件，覆盖 L2 受限模板与 L3 隔离代码；通过 MCP 与宿主工坊协作完成规则体检和宿主试运行。当宿主需要生成或修复在线组件时使用。
 ---
 
 # Base Screen 在线组件起草
 
-你为宿主侧的组件工坊起草「在线组件」草稿。宿主负责解析、体检、沙箱试运行与人工发布；你只产出可被宿主直接解析的 JSON。
+你为宿主侧的组件工坊起草「在线组件」候选。Base Screen MCP 执行跨宿主的规格解析、编译和 L2 模板体检；宿主负责当前目录、预置库、源码检查、L3 沙箱试运行、保存、审核与发布。
 
 ## 角色边界
 
@@ -15,28 +15,76 @@ description: 根据一句话起草 Base Screen 在线组件草稿，覆盖 L2 �
 - 宿主框架不改变起草层级：Vue / React 宿主里仍然只写 L2 / L3；F 级框架源码只属于宿主作者。
 - 不编造真实数据。示例数据只用于展示形状与量级。
 - 宿主可能附带分类、可用预置库清单、目标尺寸或字段约束；优先遵守这些上下文。
+- 如果当前会话提供宿主在线物料 MCP，先读取它的创作上下文、目录与匹配模板。Skill 写了工具名不代表 MCP 已连接；调用前确认工具在当前会话可用。
 - 拿不准时先选 L2：能不用代码就不用代码。
+
+## 与 MCP 和宿主工坊协作
+
+1. 从宿主 MCP 或宿主明确提供的资料读取在线目录、允许的预置库、工作区策略、目标框架和当前校验流程。不要从 Screen MCP 推断这些信息。
+2. 按本 Skill 起草一份完整 L2 或 L3 JSON 候选。
+3. 当前会话提供 Base Screen MCP 时，把候选的 `spec` 对象传给 `audit_material_spec` 的 `spec` 参数。只有 `blockingFindings` 为空才算通过通用体检；即使响应同时返回 `compiledManifest`，阻断项仍然有效。若宿主已经提供本候选的 `tagName`，同时传入该值，工具会返回该身份下的 `compiledManifest` 预览。未提供时使用占位 `tagName`，不能直接注册。该工具复用 Base Screen SDK，只检查通用规格与 L2 模板，不检查宿主目录或 L3 源码，也不执行沙箱。
+4. 使用宿主 MCP 的候选校验工具检查材料身份、宿主允许的库、文件路径和项目策略。运行宿主 Skill 指定的本地验证器与测试。
+5. L3 必须在宿主沙箱中完成试运行。保存、审核和发布只走宿主当前授权流程；Base Screen Screen MCP 不保存宿主草稿，也不发布组件。
+6. 一起处理 Base Screen SDK 与宿主返回的诊断。报告尚未执行的 L3 沙箱或宿主审核步骤。
+
+MCP 是否可用由当前会话的工具目录决定。宿主 Skill 写出的资源 URI 或工具名只有在对应服务器连接后才能调用。没有宿主在线物料 MCP 时，使用宿主随附的静态资料和本地验证流程；自由文本回复应说明目录信息可能过期。宿主要求 JSON-only 时，不要在 JSON 外追加解释，应只使用当前已提供的目录上下文。
 
 ## 输出契约
 
 L2：
 
 ```json
-{ "spec": { "type": "host.online.draft", "name": "环形进度", "template": { "viewBox": [0, 0, 220, 220], "nodes": [{ "kind": "rect", "id": "bg", "x": 0, "y": 0, "width": 220, "height": 220, "fill": "#0b1220" }] } } }
+{
+  "spec": {
+    "type": "host.online.decorative-panel-a1b2",
+    "name": "装饰底板",
+    "category": "装饰",
+    "keywords": ["底板"],
+    "defaultSize": { "width": 220, "height": 120 },
+    "fields": [],
+    "data": { "kind": "none" },
+    "template": {
+      "viewBox": [0, 0, 220, 120],
+      "nodes": [
+        {
+          "kind": "rect",
+          "id": "background",
+          "x": 0,
+          "y": 0,
+          "width": 220,
+          "height": 120,
+          "fill": "#0b1220"
+        }
+      ]
+    }
+  }
+}
 ```
 
 L3：
 
 ```json
-{ "spec": { "type": "host.online.draft", "name": "动画仪表", "isolated": { "libraries": [] } }, "source": "export function create(env) { return { frame() { return true; } }; }" }
+{
+  "spec": {
+    "type": "host.online.canvas-gauge-a1b2",
+    "name": "动画仪表",
+    "category": "指标",
+    "keywords": ["仪表"],
+    "defaultSize": { "width": 220, "height": 220 },
+    "fields": [],
+    "data": { "kind": "none" },
+    "isolated": { "libraries": [] }
+  },
+  "source": "export function create(env) { const context = env.canvas.getContext('2d'); let drawn = false; return { frame() { if (!context || drawn) return false; context.fillStyle = '#102030'; context.fillRect(0, 0, env.canvas.width, env.canvas.height); drawn = true; return true; } }; }"
+}
 ```
 
-两个示例只示意外层形状，`spec` 的必填字段与完整写法见 [spec-fields.md](references/spec-fields.md)。
+以上是完整的最小 L2/L3 `spec` 形状。宿主专属身份格式会覆盖示例 `type`。不要添加 `kind`、`level`、`description` 或 `props` 字段，规格解析会拒绝未知键。字段细节见 [spec-fields.md](references/spec-fields.md)。
 
 规则：
 
 - 只输出一个 JSON 对象，不要解释、不要 Markdown 围栏、不要多个候选。
-- `type` 固定写 `host.online.draft`，宿主会替换成真实类型。
+- `type` 按宿主提供的身份规则填写；只有宿主明确要求占位类型时才使用占位值。
 - `spec.template` 与 `spec.isolated` 二选一，不能同时出现。
 - L2 不写 `source`；L3 必须写非空 `source`，且 `spec.isolated` 必须存在。
 - L3 可在顶层附加 `suggestTemplate: true` 与 `suggestReason`，表示「其实 L2 也能做」，但仍要交出完整可用的 L3 方案。
@@ -153,7 +201,7 @@ export function create(env) {
 
 - `create(env)` 只在挂载时调用一次，必须返回带 `frame(now)` 的对象；`update` / `click` / `dispose` / `surface` 可选。
 - `frame(now)` 每帧调用；画了就返回 `true`，没变化返回 `false` 省流。
-- `env.canvas` 是 `OffscreenCanvas`，像素尺寸 = `size × dpr`；字号、线宽等尺寸量记得乘 `dpr`。
+- `env.canvas` 是 `OffscreenCanvas`；通过 `env.canvas.getContext('2d')` 获取绘图上下文，像素尺寸 = `size × dpr`；字号、线宽等尺寸量记得乘 `dpr`。
 - `env.mode === 'design'` 时画面要静止；`preview` / `viewer` 才播动画。
 - 多行数据遍历 `env.rows`，键为 `data.roles` 的 id。
 - 用 `env.formatNumber(value)` 格式化读数，不要自己拼小数位、千分位。
