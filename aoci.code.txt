@@ -9,9 +9,9 @@ AGENTS.md[SG8S]: F:仓库指南：产品定位、环境与验证入口、契约�
 CONTEXT.md[SG6S]: F:Base Screen 领域词汇表，记录跨包须统一理解的概念及其唯一实现落点 | R:code:AGENTS.md,code:packages/engine/src/browser/styles/designer-tokens.css,code:tooling/verification/browser-harness/system/system-gallery.ts | A:契约与诊断 / 插件贡献词汇 / Designer 组合根 / 数据面板 / 物料 / 设计系统 | S:设计数值以 designer-tokens.css 为准，清单由 tests/tooling/design-system-contract.test.ts 锁定；主操作统一 button-primary-*，文档不得复制过期数值
 CONTRIBUTING.md[SG8L]: F:面向人类贡献者的参与指南：环境、验证、代码边界与 PR 流程 | R:code:README.md,code:CONTEXT.md,code:.github/PULL_REQUEST_TEMPLATE.md | A:环境要求 / 开发验证 / 代码组织约定 / 提交与变更记录 / 提交 PR / 报告问题 | S:Node22+pnpm11.18 由版本文件固定；日常验证用 verify:fast，verify:m0 仅发布前；跨包只走声明的公共导出；公共 API 变更需 Changeset；CI 与本地版本一致
 LICENSE[SZ3T]: F:MIT 开源许可证 | R:- | A:- | S:Copyright 2026 zhouan190
-README.md[SG9M]: F:Base Screen 可视化应用项目总览与接入指南 | R:code:CONTEXT.md,code:CONTRIBUTING.md | A:适用场景 / 核心能力 / 快速体验 / 在你的应用中使用 / 核心模型 / 与宿主的职责划分 / 示例 / 包结构 / 参与贡献 | S:定位为可嵌入的可视化应用设计器与运行时；以 Screen Document 为统一文档、Web Components 为集成边界；单包 base-screen 构建期内联内部包；宿主负责项目、数据、资产与发布；贡献流程入口为 CONTRIBUTING.md
+README.md[SG9M]: F:Base Screen 可视化应用总览与 Codex Skills、MCP 消费者使用入口 | R:code:CONTEXT.md,code:CONTRIBUTING.md,code:skills/base-screen-host-integration/SKILL.md,code:skills/base-screen-screen-authoring/SKILL.md,code:skills/base-screen-online-component-authoring/SKILL.md,code:tooling/screen-mcp-server/README.md | A:适用场景 / 核心能力 / 安装与快速体验 / 宿主接入 / Codex Skills与MCP / 职责与示例 | S:npm 运行包只包含 dist；Skills 与 MCP 是消费者项目单独安装的可选开发工具
 biome.json[FC5T]: F:Biome 格式化与检查配置 | R:- | A:- | S:2 空格 LF 100 列单引号始终分号；preset=none 仅 noDebugger=error；includes 排除 docs 软链接、.aoci、generated、host-tokens、vendor、数据库、签名私钥、tmp-dev-logs 与 pnpm-lock，避免格式工具覆盖托管或本机资产。
-package.json[FV5T]: F:monorepo 根包清单与验证脚本入口 | R:code:pnpm-workspace.yaml,code:tooling/screen-mcp-server/package.json,code:tooling/checks/packages.mjs | A:工作区脚本 / 包管理 / 引擎约束 / MCP server 冒烟验证 / 发布门禁 | S:根包 private 不发布；定位为可视化应用设计器与运行时；pnpm 11.18.0，Node≥22.20；lint 串联 boundaries/material-atomicity/host-styles；verify:m0 以 verify:tarball 收尾；verify:screen-mcp 运行 MCP stdio 冒烟。
+package.json[FV5T]: F:monorepo包清单和构建、Codex Skill同步、MCP验证入口 | R:code:pnpm-workspace.yaml,code:tooling/screen-mcp-server/package.json,code:tooling/checks/packages.mjs,code:tooling/codex/sync-skills.mjs | A:工作区脚本 / Codex Skill同步与一致性检查 / MCP stdio验证 / 包管理 / 发布门禁 | S:verify:fast先检查Codex Skill镜像一致性；verify:screen-mcp运行全部文档MCP的真实stdio smoke
 pnpm-workspace.yaml[FO4T]: F:monorepo 的工作区包声明 | R:- | A:声明 packages、plugins、examples 与独立 screen-mcp-server 工作区包 | S:tooling/screen-mcp-server 是唯一加入工作区的 tooling 子目录。
 tsconfig.base.json[FO5T]: F:全仓共享的 TypeScript 编译基线 | R:- | A:- | S:ES2022 目标 Bundler 解析，strict 全开含 noUncheckedIndexedAccess 与 exactOptionalPropertyTypes；verbatimModuleSyntax 与 isolatedModules，types 为空不引入全局类型
 turbo.json[FO5T]: F:monorepo 任务编排的配置 | R:- | A:- | S:build lint typecheck 依赖上游构建，test 纳入测试范围配置并输出报告，clean 关闭缓存
@@ -19,7 +19,7 @@ vitest.config.ts[FO4T]: F:单元测试的运行配置 | R:code:packages/engine/v
 
 ===/<repository>/.changeset/===
 config.json[FC3T]: F:Changesets 版本发布配置 | R:- | A:- | S:baseBranch=master；access=public；内部依赖升级用 patch
-mcp-server-includes-document-helper.md[FV3T]: F:声明 @base-screen/mcp-server 补丁发布的 changeset | R:code:tooling/screen-mcp-server/package.json | A:- | S:发版时被 changeset version 消费并删除，CI 仅在包版本同批提升时才把它算作声明
+online-material-spec-audit.md[SV2T]: F:声明 Screen MCP 在线物料规格体检工具的 minor 变更 | R:code:tooling/screen-mcp-server/package.json | A:新增 audit_material_spec 工具 / 发布级别声明 | S:-
 
 ===/<repository>/.github/===
 CODEOWNERS[FC2T]: F:全仓库代码所有者 | R:- | A:- | S:所有文件的 owner 为 @zhouan190
@@ -523,7 +523,7 @@ screen-bundle.css[FU5S]: F:资产包菜单与导入对话框样式 | R:code:exam
 
 ===/<repository>/packages/base-screen/===
 CHANGELOG.md[SG7L]: F:base-screen 包的正式版本变更记录 | R:code:packages/base-screen/package.json | A:0.2.0–0.4.2 功能与迁移说明 / 发布版本和依赖变化 | S:0.4.2 修正插件自定义元素注册表、数据处理器授权与处理器结果校验；细节以本日志为准
-README.md[SG8S]: F:base-screen 单包分发说明 | R:code:packages/base-screen/CHANGELOG.md | A:安装 / 子路径表 / 框架组件 | S:定位为可视化应用设计器与运行时，大屏是成熟预设场景；Viewer/Designer/物料/插件按子路径引入；内部实现全内联，宿主无需安装 @base-screen/*；浏览器以 Web Components 对外
+README.md[SG8S]: F:base-screen单包分发、公开子路径与Codex工具安装说明 | R:code:packages/base-screen/CHANGELOG.md,code:README.md,code:tooling/screen-mcp-server/README.md | A:安装 / 子路径与最小示例 / 框架组件 / ESM运行环境 / Codex Skills和可选Screen MCP | S:npm产物只含dist；Codex Skills和MCP配置须在消费者项目单独安装
 package.json[FV5S]: F:base-screen 单包发布清单与子路径入口 | R:code:packages/base-screen/README.md,code:packages/base-screen/src/index.ts | A:子路径导出 / 构建与检查脚本 / 运行时与可选 peer 依赖 | S:当前 0.4.2；定位为可视化应用设计器与运行时，大屏是预设场景；仅发布 dist；运行时只依赖 zod，内部包构建期内联；自动注册入口与 host-tokens.css 保持 sideEffects
 tsconfig.api.json[FC2T]: F:API 报告生成 tsconfig | R:code:packages/base-screen/tsconfig.json | A:- | S:供 API Extractor 生成各子路径报告使用
 tsconfig.build.json[FC2T]: F:base-screen 构建 tsconfig | R:code:packages/base-screen/tsconfig.json | A:- | S:继承基础配置并排除测试与 API 报告
@@ -1634,16 +1634,16 @@ scope-report.mjs[FO7M]: F:测试范围报告的落盘与历史 | R:code:tooling/
 stable-global-variables.mjs[FO7M]: F:全局变量稳定 id 的一次性迁移脚本 | R:code:tooling/checks/packages.mjs | A:- | S:把按名字寻址的变量及组件、蓝图中的引用迁成稳定 id；名字歧义、静态值缺失或未知引用即抛错
 
 ===/<repository>/tooling/screen-mcp-server/===
-CHANGELOG.md[SZ4T]: F:@base-screen/mcp-server 的版本变更记录 | R:code:tooling/screen-mcp-server/package.json | A:0.1.0 首发的 Screen Document MCP CLI 与 base-screen 依赖 | S:0.1.0 提供文档快照操作工具，并依赖 base-screen@0.4.1。
-README.md[SG7T]: F:@base-screen/mcp-server 消费者安装、运行与能力说明 | R:code:tooling/screen-mcp-server/package.json,code:tooling/screen-mcp-server/server.mjs,code:tooling/screen-mcp-server/provider.mjs | A:npm 安装 / MCP 客户端配置 / 17 个文档工具与 3 个资源 / 本地冒烟验证 | S:Screen Document 与候选由服务处理，业务查询、项目 API 与候选保存归宿主。
-apis.mjs[FB6T]: F:从 base-screen 公开子路径装载 MCP 所需 API 并验证导出 | R:code:tooling/screen-mcp-server/provider.mjs | A:contracts / core / host-kit 导出集合 / 缺失导出断言 | S:只从 base-screen/contracts、core 与 host-kit 公开子路径导入，任何必需导出缺失即启动失败。
+CHANGELOG.md[SZ4T]: F:@base-screen/mcp-server 的版本功能与发布记录 | R:code:tooling/screen-mcp-server/package.json | A:首次发布 / 发布物修复 / 在线物料规格体检工具 | S:发布版本以 package.json 为准
+README.md[SG7T]: F:Screen MCP 消费者安装、Codex 配置、18 项工具与宿主边界说明 | R:code:tooling/screen-mcp-server/package.json,code:tooling/screen-mcp-server/server.mjs,code:tooling/screen-mcp-server/provider.mjs | A:安装与Codex配置 / 文档工具与资源 / 在线规格体检 / 宿主上下文 / 持久化边界 / smoke验证 | S:服务不查询宿主目录或业务数据；audit_material_spec 仅做通用规格和L2体检，候选保存与发布归宿主
+apis.mjs[FB6T]: F:从 Base Screen 公开子路径装载 MCP 所需 API 并验证导出 | R:code:tooling/screen-mcp-server/provider.mjs,code:packages/base-screen/src/plugin-sdk.ts | A:contracts / core / host-kit / plugin-sdk 导出集合 / 缺失导出断言 | S:只从 Base Screen 公开子路径导入；必需导出缺失时启动失败
 document.mjs[FB5T]: F:屏幕文档的读取辅助 | R:code:tooling/screen-mcp-server/provider.mjs | A:- | S:从 provider 读取 canonical 文档并提供摘要与完整视图
 export-host-screen.mjs[FB6S]: F:宿主屏幕的导出脚本 | R:code:tooling/screen-mcp-server/provider.mjs | A:- | S:把当前宿主屏幕导出为可复用的文档或 fixture 文件
 fixture-screen.json[FB4T]: F:屏幕 MCP 的示例文档 | R:- | A:- | S:含一个文本组件、一个文档级数据集实例，蓝图为空 nodes/edges
-package.json[FV7T]: F:独立发布的 @base-screen/mcp-server CLI 包清单 | R:code:tooling/screen-mcp-server/server.mjs,code:tooling/screen-mcp-server/apis.mjs | A:公开包元数据 / MCP 与 base-screen 运行依赖 / base-screen-mcp 命令 / 发布文件 / Node 版本 / 测试脚本 | S:当前 0.1.0；files 白名单须含 document.mjs，否则安装后 provider 导入缺失；服务只依赖 base-screen 发布子路径与文档 JSON，不依赖宿主源码
-provider.mjs[FB9L]: F:屏幕 MCP 的只读快照操作、意图与数据分析提供者 | R:code:tooling/screen-mcp-server/apis.mjs | A:校验命令差异布局 / 无障碍与分辨率 / 意图编译与布局求解 / 数据画像与候选 / 蓝图模拟 / 导入导出 | S:命令只作用于不可变快照，持久化归宿主；布局与差异复用 core，意图编译复用 host-kit；复杂度只计数不声称渲染耗时；MCP 自身不取数。
-server.mjs[FB7M]: F:Base Screen 文档 MCP server 的资源、17 个工具 schema 与 stdio CLI | R:code:tooling/screen-mcp-server/apis.mjs,code:tooling/screen-mcp-server/provider.mjs,code:tooling/screen-mcp-server/package.json | A:3 个 JSON 资源 / 文档校验与候选命令 / 审计、布局、数据画像、意图编译与蓝图模拟 / --screen 启动 | S:服务读取 Screen Document 快照；apply 与 export 返回候选或规范 JSON，不写回宿主文件。
-smoke.mjs[FB6M]: F:屏幕 MCP 资源与全部工具的真实 stdio 冒烟 | R:code:tooling/screen-mcp-server/server.mjs | A:能力面计数 / 读取 schema / 命令差异审计 / 意图编译与布局 / 数据画像候选 / 蓝图模拟 | S:固定校验 3 个资源与 17 个工具；意图编译与布局不依赖已加载快照；数据画像与蓝图模拟只用调用方样本，不访问网络。
+package.json[FV5T]: F:monorepo根包工作区清单与验证入口 | R:code:tooling/codex/sync-skills.mjs,code:tooling/screen-mcp-server/smoke.mjs | A:构建与格式检查 / Codex Skill同步和一致性校验 / MCP stdio验证 / tarball发布门禁 | S:verify:fast先校验Codex Skill镜像；verify:screen-mcp运行真实stdio smoke，逐项核对17个工具和3个资源。
+provider.mjs[FB9L]: F:Screen MCP 只读快照操作、意图数据分析与在线物料规格体检提供者 | R:code:tooling/screen-mcp-server/apis.mjs,code:tooling/screen-mcp-server/server.mjs | A:文档校验与候选 / 布局可访问性与意图 / 数据画像 / 蓝图模拟 / 在线物料规格编译体检 | S:物料体检复用 plugin-sdk 且只返回体检结果和 Manifest 预览；不检查宿主目录、不扫描或运行 L3 源码、不保存或发布
+server.mjs[FB7M]: F:Base Screen 文档 MCP 的资源、18 项工具 schema 与 stdio CLI | R:code:tooling/screen-mcp-server/apis.mjs,code:tooling/screen-mcp-server/provider.mjs,code:tooling/screen-mcp-server/package.json | A:3个JSON资源 / 文档操作工具 / L2与L3规格体检 / 宿主边界 / --screen启动 | S:文档与物料工具都只返回校验或候选；不写回宿主项目、不运行L3沙箱
+smoke.mjs[TQ6M]: F:Screen MCP 完整 stdio 资源与工具行为冒烟 | R:code:tooling/screen-mcp-server/server.mjs | A:工具与资源清单 / 文档操作 / 意图数据布局蓝图 / L2-L3规格体检 / 阻断和警告结果 / 快照不变式 | S:校验 L2/L3、非法规格、阻断项仍伴随 Manifest、警告与占位标签；候选操作不改变快照且不访问宿主数据
 
 ===/<repository>/tooling/testing/===
 tag-tests.mjs[FB6S]: F:测试标签分类的脚本 | R:code:tooling/lib/audit-rules.mjs | A:- | S:按规则权重对测试文件做标签建议与分类，输出 suggestions 供人工确认
@@ -1817,7 +1817,7 @@ host-case.dto.ts[IG4T]: F:三端案例隔离 query DTO | R:code:examples/shared-
 host-case.ts[FG5T]: F:三端案例宿主的身份常量与归一函数 | R:code:examples/shared-backend/src/common/host-case.dto.ts | A:HOST_CASES 白名单 / HostCase 类型 / 缺省 vanilla / isHostCase 与 resolveHostCase | S:线上物料包、大屏文档与组件库数据都按 case 隔离，避免一端引用另一端独有物料导致渲染失败；非法或缺省一律回落默认端，是否失败关闭由上层决定。
 
 ===/<repository>/skills/base-screen-online-component-authoring/===
-SKILL.md[SG7S]: F:宿主侧在线组件起草 skill 入口：约束 L2/L3 的 JSON 产出、宿主框架与第三方库边界、自检与体检修复轮 | R:code:skills/base-screen-online-component-authoring/references/host-frameworks.md,code:skills/base-screen-online-component-authoring/references/spec-fields.md | A:角色边界与输出契约 / L2-L3 分流 / 宿主框架与第三方库 / 共用 spec / 模板与代码要点 / 自检与修复轮 | S:智能体只能起草 L2/L3，L1 与 F 级框架源码不在范围；Vue/React 宿主不改变层级，第三方 Vue/React 库只走宿主作者；JSON-only 入口不输出 prose，边界说明归宿主；template 与 isolated 互斥；type 由宿主覆盖；输出纯 JSON，禁止 authoringSource/authoringDigest/compiledComponent
+SKILL.md[SG7S]: F:宿主侧在线组件起草 Skill 规定 L2/L3 输出并编排 Base Screen 与宿主 MCP | R:code:skills/base-screen-online-component-authoring/references/spec-fields.md,code:skills/base-screen-online-component-authoring/references/host-frameworks.md,code:tooling/screen-mcp-server/server.mjs,code:tooling/screen-mcp-server/provider.mjs | A:作者边界 / 宿主目录与模板读取 / Base Screen 体检 / L2-L3分流 / 沙箱与宿主交接 / 修复轮 | S:通用体检以 blockingFindings 为空为通过；compiledManifest 预览不覆盖阻断项；宿主负责目录校验、L3试运行、保存审核发布；JSON-only不得追加解释
 
 ===/<repository>/skills/base-screen-online-component-authoring/references/===
 audit-repair.md[SG6T]: F:在线组件体检与修复参考：spec、TPL 与 L3 规则号、严重级别、修复动作与修复轮协议 | R:code:skills/base-screen-online-component-authoring/SKILL.md,code:packages/plugin-sdk/src/material-spec-audit.ts,code:packages/plugin-sdk/src/material-template-audit.ts | A:结论形状与路径 / spec 规则 / TPL 规则 / L3 规则 / 修复轮协议 | S:只有 error 阻断；L3 先体检再试运行；修复必须整份重写，最多 2 轮且同类问题不重复会提前停
@@ -1841,6 +1841,33 @@ SKILL.md[SG7M]: F:Base Screen 宿主集成与可选文档 MCP 使用指引 | R:c
 
 ===/<repository>/skills/base-screen-host-integration/references/===
 integration-recipes.md[SG7M]: F:Base Screen 宿主接入代码配方，覆盖 Viewer、Designer、React/Vue、项目与数据端口、推送、物料插件和已有 runtime 适配 | R:code:skills/base-screen-host-integration/SKILL.md,code:packages/base-screen/README.md,code:packages/host-kit/README.md | A:createBaseScreenRuntime / createBaseScreenViewerRuntime / createHostDatasetPort / createSseSubscribe / createSubscriptionHub / adoptBaseScreenRuntime | S:示例只使用公开入口；默认 REST helper 对接示例协议，真实后端用 createHostProjectAdapter 或 createHostDatasetPort 映射；resourcePort.resolve 第二参是 options 且 signal 位于 options 内；推送复用键不得混入凭证
-mcp-server.md[SG6T]: F:Base Screen MCP server 的宿主配置与文档操作边界参考 | R:code:skills/base-screen-host-integration/SKILL.md,code:tooling/screen-mcp-server/README.md,code:tooling/screen-mcp-server/server.mjs | A:安装 / 客户端配置 / 文档快照工具 / 宿主候选持久化 | S:MCP 工具只返回文档候选，不查询业务数据或持久化宿主项目。
+mcp-server.md[SG6T]: F:Base Screen MCP 的 Codex 配置与文档快照操作边界参考 | R:code:skills/base-screen-host-integration/SKILL.md,code:tooling/screen-mcp-server/README.md,code:tooling/screen-mcp-server/server.mjs | A:安装 / Codex TOML 配置 / 会话工具可用性 / 文档快照工具 / 宿主持久化 | S:MCP 只读取快照并返回文档候选，不查询宿主业务数据或保存项目
 troubleshooting.md[SG6S]: F:Base Screen 宿主接入排查手册，按安装、挂载、文档保存、数据变量、物料插件与性能症状给出检查路径 | R:code:skills/base-screen-host-integration/SKILL.md,code:skills/base-screen-host-integration/references/integration-recipes.md,code:packages/base-screen/README.md | A:parseScreenDocument / mountDesigner / mountViewer / setCatalog / createHostDatasetPort / createSseSubscribe | S:先读当前安装版本公共类型与诊断；不修改 dist/_internal 或 Shadow DOM 绕过契约；保存冲突必须重载审查，禁止重置 revision 或覆盖服务端；报告问题前必须脱敏
+
+===/<repository>/.agents/skills/base-screen-host-integration/===
+SKILL.md[SG7M]: F:Codex可发现的Base Screen宿主集成Skill，指导消费者按公开契约接入 | R:code:skills/base-screen-host-integration/SKILL.md,code:tooling/codex/sync-skills.mjs | A:安装版本与子路径 / Viewer与Designer / React与Vue / 项目和数据端口 / 物料与插件 / MCP / 验证与排查 | S:由同步脚本保持与skills源文件逐字一致；MCP只处理文档候选，宿主负责业务目录、数据、授权和持久化
+
+===/<repository>/.agents/skills/base-screen-host-integration/references/===
+integration-recipes.md[SG7M]: F:Codex宿主集成配方镜像，覆盖Viewer、Designer与框架桥接 | R:code:skills/base-screen-host-integration/SKILL.md,code:packages/base-screen/README.md,code:tooling/codex/sync-skills.mjs | A:只读Viewer / 项目会话与直接文档 / React与Vue / 项目适配器 / 数据集和推送端口 / 已有runtime适配 | S:配方只使用公开入口并以消费者当前安装版本为准；文件由同步脚本逐字复制
+mcp-server.md[SG6T]: F:Codex宿主集成 Skill 的文档 MCP 配置与能力边界镜像 | R:code:skills/base-screen-host-integration/references/mcp-server.md,code:tooling/screen-mcp-server/README.md,code:tooling/codex/sync-skills.mjs | A:安装 / Codex TOML 配置 / 会话工具可用性 / 文档快照候选 / 宿主持久化 | S:Codex 项目配置使用 .codex/config.toml；服务器是否可用以当前会话工具目录为准；快照候选由宿主另行保存
+troubleshooting.md[SG6S]: F:Codex宿主集成排查指南镜像，按症状定位安装、挂载、文档、数据与物料故障 | R:code:skills/base-screen-host-integration/SKILL.md,code:skills/base-screen-host-integration/references/integration-recipes.md,code:tooling/codex/sync-skills.mjs | A:包解析 / 生命周期 / 文档解析与保存冲突 / 数据端口 / 物料与插件 / 推送 | S:先检查当前安装版本和诊断；revision冲突须重载审查，不能重置revision覆盖服务端文档
+
+===/<repository>/.agents/skills/base-screen-online-component-authoring/===
+SKILL.md[SG7S]: F:指导 Codex 与 Base Screen 和宿主 MCP 协作起草 L2/L3 在线物料候选 | R:code:skills/base-screen-online-component-authoring/references/spec-fields.md,code:skills/base-screen-online-component-authoring/references/host-frameworks.md,code:tooling/screen-mcp-server/server.mjs,code:tooling/screen-mcp-server/provider.mjs | A:作者边界 / 宿主目录与模板读取 / Base Screen 体检 / L2-L3分流 / 沙箱与宿主交接 / 修复轮 | S:只有阻断项为空才通过通用体检；非空 Manifest 仍可能伴随阻断项；目录、L3试运行与保存审核发布归宿主流程
+
+===/<repository>/.agents/skills/base-screen-online-component-authoring/references/===
+audit-repair.md[SG6T]: F:在线物料体检规则与修复协议镜像 | R:code:packages/plugin-sdk/src/material-spec-audit.ts,code:packages/plugin-sdk/src/material-template-audit.ts,code:tooling/codex/sync-skills.mjs | A:spec规则 / L2模板规则 / L3检查与试运行 / 修复路径 / 重写轮次 | S:只有error阻断；L3先体检再试运行；修复需整份重写且最多两轮
+host-frameworks.md[SG7T]: F:在线物料作者Skill的宿主框架和第三方库边界镜像 | R:code:skills/base-screen-online-component-authoring/SKILL.md,code:packages/plugin-sdk/src/material-isolated.ts,code:tooling/codex/sync-skills.mjs | A:L2与L3层级 / L1与F级作者边界 / Vue宿主 / 第三方库封装 / 预置库核对 | S:L2无第三方库，L3只可用宿主预置库；L1和F级同域代码只能由宿主作者创建
+l2-template.md[SG7M]: F:L2受限SVG模板作者参考镜像，覆盖图元、表达式、动画与体检规则 | R:code:packages/plugin-sdk/src/material-template.ts,code:packages/plugin-sdk/src/material-template-audit.ts,code:tooling/codex/sync-skills.mjs | A:节点与形状 / 文字与颜色 / 表达式 / 动画 / 示例和TPL诊断 | S:模板不含渲染代码；文字字号至少16px，颜色必须静态可枚举
+l3-isolated.md[SG7M]: F:L3隔离物料作者参考，说明env契约、生命周期、预置库、事件与沙箱试运行 | R:code:packages/plugin-sdk/src/material-isolated.ts,code:packages/plugin-sdk/src/material-isolated-runtime.ts,code:tooling/codex/sync-skills.mjs | A:输出形状 / env契约 / 生命周期和dpr / 预置库 / 事件 / 沙箱边界与试运行 | S:作者源码只在iframe沙箱运行，不支持import；事件只能经env.emit触发已声明名称
+spec-fields.md[SG7M]: F:在线物料spec字段参考，描述类型、分区、字段、数据角色、事件与限额 | R:code:packages/plugin-sdk/src/material-spec.ts,code:tooling/codex/sync-skills.mjs | A:顶层字段 / 分区落点 / 可调项 / 样式键 / data与events / numberFormat和isolated | S:颜色字段只落style分区；template与isolated互斥；rows至少含一个必填角色
+
+===/<repository>/.agents/skills/base-screen-screen-authoring/===
+SKILL.md[SG7T]: F:Codex屏幕创作Skill发现副本，按宿主目录设计和校验Screen Document候选 | R:code:skills/base-screen-screen-authoring/SKILL.md,code:tooling/screen-mcp-server/server.mjs,code:tooling/codex/sync-skills.mjs | A:读取宿主目录与指南 / 组合物料 / 绑定数据 / 使用MCP候选工具 / 校验、模拟与交付 | S:物料、数据、资产和授权必须来自宿主；MCP操作快照且不持久化；最终视觉需宿主运行时确认
+
+===/<repository>/skills/base-screen-screen-authoring/===
+SKILL.md[SG7T]: F:Base Screen通用Screen Document创作Skill，指导按宿主目录生成可验证候选 | R:code:skills/base-screen-host-integration/SKILL.md,code:tooling/screen-mcp-server/server.mjs,code:packages/contracts/src/document/schema.ts | A:读取宿主物料和数据上下文 / 视觉组合 / intent编译 / 文档校验与布局审计 / Blueprint模拟 / 宿主持久化交接 | S:不得假设宿主启用了内置示例物料；数据、物料和能力需由宿主提供；文档MCP不执行真实渲染或保存
+
+===/<repository>/tooling/codex/===
+sync-skills.mjs[XV6S]: F:Codex Skill源目录到项目发现目录的同步与一致性检查 | R:code:package.json | A:递归枚举skills源 / 复制到.agents/skills / 比较相对文件集与字节 / 检查失效Base Screen镜像 | S:只替换源目录中对应的受管Skill目标；--check不写文件并验证镜像逐字一致
 
