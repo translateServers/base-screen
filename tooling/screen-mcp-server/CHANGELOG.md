@@ -1,5 +1,11 @@
 # @base-screen/mcp-server
 
+## Unreleased
+
+### Minor Changes
+
+- Add the read-only `audit_material_spec` tool for shared Base Screen L2/L3 spec parsing, compilation, and L2 template auditing.
+
 ## 0.1.1
 
 ### Patch Changes

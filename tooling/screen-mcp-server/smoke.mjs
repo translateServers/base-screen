@@ -19,15 +19,54 @@ try {
     client.listResources(),
     client.listResourceTemplates(),
   ]);
+  const expectedTools = [
+    'get_screen',
+    'validate_screen',
+    'check_a11y',
+    'apply_screen_commands',
+    'diff_screens',
+    'propose_layout',
+    'audit_screen',
+    'estimate_perf',
+    'fit_resolution',
+    'diff_against_baseline',
+    'compile_screen_intent',
+    'profile_dataset',
+    'enumerate_data_candidates',
+    'simulate_blueprint',
+    'solve_layout',
+    'export_screen',
+    'import_screen',
+    'audit_material_spec',
+  ];
+  const actualTools = tools.tools.map((tool) => tool.name).sort();
+  const actualResources = resources.resources.map((resource) => resource.uri).sort();
   if (
-    tools.tools.length !== 17 ||
-    resources.resources.length !== 3 ||
+    JSON.stringify(actualTools) !== JSON.stringify([...expectedTools].sort()) ||
+    JSON.stringify(actualResources) !==
+      JSON.stringify([
+        'base-screen://screen/document',
+        'base-screen://screen/schema',
+        'base-screen://screen/summary',
+      ]) ||
     templates.resourceTemplates.length !== 0
   )
     throw new Error('Screen MCP capability surface is incomplete.');
 
-  const schema = await client.readResource({ uri: 'base-screen://screen/schema' });
+  const [documentResource, summaryResource, schema] = await Promise.all([
+    client.readResource({ uri: 'base-screen://screen/document' }),
+    client.readResource({ uri: 'base-screen://screen/summary' }),
+    client.readResource({ uri: 'base-screen://screen/schema' }),
+  ]);
+  const resourceDocument = JSON.parse(documentResource.contents[0]?.text ?? 'null');
+  const resourceSummary = JSON.parse(summaryResource.contents[0]?.text ?? 'null');
+  const resourceSchema = JSON.parse(schema.contents[0]?.text ?? 'null');
   const before = await client.callTool({ name: 'get_screen', arguments: { view: 'summary' } });
+  const beforeFull = await client.callTool({ name: 'get_screen', arguments: { view: 'full' } });
+  const imported = await client.callTool({
+    name: 'import_screen',
+    arguments: { document: beforeFull.structuredContent?.data },
+  });
   const applied = await client.callTool({
     name: 'apply_screen_commands',
     arguments: {
@@ -79,11 +118,128 @@ try {
     name: 'audit_screen',
     arguments: { target: { width: 1280, height: 720 }, minComponentPx: 100 },
   });
+  const estimated = await client.callTool({ name: 'estimate_perf', arguments: {} });
+  const fitted = await client.callTool({
+    name: 'fit_resolution',
+    arguments: { target: { width: 1280, height: 720 }, minComponentPx: 50 },
+  });
+  const baselineDiff = await client.callTool({
+    name: 'diff_against_baseline',
+    arguments: {
+      baseline: beforeFull.structuredContent?.data,
+      document: applied.structuredContent?.document,
+    },
+  });
+  const exported = await client.callTool({
+    name: 'export_screen',
+    arguments: { document: applied.structuredContent?.document },
+  });
   const after = await client.callTool({ name: 'get_screen', arguments: { view: 'summary' } });
   const validated = await client.callTool({ name: 'validate_screen', arguments: {} });
+  const materialAudit = await client.callTool({
+    name: 'audit_material_spec',
+    arguments: {
+      tagName: 'base-screen-audit-box',
+      spec: {
+        type: 'host.online.audit-box',
+        name: '装饰底板',
+        category: '装饰',
+        keywords: ['底板'],
+        defaultSize: { width: 160, height: 80 },
+        fields: [],
+        data: { kind: 'none' },
+        template: {
+          viewBox: [0, 0, 160, 80],
+          nodes: [
+            {
+              kind: 'rect',
+              id: 'background',
+              x: 0,
+              y: 0,
+              width: 160,
+              height: 80,
+              fill: '#102030',
+            },
+          ],
+        },
+      },
+    },
+  });
+  const invalidMaterialAudit = await client.callTool({
+    name: 'audit_material_spec',
+    arguments: { spec: { type: '', name: '坏规格' } },
+  });
+  const isolatedMaterialAudit = await client.callTool({
+    name: 'audit_material_spec',
+    arguments: {
+      tagName: 'base-screen-audit-canvas',
+      spec: {
+        type: 'host.online.audit-canvas-a1b2',
+        name: '画布读数',
+        category: '指标',
+        keywords: ['读数'],
+        defaultSize: { width: 160, height: 80 },
+        fields: [],
+        data: { kind: 'none' },
+        isolated: { libraries: [] },
+      },
+    },
+  });
+  const blockedMaterialAudit = await client.callTool({
+    name: 'audit_material_spec',
+    arguments: {
+      tagName: 'base-screen-audit-blocked',
+      spec: {
+        type: 'host.online.audit-blocked',
+        name: '阻断体检示例',
+        category: '装饰',
+        keywords: ['装饰'],
+        defaultSize: { width: 160, height: 80 },
+        fields: [
+          {
+            key: 'title',
+            label: '标题',
+            section: 'structure',
+            kind: 'text',
+            default: '装饰底板',
+          },
+        ],
+        data: { kind: 'none' },
+      },
+    },
+  });
+  const warningMaterialAudit = await client.callTool({
+    name: 'audit_material_spec',
+    arguments: {
+      spec: {
+        type: 'host.online.audit-warning',
+        name: '警告体检示例',
+        category: '装饰',
+        keywords: ['装饰'],
+        defaultSize: { width: 160, height: 80 },
+        fields: [
+          {
+            key: 'accentShade',
+            label: '强调色',
+            section: 'semantic',
+            kind: 'color',
+            default: '#39a8ff',
+          },
+        ],
+        data: { kind: 'none' },
+      },
+    },
+  });
   if (
     schema.contents.length !== 1 ||
+    resourceDocument?.data?.canvas?.width !== 1920 ||
+    resourceSummary?.data?.counts?.components !== 1 ||
+    typeof resourceSchema?.$schema !== 'string' ||
     before.isError === true ||
+    beforeFull.isError === true ||
+    beforeFull.structuredContent?.data?.components?.length !== 1 ||
+    imported.isError === true ||
+    imported.structuredContent?.document?.canvas?.width !== 1920 ||
     applied.structuredContent?.applied !== true ||
     diffed.structuredContent?.changes?.canvas?.changedFields?.includes('width') !== true ||
     proposed.structuredContent?.proposed !== true ||
@@ -92,10 +248,46 @@ try {
     audited.structuredContent?.fit?.fitScale !== 0.67 ||
     audited.structuredContent?.fit?.belowMinComponentPx?.count !== 1 ||
     audited.structuredContent?.geometry?.outsideCanvas?.length !== 0 ||
+    estimated.isError === true ||
+    estimated.structuredContent?.metrics?.components !== 1 ||
+    fitted.isError === true ||
+    fitted.structuredContent?.commands?.[0]?.patch?.width !== 1280 ||
+    fitted.structuredContent?.fit?.below?.length !== 1 ||
+    baselineDiff.isError === true ||
+    baselineDiff.structuredContent?.equal !== false ||
+    baselineDiff.structuredContent?.rows?.length < 1 ||
+    exported.isError === true ||
+    JSON.parse(exported.structuredContent?.text ?? 'null')?.components?.length !== 2 ||
     after.structuredContent?.data?.canvas?.width !== 1920 ||
-    validated.structuredContent?.valid !== true
+    after.structuredContent?.data?.counts?.components !== 1 ||
+    validated.structuredContent?.valid !== true ||
+    materialAudit.isError === true ||
+    materialAudit.structuredContent?.kind !== 'L2' ||
+    materialAudit.structuredContent?.blockingFindings?.length !== 0 ||
+    materialAudit.structuredContent?.compiledManifest?.type !== 'host.online.audit-box' ||
+    materialAudit.structuredContent?.compiledManifest?.tagName !== 'base-screen-audit-box' ||
+    materialAudit.structuredContent?.tagNameIsPlaceholder !== false ||
+    materialAudit.structuredContent?.hostValidationRequired !== true ||
+    invalidMaterialAudit.isError === true ||
+    invalidMaterialAudit.structuredContent?.specParsed !== false ||
+    invalidMaterialAudit.structuredContent?.blockingFindings?.length === 0 ||
+    isolatedMaterialAudit.isError === true ||
+    isolatedMaterialAudit.structuredContent?.kind !== 'L3' ||
+    isolatedMaterialAudit.structuredContent?.blockingFindings?.length !== 0 ||
+    isolatedMaterialAudit.structuredContent?.runtimeSandboxRequired !== true ||
+    blockedMaterialAudit.isError === true ||
+    blockedMaterialAudit.structuredContent?.blockingFindings?.length === 0 ||
+    blockedMaterialAudit.structuredContent?.compiledManifest?.type !== 'host.online.audit-blocked' ||
+    warningMaterialAudit.isError === true ||
+    warningMaterialAudit.structuredContent?.blockingFindings?.length !== 0 ||
+    warningMaterialAudit.structuredContent?.warnings?.some((finding) => finding.rule === 'R4') !==
+      true ||
+    warningMaterialAudit.structuredContent?.tagNameIsPlaceholder !== true ||
+    warningMaterialAudit.structuredContent?.compiledManifest?.tagName !== 'base-screen-mcp-audit'
   )
-    throw new Error('Screen MCP read/validate/apply/diff/propose/audit smoke check failed.');
+    throw new Error(
+      'Screen MCP document, resource, material audit, and export smoke check failed.',
+    );
   // 意图层：无状态的编译与布局求解，不依赖已加载的快照。
   const material = (type, name, extra) => ({
     type,
@@ -283,7 +475,7 @@ try {
     overflow.structuredContent?.issues?.[0]?.reason !== 'height'
   )
     throw new Error('Screen MCP intent compile / layout smoke check failed.');
-  console.log('Screen MCP smoke check passed: 3 resources, 17 tools.');
+  console.log('Screen MCP smoke check passed: 3 resources, 18 tools.');
 } finally {
   await client.close();
 }
