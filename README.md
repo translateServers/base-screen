@@ -47,6 +47,23 @@ Base Screen 的交付重点是可组合的前端基座。示例中的项目目�
 - **物料与宿主扩展**：通过 Manifest 声明属性、样式、事件和编辑控件，支持 React/Vue 物料桥接、
   插件能力授权、主题 Token、公开命名 slot，以及宿主资源插入、拖放和替换。
 
+## 在 Codex 中使用
+
+仓库维护三类可选 Skill：宿主集成、Screen Document 创作、L2/L3 在线物料起草。源码位于 `skills/`，
+Codex 项目发现副本位于 `.agents/skills/`。修改 Skill 源后运行 `pnpm sync:codex-skills`；
+`pnpm check:codex-skills` 校验两处内容一致。宿主集成 Skill 指导运行时接入，屏幕创作 Skill 指导
+按宿主当前目录生成文档候选，在线物料 Skill 指导模板与隔离代码起草。
+
+从仓库内开发时，Codex 会发现 `.agents/skills/` 下的项目 Skill。消费者项目需要项目级 Skills 时，把相应
+Skill 文件夹复制到消费者的 `.agents/skills/`。也可以在 Codex 中调用预装的 `skill-installer`，仓库选
+`translateServers/base-screen`，路径选 `skills/base-screen-host-integration`、
+`skills/base-screen-screen-authoring` 或 `skills/base-screen-online-component-authoring`。该安装器写入
+Codex 用户级 Skills；项目级副本仍放在消费者仓库的 `.agents/skills/`。
+
+Screen MCP 是可选的本地快照工具。它校验、分析并返回屏幕文档候选，也能通过 `audit_material_spec`
+对 L2/L3 在线物料规格执行 Base Screen SDK 同源的静态体检。在线目录、宿主模板、L3 沙箱试运行、
+草稿保存、审核和发布仍由宿主 MCP 与宿主流程提供。见 [`@base-screen/mcp-server` 配置说明](./tooling/screen-mcp-server/README.md)。
+
 ## 快速体验
 
 本仓库开发环境要求 Node.js `22`（精确 patch 以 CI 矩阵为准）、pnpm `11.18.0`。

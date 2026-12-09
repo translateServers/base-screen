@@ -7,6 +7,7 @@
 不是包名、领域模型或公共 API 的边界。
 
 单包分发：内部实现全部内联，宿主不需要安装 `@base-screen/*` 之类的内部包。
+npm 包只包含运行时 `dist`；Codex Skills 与 Screen MCP 是独立的可选开发工具，需要在消费者项目单独安装和配置。
 
 ## 安装
 
@@ -104,6 +105,8 @@ import { BaseScreenViewer, BaseScreenDesigner } from '@base-screen/vue';
 
 - 仓库主页与接入指南：[github.com/translateServers/base-screen](https://github.com/translateServers/base-screen)
 - 示例宿主（React / Vue / 原生）：[examples](https://github.com/translateServers/base-screen/tree/master/examples)
+- Codex 使用说明与宿主 Skills：[README 的 Codex 章节](https://github.com/translateServers/base-screen#在-codex-中使用)
+- 可选 Screen Document MCP：[`@base-screen/mcp-server`](https://github.com/translateServers/base-screen/tree/master/tooling/screen-mcp-server)
 
 ## License
 
