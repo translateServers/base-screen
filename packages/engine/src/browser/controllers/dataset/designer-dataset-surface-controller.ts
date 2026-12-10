@@ -1,5 +1,9 @@
 import type { ScreenComponentNode, ScreenValueRef } from '@base-screen/contracts';
-import { derivedDataSourceId, readScreenDocumentDataSources } from '@base-screen/contracts';
+import {
+  derivedDataSourceId,
+  readScreenComponentValueRef,
+  readScreenDocumentDataSources,
+} from '@base-screen/contracts';
 import { materialSupportsHostResourceSelection } from '../../../common/operations/host-resource/host-resource-selection.js';
 import { DESIGNER_UI_TEXT } from '../../../common/ui-text/designer-ui-text.js';
 import { syncDataPanelNotice } from '../../dom/dataset/designer-data-panel-notice.js';
@@ -36,7 +40,10 @@ import type {
   DesignerHostLinkView,
 } from '../../dom/dataset/designer-dataset-types.js';
 import { renderDesignerDescriptorZone } from '../../dom/descriptor/designer-descriptor-dom.js';
-import { designerDataSourceModes } from './designer-data-source-authoring.js';
+import {
+  designerDataSourceModes,
+  readDesignerValueSource,
+} from './designer-data-source-authoring.js';
 import {
   type DesignerDatasetControllerContext,
   type DesignerDatasetControllerState,
@@ -399,8 +406,9 @@ function createDatasetPanelOptions(
   panel: HTMLElement,
   surface: DesignerDataSurface,
 ): DesignerDataSourcePanelOptions {
-  const source = context.currentComponent()?.dataSource;
   const component = context.currentComponent();
+  const componentValue = component === undefined ? null : readScreenComponentValueRef(component);
+  const source = component?.dataSource ?? readDesignerValueSource(component, componentValue);
   const draftSelection = draftSelectionOf(context);
   const dataValue = readDesignerEffectiveValueRef(component, draftSelection);
   const document = context.callbacks.getDocument();

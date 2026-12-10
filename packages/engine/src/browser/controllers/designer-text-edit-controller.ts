@@ -1,4 +1,8 @@
-import type { ScreenDocument, ScreenParseResult } from '@base-screen/contracts';
+import {
+  readScreenComponentValueRef,
+  type ScreenDocument,
+  type ScreenParseResult,
+} from '@base-screen/contracts';
 import type { ScreenDocumentCommand } from '@base-screen/core';
 import {
   buildTextEditCommand,
@@ -54,10 +58,8 @@ export class DesignerTextEditController {
     );
     if (material === null) return false;
     const component = document.components.find((item) => item.id === componentId);
-    const text =
-      component?.dataSource?.type === 'static' && typeof component.dataSource.value === 'string'
-        ? component.dataSource.value
-        : '';
+    const value = component === undefined ? null : readScreenComponentValueRef(component);
+    const text = value?.kind === 'inline' && typeof value.value === 'string' ? value.value : '';
 
     this.#finished = false;
     this.#componentId = componentId;

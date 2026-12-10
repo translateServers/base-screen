@@ -106,7 +106,21 @@ function document(): ScreenDocument {
   };
 }
 
-function harness(zoom = 1) {
+function inlineDocument(): ScreenDocument {
+  return {
+    canvas: { width: 960, height: 540, backgroundColor: '#000000' },
+    components: [
+      {
+        ...component('title', null),
+        dataValue: { kind: 'inline', value: '旧标题' },
+      },
+    ],
+    variables: [],
+    blueprint: { nodes: [], edges: [] },
+  };
+}
+
+function harness(zoom = 1, screenDocument: () => ScreenDocument = document) {
   const commands: unknown[] = [];
   const reports: unknown[] = [];
   const editingChanges: boolean[] = [];
@@ -125,12 +139,12 @@ function harness(zoom = 1) {
   });
   canvas.querySelectorResult = material;
   const controller = new DesignerTextEditController({
-    getDocument: () => document(),
+    getDocument: screenDocument,
     getCanvas: () => canvas as unknown as HTMLElement,
     getZoom: () => zoom,
     executeCommand: (command) => {
       commands.push(command);
-      return { ok: true, value: document(), diagnostics: [] };
+      return { ok: true, value: screenDocument(), diagnostics: [] };
     },
     report: (result) => {
       reports.push(result);
@@ -160,6 +174,34 @@ describe('designer text edit controller', () => {
     expect(material.removeCalls).toBe(0);
     // 编辑期间隐藏物料本体，避免透明 overlay 下旧文本透出与编辑内容重叠。
     expect(material.style.visibility).toBe('hidden');
+  });
+
+  it('enters editing for an inline dataValue text component', () => {
+    const { controller, canvas } = harness(1, inlineDocument);
+    expect(controller.enter('title')).toBe(true);
+    expect(canvas.children[0]?.textContent).toBe('旧标题');
+  });
+
+  it('commits inline dataValue text without touching the legacy dataSource field', () => {
+    const { controller, canvas, commands } = harness(1, inlineDocument);
+    controller.enter('title');
+    const overlay = canvas.children[0]!;
+    overlay.textContent = '新标题';
+    overlay.listeners['keydown']!({
+      key: 'Enter',
+      shiftKey: false,
+      isComposing: false,
+      preventDefault: vi.fn(),
+      stopPropagation: vi.fn(),
+    });
+
+    expect(commands).toEqual([
+      {
+        type: 'update-components',
+        componentIds: ['title'],
+        patch: { dataValue: { kind: 'inline', value: '新标题' } },
+      },
+    ]);
   });
 
   it('places the overlay at canvas-local geometry for any zoom, above all layers', () => {

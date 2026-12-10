@@ -23,6 +23,7 @@ import {
   readAuthoringDatasetSource,
   readAuthoringHostResourceSource,
   readDesignerDatasetParameter,
+  readDesignerValueSource,
   setDesignerDatasetParameter,
   toggleDesignerDatasetBindingField,
   valueRefToHostResourceParameter,
@@ -83,8 +84,10 @@ export function setSourceMode(
   context.state.workbenchOpen = false;
   context.state.feedbackText = '';
   context.state.confirmClose = false;
-  if (mode === 'static' && context.currentComponent()?.dataSource?.type !== 'static') {
-    context.restoreStaticExample();
+  if (mode === 'static') {
+    const component = context.currentComponent();
+    const currentValue = component === undefined ? null : readScreenComponentValueRef(component);
+    if (currentValue?.kind !== 'inline') context.restoreStaticExample();
   }
   if (mode !== 'dataset') {
     context.catalogController.clear();
@@ -258,9 +261,14 @@ export function syncDraftToFocusedComponent(
   const component = context.currentComponent();
   const focusedId = component?.id ?? null;
   const document = context.callbacks.getDocument();
+  const valueRef = component === undefined ? null : readScreenComponentValueRef(component);
   const authoringSource = readAuthoringDatasetSource(document, component);
   const authoringHostResource = readAuthoringHostResourceSource(document, component);
-  const source = authoringSource?.source ?? authoringHostResource?.source ?? component?.dataSource;
+  const source =
+    authoringSource?.source ??
+    authoringHostResource?.source ??
+    component?.dataSource ??
+    readDesignerValueSource(component, valueRef);
   const instanceId = authoringSource?.instanceId ?? authoringHostResource?.instanceId ?? null;
   if (
     focusedId === context.state.focusedComponentId &&
@@ -279,10 +287,7 @@ export function syncDraftToFocusedComponent(
       context.state.authoring = reconcileAuthoringWithPolicy(
         context.state.authoring,
         target.instance.updatePolicy,
-        readDesignerPushDelivery(
-          context,
-          component === undefined ? null : readScreenComponentValueRef(component),
-        ),
+        readDesignerPushDelivery(context, valueRef),
       );
     }
     return;
@@ -291,9 +296,7 @@ export function syncDraftToFocusedComponent(
   const activeStep = sameFocusedComponent ? context.state.activeStep : 'source';
   // 换了组件：「更新方式」和「过滤器」按该组件引用的实例回显，而不是一律从默认值起步。
   const instanceView =
-    component === undefined
-      ? undefined
-      : readDesignerDataSourceInstanceView(document, readScreenComponentValueRef(component));
+    component === undefined ? undefined : readDesignerDataSourceInstanceView(document, valueRef);
   const authoring = sameFocusedComponent
     ? {
         ...context.state.authoring,

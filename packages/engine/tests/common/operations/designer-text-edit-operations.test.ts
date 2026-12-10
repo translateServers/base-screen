@@ -10,6 +10,7 @@ function component(
   id: string,
   dataSource: ScreenComponentNode['dataSource'],
   type = 'base.text',
+  dataValue?: ScreenComponentNode['dataValue'],
 ): ScreenComponentNode {
   return {
     id,
@@ -24,6 +25,7 @@ function component(
     props: {},
     style: {},
     dataSource,
+    ...(dataValue === undefined ? {} : { dataValue }),
   };
 }
 
@@ -76,6 +78,44 @@ describe('designer text edit operations', () => {
     expect(applied.ok).toBe(true);
     if (!applied.ok) return;
     expect(applied.document.components[0]?.dataSource).toEqual({ type: 'static', value: '新文本' });
+  });
+
+  it('edits inline dataValue text without converting the component back to dataSource', () => {
+    const source = document([
+      component('inline-text', null, 'base.text', { kind: 'inline', value: '旧文本' }),
+    ]);
+
+    expect(isTextEditableComponent(source, 'inline-text')).toBe(true);
+    const result = buildTextEditCommand(source, 'inline-text', '新文本');
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value).toEqual({
+      type: 'update-components',
+      componentIds: ['inline-text'],
+      patch: { dataValue: { kind: 'inline', value: '新文本' } },
+    });
+    const applied = applyScreenDocumentCommand(source, result.value);
+    expect(applied.ok).toBe(true);
+    if (!applied.ok) return;
+    expect(applied.document.components[0]?.dataValue).toEqual({
+      kind: 'inline',
+      value: '新文本',
+    });
+    expect(applied.document.components[0]?.dataSource).toBeNull();
+  });
+
+  it('rejects inline non-string and variable dataValue text', () => {
+    const source = document([
+      component('inline-number', null, 'base.text', { kind: 'inline', value: 42 }),
+      component('variable-text', null, 'base.text', {
+        kind: 'variable',
+        variableId: 'title',
+      }),
+    ]);
+
+    expect(isTextEditableComponent(source, 'inline-number')).toBe(false);
+    expect(isTextEditableComponent(source, 'variable-text')).toBe(false);
   });
 
   it('supports empty text (clearing the component text)', () => {
