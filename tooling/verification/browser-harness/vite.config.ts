@@ -71,5 +71,17 @@ export default defineConfig({
         server.watcher.add(resolve(import.meta.dirname, '../../../packages'));
       },
     },
+    {
+      // 根地址是专项案例导航页。只在请求完全没有查询参数时改写为 cases.html；
+      // `?designer`、`?designer&verify`、`?campaign=browser-harness` 等既有 Playwright
+      // 入口仍由 index.html（设计器 harness）提供，避免测试链路被导航页截断。
+      name: 'cases-navigation-root',
+      configureServer(server) {
+        server.middlewares.use((req, _res, next) => {
+          if (req.url === '/') req.url = '/cases.html';
+          next();
+        });
+      },
+    },
   ],
 });
