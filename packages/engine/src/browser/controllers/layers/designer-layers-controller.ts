@@ -126,6 +126,20 @@ export class DesignerLayersController {
     });
   }
 
+  /**
+   * 搜索结果选中后把画布视口带到组件位置。
+   *
+   * 命令面板的图层结果与图层面板的搜索过滤都可能命中视口外组件：只改选区时画布没有
+   * 任何可见反馈，用户会以为「没选中」或「没定位到」。普通图层树点击不移动视口——
+   * 那只是在切选区，画布不应跟着跳。
+   */
+  private locateSearchSelection(componentId: string, target: Element): void {
+    if (this.callbacks.locateComponent === undefined) return;
+    const fromPalette = target.closest('[data-command-palette]') !== null;
+    const fromFilteredTree = this.#search !== '' && target.closest('[data-layers]') !== null;
+    if (fromPalette || fromFilteredTree) this.callbacks.locateComponent(componentId);
+  }
+
   /** 锚点到目标的连续区间（按屏幕上看得见的行序）。锚点无效时退化为单行选中。 */
   private rangeTo(componentId: string, additive: boolean): readonly string[] {
     const target = this.#visibleIds.indexOf(componentId);
@@ -277,7 +291,9 @@ export class DesignerLayersController {
     }
     const select = target.closest<HTMLElement>('[data-layer-select]');
     if (select !== null) {
-      this.#rename.selectFromLayerClick(select.dataset.layerSelect!, event as MouseEvent);
+      const componentId = select.dataset.layerSelect!;
+      this.#rename.selectFromLayerClick(componentId, event as MouseEvent);
+      this.locateSearchSelection(componentId, select);
       return true;
     }
     const collapse = target.closest<HTMLElement>('[data-layer-collapse]');
@@ -307,6 +323,7 @@ export class DesignerLayersController {
     const row = target.closest<HTMLElement>('[data-layer-selectable="true"]');
     if (row?.dataset.layerId !== undefined) {
       this.#rename.selectFromLayerClick(row.dataset.layerId, event as MouseEvent);
+      this.locateSearchSelection(row.dataset.layerId, row);
       return true;
     }
     return false;
