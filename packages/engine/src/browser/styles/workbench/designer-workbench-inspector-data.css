@@ -606,14 +606,8 @@
   padding: var(--designer-space-4);
 }
 
-/* 绑定方式行：替代常驻三段式；「更换来源」展开三行选择器。 */
-.properties .designer-dataset-source-binding {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: var(--designer-space-3);
-}
-
+/* 绑定方式行：替代常驻三段式；「更换来源」展开三行选择器。
+   行的换行 / 收缩契约由 `.designer-data-panel-row-*` 统一提供。 */
 .properties .designer-dataset-source-binding-label {
   flex: 0 0 auto;
   color: var(--designer-text-muted);
@@ -712,15 +706,8 @@
   gap: 0;
 }
 
-.properties .designer-dataset-parameter-head,
-.designer-data-workbench-shell .designer-dataset-parameter-head {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--designer-space-3);
-}
-
+/* 参数行的标签 / 开关布局由 `.designer-data-panel-row-*` 统一提供（标签是主内容，
+   开关是动作）；这里只保留行内的排版细节。 */
 .designer-dataset-parameter {
   display: grid;
   min-width: 0;
@@ -1375,6 +1362,9 @@
   /* 空态现在是图标 + 一句行动说明 + 一行参数摘要（重复的「尚未请求」标题已去掉），
      140px 会在两段文字上下各留出一行空白；112 仍够居中，且不再把「高级设置」推下去。 */
   min-height: 112px;
+  /* 单列最小宽度为 0：参数摘要是 nowrap 芯片，窄面板里必须由它所在的空态列收住，
+     否则整段内容会把数据流撑出横向溢出。 */
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   /* 撤掉 workbench 数据编辑器的虚线占位框（那是工作台提示块的样式）。
      面板里的空态是一块安静的内容区，不是"还没做完的占位"。 */
@@ -1383,6 +1373,11 @@
   border: 0;
   background: transparent;
   text-align: center;
+}
+
+.properties .designer-data-preview-empty > * {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .properties .designer-data-preview-empty-icon {
@@ -1418,6 +1413,8 @@
 
 .properties .designer-data-preview-empty-params {
   display: inline-block;
+  /* 面板里没有全局 border-box：只给 max-width 会让内边距把芯片再顶出 14px。 */
+  box-sizing: border-box;
   max-width: 100%;
   margin-top: var(--designer-space-2);
   overflow: hidden;

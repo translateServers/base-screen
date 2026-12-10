@@ -60,6 +60,35 @@
   min-width: 0;
 }
 
+/* ---- 数据面板行契约 ----
+ *
+ * 数据源检查器不是属性表单（`.designer-field` 的 74px 标签列），而是「标识 / 内容 / 动作」
+ * 三类槽位的列表行。来源摘要、绑定方式、请求参数共用这一份窄宽度契约：行可换行、
+ * 主内容可收缩、动作不参与收缩。行自身的类名继续承担视觉与断言选择。
+ * 字段映射行是「角色列 + 字段列」的网格，不套这条 flex 契约。 */
+.designer-data-panel-row {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--designer-space-3);
+  row-gap: var(--designer-space-2);
+}
+
+.designer-data-panel-row-fixed {
+  flex: 0 0 auto;
+}
+
+.designer-data-panel-row-main {
+  flex: 1 1 120px;
+  min-width: 0;
+}
+
+.designer-data-panel-row-action {
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+
 .designer-dataset-binding-heading,
 .designer-dataset-binding-role-actions {
   display: flex;
@@ -73,8 +102,18 @@
   margin-left: auto;
 }
 
-.designer-dataset-binding-select {
+/* 角色名是列头：窄容器里允许收缩换行，而不是把计数徽标或动作挤到面板外。 */
+.designer-dataset-binding-heading > strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+/* 字段选择器（含自绘外壳）永远吃满且不超过字段列。 */
+.designer-dataset-binding-select,
+.designer-dataset-field-list > .designer-select-control {
   width: 100%;
+  max-width: 100%;
   min-width: 0;
 }
 
@@ -87,11 +126,15 @@
 
 .designer-bind-trigger {
   display: flex;
+  /* 芯片换行后触发器必须跟着长高；继承自 `.designer-button` 的 nowrap
+     会让长芯片撑出芯片列、压住右侧计数。 */
+  height: auto;
   align-items: center;
   gap: var(--designer-space-3);
   width: 100%;
   min-height: var(--designer-control-height);
   padding: 0 var(--designer-control-padding-inline);
+  white-space: normal;
   border: 0;
   border-radius: var(--designer-radius-3);
   background: var(--designer-surface-control);
@@ -121,10 +164,14 @@
 
 .designer-bind-chip {
   display: inline-flex;
-  height: 21px;
+  /* 芯片可随芯片列收缩、文字在芯片内换行；高度跟着内容长，不压到下一行芯片。 */
+  height: auto;
+  min-height: 21px;
+  max-width: 100%;
   align-items: center;
   gap: var(--designer-space-2);
   padding: 0 var(--designer-space-2) 0 calc(var(--designer-space-3) + 1px);
+  line-height: 1.35;
   border-radius: var(--designer-radius-3);
   background: var(--designer-accent-surface);
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--designer-accent) 32%, transparent);

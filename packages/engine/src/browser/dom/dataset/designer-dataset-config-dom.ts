@@ -23,6 +23,11 @@ import {
   renderActions,
 } from './designer-dataset-config-controls.js';
 import {
+  createDatasetBindingRoleRow,
+  createDatasetParameterRow,
+  createDatasetSummaryRow,
+} from './designer-dataset-row-primitives.js';
+import {
   countUnfilledRequiredParameters,
   type DesignerDatasetConfigurationOptions,
   type DesignerDatasetDraftView,
@@ -188,38 +193,12 @@ function renderDatasetSummary(
   summary.dataset.workbenchSection = 'source';
   summary.dataset.inspectorSearchSection = 'true';
   summary.tabIndex = -1;
-  const header = ownerDocument.createElement('div');
-  header.className = 'designer-dataset-summary-header';
   // 标识块：图标 → 名称 + 类型徽标 → key。三行的信息量比「只有名字 + 更换」多，
   // 但占的是同一块高度（图标列与右侧动作列夹住中间两行文案）。
-  const mark = ownerDocument.createElement('span');
-  mark.className = 'designer-dataset-summary-mark';
-  mark.setAttribute('aria-hidden', 'true');
-  mark.innerHTML = designerIcon('table');
-  const copy = ownerDocument.createElement('div');
-  copy.className = 'designer-dataset-summary-copy';
-  const nameLine = ownerDocument.createElement('div');
-  nameLine.className = 'designer-dataset-summary-name-line';
-  const name = ownerDocument.createElement('strong');
-  name.className = 'designer-dataset-summary-title';
-  name.textContent = descriptor.name;
-  const badge = ownerDocument.createElement('span');
-  badge.className = 'designer-dataset-summary-kind';
-  badge.textContent = DESIGNER_UI_TEXT.dataset.kindBadge;
-  nameLine.append(name, badge);
-  const key = ownerDocument.createElement('span');
-  key.className = 'designer-dataset-summary-key';
-  key.dataset.datasetSourceKey = 'true';
-  key.textContent = descriptor.datasetId;
-  key.title = descriptor.datasetId;
-  copy.append(nameLine, key);
-  const change = createDesignerButton(ownerDocument, {
-    size: 'compact',
-    text: DESIGNER_UI_TEXT.dataSource.sourceChange,
-    variant: 'ghost',
+  const { element: header } = createDatasetSummaryRow(ownerDocument, {
+    name: descriptor.name,
+    datasetId: descriptor.datasetId,
   });
-  change.dataset.datasetChange = 'true';
-  header.append(mark, copy, change);
   summary.appendChild(header);
   if (descriptor.description !== null && descriptor.description.length > 0) {
     // 数据集描述是「这份数据是什么」的补充说明，不是每次都要逐字读的一行：
@@ -307,22 +286,15 @@ function renderParameters(
       parameter.required && current === null
         ? DESIGNER_UI_TEXT.dataSource.parameterRequired(parameter.label)
         : '';
-    const field = ownerDocument.createElement('div');
-    field.className = 'designer-dataset-parameter';
-    field.dataset.datasetParameterRow = parameter.name;
-
-    const head = ownerDocument.createElement('div');
-    head.className = 'designer-dataset-parameter-head';
-    const labelText = ownerDocument.createElement('span');
-    labelText.className = 'designer-dataset-parameter-label';
-    labelText.textContent = parameter.label;
-    if (parameter.required) {
-      const required = ownerDocument.createElement('span');
-      required.className = 'designer-field-required';
-      required.setAttribute('aria-hidden', 'true');
-      required.textContent = '*';
-      labelText.appendChild(required);
-    }
+    const {
+      element: field,
+      head,
+      control,
+    } = createDatasetParameterRow(ownerDocument, {
+      name: parameter.name,
+      label: parameter.label,
+      required: parameter.required,
+    });
     const { element: modeGroup, buttons: modeButtons } = createDesignerSegmented(ownerDocument, {
       ariaLabel: DESIGNER_UI_TEXT.dataset.parameterModeLabel(parameter.label),
       className: 'designer-dataset-parameter-mode',
@@ -358,11 +330,8 @@ function renderParameters(
     };
     variableButton.setAttribute('aria-haspopup', 'dialog');
     variableButton.setAttribute('aria-expanded', 'false');
-    head.append(labelText, modeGroup);
-
-    const control = ownerDocument.createElement('div');
-    control.className = 'designer-dataset-parameter-control';
-    control.dataset.datasetParameterControl = parameter.name;
+    modeGroup.classList.add('designer-data-panel-row-action');
+    head.append(modeGroup);
     control.dataset.mode = mode;
     if (errorText !== '') control.dataset.invalid = 'true';
 
@@ -430,7 +399,7 @@ function renderParameters(
       });
       control.appendChild(clear);
     }
-    field.append(head, control);
+    field.append(control);
 
     if (errorText !== '') {
       const error = ownerDocument.createElement('span');
@@ -513,20 +482,14 @@ function renderBindingRole(
   draft: DesignerDatasetDraftView | undefined,
   openRoleId: string | null,
 ): HTMLElement {
-  const roleSection = ownerDocument.createElement('div');
-  roleSection.className = 'designer-dataset-binding-role';
-  roleSection.dataset.datasetBindingRole = role.id;
   // 映射行是**一行**：左侧角色名，右侧字段触发器。旧形态把角色名与「已选 n 项」
   // 摊成一行、触发器再占一行，两行说的是同一件事——组头摘要已经写了映射结果，
   // 行内再报一次计数只是噪声，还把三段映射撑成 200px 高。
-  const roleName = ownerDocument.createElement('strong');
-  roleName.className = 'designer-dataset-binding-label';
-  roleName.textContent = DESIGNER_UI_TEXT.dataset.bindingRole(role.id);
+  const { element: roleSection, fieldList } = createDatasetBindingRoleRow(ownerDocument, {
+    roleId: role.id,
+    roleLabel: DESIGNER_UI_TEXT.dataset.bindingRole(role.id),
+  });
   const selected = draft?.fields[role.id] ?? [];
-  const fieldList = ownerDocument.createElement('div');
-  fieldList.className = 'designer-dataset-field-list';
-  fieldList.setAttribute('role', 'group');
-  fieldList.setAttribute('aria-label', DESIGNER_UI_TEXT.dataset.bindingRole(role.id));
   const compatibleFields = descriptor.fields.filter((field) =>
     role.valueTypes.includes(field.valueType),
   );
@@ -570,7 +533,6 @@ function renderBindingRole(
     empty.textContent = DESIGNER_UI_TEXT.dataset.noCompatibleFields;
     fieldList.appendChild(empty);
   }
-  roleSection.append(roleName, fieldList);
   return roleSection;
 }
 

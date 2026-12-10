@@ -22,6 +22,7 @@ import {
   type InlineDataPanelStatusView,
   renderInlineDataPanelActions,
 } from './designer-dataset-primitives.js';
+import { createDatasetSourceBindingRow } from './designer-dataset-row-primitives.js';
 import { createDatasetSection, type DesignerDataSectionKey } from './designer-dataset-sections.js';
 import {
   countUnfilledRequiredParameters,
@@ -108,23 +109,12 @@ function renderSourceKindRow(
 ): HTMLElement | null {
   if (options.mode !== 'static' && options.mode !== 'variable') return null;
   if (switchableSourceModes(options.availableModes).length < 2) return null;
-  const row = ownerDocument.createElement('div');
-  row.className = 'designer-dataset-source-binding';
-  row.dataset.sourceKindRow = 'true';
-  const label = ownerDocument.createElement('span');
-  label.className = 'designer-dataset-source-binding-label';
-  label.textContent = DESIGNER_UI_TEXT.dataSource.sourceBinding;
-  const value = ownerDocument.createElement('span');
-  value.className = 'designer-dataset-source-binding-value';
-  value.textContent = DESIGNER_UI_TEXT.dataSource.sourceKind(options.mode);
-  const change = createDesignerButton(ownerDocument, {
-    className: 'designer-dataset-source-change',
-    size: 'compact',
-    text: DESIGNER_UI_TEXT.dataSource.sourceKindChange,
-    variant: 'ghost',
+  const { element: row, change } = createDatasetSourceBindingRow(ownerDocument, {
+    label: DESIGNER_UI_TEXT.dataSource.sourceBinding,
+    value: DESIGNER_UI_TEXT.dataSource.sourceKind(options.mode),
+    changeLabel: DESIGNER_UI_TEXT.dataSource.sourceKindChange,
   });
-  change.dataset.sourceKindChange = 'true';
-  row.append(label, value, change);
+  change.classList.add('designer-dataset-source-change');
   return row;
 }
 
