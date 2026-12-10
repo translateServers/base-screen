@@ -48,6 +48,7 @@ import {
   assertInitialCanvasPointerFocus,
 } from './canvas/assert-canvas.mjs';
 import { assertDatasetAuthoring, assertDatasetSurface } from './dataset/assert-dataset.mjs';
+import { assertDatasetNarrowLayout } from './dataset/assert-dataset-narrow-layout.mjs';
 import { assertDatasetPanelInteraction } from './dataset/assert-dataset-panel.mjs';
 import { assertPushDataSources } from './dataset/assert-push.mjs';
 import { assertStaticSourceSwitch } from './dataset/assert-source-switch.mjs';
@@ -127,6 +128,8 @@ export async function runBrowserHarness(serverPort) {
       await assertInspectorDataTabCapability(browser, baseUrl);
       // 检查器表单控件视觉一致性：同一控件类型在任何物料里外观必须相同。
       await assertInspectorFormConsistency(browser, baseUrl);
+      // 数据源面板的窄宽度布局：300px 检查器 + 长名称 / 多字段时不允许横向裁切。
+      await assertDatasetNarrowLayout(browser, baseUrl);
       // 固定值 / 变量配置态回到来源浮层的那一行：没有它，这两类形态再也接不上数据集。
       await assertStaticSourceSwitch(browser, baseUrl);
       // 推送数据源：独立页 push.html，宿主端口与事件全部由断言脚本控制。

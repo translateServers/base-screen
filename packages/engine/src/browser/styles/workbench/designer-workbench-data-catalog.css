@@ -206,17 +206,22 @@
   background: none;
 }
 
-.designer-dataset-summary-header {
+/* 来源摘要行的换行 / 收缩契约由 `.designer-data-panel-row-*` 统一提供；
+   这里只声明文案列内部的省略号语义：名称与数据集 ID 收缩截断，动作按钮不被长名称挤出。 */
+.designer-dataset-summary-name-line {
   display: flex;
+  min-width: 0;
   align-items: center;
-  justify-content: space-between;
   gap: var(--designer-space-3);
 }
 
-.designer-dataset-summary-title {
-  display: grid;
+.designer-dataset-summary-name-line .designer-dataset-summary-title,
+.designer-dataset-summary-key {
+  display: block;
   min-width: 0;
-  gap: var(--designer-space-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .designer-dataset-summary small,
