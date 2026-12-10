@@ -9,6 +9,24 @@ import { createMaterialDefinition } from '@base-screen/plugin-sdk';
 import { BaseScreenOfficialMaterialElement, isGradientColorValue } from './base-material.js';
 import { propField, styleField, withOfficialEditorDescriptor } from './editor-descriptor.js';
 
+/**
+ * 前后缀是数组项，文案与样式都落在同一个 item 上：
+ * 每一项可独立设置字号、字重、颜色与间距，缺省时渲染回退到正文样式；
+ * 间距落在朝向正文的一侧（前缀右、后缀左），用于拉开符号与读数的距离。
+ */
+const AFFIX_ITEM_SCHEMA = {
+  kind: 'object' as const,
+  properties: {
+    side: { kind: 'enum' as const, values: ['prefix', 'suffix'] },
+    text: { kind: 'string' as const, maxLength: 64 },
+    fontSize: { kind: 'number' as const, minimum: 1, maximum: 512 },
+    fontWeight: { kind: 'enum' as const, values: ['400', '700'] },
+    color: { kind: 'string' as const },
+    spacing: { kind: 'number' as const, minimum: 0, maximum: 100 },
+  },
+  required: ['side', 'text'],
+};
+
 export const BASE_SCREEN_TEXT_MATERIAL_MANIFEST: BaseScreenMaterialManifest =
   withOfficialEditorDescriptor(
     {
@@ -51,7 +69,18 @@ export const BASE_SCREEN_TEXT_MATERIAL_MANIFEST: BaseScreenMaterialManifest =
         required: ['color', 'fontSize', 'fontWeight', 'textAlign'],
       },
       stylePanel: [],
-      propsSchema: { kind: 'object', properties: { autoWidth: { kind: 'boolean' } }, required: [] },
+      propsSchema: {
+        kind: 'object',
+        properties: {
+          autoWidth: { kind: 'boolean' },
+          affixes: {
+            kind: 'array',
+            items: AFFIX_ITEM_SCHEMA,
+            maxItems: 16,
+          },
+        },
+        required: [],
+      },
       propertyPanel: [],
       events: ['valueClick'],
       // 读数文本可直接读宿主资源（推送 / 拉取指标）；不开放宿主资源选择入口，选择入口仍只给图片。
@@ -89,6 +118,26 @@ export const BASE_SCREEN_TEXT_MATERIAL_MANIFEST: BaseScreenMaterialManifest =
             styleField('lineSpacing', '行间距', 'number'),
           ],
         },
+        {
+          id: 'affix',
+          label: '前后缀',
+          // 整段进全量：基础密度不显示，避免常见纯文本编辑被前后缀样式挤占。
+          advanced: true,
+          fields: [
+            // 数组项以标签呈现，点击标签才打开悬浮窗编辑；应用前只改草稿，不写文档。
+            propField('affixes', '前后缀', 'tag-array', {
+              itemLabel: '前后缀',
+              itemFields: [
+                propField('side', '类型', 'segmented'),
+                propField('text', '文案', 'text'),
+                propField('fontSize', '字号', 'number'),
+                propField('fontWeight', '字重', 'select'),
+                propField('color', '颜色', 'color', { allowGradient: true }),
+                propField('spacing', '间距', 'number'),
+              ],
+            }),
+          ],
+        },
       ],
     },
   );
@@ -119,6 +168,8 @@ export class BaseScreenTextMaterialElement extends BaseScreenOfficialMaterialEle
       return;
     }
     const text = typeof model.dataState.value === 'string' ? model.dataState.value : '';
+    // 前后缀是静态装饰：不参与数据绑定，也不进入双击编辑会话；空文案项直接跳过。
+    const affixes = readTextAffixes(model.props);
     const color = typeof style.color === 'string' ? style.color : '';
     applyTextColorStyle(this, color);
     this.style.fontSize = typeof style.fontSize === 'number' ? `${style.fontSize}px` : '';
@@ -136,10 +187,10 @@ export class BaseScreenTextMaterialElement extends BaseScreenOfficialMaterialEle
       const textAlign = typeof style.textAlign === 'string' ? style.textAlign : 'left';
       wrapper.style.justifyContent =
         textAlign === 'center' ? 'center' : textAlign === 'right' ? 'flex-end' : 'flex-start';
-      wrapper.textContent = text;
+      renderTextContent(this.ownerDocument, wrapper, { text, affixes });
     } else {
       this.removeTextWrapper();
-      this.textContent = text;
+      renderTextContent(this.ownerDocument, this, { text, affixes });
     }
     this.style.letterSpacing =
       typeof style.letterSpacing === 'number' ? `${style.letterSpacing}px` : '';
@@ -198,6 +249,101 @@ export class BaseScreenTextMaterialElement extends BaseScreenOfficialMaterialEle
       }),
     );
   };
+}
+
+interface TextAffix {
+  readonly side: 'prefix' | 'suffix';
+  readonly text: string;
+  readonly fontSize?: number;
+  readonly fontWeight?: string;
+  readonly color?: string;
+  readonly spacing?: number;
+}
+
+interface TextContentParts {
+  readonly text: string;
+  readonly affixes: readonly TextAffix[];
+}
+
+/**
+ * 从 props.affixes 读取有效项：数组、对象、side 与文案都合法才渲染；
+ * 空文案或坏项直接跳过，不让脏数据破坏整段文本。
+ */
+function readTextAffixes(props: Readonly<Record<string, unknown>>): readonly TextAffix[] {
+  const raw = props.affixes;
+  if (!Array.isArray(raw)) return [];
+  const affixes: TextAffix[] = [];
+  for (const item of raw) {
+    if (item === null || typeof item !== 'object' || Array.isArray(item)) continue;
+    const record = item as Record<string, unknown>;
+    const side = record.side;
+    if (side !== 'prefix' && side !== 'suffix') continue;
+    const text = typeof record.text === 'string' ? record.text : '';
+    if (text === '') continue;
+    affixes.push({
+      side,
+      text,
+      ...(typeof record.fontSize === 'number' && Number.isFinite(record.fontSize)
+        ? { fontSize: record.fontSize }
+        : {}),
+      ...(typeof record.fontWeight === 'string' && record.fontWeight !== ''
+        ? { fontWeight: record.fontWeight }
+        : {}),
+      ...(typeof record.color === 'string' && record.color !== '' ? { color: record.color } : {}),
+      ...(typeof record.spacing === 'number' &&
+      Number.isFinite(record.spacing) &&
+      record.spacing > 0
+        ? { spacing: record.spacing }
+        : {}),
+    });
+  }
+  return affixes;
+}
+
+/**
+ * 正文内容：没有前后缀时保持旧的纯文本 DOM（行高、autoWidth、既有断言零变化）；
+ * 有前后缀时渲染为「前缀组 + 正文 + 后缀组」内联 span，宽度由所有片段共同撑开。
+ * 前缀与后缀各自保持数组顺序，互不交错。
+ */
+function renderTextContent(
+  ownerDocument: Document,
+  target: HTMLElement,
+  parts: TextContentParts,
+): void {
+  if (parts.affixes.length === 0) {
+    target.textContent = parts.text;
+    return;
+  }
+  const nodes: HTMLElement[] = [];
+  for (const affix of parts.affixes) {
+    if (affix.side === 'prefix') nodes.push(createTextAffix(ownerDocument, affix));
+  }
+  const value = ownerDocument.createElement('span');
+  value.setAttribute('data-text-value', 'true');
+  value.textContent = parts.text;
+  nodes.push(value);
+  for (const affix of parts.affixes) {
+    if (affix.side === 'suffix') nodes.push(createTextAffix(ownerDocument, affix));
+  }
+  target.replaceChildren(...nodes);
+}
+
+/** 单个前后缀 span：字号 / 字重 / 颜色按项内样式覆盖，缺省继承正文；
+ *  间距落在朝向正文的一侧（前缀右、后缀左）。 */
+function createTextAffix(ownerDocument: Document, affix: TextAffix): HTMLElement {
+  const span = ownerDocument.createElement('span');
+  span.setAttribute('data-text-affix', affix.side);
+  // 前后缀作为整体排版：内部空格保留，但不把单位 / 箭头拆到下一行。
+  span.style.whiteSpace = 'pre';
+  if (affix.fontSize !== undefined) span.style.fontSize = `${affix.fontSize}px`;
+  if (affix.fontWeight !== undefined) span.style.fontWeight = affix.fontWeight;
+  if (affix.color !== undefined) applyTextColorStyle(span, affix.color);
+  if (affix.spacing !== undefined) {
+    if (affix.side === 'prefix') span.style.marginRight = `${affix.spacing}px`;
+    else span.style.marginLeft = `${affix.spacing}px`;
+  }
+  span.textContent = affix.text;
+  return span;
 }
 
 /** 文本颜色：CSS `color` 不接受 `<image>`，渐变文字经 background-clip: text 实现。 */

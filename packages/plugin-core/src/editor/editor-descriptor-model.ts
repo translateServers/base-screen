@@ -28,6 +28,7 @@ export type BaseScreenMaterialEditorControl =
   | 'array'
   | 'repeatable-array'
   | 'reorderable-array'
+  | 'tag-array'
   | 'field-selector'
   | 'unit-number'
   | 'stepper'
@@ -82,7 +83,7 @@ export interface BaseScreenMaterialEditorField {
   readonly min?: number;
   readonly max?: number;
   readonly step?: number;
-  /** 仅 object item 的 array/repeatable-array/reorderable-array 使用；相对 item 的 path。 */
+  /** 仅 object item 的数组控件使用（含 tag-array）；相对 item 的 path。 */
   readonly itemFields?: readonly BaseScreenMaterialEditorField[];
   readonly itemLabel?: string;
 }
@@ -154,6 +155,7 @@ export const EDITOR_CONTROLS: ReadonlySet<string> = new Set([
   'array',
   'repeatable-array',
   'reorderable-array',
+  'tag-array',
   'field-selector',
   'unit-number',
   'stepper',
@@ -179,6 +181,7 @@ export const ARRAY_CONTROLS: ReadonlySet<string> = new Set([
   'array',
   'repeatable-array',
   'reorderable-array',
+  'tag-array',
 ]);
 
 export const FIELD_KNOWN = new Set([

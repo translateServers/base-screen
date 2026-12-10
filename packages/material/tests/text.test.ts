@@ -22,9 +22,11 @@ type StubNode = {
   tagName: string;
   style: Record<string, string>;
   textContent: string;
+  children: StubNode[];
   removed: boolean;
   setAttribute: (name: string, value: string) => void;
   attachShadow: () => { append: (...nodes: StubNode[]) => void };
+  replaceChildren: (...nodes: StubNode[]) => void;
   remove: () => void;
 };
 
@@ -37,7 +39,7 @@ type TextElementStub = {
   model: BaseScreenMaterialModel;
   children: StubNode[];
   appendChild: (node: StubNode) => void;
-  replaceChildren: () => void;
+  replaceChildren: (...nodes: StubNode[]) => void;
   ownerDocument: { createElement: (tagName: string) => StubNode };
 };
 
@@ -47,9 +49,14 @@ function createStubNode(tagName: string, children: StubNode[]): StubNode {
     tagName,
     style: {},
     textContent: '',
+    children: [],
     removed: false,
     setAttribute: () => {},
     attachShadow: () => ({ append: () => {} }),
+    replaceChildren: (...nodes) => {
+      node.children = nodes;
+      node.textContent = nodes.map((child) => child.textContent).join('');
+    },
     remove: () => {
       const index = children.indexOf(node);
       if (index !== -1) children.splice(index, 1);
@@ -73,9 +80,9 @@ function mountText(style: BaseScreenMaterialModel['style']): TextElementStub {
   element.appendChild = (node) => {
     element.children.push(node);
   };
-  element.replaceChildren = () => {
-    element.children = [];
-    element.textContent = '';
+  element.replaceChildren = (...nodes) => {
+    element.children = nodes;
+    element.textContent = nodes.map((node) => node.textContent).join('');
   };
   element.ownerDocument = {
     createElement: (tagName: string) => createStubNode(tagName, element.children),
@@ -240,6 +247,24 @@ describe('text material typography', () => {
       'fontWeight',
       'textAlign',
     ]);
+    expect(BASE_SCREEN_TEXT_MATERIAL_MANIFEST.propsSchema.properties).toMatchObject({
+      autoWidth: { kind: 'boolean' },
+      affixes: {
+        kind: 'array',
+        maxItems: 16,
+        items: {
+          kind: 'object',
+          required: ['side', 'text'],
+          properties: {
+            side: { kind: 'enum', values: ['prefix', 'suffix'] },
+            text: { kind: 'string', maxLength: 64 },
+            fontSize: { kind: 'number', minimum: 1, maximum: 512 },
+            fontWeight: { kind: 'enum', values: ['400', '700'] },
+            color: { kind: 'string' },
+          },
+        },
+      },
+    });
     expect(BASE_SCREEN_TEXT_MATERIAL_MANIFEST.defaultStyle).toEqual({
       color: '#ffffff',
       opacity: 1,
@@ -255,7 +280,11 @@ describe('text material typography', () => {
   });
 
   it('orders text fields and labels with horizontal/vertical alignment separated', () => {
-    const fields = textAppearanceFields().filter((field) => field.target === 'style');
+    const fields = (
+      BASE_SCREEN_TEXT_MATERIAL_MANIFEST.editorDescriptor?.appearance?.find(
+        (section) => section.id === 'text',
+      )?.fields ?? []
+    ).filter((field) => field.target === 'style');
     expect(fields.map((field) => field.path[0])).toEqual([
       'color',
       'fontSize',
@@ -289,6 +318,33 @@ describe('text material typography', () => {
     ]);
   });
 
+  it('puts affixes in an advanced tag-array section with item fields', () => {
+    const sections = BASE_SCREEN_TEXT_MATERIAL_MANIFEST.editorDescriptor?.appearance ?? [];
+    const affix = sections.find((section) => section.id === 'affix');
+    expect(affix).toMatchObject({ id: 'affix', label: '前后缀', advanced: true });
+    expect(
+      affix?.fields.map((field) => [field.target, field.path[0], field.label, field.control]),
+    ).toEqual([['props', 'affixes', '前后缀', 'tag-array']]);
+    expect(affix?.fields[0]?.itemLabel).toBe('前后缀');
+    expect(
+      affix?.fields[0]?.itemFields?.map((field) => [
+        field.target,
+        field.path[0],
+        field.label,
+        field.control,
+      ]),
+    ).toEqual([
+      ['props', 'side', '类型', 'segmented'],
+      ['props', 'text', '文案', 'text'],
+      ['props', 'fontSize', '字号', 'number'],
+      ['props', 'fontWeight', '字重', 'select'],
+      ['props', 'color', '颜色', 'color'],
+      ['props', 'spacing', '间距', 'number'],
+    ]);
+    // 标签行是摘要，草稿在悬浮窗里；数组项不按文案条件隐藏字段。
+    expect(affix?.fields[0]?.when).toBeUndefined();
+  });
+
   it('renders top/missing verticalAlign as block with direct text and applies letter/line spacing defaults', () => {
     const element = mountText({ ...BASE_SCREEN_TEXT_MATERIAL_MANIFEST.defaultStyle });
     expect(element.style.display).toBe('block');
@@ -310,6 +366,114 @@ describe('text material typography', () => {
     expect(middle.children[0]!.textContent).toBe('你好');
     const bottom = mountText({ verticalAlign: 'bottom' });
     expect(bottom.children[0]!.style.alignItems).toBe('flex-end');
+  });
+
+  it('renders multiple prefixes and suffixes as inline spans with independent typography', () => {
+    const element = mountText({ ...BASE_SCREEN_TEXT_MATERIAL_MANIFEST.defaultStyle });
+    element.model = {
+      ...element.model,
+      props: {
+        affixes: [
+          { side: 'prefix', text: '≈ ', fontSize: 16, fontWeight: '700', color: '#22c55e' },
+          { side: 'prefix', text: '¥', fontSize: 14 },
+          { side: 'suffix', text: ' 万', fontWeight: '400', color: '#94a3b8' },
+          { side: 'suffix', text: '元' },
+        ],
+      },
+      dataState: { status: 'ready', value: '12' },
+    };
+    expect(element.children).toHaveLength(5);
+    const [firstPrefix, secondPrefix, value, firstSuffix, secondSuffix] = element.children;
+    expect(firstPrefix!.tagName).toBe('span');
+    expect(firstPrefix!.textContent).toBe('≈ ');
+    expect(firstPrefix!.style).toMatchObject({
+      fontSize: '16px',
+      fontWeight: '700',
+      color: '#22c55e',
+      whiteSpace: 'pre',
+    });
+    expect(secondPrefix!.textContent).toBe('¥');
+    expect(secondPrefix!.style.fontSize).toBe('14px');
+    expect(secondPrefix!.style.color).toBeUndefined();
+    expect(value!.textContent).toBe('12');
+    expect(firstSuffix!.textContent).toBe(' 万');
+    expect(firstSuffix!.style).toMatchObject({
+      fontWeight: '400',
+      color: '#94a3b8',
+      whiteSpace: 'pre',
+    });
+    expect(secondSuffix!.textContent).toBe('元');
+    expect(secondSuffix!.style.fontSize).toBeUndefined();
+    expect(element.textContent).toBe('≈ ¥12 万元');
+  });
+
+  it('applies spacing to the side facing the value', () => {
+    const element = mountText({ ...BASE_SCREEN_TEXT_MATERIAL_MANIFEST.defaultStyle });
+    element.model = {
+      ...element.model,
+      props: {
+        affixes: [
+          { side: 'prefix', text: '¥', spacing: 6 },
+          { side: 'suffix', text: '%', spacing: 2 },
+        ],
+      },
+      dataState: { status: 'ready', value: '12' },
+    };
+    const [prefix, value, suffix] = element.children;
+    expect(prefix!.style.marginRight).toBe('6px');
+    expect(prefix!.style.marginLeft).toBeUndefined();
+    expect(value!.textContent).toBe('12');
+    expect(suffix!.style.marginLeft).toBe('2px');
+    expect(suffix!.style.marginRight).toBeUndefined();
+  });
+
+  it('skips empty and malformed affix items without breaking the value', () => {
+    const element = mountText({ ...BASE_SCREEN_TEXT_MATERIAL_MANIFEST.defaultStyle });
+    element.model = {
+      ...element.model,
+      props: {
+        affixes: [
+          null,
+          'bad',
+          { side: 'middle', text: 'x' },
+          { side: 'prefix', text: '' },
+          { side: 'suffix', text: '%' },
+        ],
+      },
+      dataState: { status: 'ready', value: '0.62' },
+    };
+    expect(element.children).toHaveLength(2);
+    expect(element.children[0]!.textContent).toBe('0.62');
+    expect(element.children[1]!.textContent).toBe('%');
+    expect(element.textContent).toBe('0.62%');
+  });
+
+  it('keeps affixes inside the vertical-align wrapper', () => {
+    const element = mountText({
+      ...BASE_SCREEN_TEXT_MATERIAL_MANIFEST.defaultStyle,
+      verticalAlign: 'middle',
+    });
+    element.model = {
+      ...element.model,
+      props: { affixes: [{ side: 'suffix', text: '%', fontSize: 14 }] },
+      dataState: { status: 'ready', value: '0.62' },
+    };
+    expect(element.children).toHaveLength(1);
+    const wrapper = element.children[0]!;
+    expect(wrapper.children).toHaveLength(2);
+    expect(wrapper.children[0]!.textContent).toBe('0.62');
+    expect(wrapper.children[1]!.textContent).toBe('%');
+    expect(wrapper.children[1]!.style.fontSize).toBe('14px');
+    expect(wrapper.textContent).toBe('0.62%');
+    // wrapper 路径不残留直接文本节点。
+    expect(element.textContent).toBe('');
+  });
+
+  it('keeps the plain text DOM when the affix array is empty', () => {
+    const element = mountText({ ...BASE_SCREEN_TEXT_MATERIAL_MANIFEST.defaultStyle });
+    element.model = { ...element.model, props: { affixes: [] } };
+    expect(element.children).toHaveLength(0);
+    expect(element.textContent).toBe('你好');
   });
 
   it('keeps horizontal alignment and spacing on the element, inherited by the wrapper text', () => {
@@ -377,7 +541,7 @@ describe('text material typography', () => {
       ...modelWithStyle({ verticalAlign: 'middle' }),
       dataState: { status: 'loading' },
     };
-    expect(element.children).toHaveLength(0);
+    expect(element.children.some((child) => child.style.display === 'flex')).toBe(false);
 
     element.model = {
       ...modelWithStyle({ verticalAlign: 'middle' }),
@@ -459,9 +623,9 @@ describe('text material typography', () => {
     element.appendChild = (node) => {
       element.children.push(node);
     };
-    element.replaceChildren = () => {
-      element.children = [];
-      element.textContent = '';
+    element.replaceChildren = (...nodes) => {
+      element.children = nodes;
+      element.textContent = nodes.map((node) => node.textContent).join('');
     };
     const created: StubNode[] = [];
     element.ownerDocument = {

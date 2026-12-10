@@ -78,8 +78,9 @@ describe('official material editor descriptors', () => {
     ).toBe(false);
   });
 
-  it('orders sections structure → text → surface → shadow', () => {
-    const order = ['structure', 'text', 'surface', 'shadow'];
+  it('orders sections structure → text → affix → surface → shadow', () => {
+    // `affix` 是文本物料的自定义高级分区（全量可见），排在正文样式之后。
+    const order = ['structure', 'text', 'affix', 'surface', 'shadow'];
     for (const manifest of OFFICIAL_MANIFESTS) {
       const ids = (manifest.editorDescriptor?.appearance ?? []).map((section) => section.id);
       const positions = ids.map((id) => order.indexOf(id));

@@ -30,7 +30,7 @@ const BUILTIN_SECTION_IDS: ReadonlySet<string> = new Set(
 );
 /** 标签宽度上限：6 个汉字（ASCII 记 1、CJK 记 2）。 */
 const MAX_LABEL_WIDTH = 12;
-const ARRAY_CONTROLS = new Set(['array', 'repeatable-array', 'reorderable-array']);
+const ARRAY_CONTROLS = new Set(['array', 'repeatable-array', 'reorderable-array', 'tag-array']);
 
 /**
  * 检查器配置表单范式审计。传入解析后的 manifest

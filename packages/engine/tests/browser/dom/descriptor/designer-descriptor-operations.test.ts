@@ -440,6 +440,88 @@ describe('AE-ED-C03 array transactions', () => {
     expect(moveUp?.ok).toBe(true);
   });
 
+  it('sets and appends a whole array item from the tag-array draft payload', () => {
+    const replace = createDescriptorArrayTransaction(
+      {
+        dataset: {
+          descriptorArrayPath: JSON.stringify(['series']),
+          descriptorArrayAction: 'set',
+          descriptorArrayIndex: '1',
+          descriptorArrayItem: JSON.stringify({
+            name: 'c',
+            type: 'bar',
+            yAxisIndex: 0,
+            color: '#123456',
+          }),
+        },
+      } as unknown as EventTarget,
+      document,
+      interaction,
+      catalog(),
+    );
+    expect(replace?.ok).toBe(true);
+    if (replace?.ok) {
+      const command = replace.value.commands[0];
+      if (command?.type === 'update-components') {
+        const series = (command.patch.props as { series: Array<{ name: string }> }).series;
+        expect(series).toHaveLength(2);
+        expect(series[1]?.name).toBe('c');
+      }
+    }
+
+    const append = createDescriptorArrayTransaction(
+      {
+        dataset: {
+          descriptorArrayPath: JSON.stringify(['series']),
+          descriptorArrayAction: 'set',
+          descriptorArrayIndex: '2',
+          descriptorArrayItem: JSON.stringify({ name: 'c', type: 'line' }),
+        },
+      } as unknown as EventTarget,
+      document,
+      interaction,
+      catalog(),
+    );
+    expect(append?.ok).toBe(true);
+    if (append?.ok) {
+      const command = append.value.commands[0];
+      if (command?.type === 'update-components') {
+        expect((command.patch.props as { series: unknown[] }).series).toHaveLength(3);
+      }
+    }
+  });
+
+  it('rejects tag-array writes with bad payloads, indexes or schema values', () => {
+    for (const dataset of [
+      {
+        descriptorArrayPath: JSON.stringify(['series']),
+        descriptorArrayAction: 'set',
+        descriptorArrayIndex: '9',
+        descriptorArrayItem: JSON.stringify({ name: 'c' }),
+      },
+      {
+        descriptorArrayPath: JSON.stringify(['series']),
+        descriptorArrayAction: 'set',
+        descriptorArrayIndex: '0',
+        descriptorArrayItem: '{',
+      },
+      {
+        descriptorArrayPath: JSON.stringify(['series']),
+        descriptorArrayAction: 'set',
+        descriptorArrayIndex: '0',
+        descriptorArrayItem: JSON.stringify({ name: 'c', yAxisIndex: 5 }),
+      },
+    ]) {
+      const result = createDescriptorArrayTransaction(
+        { dataset } as unknown as EventTarget,
+        document,
+        interaction,
+        catalog(),
+      );
+      expect(result?.ok).toBe(false);
+    }
+  });
+
   it('rejects unknown array actions and out-of-range writes', () => {
     const unknown = createDescriptorArrayTransaction(
       {
