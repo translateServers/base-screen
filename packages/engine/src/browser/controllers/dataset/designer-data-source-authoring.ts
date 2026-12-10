@@ -134,6 +134,30 @@ export function readAuthoringHostResourceSource(
   };
 }
 
+/**
+ * 把无实例的新形态取值引用投影成数据面板可读的旧来源形状。
+ *
+ * 导入/智能体文档只写 `dataValue`：`inline` 与 `variable` 没有文档级实例，
+ * `readAuthoring*` 两条投影都返回 null。若不补这一层，检查器会把已经带数据的组件
+ * 一律显示成「未选择数据源」，或把已落库的取值误判成未应用的草稿。
+ */
+export function readDesignerValueSource(
+  component: ScreenDocument['components'][number] | undefined,
+  value: ScreenValueRef | null,
+): ScreenDocument['components'][number]['dataSource'] | undefined {
+  if (component === undefined || value === null) return undefined;
+  if (value.kind === 'inline') {
+    const binding = readScreenComponentDataBinding(component);
+    return {
+      type: 'static',
+      value: value.value,
+      ...(binding === null ? {} : { binding }),
+    };
+  }
+  if (value.kind === 'variable') return { type: 'variable', variableId: value.variableId };
+  return undefined;
+}
+
 /** 从文档级实例直接生成草稿：参数已经是 ScreenValueRef，不再做旧形态翻译。 */
 export function createDesignerDatasetDraftFromInstance(
   descriptor: ScreenDatasetDefinition,

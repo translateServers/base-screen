@@ -795,6 +795,51 @@ describe('DesignerDatasetController', () => {
     expect(controller.descriptor?.datasetId).toBe('orders');
   });
 
+  it('recognizes inline dataValue imported documents as static data', () => {
+    const inlineDocument: ScreenDocument = {
+      ...baseDocument,
+      components: baseDocument.components.map((component) => ({
+        ...component,
+        dataValue: { kind: 'inline' as const, value: '导入的标题' },
+      })),
+    };
+    const controller = createController({
+      descriptor,
+      getDocument: () => inlineDocument,
+    });
+
+    controller.render(undefined);
+
+    expect(controller.mode).toBe('static');
+  });
+
+  it('recognizes variable dataValue imported documents as variable data', () => {
+    const variableDocument: ScreenDocument = {
+      ...baseDocument,
+      components: baseDocument.components.map((component) => ({
+        ...component,
+        dataValue: { kind: 'variable' as const, variableId: 'title' },
+      })),
+      variables: [
+        {
+          type: 'static' as const,
+          id: 'title',
+          name: '标题',
+          initialValue: '初始值',
+        },
+      ],
+    };
+    const controller = createController({
+      descriptor,
+      dataCapabilities: ['static', 'variable', 'dataset'],
+      getDocument: () => variableDocument,
+    });
+
+    controller.render(undefined);
+
+    expect(controller.mode).toBe('variable');
+  });
+
   it('R5 switches to static data without routing the draft through the host catalog', () => {
     const transactions: ScreenDocumentTransaction[] = [];
     const controller = createController({
