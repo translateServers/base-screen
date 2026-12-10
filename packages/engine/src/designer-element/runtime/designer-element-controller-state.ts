@@ -427,6 +427,7 @@ export function initializeDesignerElementControllers(
       }
     },
     getDocument: () => state.session.document,
+    getVisibleCanvasBounds: () => state.viewportController.visibleCanvasBounds(),
     hasTextSelection: () => hasDesignerTextSelection(element.shadowRoot),
     getGeometryDocument: () => getDesignerGeometryDocument(state),
     getImageNaturalSize: (componentId) => readDesignerImageNaturalSize(state.canvas, componentId),

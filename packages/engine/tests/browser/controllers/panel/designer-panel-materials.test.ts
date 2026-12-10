@@ -1,3 +1,4 @@
+import type { ScreenDocument } from '@base-screen/contracts';
 import type { BaseScreenMaterialCatalog } from '@base-screen/plugin-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -68,6 +69,15 @@ describe('DesignerPanelController material add', () => {
     defaultData?: unknown,
     projectedManifest?: Record<string, unknown>,
     projectedDataSource?: Record<string, unknown>,
+    options: {
+      readonly document?: ScreenDocument;
+      readonly visibleBounds?: {
+        readonly bottom: number;
+        readonly left: number;
+        readonly right: number;
+        readonly top: number;
+      };
+    } = {},
   ): DesignerPanelController {
     return new DesignerPanelController({
       emitDiagnostics: () => undefined,
@@ -106,7 +116,10 @@ describe('DesignerPanelController material add', () => {
                 },
               ] as never,
           }),
-      getDocument: document,
+      getDocument: () => options.document ?? document(),
+      ...(options.visibleBounds === undefined
+        ? {}
+        : { getVisibleCanvasBounds: () => options.visibleBounds }),
       getGroupMaterialType: () => undefined,
       getInteraction: () => ({ selectedComponentIds: [], focusedComponentId: null }),
       getResourcePort: () => undefined,
@@ -217,6 +230,53 @@ describe('DesignerPanelController material add', () => {
       params: {},
       binding: null,
     });
+  });
+
+  it('places a clicked material inside the current visible viewport in a crowded document', () => {
+    const commands: unknown[] = [];
+    const base = document();
+    const crowded = {
+      ...base,
+      components: Array.from({ length: 796 }, (_, index) => ({
+        ...base.components[0]!,
+        id: `label-${index + 1}`,
+      })),
+    } satisfies ScreenDocument;
+    const controller = createController(commands, undefined, undefined, undefined, {
+      document: crowded,
+      visibleBounds: { left: 300, top: 200, right: 700, bottom: 500 },
+    });
+
+    clickMaterialCard(controller, 'base.text');
+
+    const component = (commands[0] as { component: { position: { x: number; y: number } } })
+      .component;
+    expect(component.position.x).toBeGreaterThanOrEqual(300);
+    expect(component.position.y).toBeGreaterThanOrEqual(200);
+    expect(component.position.x + 100).toBeLessThanOrEqual(700);
+    expect(component.position.y + 40).toBeLessThanOrEqual(500);
+  });
+
+  it('anchors a material larger than the visible viewport so its top-left stays visible', () => {
+    const commands: unknown[] = [];
+    const controller = createController(
+      commands,
+      undefined,
+      {
+        type: 'base.text',
+        name: 'Big panel',
+        defaultSize: { width: 320, height: 200 },
+        defaultProps: {},
+        defaultStyle: {},
+      },
+      undefined,
+      { visibleBounds: { left: 300, top: 200, right: 500, bottom: 350 } },
+    );
+
+    clickMaterialCard(controller, 'base.text', 'asset:12');
+
+    const component = (commands[0] as { component: { position: unknown } }).component;
+    expect(component.position).toEqual({ x: 300, y: 200 });
   });
 });
 describe('DesignerPanelController material search and keyboard reachability', () => {
