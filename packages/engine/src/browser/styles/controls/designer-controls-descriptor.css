@@ -94,3 +94,304 @@
 .designer-capability-missing {
   color: var(--designer-danger);
 }
+
+/* ── tag-array：标签行 + 悬浮窗草稿编辑 ── */
+
+.designer-descriptor-affixes {
+  display: grid;
+  gap: var(--designer-space-2);
+  margin-bottom: var(--designer-space-2);
+}
+
+/* 不再有「前缀 / 后缀」分组文字列：标签自己带侧别徽标，所有标签同排换行，
+   左缘与添加入口对齐。 */
+.designer-affix-tags {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--designer-space-2);
+}
+
+.designer-affix-tag {
+  display: inline-flex;
+  max-width: 160px;
+  min-width: 0;
+  align-items: center;
+  gap: var(--designer-space-1);
+  padding: var(--designer-space-1) var(--designer-space-3);
+  border: 1px solid var(--designer-border-default);
+  border-radius: var(--designer-radius-pill);
+  background: var(--designer-surface-control);
+  color: var(--designer-text-primary);
+  font: var(--designer-font-small);
+  /* 12px 的中文胶囊在 400 档下笔画偏细，和同栏按钮的 500 档不成一条语言；
+     字重只提一档，胶囊宽度与行高不变。 */
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    border-color var(--designer-motion),
+    background-color var(--designer-motion),
+    color var(--designer-motion);
+}
+
+.designer-affix-tag:hover {
+  border-color: var(--designer-border-active);
+  background: var(--designer-surface-control-hover);
+}
+
+.designer-affix-tag[aria-expanded="true"] {
+  border-color: var(--designer-border-active);
+  background: var(--designer-surface-control-hover);
+}
+
+.designer-affix-tag:focus-visible {
+  outline: 2px solid var(--designer-focus-ring);
+  outline-offset: 2px;
+}
+
+/* 侧别徽标：胶囊左端的一小段键帽，「前 / 后」取代原先左侧的分组文字。
+   负边距抵掉胶囊内距，让徽标贴住左内缘；右缘一条发丝线把它和色点、文案分开。 */
+.designer-affix-tag-side {
+  display: grid;
+  flex: none;
+  align-self: stretch;
+  place-items: center;
+  margin: calc(-1 * var(--designer-space-1)) 0 calc(-1 * var(--designer-space-1))
+    calc(-1 * var(--designer-space-3));
+  padding: 0 var(--designer-space-2);
+  border-right: 1px solid var(--designer-border-subtle);
+  border-radius: var(--designer-radius-pill) 0 0 var(--designer-radius-pill);
+  background: var(--designer-surface-workspace);
+  color: var(--designer-text-muted);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+/* 标签里直接带出这项的样式：色点是颜色，字重落在文字上，字号只在偏离正文时
+   以小号读数追加。真正的 42px 排版放不进 22px 的胶囊，但「和正文不同」要一眼可见。 */
+.designer-affix-tag-dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px var(--designer-border-subtle);
+}
+
+.designer-affix-tag-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.designer-affix-tag-meta {
+  flex: none;
+  color: var(--designer-text-muted);
+  font: var(--designer-font-numeric);
+  font-size: 10px;
+  line-height: 1;
+}
+
+/* 添加入口与标签同排：虚线胶囊 + 加号。有标签时收成一枚 22px 的加号胶囊，
+   空态展开成「+ 添加前后缀」，既是空态说明也是入口。 */
+.designer-affix-add.designer-button {
+  width: auto;
+  min-height: 22px;
+  height: 22px;
+  justify-content: center;
+  gap: var(--designer-space-1);
+  padding: 0 var(--designer-space-3);
+  border: 1px dashed var(--designer-border-default);
+  border-radius: var(--designer-radius-pill);
+  background: transparent;
+  box-shadow: none;
+  color: var(--designer-text-secondary);
+  font-size: var(--designer-font-size-sm);
+  font-weight: 500;
+}
+
+.designer-affix-add.designer-button:hover:not(:disabled),
+.designer-affix-add.designer-button[aria-expanded="true"] {
+  border-color: var(--designer-border-active);
+  background: var(--designer-surface-control-hover);
+  color: var(--designer-text-primary);
+}
+
+/* 已有标签时只留加号：悬停仍有 tooltip 与 aria-label 交代动作名。 */
+.designer-affix-add[data-compact="true"].designer-button {
+  width: 22px;
+  padding: 0;
+}
+
+.designer-affix-add[data-compact="true"] .designer-affix-add-label {
+  display: none;
+}
+
+.designer-affix-add.designer-button:disabled {
+  border-color: var(--designer-border-subtle);
+  background: transparent;
+  color: var(--designer-text-disabled);
+}
+
+.designer-affix-add-icon {
+  display: inline-flex;
+  width: 14px;
+  height: 14px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  /* 加号退到弱文字档：文案是动作名，图标只是方向提示，与检查器里
+     「图标弱、文字强」的其他行内动作同一层级。 */
+  color: var(--designer-text-muted);
+  transition: color var(--designer-motion);
+}
+
+.designer-affix-add:hover:not(:disabled) .designer-affix-add-icon,
+.designer-affix-add:focus-visible .designer-affix-add-icon {
+  color: var(--designer-text-primary);
+}
+
+.designer-affix-add:disabled .designer-affix-add-icon {
+  color: var(--designer-text-disabled);
+}
+
+.designer-affix-add-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.designer-affix-editor-layer {
+  position: absolute;
+  inset: 0;
+  z-index: var(--designer-z-popover);
+  pointer-events: none;
+}
+
+.designer-affix-editor {
+  display: grid;
+  width: 280px;
+  gap: var(--designer-space-4);
+  padding: var(--designer-space-5);
+  overflow: hidden auto;
+  pointer-events: auto;
+  border: 1px solid var(--designer-border-default);
+  border-radius: var(--designer-radius-overlay);
+  background: var(--designer-surface-overlay);
+  box-shadow: var(--designer-elev-card), var(--designer-shadow-overlay);
+}
+
+.designer-affix-editor-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--designer-space-2);
+}
+
+.designer-affix-editor-title {
+  color: var(--designer-text-primary);
+  font: var(--designer-font);
+  font-weight: 600;
+}
+
+.designer-affix-editor-close {
+  display: grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--designer-radius-2);
+  background: transparent;
+  color: var(--designer-text-muted);
+  font: var(--designer-font);
+  cursor: pointer;
+}
+
+.designer-affix-editor-close:hover {
+  background: var(--designer-surface-control-hover);
+  color: var(--designer-text-primary);
+}
+
+/* 与右栏检查器共用同一条字段行骨架：74px 标签列、30px 行盒、
+   6px 行距都来自 `.designer-field` 的共享规则，这里只补浮层里的字色与字阶。 */
+.designer-affix-editor-fields {
+  display: grid;
+}
+
+.designer-affix-editor .designer-field {
+  color: var(--designer-text-secondary);
+  font: var(--designer-font);
+  /* 字段骨架与检查器一致；窄卡片里深色输入框更容易粘连，行距在 6px 基础上再放 4px。 */
+  margin-bottom: calc(var(--designer-space-4) + var(--designer-space-1));
+}
+
+.designer-affix-editor .designer-field-label-text {
+  color: var(--designer-text-secondary);
+  font-size: var(--designer-font-size-base);
+}
+
+/* 滑杆 + 数字读数沿用检查器几何：滑杆吃剩余宽度，读数定宽 58px。 */
+.designer-affix-editor .designer-field-control:has(> .designer-range) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 58px;
+  gap: var(--designer-space-3);
+  align-items: center;
+}
+
+/* 字号行多了「跟随」勾选：跟随列 + 滑杆 + 58px 读数。 */
+.designer-affix-editor .designer-field-control.designer-affix-style-control {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 58px;
+  gap: var(--designer-space-3);
+  align-items: center;
+}
+
+/* 「跟随正文」勾选：字号 / 字重 / 颜色三行共用。勾上时对应控件禁用，
+   应用时该项不落库，正文样式变化会直接作用到前后缀。 */
+.designer-affix-follow {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--designer-space-1);
+  margin-right: var(--designer-space-1);
+  color: var(--designer-text-muted);
+  font-size: var(--designer-font-size-xs);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+
+.designer-affix-follow:hover {
+  color: var(--designer-text-secondary);
+}
+
+.designer-affix-follow .designer-checkbox {
+  flex: none;
+}
+
+.designer-affix-editor .designer-field-range-value {
+  width: 58px;
+  text-align: left;
+}
+
+.designer-affix-editor .designer-range {
+  width: 100%;
+  margin: 0;
+}
+
+.designer-affix-editor-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--designer-space-2);
+  padding-top: var(--designer-space-4);
+  border-top: 1px solid var(--designer-border-subtle);
+}
+
+.designer-affix-editor-remove {
+  margin-right: auto;
+  color: var(--designer-danger);
+}

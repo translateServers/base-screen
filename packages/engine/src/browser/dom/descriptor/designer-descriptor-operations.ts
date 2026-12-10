@@ -124,7 +124,13 @@ export function createDescriptorArrayTransaction(
   const path = parsePath(button?.dataset.descriptorArrayPath);
   const action = button?.dataset.descriptorArrayAction;
   const index = Number(button?.dataset.descriptorArrayIndex ?? '');
-  if (action !== 'add' && action !== 'remove' && action !== 'move-up' && action !== 'move-down') {
+  if (
+    action !== 'add' &&
+    action !== 'remove' &&
+    action !== 'set' &&
+    action !== 'move-up' &&
+    action !== 'move-down'
+  ) {
     return undefined;
   }
   if (path === undefined || !Number.isInteger(index) || index < 0) {
@@ -160,6 +166,28 @@ export function createDescriptorArrayTransaction(
       );
     }
     next = insertScreenJsonArrayItem(root, path, index, item);
+  } else if (action === 'set') {
+    // 标签数组的悬浮窗在「应用」时把整项作为 JSON 载荷交回来：
+    // 一次事务替换 / 追加一项，草稿过程完全不写文档。
+    const item = parseArrayItem(button?.dataset.descriptorArrayItem);
+    if (item === undefined) {
+      return descriptorFailure(
+        'CORE_COMMAND_INVALID',
+        ['items'],
+        DESIGNER_UI_TEXT.propertiesPanel.dataSourceInvalid,
+      );
+    }
+    const current = getScreenJsonPath(component.props, path);
+    const list = Array.isArray(current) ? [...current] : [];
+    if (index > list.length) {
+      return descriptorFailure(
+        'CORE_COMMAND_INVALID',
+        ['path'],
+        DESIGNER_UI_TEXT.propertiesPanel.dataSourceInvalid,
+      );
+    }
+    list[index] = item;
+    next = setScreenJsonPath(root, path, list);
   } else if (action === 'remove') {
     const minItems = arraySchema.minItems;
     const current = getScreenJsonPath(component.props, path);
@@ -403,6 +431,16 @@ function parsePath(value: string | undefined): readonly (string | number)[] | un
     const parsed = JSON.parse(value) as unknown;
     if (!Array.isArray(parsed) || parsed.length === 0) return undefined;
     return parsed as readonly (string | number)[];
+  } catch {
+    return undefined;
+  }
+}
+
+function parseArrayItem(raw: string | undefined): ScreenJsonValue | undefined {
+  if (raw === undefined || raw === '') return undefined;
+  try {
+    const parsed = parseScreenJsonValue(JSON.parse(raw));
+    return parsed.ok ? parsed.value : undefined;
   } catch {
     return undefined;
   }

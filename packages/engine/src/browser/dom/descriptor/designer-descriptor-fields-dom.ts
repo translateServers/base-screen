@@ -32,6 +32,7 @@ import {
   isDescriptorFieldVisible,
   readFieldTargetValue,
 } from './designer-descriptor-model.js';
+import { appendDescriptorTagArrayControls } from './designer-descriptor-tag-array-dom.js';
 
 export {
   appendDescriptorArrayControls,
@@ -127,6 +128,10 @@ function appendDescriptorField(
   }
   if (field.control === 'custom') {
     appendDescriptorCustomControl(parent, field, context);
+    return;
+  }
+  if (field.control === 'tag-array') {
+    appendDescriptorTagArrayControls(parent, field, context);
     return;
   }
   if (
