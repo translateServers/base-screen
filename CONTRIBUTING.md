@@ -20,7 +20,7 @@ pnpm build
 pnpm dev:browser-harness
 ```
 
-打开终端给出的本地地址，`/cases.html` 是专项案例导航，`?designer` 与 `?designer&verify` 是设计器演示。
+打开终端给出的本地地址，`/` 是专项案例导航（直链 `/cases.html` 同样可用），`?designer` 与 `?designer&verify` 是设计器演示。
 
 ## 开发验证
 

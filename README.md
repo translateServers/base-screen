@@ -74,9 +74,9 @@ pnpm build
 pnpm dev:browser-harness  # 浏览器验证矩阵（tooling/verification/browser-harness）
 ```
 
-打开终端输出的本地地址即可查看浏览器组合示例；专项案例导航页是 `/cases.html`，`?designer` 为
-1920 × 1080 的范式组件展示（画布与物料库只含范式物料），`?designer&verify` 为验收用全屏设计器。
-示例自带演示文档与模拟宿主能力。
+打开终端输出的本地地址即可查看浏览器组合示例；根地址 `/` 是专项案例导航页（直链 `/cases.html`
+同样可用），`?designer` 为 1920 × 1080 的范式组件展示（画布与物料库只含范式物料），
+`?designer&verify` 为验收用全屏设计器。示例自带演示文档与模拟宿主能力。
 
 ## 在你的应用中使用
 
@@ -370,7 +370,7 @@ pnpm dev:react-host         # 终端 2：任选一个前端（vanilla 5173 / rea
 | [vanilla-host](./examples/vanilla-host) | 原生 TypeScript 宿主前端：hash 路由、DOM 助手、模块 store | `pnpm dev:vanilla-host`；`pnpm verify:examples` |
 | [react-host](./examples/react-host) | React 宿主前端：react-router、hooks、React 物料桥（样式自包含） | `pnpm dev:react-host`；`pnpm verify:examples` |
 | [vue-host](./examples/vue-host) | Vue 宿主前端：vue-router、SFC 物料桥；同时是 tarball 外部消费者载体 | `pnpm dev:vue-host`；`pnpm verify:tarball` |
-| [browser-harness](./tooling/verification/browser-harness) | 基座特性矩阵：Viewer、Designer、官方物料、项目适配器与插件管理器组合；导航页 `/cases.html` | `pnpm dev:browser-harness` |
+| [browser-harness](./tooling/verification/browser-harness) | 基座特性矩阵：Viewer、Designer、官方物料、项目适配器与插件管理器组合；导航页 `/` | `pnpm dev:browser-harness` |
 
 ## 包结构
 
