@@ -1,5 +1,9 @@
-import type { ScreenComponentNode } from '@base-screen/contracts';
-import { resolveBaseScreenMaterialDefaultStyle } from '@base-screen/plugin-core';
+import type { ScreenComponentNode, ScreenDocument, ScreenPosition } from '@base-screen/contracts';
+import {
+  type BaseScreenMaterialManifest,
+  resolveBaseScreenMaterialDefaultStyle,
+} from '@base-screen/plugin-core';
+import { roundScreenGeometry } from '../../../common/operations/element/designer-geometry.js';
 import { nextMaterialComponentId } from '../../../common/operations/material-component/material-component.js';
 import type { BaseScreenResolvedFragmentLibraryItem } from '../../../common/operations/material-library/material-library-fragments.js';
 import {
@@ -22,6 +26,9 @@ export const MATERIAL_LIBRARY_ITEM_DRAG_TYPE = 'application/x-base-screen-materi
 export const MATERIAL_LIBRARY_FRAGMENT_DRAG_TYPE = 'application/x-base-screen-material-fragment';
 // 搜索输入渲染防抖窗口：快速连续输入合并为一次渲染，避免每键一次布局失效。
 export const MATERIAL_SEARCH_DEBOUNCE_MS = 120;
+// 单击添加的层叠步长与循环步数：始终锚定在可见区域中心，不随文档组件数无限外移。
+const MATERIAL_INSERTION_CASCADE_STEP = 16;
+const MATERIAL_INSERTION_CASCADE_STEPS = 8;
 
 /** Owns material-library browsing, filtering, keyboard navigation, and add/drag intents. */
 export class DesignerPanelMaterialController {
@@ -231,7 +238,7 @@ export class DesignerPanelMaterialController {
       type: manifest.type,
       name: manifest.name,
       parentId: null,
-      position: { x: 64 + index * 16, y: 64 + index * 16 },
+      position: this.insertionPosition(document, manifest),
       size: manifest.defaultSize,
       rotation: 0,
       zIndex: index,
@@ -242,6 +249,52 @@ export class DesignerPanelMaterialController {
     };
     const result = this.callbacks.executeCommand({ type: 'add-component', component });
     result.ok ? this.select([component.id]) : this.callbacks.emitDiagnostics(result.diagnostics);
+  }
+
+  /**
+   * 单击物料卡的落点：放进「当前可见视口 ∩ 画布」，组件比可见区域大时至少露出左上角。
+   *
+   * 旧实现按文档组件数无限级联（64 + n * 16），组件多时新节点会落到画布外，
+   * 用户看到的是「点了没反应」。可见区域缺失时退回整张画布，保持原有无视口场景可用。
+   */
+  private insertionPosition(
+    document: ScreenDocument,
+    manifest: BaseScreenMaterialManifest,
+  ): ScreenPosition {
+    const { defaultSize } = manifest;
+    const visible = this.callbacks.getVisibleCanvasBounds?.();
+    const left = Math.max(0, visible?.left ?? 0);
+    const top = Math.max(0, visible?.top ?? 0);
+    const right = Math.min(document.canvas.width, visible?.right ?? document.canvas.width);
+    const bottom = Math.min(document.canvas.height, visible?.bottom ?? document.canvas.height);
+    // 视口完全在画布外时没有既在画布内又可见的位置，退回整张画布。
+    const region =
+      right > left && bottom > top
+        ? { left, top, right, bottom }
+        : { left: 0, top: 0, right: document.canvas.width, bottom: document.canvas.height };
+    const cascade =
+      (document.components.length % MATERIAL_INSERTION_CASCADE_STEPS) *
+      MATERIAL_INSERTION_CASCADE_STEP;
+    return {
+      x: roundScreenGeometry(
+        Math.max(
+          region.left,
+          Math.min(
+            (region.left + region.right - defaultSize.width) / 2 + cascade,
+            region.right - defaultSize.width,
+          ),
+        ),
+      ),
+      y: roundScreenGeometry(
+        Math.max(
+          region.top,
+          Math.min(
+            (region.top + region.bottom - defaultSize.height) / 2 + cascade,
+            region.bottom - defaultSize.height,
+          ),
+        ),
+      ),
+    };
   }
 
   private addFragment(fragmentId: string): void {

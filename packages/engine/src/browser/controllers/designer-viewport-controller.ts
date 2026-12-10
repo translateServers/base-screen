@@ -10,6 +10,7 @@ import { designerToolGlyph } from '../dom/workspace/designer-workspace.js';
 import {
   clientPointToDesignerCanvasPoint,
   getDesignerCanvasBounds,
+  getDesignerVisibleCanvasRegion,
 } from '../viewport/designer-canvas-coordinates.js';
 import {
   clampDesignerZoom,
@@ -171,6 +172,21 @@ export class DesignerViewportController {
       getDesignerCanvasBounds(canvas),
       this.#state.zoom,
     );
+  }
+
+  /** 当前视口可见的画布区域（文档坐标）；视口尚未布局时返回 undefined。 */
+  visibleCanvasBounds():
+    | {
+        readonly bottom: number;
+        readonly left: number;
+        readonly right: number;
+        readonly top: number;
+      }
+    | undefined {
+    const viewport = this.#viewport;
+    const canvas = this.#canvas;
+    if (viewport === undefined || canvas === undefined) return undefined;
+    return getDesignerVisibleCanvasRegion(viewport, canvas, this.#state.zoom);
   }
 
   reset(): void {

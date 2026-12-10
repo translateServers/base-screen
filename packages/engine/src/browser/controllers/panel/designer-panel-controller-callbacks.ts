@@ -35,6 +35,15 @@ export interface DesignerPanelControllerCallbacks {
   /** 把一份分片插到可见画布中心；失败诊断由实现方上报，成功后整片成为选中项。 */
   readonly insertMaterialLibraryFragment?: (fragmentId: string) => void;
   readonly getDocument: () => ScreenDocument | undefined;
+  /** 当前视口在画布坐标系中的可见区域；缺省时按整张画布处理。 */
+  readonly getVisibleCanvasBounds?: () =>
+    | {
+        readonly bottom: number;
+        readonly left: number;
+        readonly right: number;
+        readonly top: number;
+      }
+    | undefined;
   /** 当前画板是从画布时返回它；检查器据此在画布段之前给出从画布设置。 */
   readonly getArtboardSubCanvas?: () => ScreenSubCanvas | undefined;
   /** 起始页 id（页面设置里标出「当前起始页」）。 */
