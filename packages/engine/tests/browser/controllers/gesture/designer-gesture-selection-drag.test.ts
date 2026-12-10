@@ -603,6 +603,184 @@ describe('DesignerGestureController selection and drag', () => {
     ]);
   });
 
+  it('drags a layer whose type matches the active creation tool', () => {
+    vi.stubGlobal('Element', FakeElement);
+    vi.stubGlobal('HTMLElement', FakeElement);
+    const canvas = createCanvas();
+    const transactions: ScreenDocumentTransaction[] = [];
+    const textComponent = {
+      ...document().components[0]!,
+      id: 'text-1',
+      type: 'base.text',
+    };
+    const current = { ...document(), components: [textComponent] };
+    const material = new FakeElement();
+    material.dataset.baseScreenComponentId = 'text-1';
+    material.matches['[data-base-screen-component-id]'] = material;
+    canvas.registerMaterial('text-1', material);
+    const controller = new DesignerGestureController({
+      getActiveTool: () => 'text',
+      getCatalog: groupCatalog,
+      getDocument: () => current,
+      getInteraction: () => ({ selectedComponentIds: [], focusedComponentId: null }),
+      getToolMaterialTypes: () => ({ text: 'base.text' }),
+      getViewport: () => ({ zoom: 1, offset: { x: 0, y: 0 } }),
+      isHandActive: () => false,
+      panBy: () => undefined,
+      reduceSelection: () => undefined,
+      renderSelection: () => undefined,
+      reportTransaction: (transaction) => transactions.push(transaction),
+      snapCanvasSelection: (_bounds, translation) => translation,
+      snapCanvasPoint: (point) => point,
+      zoomBy: () => undefined,
+    });
+    controller.connect(canvas.canvas);
+
+    canvas.dispatch('pointerdown', {
+      pointerId: 1,
+      clientX: 10,
+      clientY: 20,
+      preventDefault: () => undefined,
+      target: material,
+    } as unknown as PointerEvent);
+    canvas.dispatch('pointermove', { pointerId: 1, clientX: 40, clientY: 50 } as PointerEvent);
+    expect(material.style.translate).toBe('30px 30px');
+
+    canvas.dispatch('pointerup', { pointerId: 1, clientX: 40, clientY: 50 } as PointerEvent);
+    expect(transactions).toEqual([
+      {
+        commands: [
+          {
+            type: 'update-components',
+            componentIds: ['text-1'],
+            patch: { position: { x: 40, y: 50 } },
+          },
+        ],
+      },
+    ]);
+  });
+
+  it('treats a layer of another type as blank and starts drawing with the active tool', () => {
+    vi.stubGlobal('Element', FakeElement);
+    vi.stubGlobal('HTMLElement', FakeElement);
+    const canvas = createCanvas();
+    const transactions: ScreenDocumentTransaction[] = [];
+    const material = new FakeElement();
+    material.dataset.baseScreenComponentId = 'rectangle-1';
+    material.matches['[data-base-screen-component-id]'] = material;
+    canvas.registerMaterial('rectangle-1', material);
+    const reduceSelection = vi.fn();
+    const controller = new DesignerGestureController({
+      getActiveTool: () => 'text',
+      getCatalog: groupCatalog,
+      getDocument: document,
+      getInteraction: () => ({ selectedComponentIds: [], focusedComponentId: null }),
+      getToolMaterialTypes: () => ({ text: 'base.text' }),
+      getViewport: () => ({ zoom: 1, offset: { x: 0, y: 0 } }),
+      isHandActive: () => false,
+      panBy: () => undefined,
+      reduceSelection,
+      renderSelection: () => undefined,
+      reportTransaction: (transaction) => transactions.push(transaction),
+      snapCanvasSelection: (_bounds, translation) => translation,
+      snapCanvasPoint: (point) => point,
+      zoomBy: () => undefined,
+    });
+    controller.connect(canvas.canvas);
+
+    canvas.dispatch('pointerdown', {
+      pointerId: 1,
+      clientX: 10,
+      clientY: 20,
+      preventDefault: () => undefined,
+      target: material,
+    } as unknown as PointerEvent);
+    canvas.dispatch('pointermove', { pointerId: 1, clientX: 60, clientY: 80 } as PointerEvent);
+    // 矩形既不被选中也不被拖动，指针拖动的是新文本的绘制预览。
+    expect(material.style.translate).toBeUndefined();
+    expect(canvas.preview()).toBeDefined();
+
+    canvas.dispatch('pointerup', { pointerId: 1, clientX: 60, clientY: 80 } as PointerEvent);
+    expect(reduceSelection).not.toHaveBeenCalled();
+    expect(transactions).toHaveLength(1);
+    const command = transactions[0]?.commands[0];
+    expect(command?.type).toBe('add-component');
+    expect(command).toMatchObject({
+      component: { type: 'base.text', position: { x: 10, y: 20 } },
+    });
+  });
+
+  it('drags only same-type layers when the active creation tool meets a mixed selection', () => {
+    vi.stubGlobal('Element', FakeElement);
+    vi.stubGlobal('HTMLElement', FakeElement);
+    const canvas = createCanvas();
+    const transactions: ScreenDocumentTransaction[] = [];
+    const textComponent = {
+      ...document().components[0]!,
+      id: 'text-1',
+      type: 'base.text',
+    };
+    const rectangleComponent = {
+      ...document().components[0]!,
+      id: 'rectangle-2',
+      position: { x: 50, y: 60 },
+      zIndex: 1,
+    };
+    const current = { ...document(), components: [textComponent, rectangleComponent] };
+    const textMaterial = new FakeElement();
+    textMaterial.dataset.baseScreenComponentId = 'text-1';
+    textMaterial.matches['[data-base-screen-component-id]'] = textMaterial;
+    canvas.registerMaterial('text-1', textMaterial);
+    const rectangleMaterial = new FakeElement();
+    rectangleMaterial.dataset.baseScreenComponentId = 'rectangle-2';
+    canvas.registerMaterial('rectangle-2', rectangleMaterial);
+    const controller = new DesignerGestureController({
+      getActiveTool: () => 'text',
+      getCatalog: groupCatalog,
+      getDocument: () => current,
+      getInteraction: () => ({
+        selectedComponentIds: ['text-1', 'rectangle-2'],
+        focusedComponentId: 'text-1',
+      }),
+      getToolMaterialTypes: () => ({ text: 'base.text' }),
+      getViewport: () => ({ zoom: 1, offset: { x: 0, y: 0 } }),
+      isHandActive: () => false,
+      panBy: () => undefined,
+      reduceSelection: () => undefined,
+      renderSelection: () => undefined,
+      reportTransaction: (transaction) => transactions.push(transaction),
+      snapCanvasSelection: (_bounds, translation) => translation,
+      snapCanvasPoint: (point) => point,
+      zoomBy: () => undefined,
+    });
+    controller.connect(canvas.canvas);
+
+    canvas.dispatch('pointerdown', {
+      pointerId: 1,
+      clientX: 10,
+      clientY: 20,
+      preventDefault: () => undefined,
+      target: textMaterial,
+    } as unknown as PointerEvent);
+    canvas.dispatch('pointermove', { pointerId: 1, clientX: 40, clientY: 50 } as PointerEvent);
+
+    expect(textMaterial.style.translate).toBe('30px 30px');
+    expect(rectangleMaterial.style.translate).toBeUndefined();
+    canvas.dispatch('pointerup', { pointerId: 1, clientX: 40, clientY: 50 } as PointerEvent);
+
+    expect(transactions).toEqual([
+      {
+        commands: [
+          {
+            type: 'update-components',
+            componentIds: ['text-1'],
+            patch: { position: { x: 40, y: 50 } },
+          },
+        ],
+      },
+    ]);
+  });
+
   it('commits dragged positions on a 1px grid, correcting fractional starts', () => {
     vi.stubGlobal('Element', FakeElement);
     vi.stubGlobal('HTMLElement', FakeElement);

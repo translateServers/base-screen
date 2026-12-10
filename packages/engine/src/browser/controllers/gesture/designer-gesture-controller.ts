@@ -6,7 +6,7 @@ import {
 } from '@base-screen/core';
 import type { BaseScreenTransformHandle } from '../../../common/operations/element/designer-transform.js';
 import { selectedComponents } from '../../../common/operations/selection/designer-selection.js';
-import { DesignerCreateGesture } from './designer-create-gesture.js';
+import { DesignerCreateGesture, type DesignerCreateTool } from './designer-create-gesture.js';
 import { DesignerDragGesture } from './designer-drag-gesture.js';
 import type { DesignerGestureCallbacks } from './designer-gesture-callbacks.js';
 import { DesignerGestureEnvironment } from './designer-gesture-environment.js';
@@ -187,7 +187,12 @@ export class DesignerGestureController {
       return;
     }
     const create = this.#create.getTool();
-    if (create !== undefined && target.closest('[data-base-screen-component-id]') === null) {
+    if (
+      create !== undefined &&
+      !this.isComponentOperableByCreateTool(document, target, event, create)
+    ) {
+      // 创建工具只操作同物料类型的图层：命中其他类型或锁定图层时按空白处理，
+      // 直接在指针处开始绘制，避免文本/矩形/椭圆工具误选、误拖异类图层。
       this.#create.start(event, create);
       return;
     }
@@ -248,9 +253,13 @@ export class DesignerGestureController {
     }
     const interaction = this.callbacks.getInteraction();
     const selected = selectedComponents(document, interaction.selectedComponentIds);
-    const components = interaction.selectedComponentIds.includes(component.id)
-      ? selected
-      : [component];
+    // 创建工具只能拖动同物料类型的图层：混选时把可操作集合收敛到本工具类型，
+    // 避免拖动一个文本时把同时选中的矩形一起带走。
+    const operable =
+      create === undefined
+        ? selected
+        : selected.filter((item) => item.type === create.materialType);
+    const components = operable.some((item) => item.id === component.id) ? operable : [component];
     if (
       components.length === 0 ||
       new Set(components.map((item) => item.parentId)).size !== 1 ||
@@ -258,15 +267,45 @@ export class DesignerGestureController {
     ) {
       return;
     }
-    if (!interaction.selectedComponentIds.includes(component.id)) {
+    if (
+      !interaction.selectedComponentIds.includes(component.id) ||
+      components.length !== selected.length
+    ) {
       this.callbacks.reduceSelection({
         type: 'replace-selection',
-        componentIds: [component.id],
+        componentIds: components.map((item) => item.id),
         focusedComponentId: component.id,
       });
     }
     event.preventDefault();
     this.#drag.start(event, components, false, component.id);
+  }
+
+  /**
+   * 当前创建工具（文本/矩形/椭圆/图片）能否操作指针命中的图层。
+   *
+   * 命中必须解析到当前编辑层级下真正会被选中的那个图层（组内递归返回直接子级），
+   * 且物料类型与工具一致、未锁定。返回 false 时按空白处理，开始绘制新组件；
+   * 这样异类图层不会被选中或拖拽，锁定背景也不会吞掉整张画布的创建手势。
+   */
+  private isComponentOperableByCreateTool(
+    document: ScreenDocument,
+    target: Element,
+    event: PointerEvent,
+    create: DesignerCreateTool,
+  ): boolean {
+    const material = target.closest<HTMLElement>('[data-base-screen-component-id]');
+    const hitId =
+      material?.dataset.baseScreenComponentId ?? this.thinComponentHitId(document, event);
+    if (hitId === undefined) return false;
+    const selectableId = this.#groupEditing.selectableComponentId(document, hitId);
+    if (selectableId === null) return false;
+    const component = document.components.find((item) => item.id === selectableId);
+    return (
+      component !== undefined &&
+      component.type === create.materialType &&
+      !isScreenComponentEffectivelyLocked(document, component.id)
+    );
   }
 
   /** 指针位置下最上层的可见组件（几何命中，不看 DOM）。 */
