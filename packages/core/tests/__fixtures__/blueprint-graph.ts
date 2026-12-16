@@ -109,14 +109,18 @@ function triggerEndpoint(trigger: ScreenBlueprintTrigger): {
       port: 'state-changed',
     };
   }
-  return {
-    node: {
-      kind: 'variable',
-      id: `variable:${trigger.variableId}`,
-      variableId: trigger.variableId,
-    },
-    port: 'data-updated',
-  };
+  if (trigger.type === 'variable-event') {
+    return {
+      node: {
+        kind: 'variable',
+        id: `variable:${trigger.variableId}`,
+        variableId: trigger.variableId,
+      },
+      port: 'data-updated',
+    };
+  }
+  return { node: { kind: 'request-data', id: trigger.nodeId }, port: trigger.outcome };
+
 }
 
 function actionEndpoint(action: ScreenBlueprintAction): {
@@ -139,6 +143,12 @@ function actionEndpoint(action: ScreenBlueprintAction): {
         },
         port: action.operation,
         fields: action.transition === undefined ? {} : { transition: action.transition },
+      };
+    case 'request-data':
+      return {
+        node: { kind: 'request-data', id: action.nodeId, dataSourceId: action.dataSourceId, parameters: action.parameters },
+        port: 'execute',
+        fields: {},
       };
     case 'request-component-data':
       return {

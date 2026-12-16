@@ -89,6 +89,16 @@ function cloneAction(action: ScreenBlueprintAction): ScreenBlueprintAction {
     case 'page-navigation':
     case 'component-state':
       return { ...action };
+    case 'request-data':
+      return {
+        ...action,
+        parameters: Object.fromEntries(
+          Object.entries(action.parameters).map(([name, expression]) => [
+            name,
+            cloneExpression(expression),
+          ]),
+        ),
+      };
     case 'canvas-visibility':
       return action.payload === undefined
         ? { ...action }

@@ -17,6 +17,7 @@ import type { ScreenBlueprintRule } from '@base-screen/contracts';
 import { ScreenCanvas } from '@base-screen/contracts';
 import type { ScreenCanvasBackground } from '@base-screen/contracts';
 import type { ScreenCanvasBackgroundImageFit } from '@base-screen/contracts';
+import type { ScreenCanvasScope } from '@base-screen/contracts';
 import type { ScreenComponentDataSource } from '@base-screen/contracts';
 import { ScreenComponentNode } from '@base-screen/contracts';
 import type { ScreenComponentStates } from '@base-screen/contracts';
@@ -829,6 +830,17 @@ export type ScreenDocumentCommand = {
     readonly parentId: string | null;
 } | {
     readonly type: 'replace-blueprint';
+    readonly blueprint: ScreenBlueprint;
+} | {
+    readonly type: 'replace-canvas-scopes';
+    readonly canvasScopes: readonly ScreenCanvasScope[];
+} | {
+    readonly type: 'replace-canvas-scope-blueprint';
+    readonly scopeId: string;
+    readonly blueprint: ScreenBlueprint;
+} | {
+    readonly type: 'replace-sub-canvas-blueprint';
+    readonly canvasId: string;
     readonly blueprint: ScreenBlueprint;
 } | {
     readonly type: 'replace-data-sources';

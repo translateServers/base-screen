@@ -134,6 +134,12 @@ function applyValidatedCommand(
       return applyReparentComponentsCommand(document, command.componentIds, command.parentId);
     case 'replace-blueprint':
       return applyBlueprint(document, command.blueprint);
+    case 'replace-canvas-scopes':
+      return applyCanvasScopes(document, command.canvasScopes);
+    case 'replace-canvas-scope-blueprint':
+      return applyCanvasScopeBlueprint(document, command.scopeId, command.blueprint);
+    case 'replace-sub-canvas-blueprint':
+      return applySubCanvasBlueprint(document, command.canvasId, command.blueprint);
     case 'replace-data-sources':
       return applyReplaceDataSourcesCommand(document, command.dataSources);
     case 'replace-variables':
@@ -280,6 +286,93 @@ function applySubCanvases(
     return screenCommandSuccess(document, []);
   }
   return finalizeScreenCommand(document, next as ScreenDocument, []);
+}
+
+function applyCanvasScopes(document: ScreenDocument, canvasScopes: unknown): ScreenCommandResult {
+  if (!Array.isArray(canvasScopes)) {
+    return screenCommandFailure(
+      document,
+      invalidScreenCommand('Canvas scopes must be an array.', ['canvasScopes']),
+    );
+  }
+  if (screenJsonEquals(document.canvasScopes ?? [], canvasScopes))
+    return screenCommandSuccess(document, []);
+  const next = { ...document } as { canvasScopes?: unknown };
+  if (canvasScopes.length === 0) delete next.canvasScopes;
+  else next.canvasScopes = canvasScopes;
+  return finalizeScreenCommand(document, next as ScreenDocument, []);
+}
+
+function applyCanvasScopeBlueprint(
+  document: ScreenDocument,
+  scopeId: unknown,
+  blueprint: unknown,
+): ScreenCommandResult {
+  if (
+    typeof scopeId !== 'string' ||
+    !isRecord(blueprint) ||
+    !Array.isArray(blueprint.nodes) ||
+    !Array.isArray(blueprint.edges)
+  ) {
+    return screenCommandFailure(
+      document,
+      invalidScreenCommand('Canvas scope blueprint command is invalid.', ['blueprint']),
+    );
+  }
+  const scopes = document.canvasScopes ?? [];
+  const index = scopes.findIndex((scope) => scope.id === scopeId);
+  if (index < 0) {
+    return screenCommandFailure(
+      document,
+      screenCommandDiagnostic(
+        'CORE_COMMAND_TARGET_MISSING',
+        ['scopeId'],
+        'Canvas scope target does not exist.',
+      ),
+    );
+  }
+  if (screenJsonEquals(scopes[index]!.blueprint ?? { nodes: [], edges: [] }, blueprint)) {
+    return screenCommandSuccess(document, []);
+  }
+  const canvasScopes = scopes.map((scope, at) => (at === index ? { ...scope, blueprint } : scope));
+  return finalizeScreenCommand(document, { ...document, canvasScopes }, []);
+}
+
+function applySubCanvasBlueprint(
+  document: ScreenDocument,
+  canvasId: unknown,
+  blueprint: unknown,
+): ScreenCommandResult {
+  if (
+    typeof canvasId !== 'string' ||
+    !isRecord(blueprint) ||
+    !Array.isArray(blueprint.nodes) ||
+    !Array.isArray(blueprint.edges)
+  ) {
+    return screenCommandFailure(
+      document,
+      invalidScreenCommand('Sub-canvas blueprint command is invalid.', ['blueprint']),
+    );
+  }
+  const canvases = document.subCanvases ?? [];
+  const index = canvases.findIndex((canvas) => canvas.id === canvasId);
+  if (index < 0) {
+    return screenCommandFailure(
+      document,
+      screenCommandDiagnostic(
+        'CORE_COMMAND_TARGET_MISSING',
+        ['canvasId'],
+        'Sub-canvas blueprint target does not exist.',
+      ),
+    );
+  }
+  if (screenJsonEquals(canvases[index]!.blueprint ?? { nodes: [], edges: [] }, blueprint)) {
+    return screenCommandSuccess(document, []);
+  }
+  const subCanvases = canvases.map((canvas, at) =>
+    at === index ? { ...canvas, blueprint } : canvas,
+  );
+  return finalizeScreenCommand(document, { ...document, subCanvases }, []);
 }
 
 function applyBlueprint(document: ScreenDocument, blueprint: unknown): ScreenCommandResult {

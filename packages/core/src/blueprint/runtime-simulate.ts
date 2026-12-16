@@ -75,6 +75,12 @@ export interface ScreenBlueprintSimulation {
   /** 请求类动作登记的变量 / 组件（只登记，不发出）。 */
   readonly variableRequests: readonly string[];
   readonly componentDataRequests: readonly string[];
+  /** Request nodes are recorded without calling the host port during design-time simulation. */
+  readonly dataRequests: readonly {
+    readonly nodeId: string;
+    readonly dataSourceId: string;
+    readonly parameters: ScreenJsonObject;
+  }[];
 }
 
 export function simulateScreenBlueprint(
@@ -94,6 +100,7 @@ export function simulateScreenBlueprint(
   const visibility = new Map<string, boolean>();
   const variableRequests: string[] = [];
   const componentDataRequests: string[] = [];
+  const dataRequests: ScreenBlueprintSimulation['dataRequests'][number][] = [];
   const openPopups = new Set<string>();
   const pageIds = (document.subCanvases ?? [])
     .filter((canvas) => canvas.display === 'page')
@@ -180,6 +187,7 @@ export function simulateScreenBlueprint(
     }
     variableRequests.push(...traced.value.variableRequests);
     componentDataRequests.push(...traced.value.componentDataRequests);
+    dataRequests.push(...traced.value.dataRequests);
     for (const effect of traced.value.canvasEffects) {
       if (effect.type === 'page-navigation') {
         if (effect.operation === 'back') {
@@ -246,6 +254,7 @@ export function simulateScreenBlueprint(
       currentPageId: currentPage,
       variableRequests,
       componentDataRequests,
+      dataRequests,
     },
     diagnostics: [],
   };

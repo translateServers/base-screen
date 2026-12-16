@@ -302,7 +302,14 @@ export function applyReparentComponentsCommand(
       components: document.components.map((component) => {
         if (!changedSet.has(component.id)) return component;
         if (parentId === null) return { ...component, parentId };
-        const { canvasId: _canvasId, belowSubCanvas: _below, ...rest } = component;
+        // 画布归属与作用域只写在根组件上：挂到某个父组件下时随之摘掉
+        // `canvasId` / `scopeId` / `belowSubCanvas`，子组件继承根组件的画布与作用域。
+        const {
+          canvasId: _canvasId,
+          scopeId: _scopeId,
+          belowSubCanvas: _below,
+          ...rest
+        } = component;
         return { ...rest, parentId };
       }),
     },
@@ -339,6 +346,7 @@ export function applyMoveComponentsCommand(
       ),
     );
   }
+  const targetScopeId = target?.scopeId;
   const targets = canonicalTargetIds(document, componentIds);
   if (targets === undefined) {
     return screenCommandFailure(
@@ -374,12 +382,17 @@ export function applyMoveComponentsCommand(
   const changed: string[] = [];
   const components = document.components.map((component) => {
     if (!targetSet.has(component.id)) return component;
-    if ((component.canvasId ?? null) === canvasId) return component;
-    const { canvasId: _canvasId, belowSubCanvas: _below, ...rest } = component;
-    let next: typeof component =
-      canvasId === null
-        ? { ...rest, ...(component.belowSubCanvas === true ? { belowSubCanvas: true } : {}) }
-        : { ...rest, canvasId };
+    if ((component.canvasId ?? null) === canvasId && component.scopeId === targetScopeId)
+      return component;
+    const { canvasId: _canvasId, scopeId: _scopeId, belowSubCanvas: _below, ...rest } = component;
+    let next: typeof component = {
+      ...rest,
+      ...(canvasId === null ? {} : { canvasId }),
+      ...(targetScopeId === undefined ? {} : { scopeId: targetScopeId }),
+      ...(canvasId === null && component.belowSubCanvas === true && targetScopeId === undefined
+        ? { belowSubCanvas: true as const }
+        : {}),
+    };
     if (target?.display === 'popup') {
       const x = clamp(component.position.x, 0, Math.max(0, target.width - component.size.width));
       const y = clamp(component.position.y, 0, Math.max(0, target.height - component.size.height));

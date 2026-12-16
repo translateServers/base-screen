@@ -64,6 +64,19 @@ export interface ScreenBlueprintComponentStateEvent {
   readonly payload: ScreenJsonValue;
 }
 
+export interface ScreenBlueprintRequestDataResultEvent {
+  readonly type: 'request-data-result';
+  readonly nodeId: string;
+  readonly outcome: 'success' | 'failure';
+  readonly payload: ScreenJsonValue;
+}
+
+export interface ScreenBlueprintDataRequest {
+  readonly nodeId: string;
+  readonly dataSourceId: string;
+  readonly parameters: ScreenJsonObject;
+}
+
 export type ScreenBlueprintEvent =
   | ScreenBlueprintComponentStateEvent
   | ScreenBlueprintMaterialEvent
@@ -71,7 +84,8 @@ export type ScreenBlueprintEvent =
   | ScreenBlueprintLifecycleEvent
   | ScreenBlueprintTimerEvent
   | ScreenBlueprintCanvasEvent
-  | ScreenBlueprintPageChangedEvent;
+  | ScreenBlueprintPageChangedEvent
+  | ScreenBlueprintRequestDataResultEvent;
 
 export interface ScreenBlueprintCapabilityIndex {
   readonly hasBlueprintCapability: (id: string) => boolean;
@@ -93,6 +107,7 @@ export interface ScreenBlueprintDispatchResult {
   readonly stateEffects: readonly ScreenBlueprintStateEffect[];
   readonly variableRequests: readonly string[];
   readonly componentDataRequests: readonly string[];
+  readonly dataRequests: readonly ScreenBlueprintDataRequest[];
 }
 
 export interface ScreenBlueprintVisibilityEffect {
@@ -154,6 +169,17 @@ export interface ScreenBlueprintRequestComponentDataActionTrace {
   /** 执行该动作的连线。 */
   readonly edgeId: string;
   readonly componentId: string;
+  readonly output: ScreenJsonValue;
+  readonly detached: ScreenJsonObject;
+}
+
+export interface ScreenBlueprintRequestDataActionTrace {
+  readonly type: 'request-data';
+  readonly actionIndex: number;
+  readonly edgeId: string;
+  readonly nodeId: string;
+  readonly dataSourceId: string;
+  readonly parameterNames: readonly string[];
   readonly output: ScreenJsonValue;
   readonly detached: ScreenJsonObject;
 }
@@ -226,6 +252,7 @@ export type ScreenBlueprintActionTrace =
   | ScreenBlueprintSetVariableActionTrace
   | ScreenBlueprintRequestVariableActionTrace
   | ScreenBlueprintRequestComponentDataActionTrace
+  | ScreenBlueprintRequestDataActionTrace
   | ScreenBlueprintEmitHostEventActionTrace
   | ScreenBlueprintHostActionTrace
   | ScreenBlueprintComponentVisibilityActionTrace

@@ -35,6 +35,115 @@ describe('applyScreenDocumentCommand', () => {
     }
   });
 
+  it('replaces a scoped blueprint without changing the screen blueprint', () => {
+    const document = makeDocument({
+      components: [
+        makeComponent({ id: 'host' }),
+        makeComponent({ id: 'local', canvasId: 'local-page', scopeId: 'scope-a' }),
+      ],
+      subCanvases: [{ id: 'local-page', name: 'Local', display: 'page', scopeId: 'scope-a' }],
+      canvasScopes: [
+        {
+          id: 'scope-a',
+          ownerComponentId: 'host',
+          canvas: { width: 300, height: 180, backgroundColor: 'transparent' },
+          startCanvasId: 'local-page',
+          blueprint: { nodes: [], edges: [] },
+        },
+      ],
+    });
+    const blueprint = {
+      nodes: [{ kind: 'component' as const, id: 'local-node', componentId: 'local' }],
+      edges: [],
+    };
+    const result = applyScreenDocumentCommand(document, {
+      type: 'replace-canvas-scope-blueprint',
+      scopeId: 'scope-a',
+      blueprint,
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.document.blueprint).toEqual(document.blueprint);
+    expect(result.document.canvasScopes?.[0]?.blueprint).toEqual(blueprint);
+  });
+
+  it('replaces a target blueprint without changing the main blueprint or target geometry', () => {
+    const document = makeDocument({
+      subCanvases: [
+        {
+          id: 'details',
+          name: 'Details',
+          display: 'popup',
+          width: 640,
+          height: 400,
+          backgroundColor: '#111111',
+          borderRadius: 8,
+          maskColor: 'rgba(0, 0, 0, 0.5)',
+          closeOnMaskClick: true,
+          closeOnEscape: true,
+          placement: { anchor: 'top-right', offsetX: -12, offsetY: 24 },
+        },
+      ],
+    });
+    const blueprint = {
+      nodes: [{ kind: 'lifecycle' as const, id: 'target-ready' }],
+      edges: [],
+    };
+    const result = applyScreenDocumentCommand(document, {
+      type: 'replace-sub-canvas-blueprint',
+      canvasId: 'details',
+      blueprint,
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.document.blueprint).toEqual(document.blueprint);
+    expect(result.document.subCanvases?.[0]).toMatchObject({
+      blueprint,
+      width: 640,
+      height: 400,
+      placement: { anchor: 'top-right', offsetX: -12, offsetY: 24 },
+    });
+  });
+
+  it('moves root components between canvas scopes with their target scope identity', () => {
+    const document = makeDocument({
+      components: [
+        makeComponent({ id: 'host-a' }),
+        makeComponent({ id: 'host-b' }),
+        makeComponent({ id: 'moving', canvasId: 'page-a', scopeId: 'scope-a' }),
+      ],
+      subCanvases: [
+        { id: 'page-a', name: 'A', display: 'page', scopeId: 'scope-a' },
+        { id: 'page-b', name: 'B', display: 'page', scopeId: 'scope-b' },
+      ],
+      canvasScopes: [
+        {
+          id: 'scope-a',
+          ownerComponentId: 'host-a',
+          canvas: { width: 300, height: 180, backgroundColor: 'transparent' },
+          startCanvasId: 'page-a',
+        },
+        {
+          id: 'scope-b',
+          ownerComponentId: 'host-b',
+          canvas: { width: 300, height: 180, backgroundColor: 'transparent' },
+          startCanvasId: 'page-b',
+        },
+      ],
+    });
+    const moved = applyScreenDocumentCommand(document, {
+      type: 'move-components',
+      componentIds: ['moving'],
+      canvasId: 'page-b',
+    });
+    expect(moved.ok).toBe(true);
+    if (moved.ok)
+      expect(moved.document.components.find((item) => item.id === 'moving')).toMatchObject({
+        canvasId: 'page-b',
+        scopeId: 'scope-b',
+      });
+  });
+
   it('returns the original document when one target is missing', () => {
     const document = documentWithComponents();
     const result = applyScreenDocumentCommand(document, {
@@ -156,6 +265,39 @@ describe('applyScreenDocumentCommand', () => {
       expect(result.document.components[1]?.parentId).toBe('group');
       expect(result.document.components[0]?.position).toEqual(document.components[0]?.position);
     }
+  });
+
+  it('strips canvas and scope ownership when reparenting into a container', () => {
+    const document = makeDocument({
+      components: [
+        makeComponent({ id: 'host' }),
+        makeComponent({ id: 'moved', canvasId: 'local-page', scopeId: 'scope-a' }),
+      ],
+      subCanvases: [{ id: 'local-page', name: 'Local', display: 'page', scopeId: 'scope-a' }],
+      canvasScopes: [
+        {
+          id: 'scope-a',
+          ownerComponentId: 'host',
+          canvas: { width: 300, height: 180, backgroundColor: 'transparent' },
+          startCanvasId: 'local-page',
+        },
+      ],
+    });
+
+    const result = applyScreenDocumentCommand(document, {
+      type: 'reparent-components',
+      componentIds: ['moved'],
+      parentId: 'host',
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.document.components.find((item) => item.id === 'moved')).toMatchObject({
+      parentId: 'host',
+    });
+    const moved = result.document.components.find((item) => item.id === 'moved');
+    expect(moved?.canvasId).toBeUndefined();
+    expect(moved?.scopeId).toBeUndefined();
   });
 
   it('permits reparenting hidden components without changing canvas coordinates', () => {

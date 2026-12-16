@@ -4,6 +4,7 @@ import type {
   ScreenBlueprintNode,
   ScreenCanvasBackground,
   ScreenCanvasBackgroundImageFit,
+  ScreenCanvasScope,
   ScreenComponentDataSource,
   ScreenComponentNode,
   ScreenComponentStates,
@@ -49,6 +50,20 @@ export type ScreenDocumentCommand =
       readonly parentId: string | null;
     }
   | { readonly type: 'replace-blueprint'; readonly blueprint: ScreenBlueprint }
+  | {
+      readonly type: 'replace-canvas-scopes';
+      readonly canvasScopes: readonly ScreenCanvasScope[];
+    }
+  | {
+      readonly type: 'replace-canvas-scope-blueprint';
+      readonly scopeId: string;
+      readonly blueprint: ScreenBlueprint;
+    }
+  | {
+      readonly type: 'replace-sub-canvas-blueprint';
+      readonly canvasId: string;
+      readonly blueprint: ScreenBlueprint;
+    }
   | {
       readonly type: 'replace-data-sources';
       readonly dataSources: readonly ScreenDataSource[];

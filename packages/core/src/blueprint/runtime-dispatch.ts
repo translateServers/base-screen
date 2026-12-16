@@ -8,7 +8,7 @@ import {
   type ScreenJsonValue,
   type ScreenParseResult,
 } from '@base-screen/contracts';
-import { cloneObject, evaluateCondition, evaluateExpression } from './runtime-json.js';
+import { cloneObject, evaluateCondition, evaluateExpression, failure } from './runtime-json.js';
 import type {
   ScreenBlueprintActionTrace,
   ScreenBlueprintCanvasEffect,
@@ -53,6 +53,7 @@ interface RuleOutputs {
   readonly stateEffects: ScreenBlueprintStateEffect[];
   readonly variableRequests: string[];
   readonly componentDataRequests: string[];
+  readonly dataRequests: import('./runtime-types.js').ScreenBlueprintDataRequest[];
   readonly conditions: ScreenBlueprintConditionTrace[];
   readonly actions: ScreenBlueprintActionTrace[];
 }
@@ -80,6 +81,7 @@ function evaluateScreenBlueprintEvent(
   const stateEffects: ScreenBlueprintStateEffect[] = [];
   const variableRequests: string[] = [];
   const componentDataRequests: string[] = [];
+  const dataRequests: import('./runtime-types.js').ScreenBlueprintDataRequest[] = [];
   const ruleTraces: ScreenBlueprintRuleTrace[] = [];
   for (const [ruleIndex, rule] of plan.rules.entries()) {
     if (!triggerMatches(rule.trigger, event)) {
@@ -103,6 +105,7 @@ function evaluateScreenBlueprintEvent(
       stateEffects: [],
       variableRequests: [],
       componentDataRequests: [],
+      dataRequests: [],
       conditions: [],
       actions: [],
     };
@@ -116,6 +119,7 @@ function evaluateScreenBlueprintEvent(
     stateEffects.push(...outputs.stateEffects);
     variableRequests.push(...outputs.variableRequests);
     componentDataRequests.push(...outputs.componentDataRequests);
+    dataRequests.push(...outputs.dataRequests);
     if (withTrace) {
       ruleTraces.push({
         ruleId: rule.id,
@@ -135,6 +139,7 @@ function evaluateScreenBlueprintEvent(
     stateEffects,
     variableRequests,
     componentDataRequests,
+    dataRequests,
   };
   return {
     ok: true,
@@ -296,6 +301,37 @@ function runAction(
     }
     return undefined;
   }
+  if (action.type === 'request-data') {
+    const parameters: Record<string, ScreenJsonValue> = {};
+    for (const [name, expression] of Object.entries(action.parameters)) {
+      const evaluated = evaluateExpression(expression, payload, outputs.variables);
+      if (!evaluated.ok) return evaluated;
+      parameters[name] = evaluated.value;
+    }
+    const parsed = parseScreenJsonValue(parameters, { maxBytes: 64 * 1024 });
+    if (!parsed.ok || parsed.value === null || Array.isArray(parsed.value) || typeof parsed.value !== 'object') {
+      return failure('BLUEPRINT_EXPRESSION_INVALID', 'Blueprint request parameters are invalid.');
+    }
+    outputs.dataRequests.push({
+      nodeId: action.nodeId,
+      dataSourceId: action.dataSourceId,
+      parameters: parsed.value as ScreenJsonObject,
+    });
+    if (withTrace) {
+      const parameterNames = Object.keys(parameters).sort();
+      outputs.actions.push({
+        type: 'request-data',
+        actionIndex,
+        edgeId,
+        nodeId: action.nodeId,
+        dataSourceId: action.dataSourceId,
+        parameterNames,
+        output: { nodeId: action.nodeId, dataSourceId: action.dataSourceId, parameterNames },
+        detached: { type: 'request-data', actionIndex, nodeId: action.nodeId, dataSourceId: action.dataSourceId, parameterNames },
+      });
+    }
+    return undefined;
+  }
   const expression = action.type === 'set-variable' ? action.value : action.payload;
   const value = evaluateExpression(expression, payload, outputs.variables);
   if (!value.ok) return value;
@@ -358,23 +394,47 @@ function triggerMatches(
   trigger: ScreenBlueprintRule['trigger'],
   event: ScreenBlueprintEvent,
 ): boolean {
-  const eventType = event.type ?? 'material-event';
-  if (trigger.type !== eventType || trigger.eventName !== event.name) return false;
-  return trigger.type === 'material-event' && 'componentId' in event
-    ? trigger.componentId === event.componentId
-    : trigger.type === 'variable-event' && event.type === 'variable-event'
-      ? trigger.variableId === event.variableId
-      : trigger.type === 'lifecycle' && event.type === 'lifecycle'
-        ? true
-        : trigger.type === 'timer' && event.type === 'timer'
-          ? trigger.intervalSeconds === event.intervalSeconds
-          : trigger.type === 'canvas-event' && event.type === 'canvas-event'
-            ? trigger.canvasId === event.canvasId
-            : trigger.type === 'page-changed' && event.type === 'page-changed'
-              ? true
-              : trigger.type === 'component-state-changed' &&
-                event.type === 'component-state-changed' &&
-                trigger.componentId === event.componentId;
+  if (event.type === 'request-data-result') {
+    return (trigger.type === 'request-data-result' && trigger.nodeId === event.nodeId && trigger.outcome === event.outcome);
+  }
+  if (trigger.type === 'request-data-result') return false;
+  switch (trigger.type) {
+    case 'material-event':
+      return (
+        (event.type ?? 'material-event') === 'material-event' &&
+        trigger.eventName === event.name &&
+        'componentId' in event &&
+        trigger.componentId === event.componentId
+      );
+    case 'variable-event':
+      return (
+        event.type === 'variable-event' &&
+        trigger.eventName === event.name &&
+        trigger.variableId === event.variableId
+      );
+    case 'lifecycle':
+      return event.type === 'lifecycle' && trigger.eventName === event.name;
+    case 'timer':
+      return (
+        event.type === 'timer' &&
+        trigger.eventName === event.name &&
+        trigger.intervalSeconds === event.intervalSeconds
+      );
+    case 'canvas-event':
+      return (
+        event.type === 'canvas-event' &&
+        trigger.eventName === event.name &&
+        trigger.canvasId === event.canvasId
+      );
+    case 'page-changed':
+      return event.type === 'page-changed' && trigger.eventName === event.name;
+    case 'component-state-changed':
+      return (
+        event.type === 'component-state-changed' &&
+        trigger.eventName === event.name &&
+        trigger.componentId === event.componentId
+      );
+  }
 }
 
 function indexedFailure<T>(
