@@ -446,6 +446,42 @@ describe('DesignerLayersController', () => {
     expect(locateComponent).toHaveBeenCalledWith('middle');
   });
 
+  it('keeps the viewport still when selecting an off-screen layer from the tree', () => {
+    vi.stubGlobal('HTMLElement', FakeElement);
+    vi.stubGlobal('Element', FakeElement);
+    const locateComponent = vi.fn();
+    const controller = new DesignerLayersController({
+      emitDiagnostics: () => undefined,
+      executeTransaction: () => ({ ok: true, value: document, diagnostics: [] }),
+      getCatalog: () => undefined,
+      getDocument: () => document,
+      getInteraction: () => ({ selectedComponentIds: [], focusedComponentId: null }),
+      locateComponent,
+      reduceSelection: () => undefined,
+    });
+    const layers = new FakeElement();
+    const row = new FakeElement();
+    row.dataset.layerSelect = 'offscreen';
+    row.matches['[data-layer-select]'] = row;
+    row.matches['[data-layers]'] = layers;
+
+    expect(
+      controller.onClick({
+        target: row,
+        altKey: false,
+        button: 0,
+        ctrlKey: false,
+        detail: 1,
+        metaKey: false,
+        preventDefault: () => undefined,
+        shiftKey: false,
+        timeStamp: 1,
+      } as unknown as MouseEvent),
+    ).toBe(true);
+    // 画布不跟随选区跳动；目标在视窗外时由画布边缘的方向箭头提示。
+    expect(locateComponent).not.toHaveBeenCalled();
+  });
+
   it('R4 keeps keyboard tree movement on the shared selection path', () => {
     vi.stubGlobal('HTMLButtonElement', FakeButton);
     const actions: unknown[] = [];
@@ -1041,6 +1077,35 @@ describe('DesignerLayersController', () => {
       expect(state.controller.onDragStart({ target: control } as unknown as DragEvent)).toBe(false);
       expect(state.controller.draggedId).toBeUndefined();
     }
+  });
+
+  it('cancels the row drag when the press started on a row control', () => {
+    vi.stubGlobal('HTMLElement', FakeElement);
+    vi.stubGlobal('Element', FakeElement);
+    const state = createController(
+      createDocument([
+        component('group', null, 1, { type: 'base.container' }),
+        component('child', 'group', 0),
+      ]),
+    );
+    // 浏览器里 dragstart.target 是被拖的整行，而不是按下处的箭头按钮。
+    const row = layerRow('group');
+    const caret = layerRow('group');
+    caret.matches['[data-layer-collapse]'] = caret;
+
+    state.controller.onPointerDown({ target: caret } as unknown as PointerEvent);
+    let prevented = false;
+    expect(
+      state.controller.onDragStart({
+        target: row,
+        preventDefault: () => {
+          prevented = true;
+        },
+      } as unknown as DragEvent),
+    ).toBe(true);
+
+    expect(prevented).toBe(true);
+    expect(state.controller.draggedId).toBeUndefined();
   });
 
   it('selects the right-clicked row unless it is already part of the selection', () => {

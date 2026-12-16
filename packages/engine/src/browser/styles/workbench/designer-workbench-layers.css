@@ -243,44 +243,18 @@
   outline: none;
 }
 
-/* 行首类型图标：22px 色块，色相由 type 稳定派生；底色跟着色相走，选中行收进强调色。 */
-.layer-glyph {
-  display: inline-grid;
-  width: 22px;
-  height: 22px;
-  flex: 0 0 22px;
-  place-items: center;
-  border-radius: var(--designer-radius-3);
-  background: color-mix(in oklab, currentColor 12%, transparent);
-  color: oklch(0.56 0.13 var(--layer-hue, 258));
-  transition:
-    color var(--designer-motion),
-    background-color var(--designer-motion);
-}
-
-.layer-select .layer-glyph svg {
-  width: 13px;
-  height: 13px;
-}
+/* 行首类型色块与文字层级由 chrome 层共享列表行部件提供，本文件只保留图层树专属排版。 */
 
 /* 行尾状态开关的显隐、悬停与警示色都在 chrome 层。 */
 
 /* 行内控件按压不缩放：小尺寸图标按钮的 scale 按压反馈会产生视觉抖动。 */
 /* 弹性宽度由两行正文容器承担：副行不得把名称挤到不可读。 */
 .layer-copy {
-  display: grid;
   flex: 1 1 auto;
-  min-width: 0;
-  align-content: center;
-  gap: 0;
 }
 
 .layer-name {
-  min-width: 0;
-  overflow: hidden;
-  font: var(--designer-font);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  cursor: default;
 }
 
 /* 搜索命中：只提高命中片段的对比度，不加粗（加粗会改变行宽，长列表里会抖）。 */
@@ -291,37 +265,12 @@
   color: var(--designer-text-primary);
 }
 
-/* 副行：类型（可读名称，可截断）+ 尺寸（等宽数字，永不截断）。
-   技术 id 已经由 title/aria 承载，不再挤占这行正文。 */
-.layer-meta {
-  display: flex;
-  min-width: 0;
-  align-items: baseline;
-  gap: 0;
-  color: var(--designer-text-muted);
-  font: var(--designer-font-small);
-  font-size: var(--designer-font-size-xs);
-}
-
-.layer-type {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.layer-separator {
-  flex: none;
-  color: var(--designer-text-disabled);
-}
-
+/* 副行尺寸读数保留等宽数字；类型名截断与分隔符由共享行部件提供。 */
 .layer-size {
-  flex: none;
   color: var(--designer-text-muted);
   font: var(--designer-font-numeric);
   font-size: var(--designer-font-size-xs);
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 
 /* 隐藏/锁定行的降档色在 chrome 层。 */

@@ -58,8 +58,18 @@ export class DesignerLayerDragController {
   #dropIndicator: DesignerLayerDropIndicator | undefined;
   #dropTarget: DesignerLayerDropTarget | undefined;
   #dragImage: DesignerLayerDragImage | undefined;
+  /**
+   * 本次按下的起点元素。HTML5 拖拽的 `dragstart.target` 是被拖的整行（`draggable` 宿主），
+   * 不是按下处的按钮，所以只看 dragstart 目标无法识别「从折叠箭头/显隐开关起手」。
+   */
+  #pressTarget: Element | undefined;
 
   constructor(private readonly callbacks: DesignerLayerDragControllerCallbacks) {}
+
+  /** 记录按压起点；只用于在 dragstart 时识别行内控件，不消费事件。 */
+  onPointerDown(target: EventTarget | null): void {
+    this.#pressTarget = target instanceof Element ? target : undefined;
+  }
 
   /** 当前落点行与方位，供渲染画指示线。 */
   get dropIndicator(): DesignerLayerDropIndicator | undefined {
@@ -74,6 +84,14 @@ export class DesignerLayerDragController {
   onDragStart(event: DragEvent): boolean {
     // 整行可拖（行内名称区、图标、缩进留白都算），但行内按钮各管各的语义：
     // 折叠、锁定、显隐、重命名输入不进入拖拽。
+    const pressTarget = this.#pressTarget;
+    this.#pressTarget = undefined;
+    if (pressTarget !== undefined && isLayerRowControl(pressTarget)) {
+      // 按下后轻微抖动就会触发整行拖拽并吞掉随后的 click：这里显式取消拖拽，
+      // 让折叠/显隐/锁定按钮的点击稳定生效。
+      event.preventDefault();
+      return true;
+    }
     if (event.target instanceof Element && isLayerRowControl(event.target)) return false;
     const row = getLayerRow(event.target);
     const document = this.callbacks.getDocument();
@@ -418,6 +436,7 @@ const LAYER_ROW_CONTROL_SELECTORS = [
   '[data-layer-collapse]',
   '[data-layer-toggle]',
   '[data-layer-rename]',
+  '.layer-actions',
 ] as const;
 
 function isLayerRowControl(target: Element): boolean {

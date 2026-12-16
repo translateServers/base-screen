@@ -129,15 +129,14 @@ export class DesignerLayersController {
   /**
    * 搜索结果选中后把画布视口带到组件位置。
    *
-   * 命令面板的图层结果与图层面板的搜索过滤都可能命中视口外组件：只改选区时画布没有
-   * 任何可见反馈，用户会以为「没选中」或「没定位到」。普通图层树点击不移动视口——
-   * 那只是在切选区，画布不应跟着跳。
+   * 命令面板的图层结果是显式「定位」语义，始终居中。普通图层树点击只切选区，
+   * 视窗不动；目标在视窗外时由画布边缘的方向箭头提示（见画布离屏指示器）。
    */
   private locateSearchSelection(componentId: string, target: Element): void {
     if (this.callbacks.locateComponent === undefined) return;
-    const fromPalette = target.closest('[data-command-palette]') !== null;
-    const fromFilteredTree = this.#search !== '' && target.closest('[data-layers]') !== null;
-    if (fromPalette || fromFilteredTree) this.callbacks.locateComponent(componentId);
+    if (target.closest('[data-command-palette]') !== null) {
+      this.callbacks.locateComponent(componentId);
+    }
   }
 
   /** 锚点到目标的连续区间（按屏幕上看得见的行序）。锚点无效时退化为单行选中。 */
@@ -530,6 +529,11 @@ export class DesignerLayersController {
 
   onDragStart(event: DragEvent): boolean {
     return this.#drag.onDragStart(event);
+  }
+
+  /** 记录本次按下的起点：dragstart 目标是整行，识别行内控件需要按压现场。 */
+  onPointerDown(event: PointerEvent): void {
+    this.#drag.onPointerDown(event.target);
   }
 
   onDragOver(event: DragEvent): boolean {

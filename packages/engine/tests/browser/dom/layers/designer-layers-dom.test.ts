@@ -386,19 +386,21 @@ describe('designer layers view', () => {
     expect(idleRow.dataset.layerSelectable).toBe('true');
     expect(idleRow.children.find((child) => child.dataset.layerRename)).toBeUndefined();
     const idleSelect = idleRow.children.find((child) => child.dataset.layerSelect !== undefined);
-    const idleCopy = idleSelect?.children.find((child) => child.className === 'layer-copy');
-    expect(idleCopy?.children.find((child) => child.className === 'layer-name')?.textContent).toBe(
+    const hasClass = (child: FakeElement | undefined, name: string): boolean =>
+      child?.className.split(' ').includes(name) ?? false;
+    const idleCopy = idleSelect?.children.find((child) => hasClass(child, 'layer-copy'));
+    expect(idleCopy?.children.find((child) => hasClass(child, 'layer-name'))?.textContent).toBe(
       'container',
     );
     // 副行拆成「类型 · 尺寸」两段：类型可截断，尺寸读数始终保持完整。
-    const idleMeta = idleCopy?.children.find((child) => child.className === 'layer-meta');
+    const idleMeta = idleCopy?.children.find((child) => hasClass(child, 'layer-meta'));
     expect(
       idleMeta?.children
         .map((child) => child.textContent)
         .join('')
         .trim(),
     ).toBe('container.material · 10 × 10');
-    expect(idleMeta?.children.find((child) => child.className === 'layer-size')?.textContent).toBe(
+    expect(idleMeta?.children.find((child) => hasClass(child, 'layer-size'))?.textContent).toBe(
       '10 × 10',
     );
 

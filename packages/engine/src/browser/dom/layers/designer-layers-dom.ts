@@ -1,6 +1,12 @@
 import { DESIGNER_UI_TEXT } from '../../../common/ui-text/designer-ui-text.js';
 import { designerIcon } from '../../dom/designer-icons.js';
+import {
+  createDesignerRowGlyph,
+  DESIGNER_ROW_CLASS,
+  designerRowClass,
+} from '../designer-list-row.js';
 import { createDesignerButton, createDesignerInput } from '../designer-ui-primitives.js';
+import { materialTypeHue } from '../material-library/designer-material-library-dom.js';
 import { appendDesignerEmptyState } from '../panel/designer-chrome-primitives.js';
 import {
   type DesignerLayerItem,
@@ -234,13 +240,13 @@ function createLayerNode(
     search,
   } = state;
   const row = ownerDocument.createElement('div');
-  row.className = 'designer-list-row layer-row';
+  row.className = designerRowClass(DESIGNER_ROW_CLASS.row, 'layer-row');
   row.dataset.density = 'default';
   // 缩进模型：所有行都留出 18px 折叠位（叶子行留空），此后每级 16px。
   // 这样同一级的图标永远落在同一条竖线上，分组行不会比同级叶子行右移一格。
   row.style.paddingInlineStart = `${18 + item.depth * 16}px`;
   row.style.setProperty('--layer-depth', String(item.depth));
-  row.style.setProperty('--layer-hue', String(layerHue(item.type)));
+  row.style.setProperty('--row-hue', String(materialTypeHue(item.type)));
   if (item.depth > 0) row.dataset.layerNested = 'true';
   row.setAttribute('role', 'treeitem');
   row.ariaLevel = String(item.depth + 1);
@@ -276,16 +282,14 @@ function createLayerNode(
     // treeitem 自己必须携带展开态：折叠按钮是行内的独立控件，读屏聚焦到 treeitem
     // 时读的是行，不是按钮。少了这一个属性，分组行与叶子行在语音里没有区别。
     row.ariaExpanded = String(!collapsed);
-    const collapse = button(
-      ownerDocument,
-      '',
-      collapsed
-        ? DESIGNER_UI_TEXT.layersPanel.expandChildren
-        : DESIGNER_UI_TEXT.layersPanel.collapseChildren,
-    );
-    collapse.className += ' layer-collapse';
+    const collapseLabel = collapsed
+      ? DESIGNER_UI_TEXT.layersPanel.expandChildren
+      : DESIGNER_UI_TEXT.layersPanel.collapseChildren;
+    const collapse = button(ownerDocument, '', collapseLabel);
+    collapse.className += ' layer-collapse designer-row-disclosure';
     collapse.dataset.layerCollapse = item.id;
     collapse.ariaExpanded = String(!collapsed);
+    collapse.setAttribute('data-tip', collapseLabel);
     collapse.innerHTML = designerIcon(collapsed ? 'chevron-right' : 'chevron-down');
     row.appendChild(collapse);
   }
@@ -297,36 +301,37 @@ function createLayerNode(
   select.className += ' layer-select';
   select.disabled = !selectable;
   // 行首类型图标：与物料库同一派生规则，并沿用素材表色相，库与图层同色。
-  const glyph = ownerDocument.createElement('span');
-  glyph.className = 'layer-glyph';
-  glyph.setAttribute('aria-hidden', 'true');
-  glyph.innerHTML = designerIcon(item.icon ?? 'grid');
+  const glyph = createDesignerRowGlyph(ownerDocument, {
+    icon: item.icon ?? 'grid',
+    className: 'layer-glyph',
+    tip: item.typeLabel,
+  });
   select.appendChild(glyph);
   // 双行正文：名称在上，`类型 · 宽 × 高` 读数在下。类型用物料清单的可读名称而不是
   // 技术 id；尺寸单独成段，空间不足时先压缩类型、保住尺寸读数。
   const copy = ownerDocument.createElement('span');
-  copy.className = 'layer-copy';
+  copy.className = designerRowClass(DESIGNER_ROW_CLASS.copy, 'layer-copy');
   const name = ownerDocument.createElement('span');
-  name.className = 'layer-name';
+  name.className = designerRowClass(DESIGNER_ROW_CLASS.name, 'layer-name');
   appendSearchHighlight(ownerDocument, name, item.name, search);
   const meta = ownerDocument.createElement('span');
-  meta.className = 'layer-meta';
+  meta.className = designerRowClass(DESIGNER_ROW_CLASS.meta, 'layer-meta');
   meta.setAttribute('aria-hidden', 'true');
   // 类型名与图层名相同时只说尺寸：重复一遍同一个词不增加信息，只增加噪音。
   const showType = item.typeLabel.trim() !== item.name.trim();
   if (showType) {
     const type = ownerDocument.createElement('span');
-    type.className = 'layer-type';
+    type.className = designerRowClass(DESIGNER_ROW_CLASS.type, 'layer-type');
     type.textContent = item.typeLabel;
     const separator = ownerDocument.createElement('span');
-    separator.className = 'layer-separator';
+    separator.className = designerRowClass(DESIGNER_ROW_CLASS.separator, 'layer-separator');
     // 空格留在文本里：副行是纯文本读数（测试与读屏都按 `类型 · 宽 × 高` 读），不靠 CSS gap 拼。
     separator.textContent = ' · ';
     meta.appendChild(type);
     meta.appendChild(separator);
   }
   const size = ownerDocument.createElement('span');
-  size.className = 'layer-size';
+  size.className = designerRowClass(DESIGNER_ROW_CLASS.detail, 'layer-size');
   size.textContent = `${item.width} × ${item.height}`;
   meta.appendChild(size);
   copy.appendChild(name);
@@ -446,18 +451,6 @@ function appendText(ownerDocument: Document, target: HTMLElement, text: string):
   target.appendChild(span);
 }
 
-/**
- * 图层行的类型色相：与素材卡同一“每类一色”的语言，由 type 稳定派生（同一物料永远同色），
- * 不引入第二张需要跟物料表同步的颜色表。
- */
-function layerHue(type: string): number {
-  let hash = 0;
-  for (let index = 0; index < type.length; index += 1) {
-    hash = (hash * 31 + type.charCodeAt(index)) % 360;
-  }
-  return hash;
-}
-
 function layerButton(
   ownerDocument: Document,
   item: DesignerLayerItem,
@@ -476,6 +469,7 @@ function layerButton(
   control.dataset.layerToggle = property;
   control.dataset.layerId = item.id;
   control.ariaPressed = String(property === 'hidden' ? item.hidden : item.locked);
+  control.setAttribute('data-tip', label);
   control.innerHTML = designerIcon(
     property === 'hidden' ? (item.hidden ? 'eye-off' : 'eye') : 'lock',
   );

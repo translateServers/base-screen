@@ -45,7 +45,7 @@ export function createDesignerLayerDragImage(
     for (const child of select.children) image.appendChild(child.cloneNode(true));
   } else {
     const name = ownerDocument.createElement('span');
-    name.className = 'layer-name';
+    name.className = 'designer-row-name layer-name';
     name.textContent = row.textContent ?? '';
     image.appendChild(name);
   }
