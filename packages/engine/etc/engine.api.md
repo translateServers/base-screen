@@ -273,6 +273,9 @@ export type BaseScreenBlueprintCanvasInsertNode = {
 } | {
     readonly kind: 'condition';
     readonly position?: BaseScreenBlueprintCanvasNodePosition;
+} | {
+    readonly kind: 'request-data';
+    readonly position?: BaseScreenBlueprintCanvasNodePosition;
 };
 
 // @public (undocumented)
@@ -284,6 +287,12 @@ export interface BaseScreenBlueprintCanvasNode {
     readonly componentId?: string;
     // (undocumented)
     readonly condition?: ScreenBlueprintCondition;
+    // (undocumented)
+    readonly dataSourceId?: string;
+    // (undocumented)
+    readonly dataSourceName?: string;
+    // (undocumented)
+    readonly dataSourceParameters?: readonly string[];
     // (undocumented)
     readonly duplicable: boolean;
     // (undocumented)
@@ -309,6 +318,8 @@ export interface BaseScreenBlueprintCanvasNode {
     readonly outputs: readonly BaseScreenBlueprintCanvasPort[];
     readonly renamable: boolean;
     // (undocumented)
+    readonly requestParameters?: Readonly<Record<string, ScreenBlueprintValueExpression>>;
+    // (undocumented)
     readonly semantic: boolean;
     // (undocumented)
     readonly subtitle: string;
@@ -325,7 +336,7 @@ export interface BaseScreenBlueprintCanvasNode {
 }
 
 // @public (undocumented)
-type BaseScreenBlueprintCanvasNodeKind = 'component' | 'variable' | 'host' | 'lifecycle' | 'timer' | 'condition' | 'sub-canvas' | 'main-canvas';
+type BaseScreenBlueprintCanvasNodeKind = 'component' | 'variable' | 'request-data' | 'host' | 'lifecycle' | 'timer' | 'condition' | 'sub-canvas' | 'main-canvas';
 
 // @public (undocumented)
 export interface BaseScreenBlueprintCanvasNodePosition {
@@ -345,6 +356,10 @@ export type BaseScreenBlueprintCanvasNodeUpdate = {
 } | {
     readonly type: 'enabled';
     readonly enabled: boolean;
+} | {
+    readonly type: 'request-data';
+    readonly dataSourceId: string | null;
+    readonly parameters: Readonly<Record<string, ScreenBlueprintValueExpression>>;
 };
 
 // @public

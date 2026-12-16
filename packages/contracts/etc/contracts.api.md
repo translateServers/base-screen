@@ -371,6 +371,8 @@ export const SCREEN_BLUEPRINT_CAPABILITIES: {
     readonly componentVisibility: 'blueprint.action.component-visibility';
     readonly requestVariable: 'blueprint.action.request-variable';
     readonly requestComponentData: 'blueprint.action.request-component-data';
+    readonly requestData: 'blueprint.action.request-data';
+    readonly requestDataResult: 'blueprint.trigger.request-data-result';
     readonly canvasEvent: 'blueprint.trigger.canvas-event';
     readonly pageChanged: 'blueprint.trigger.page-changed';
     readonly canvasVisibility: 'blueprint.action.canvas-visibility';
@@ -380,7 +382,7 @@ export const SCREEN_BLUEPRINT_CAPABILITIES: {
 };
 
 // @public
-export const SCREEN_BLUEPRINT_CAPABILITY_IDS: readonly ['blueprint.trigger.material-event', 'blueprint.trigger.variable-event', 'blueprint.trigger.lifecycle', 'blueprint.trigger.timer', 'blueprint.value.event-payload', 'blueprint.value.variable', 'blueprint.condition.compare', 'blueprint.action.set-variable', 'blueprint.action.emit-host-event', 'blueprint.action.component-visibility', 'blueprint.action.request-variable', 'blueprint.action.request-component-data', 'blueprint.trigger.canvas-event', 'blueprint.trigger.page-changed', 'blueprint.action.canvas-visibility', 'blueprint.action.page-navigation', 'blueprint.trigger.component-state-changed', 'blueprint.action.component-state'];
+export const SCREEN_BLUEPRINT_CAPABILITY_IDS: readonly ['blueprint.trigger.material-event', 'blueprint.trigger.variable-event', 'blueprint.trigger.lifecycle', 'blueprint.trigger.timer', 'blueprint.value.event-payload', 'blueprint.value.variable', 'blueprint.condition.compare', 'blueprint.action.set-variable', 'blueprint.action.emit-host-event', 'blueprint.action.component-visibility', 'blueprint.action.request-variable', 'blueprint.action.request-component-data', 'blueprint.action.request-data', 'blueprint.trigger.request-data-result', 'blueprint.trigger.canvas-event', 'blueprint.trigger.page-changed', 'blueprint.action.canvas-visibility', 'blueprint.action.page-navigation', 'blueprint.trigger.component-state-changed', 'blueprint.action.component-state'];
 
 // @public
 export const SCREEN_BLUEPRINT_COMPONENT_STATE_INPUT_PORTS: readonly ['set-state', 'reset-state'];
@@ -525,7 +527,7 @@ export interface ScreenBlueprint {
 }
 
 // @public (undocumented)
-export type ScreenBlueprintAction = ScreenBlueprintComponentStateAction | ScreenBlueprintSetVariableAction | ScreenBlueprintRequestVariableAction | ScreenBlueprintRequestComponentDataAction | ScreenBlueprintEmitHostEventAction | ScreenBlueprintHostAction | ScreenBlueprintComponentVisibilityAction | ScreenBlueprintCanvasVisibilityAction | ScreenBlueprintPageNavigationAction;
+export type ScreenBlueprintAction = ScreenBlueprintComponentStateAction | ScreenBlueprintSetVariableAction | ScreenBlueprintRequestVariableAction | ScreenBlueprintRequestComponentDataAction | ScreenBlueprintRequestDataAction | ScreenBlueprintEmitHostEventAction | ScreenBlueprintHostAction | ScreenBlueprintComponentVisibilityAction | ScreenBlueprintCanvasVisibilityAction | ScreenBlueprintPageNavigationAction;
 
 // @public (undocumented)
 export function screenBlueprintActionPort(actionId: string): string;
@@ -768,7 +770,7 @@ export interface ScreenBlueprintMaterialEventTrigger {
 }
 
 // @public (undocumented)
-export type ScreenBlueprintNode = ScreenBlueprintComponentNode | ScreenBlueprintVariableNode | ScreenBlueprintHostNode | ScreenBlueprintLifecycleNode | ScreenBlueprintTimerNode | ScreenBlueprintConditionNode | ScreenBlueprintSubCanvasNode | ScreenBlueprintMainCanvasNode;
+export type ScreenBlueprintNode = ScreenBlueprintComponentNode | ScreenBlueprintVariableNode | ScreenBlueprintRequestDataNode | ScreenBlueprintHostNode | ScreenBlueprintLifecycleNode | ScreenBlueprintTimerNode | ScreenBlueprintConditionNode | ScreenBlueprintSubCanvasNode | ScreenBlueprintMainCanvasNode;
 
 // @public (undocumented)
 interface ScreenBlueprintNodeBase {
@@ -778,7 +780,7 @@ interface ScreenBlueprintNodeBase {
 }
 
 // @public
-export type ScreenBlueprintNodeKind = 'component' | 'variable' | 'host' | 'lifecycle' | 'timer' | 'condition' | 'sub-canvas' | 'main-canvas';
+export type ScreenBlueprintNodeKind = 'component' | 'variable' | 'request-data' | 'host' | 'lifecycle' | 'timer' | 'condition' | 'sub-canvas' | 'main-canvas';
 
 // @public
 export interface ScreenBlueprintPageChangedTrigger {
@@ -816,6 +818,36 @@ export interface ScreenBlueprintRequestComponentDataAction {
     readonly componentId: string;
     // (undocumented)
     readonly type: 'request-component-data';
+}
+
+// @public
+export interface ScreenBlueprintRequestDataAction {
+    // (undocumented)
+    readonly dataSourceId: string;
+    // (undocumented)
+    readonly nodeId: string;
+    // (undocumented)
+    readonly parameters: Readonly<Record<string, ScreenBlueprintValueExpression>>;
+    // (undocumented)
+    readonly type: 'request-data';
+}
+
+// @public
+export interface ScreenBlueprintRequestDataNode extends ScreenBlueprintNodeBase {
+    readonly dataSourceId?: string;
+    // (undocumented)
+    readonly kind: 'request-data';
+    readonly parameters?: Readonly<Record<string, ScreenBlueprintValueExpression>>;
+}
+
+// @public
+export interface ScreenBlueprintRequestDataTrigger {
+    // (undocumented)
+    readonly nodeId: string;
+    // (undocumented)
+    readonly outcome: 'success' | 'failure';
+    // (undocumented)
+    readonly type: 'request-data-result';
 }
 
 // @public (undocumented)
@@ -929,7 +961,7 @@ export interface ScreenBlueprintTimerTrigger {
 }
 
 // @public (undocumented)
-export type ScreenBlueprintTrigger = ScreenBlueprintComponentStateTrigger | ScreenBlueprintMaterialEventTrigger | ScreenBlueprintVariableEventTrigger | ScreenBlueprintLifecycleTrigger | ScreenBlueprintTimerTrigger | ScreenBlueprintCanvasTrigger | ScreenBlueprintPageChangedTrigger;
+export type ScreenBlueprintTrigger = ScreenBlueprintComponentStateTrigger | ScreenBlueprintMaterialEventTrigger | ScreenBlueprintVariableEventTrigger | ScreenBlueprintLifecycleTrigger | ScreenBlueprintTimerTrigger | ScreenBlueprintCanvasTrigger | ScreenBlueprintPageChangedTrigger | ScreenBlueprintRequestDataTrigger;
 
 // @public (undocumented)
 export type ScreenBlueprintValueExpression = {

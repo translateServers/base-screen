@@ -233,6 +233,9 @@ export type BaseScreenBlueprintCanvasInsertNode = {
 } | {
     readonly kind: 'condition';
     readonly position?: BaseScreenBlueprintCanvasNodePosition;
+} | {
+    readonly kind: 'request-data';
+    readonly position?: BaseScreenBlueprintCanvasNodePosition;
 };
 
 // @public (undocumented)
@@ -244,6 +247,12 @@ export interface BaseScreenBlueprintCanvasNode {
     readonly componentId?: string;
     // (undocumented)
     readonly condition?: ScreenBlueprintCondition;
+    // (undocumented)
+    readonly dataSourceId?: string;
+    // (undocumented)
+    readonly dataSourceName?: string;
+    // (undocumented)
+    readonly dataSourceParameters?: readonly string[];
     // (undocumented)
     readonly duplicable: boolean;
     // (undocumented)
@@ -269,6 +278,8 @@ export interface BaseScreenBlueprintCanvasNode {
     readonly outputs: readonly BaseScreenBlueprintCanvasPort[];
     readonly renamable: boolean;
     // (undocumented)
+    readonly requestParameters?: Readonly<Record<string, ScreenBlueprintValueExpression>>;
+    // (undocumented)
     readonly semantic: boolean;
     // (undocumented)
     readonly subtitle: string;
@@ -285,7 +296,7 @@ export interface BaseScreenBlueprintCanvasNode {
 }
 
 // @public (undocumented)
-type BaseScreenBlueprintCanvasNodeKind = 'component' | 'variable' | 'host' | 'lifecycle' | 'timer' | 'condition' | 'sub-canvas' | 'main-canvas';
+type BaseScreenBlueprintCanvasNodeKind = 'component' | 'variable' | 'request-data' | 'host' | 'lifecycle' | 'timer' | 'condition' | 'sub-canvas' | 'main-canvas';
 
 // @public (undocumented)
 export interface BaseScreenBlueprintCanvasNodePosition {
@@ -305,6 +316,10 @@ export type BaseScreenBlueprintCanvasNodeUpdate = {
 } | {
     readonly type: 'enabled';
     readonly enabled: boolean;
+} | {
+    readonly type: 'request-data';
+    readonly dataSourceId: string | null;
+    readonly parameters: Readonly<Record<string, ScreenBlueprintValueExpression>>;
 };
 
 // @public
@@ -2399,7 +2414,7 @@ type RuntimeMaterial = NonNullable<CreatePluginRegistrationOptions['materials']>
 export const SCREEN_AUTHORING_REQUEST_EVENT: 'base-screen-authoring-request';
 
 // @public
-const SCREEN_BLUEPRINT_CAPABILITY_IDS: readonly ['blueprint.trigger.material-event', 'blueprint.trigger.variable-event', 'blueprint.trigger.lifecycle', 'blueprint.trigger.timer', 'blueprint.value.event-payload', 'blueprint.value.variable', 'blueprint.condition.compare', 'blueprint.action.set-variable', 'blueprint.action.emit-host-event', 'blueprint.action.component-visibility', 'blueprint.action.request-variable', 'blueprint.action.request-component-data', 'blueprint.trigger.canvas-event', 'blueprint.trigger.page-changed', 'blueprint.action.canvas-visibility', 'blueprint.action.page-navigation', 'blueprint.trigger.component-state-changed', 'blueprint.action.component-state'];
+const SCREEN_BLUEPRINT_CAPABILITY_IDS: readonly ['blueprint.trigger.material-event', 'blueprint.trigger.variable-event', 'blueprint.trigger.lifecycle', 'blueprint.trigger.timer', 'blueprint.value.event-payload', 'blueprint.value.variable', 'blueprint.condition.compare', 'blueprint.action.set-variable', 'blueprint.action.emit-host-event', 'blueprint.action.component-visibility', 'blueprint.action.request-variable', 'blueprint.action.request-component-data', 'blueprint.action.request-data', 'blueprint.trigger.request-data-result', 'blueprint.trigger.canvas-event', 'blueprint.trigger.page-changed', 'blueprint.action.canvas-visibility', 'blueprint.action.page-navigation', 'blueprint.trigger.component-state-changed', 'blueprint.action.component-state'];
 
 // @public (undocumented)
 interface ScreenAbortSignal {
@@ -2595,7 +2610,7 @@ interface ScreenBlueprintMainCanvasNode extends ScreenBlueprintNodeBase {
 }
 
 // @public (undocumented)
-type ScreenBlueprintNode = ScreenBlueprintComponentNode | ScreenBlueprintVariableNode | ScreenBlueprintHostNode | ScreenBlueprintLifecycleNode | ScreenBlueprintTimerNode | ScreenBlueprintConditionNode | ScreenBlueprintSubCanvasNode | ScreenBlueprintMainCanvasNode;
+type ScreenBlueprintNode = ScreenBlueprintComponentNode | ScreenBlueprintVariableNode | ScreenBlueprintRequestDataNode | ScreenBlueprintHostNode | ScreenBlueprintLifecycleNode | ScreenBlueprintTimerNode | ScreenBlueprintConditionNode | ScreenBlueprintSubCanvasNode | ScreenBlueprintMainCanvasNode;
 
 // @public (undocumented)
 interface ScreenBlueprintNodeBase {
@@ -2610,6 +2625,14 @@ interface ScreenBlueprintPortRef {
     readonly node: string;
     // (undocumented)
     readonly port: string;
+}
+
+// @public
+interface ScreenBlueprintRequestDataNode extends ScreenBlueprintNodeBase {
+    readonly dataSourceId?: string;
+    // (undocumented)
+    readonly kind: 'request-data';
+    readonly parameters?: Readonly<Record<string, ScreenBlueprintValueExpression>>;
 }
 
 // @public (undocumented)

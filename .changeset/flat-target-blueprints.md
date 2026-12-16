@@ -1,6 +1,7 @@
 ---
 '@base-screen/contracts': patch
 '@base-screen/core': patch
+'@base-screen/engine': patch
 '@base-screen/plugin-core': patch
 '@base-screen/renderer': patch
 '@base-screen/sdk': patch

@@ -269,7 +269,7 @@ export interface ScreenAlignmentDelta {
 export type ScreenAxis = 'x' | 'y';
 
 // @public (undocumented)
-export type ScreenBlueprintActionTrace = ScreenBlueprintSetVariableActionTrace | ScreenBlueprintRequestVariableActionTrace | ScreenBlueprintRequestComponentDataActionTrace | ScreenBlueprintEmitHostEventActionTrace | ScreenBlueprintHostActionTrace | ScreenBlueprintComponentVisibilityActionTrace | ScreenBlueprintCanvasVisibilityActionTrace | ScreenBlueprintPageNavigationActionTrace | ScreenBlueprintComponentStateActionTrace;
+export type ScreenBlueprintActionTrace = ScreenBlueprintSetVariableActionTrace | ScreenBlueprintRequestVariableActionTrace | ScreenBlueprintRequestComponentDataActionTrace | ScreenBlueprintRequestDataActionTrace | ScreenBlueprintEmitHostEventActionTrace | ScreenBlueprintHostActionTrace | ScreenBlueprintComponentVisibilityActionTrace | ScreenBlueprintCanvasVisibilityActionTrace | ScreenBlueprintPageNavigationActionTrace | ScreenBlueprintComponentStateActionTrace;
 
 // @public (undocumented)
 export type ScreenBlueprintCanvasEffect = {
@@ -376,10 +376,22 @@ export interface ScreenBlueprintConditionTrace {
 }
 
 // @public (undocumented)
+export interface ScreenBlueprintDataRequest {
+    // (undocumented)
+    readonly dataSourceId: string;
+    // (undocumented)
+    readonly nodeId: string;
+    // (undocumented)
+    readonly parameters: ScreenJsonObject;
+}
+
+// @public (undocumented)
 export interface ScreenBlueprintDispatchResult {
     readonly canvasEffects: readonly ScreenBlueprintCanvasEffect[];
     // (undocumented)
     readonly componentDataRequests: readonly string[];
+    // (undocumented)
+    readonly dataRequests: readonly ScreenBlueprintDataRequest[];
     // (undocumented)
     readonly hostActions: readonly ScreenBlueprintHostEvent[];
     // (undocumented)
@@ -409,7 +421,7 @@ export interface ScreenBlueprintEmitHostEventActionTrace {
 }
 
 // @public (undocumented)
-export type ScreenBlueprintEvent = ScreenBlueprintComponentStateEvent | ScreenBlueprintMaterialEvent | ScreenBlueprintVariableEvent | ScreenBlueprintLifecycleEvent | ScreenBlueprintTimerEvent | ScreenBlueprintCanvasEvent | ScreenBlueprintPageChangedEvent;
+export type ScreenBlueprintEvent = ScreenBlueprintComponentStateEvent | ScreenBlueprintMaterialEvent | ScreenBlueprintVariableEvent | ScreenBlueprintLifecycleEvent | ScreenBlueprintTimerEvent | ScreenBlueprintCanvasEvent | ScreenBlueprintPageChangedEvent | ScreenBlueprintRequestDataResultEvent;
 
 // @public (undocumented)
 export interface ScreenBlueprintHostActionTrace {
@@ -497,6 +509,38 @@ interface ScreenBlueprintRequestComponentDataActionTrace {
 }
 
 // @public (undocumented)
+export interface ScreenBlueprintRequestDataActionTrace {
+    // (undocumented)
+    readonly actionIndex: number;
+    // (undocumented)
+    readonly dataSourceId: string;
+    // (undocumented)
+    readonly detached: ScreenJsonObject;
+    // (undocumented)
+    readonly edgeId: string;
+    // (undocumented)
+    readonly nodeId: string;
+    // (undocumented)
+    readonly output: ScreenJsonValue;
+    // (undocumented)
+    readonly parameterNames: readonly string[];
+    // (undocumented)
+    readonly type: 'request-data';
+}
+
+// @public (undocumented)
+export interface ScreenBlueprintRequestDataResultEvent {
+    // (undocumented)
+    readonly nodeId: string;
+    // (undocumented)
+    readonly outcome: 'success' | 'failure';
+    // (undocumented)
+    readonly payload: ScreenJsonValue;
+    // (undocumented)
+    readonly type: 'request-data-result';
+}
+
+// @public (undocumented)
 interface ScreenBlueprintRequestVariableActionTrace {
     // (undocumented)
     readonly actionIndex: number;
@@ -545,6 +589,11 @@ export interface ScreenBlueprintSimulation {
     readonly componentDataRequests: readonly string[];
     // (undocumented)
     readonly currentPageId: string | null;
+    readonly dataRequests: readonly {
+        readonly nodeId: string;
+        readonly dataSourceId: string;
+        readonly parameters: ScreenJsonObject;
+    }[];
     readonly dataSourceChanges: Readonly<Record<string, Readonly<Record<string, ScreenBlueprintSimulationParamChange>>>>;
     // (undocumented)
     readonly dispatches: readonly ScreenBlueprintSimulationDispatch[];

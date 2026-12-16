@@ -112,6 +112,10 @@ export interface BaseScreenRenderer {
         readonly trigger?: ScreenResourceExecutionTrigger;
         readonly traceId?: string;
     }): ScreenParseResult<null>;
+    requestDataSource(dataSourceId: string, parameters: ScreenJsonObject, options: {
+        readonly nodeId: string;
+        readonly traceId: string;
+    }): Promise<ScreenParseResult<ScreenJsonValue>>;
     // (undocumented)
     resetBlueprintVisibility(): void;
     resetComponentStates(): void;

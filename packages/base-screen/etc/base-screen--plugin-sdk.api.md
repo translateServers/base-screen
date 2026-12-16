@@ -1695,7 +1695,7 @@ interface ScreenBlueprintMainCanvasNode extends ScreenBlueprintNodeBase {
 }
 
 // @public (undocumented)
-type ScreenBlueprintNode = ScreenBlueprintComponentNode | ScreenBlueprintVariableNode | ScreenBlueprintHostNode | ScreenBlueprintLifecycleNode | ScreenBlueprintTimerNode | ScreenBlueprintConditionNode | ScreenBlueprintSubCanvasNode | ScreenBlueprintMainCanvasNode;
+type ScreenBlueprintNode = ScreenBlueprintComponentNode | ScreenBlueprintVariableNode | ScreenBlueprintRequestDataNode | ScreenBlueprintHostNode | ScreenBlueprintLifecycleNode | ScreenBlueprintTimerNode | ScreenBlueprintConditionNode | ScreenBlueprintSubCanvasNode | ScreenBlueprintMainCanvasNode;
 
 // @public (undocumented)
 interface ScreenBlueprintNodeBase {
@@ -1710,6 +1710,14 @@ interface ScreenBlueprintPortRef {
     readonly node: string;
     // (undocumented)
     readonly port: string;
+}
+
+// @public
+interface ScreenBlueprintRequestDataNode extends ScreenBlueprintNodeBase {
+    readonly dataSourceId?: string;
+    // (undocumented)
+    readonly kind: 'request-data';
+    readonly parameters?: Readonly<Record<string, ScreenBlueprintValueExpression>>;
 }
 
 // @public

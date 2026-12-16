@@ -235,10 +235,10 @@ interface ScreenBlueprint {
 }
 
 // @public (undocumented)
-type ScreenBlueprintAction = ScreenBlueprintComponentStateAction | ScreenBlueprintSetVariableAction | ScreenBlueprintRequestVariableAction | ScreenBlueprintRequestComponentDataAction | ScreenBlueprintEmitHostEventAction | ScreenBlueprintHostAction | ScreenBlueprintComponentVisibilityAction | ScreenBlueprintCanvasVisibilityAction | ScreenBlueprintPageNavigationAction;
+type ScreenBlueprintAction = ScreenBlueprintComponentStateAction | ScreenBlueprintSetVariableAction | ScreenBlueprintRequestVariableAction | ScreenBlueprintRequestComponentDataAction | ScreenBlueprintRequestDataAction | ScreenBlueprintEmitHostEventAction | ScreenBlueprintHostAction | ScreenBlueprintComponentVisibilityAction | ScreenBlueprintCanvasVisibilityAction | ScreenBlueprintPageNavigationAction;
 
 // @public (undocumented)
-export type ScreenBlueprintActionTrace = ScreenBlueprintSetVariableActionTrace | ScreenBlueprintRequestVariableActionTrace | ScreenBlueprintRequestComponentDataActionTrace | ScreenBlueprintEmitHostEventActionTrace | ScreenBlueprintHostActionTrace | ScreenBlueprintComponentVisibilityActionTrace | ScreenBlueprintCanvasVisibilityActionTrace | ScreenBlueprintPageNavigationActionTrace | ScreenBlueprintComponentStateActionTrace;
+export type ScreenBlueprintActionTrace = ScreenBlueprintSetVariableActionTrace | ScreenBlueprintRequestVariableActionTrace | ScreenBlueprintRequestComponentDataActionTrace | ScreenBlueprintRequestDataActionTrace | ScreenBlueprintEmitHostEventActionTrace | ScreenBlueprintHostActionTrace | ScreenBlueprintComponentVisibilityActionTrace | ScreenBlueprintCanvasVisibilityActionTrace | ScreenBlueprintPageNavigationActionTrace | ScreenBlueprintComponentStateActionTrace;
 
 // @public (undocumented)
 export type ScreenBlueprintCanvasEffect = {
@@ -433,10 +433,22 @@ export interface ScreenBlueprintConditionTrace {
 }
 
 // @public (undocumented)
+export interface ScreenBlueprintDataRequest {
+    // (undocumented)
+    readonly dataSourceId: string;
+    // (undocumented)
+    readonly nodeId: string;
+    // (undocumented)
+    readonly parameters: ScreenJsonObject;
+}
+
+// @public (undocumented)
 export interface ScreenBlueprintDispatchResult {
     readonly canvasEffects: readonly ScreenBlueprintCanvasEffect[];
     // (undocumented)
     readonly componentDataRequests: readonly string[];
+    // (undocumented)
+    readonly dataRequests: readonly ScreenBlueprintDataRequest[];
     // (undocumented)
     readonly hostActions: readonly ScreenBlueprintHostEvent[];
     // (undocumented)
@@ -479,7 +491,7 @@ export interface ScreenBlueprintEmitHostEventActionTrace {
 }
 
 // @public (undocumented)
-export type ScreenBlueprintEvent = ScreenBlueprintComponentStateEvent | ScreenBlueprintMaterialEvent | ScreenBlueprintVariableEvent | ScreenBlueprintLifecycleEvent | ScreenBlueprintTimerEvent | ScreenBlueprintCanvasEvent | ScreenBlueprintPageChangedEvent;
+export type ScreenBlueprintEvent = ScreenBlueprintComponentStateEvent | ScreenBlueprintMaterialEvent | ScreenBlueprintVariableEvent | ScreenBlueprintLifecycleEvent | ScreenBlueprintTimerEvent | ScreenBlueprintCanvasEvent | ScreenBlueprintPageChangedEvent | ScreenBlueprintRequestDataResultEvent;
 
 // @public
 interface ScreenBlueprintFlowEdge {
@@ -624,7 +636,7 @@ interface ScreenBlueprintMaterialEventTrigger {
 }
 
 // @public (undocumented)
-type ScreenBlueprintNode = ScreenBlueprintComponentNode | ScreenBlueprintVariableNode | ScreenBlueprintHostNode | ScreenBlueprintLifecycleNode | ScreenBlueprintTimerNode | ScreenBlueprintConditionNode | ScreenBlueprintSubCanvasNode | ScreenBlueprintMainCanvasNode;
+type ScreenBlueprintNode = ScreenBlueprintComponentNode | ScreenBlueprintVariableNode | ScreenBlueprintRequestDataNode | ScreenBlueprintHostNode | ScreenBlueprintLifecycleNode | ScreenBlueprintTimerNode | ScreenBlueprintConditionNode | ScreenBlueprintSubCanvasNode | ScreenBlueprintMainCanvasNode;
 
 // @public (undocumented)
 interface ScreenBlueprintNodeBase {
@@ -714,6 +726,68 @@ interface ScreenBlueprintRequestComponentDataActionTrace {
     readonly output: ScreenJsonValue;
     // (undocumented)
     readonly type: 'request-component-data';
+}
+
+// @public
+interface ScreenBlueprintRequestDataAction {
+    // (undocumented)
+    readonly dataSourceId: string;
+    // (undocumented)
+    readonly nodeId: string;
+    // (undocumented)
+    readonly parameters: Readonly<Record<string, ScreenBlueprintValueExpression>>;
+    // (undocumented)
+    readonly type: 'request-data';
+}
+
+// @public (undocumented)
+export interface ScreenBlueprintRequestDataActionTrace {
+    // (undocumented)
+    readonly actionIndex: number;
+    // (undocumented)
+    readonly dataSourceId: string;
+    // (undocumented)
+    readonly detached: ScreenJsonObject;
+    // (undocumented)
+    readonly edgeId: string;
+    // (undocumented)
+    readonly nodeId: string;
+    // (undocumented)
+    readonly output: ScreenJsonValue;
+    // (undocumented)
+    readonly parameterNames: readonly string[];
+    // (undocumented)
+    readonly type: 'request-data';
+}
+
+// @public
+interface ScreenBlueprintRequestDataNode extends ScreenBlueprintNodeBase {
+    readonly dataSourceId?: string;
+    // (undocumented)
+    readonly kind: 'request-data';
+    readonly parameters?: Readonly<Record<string, ScreenBlueprintValueExpression>>;
+}
+
+// @public (undocumented)
+export interface ScreenBlueprintRequestDataResultEvent {
+    // (undocumented)
+    readonly nodeId: string;
+    // (undocumented)
+    readonly outcome: 'success' | 'failure';
+    // (undocumented)
+    readonly payload: ScreenJsonValue;
+    // (undocumented)
+    readonly type: 'request-data-result';
+}
+
+// @public
+interface ScreenBlueprintRequestDataTrigger {
+    // (undocumented)
+    readonly nodeId: string;
+    // (undocumented)
+    readonly outcome: 'success' | 'failure';
+    // (undocumented)
+    readonly type: 'request-data-result';
 }
 
 // @public (undocumented)
@@ -831,6 +905,11 @@ export interface ScreenBlueprintSimulation {
     readonly componentDataRequests: readonly string[];
     // (undocumented)
     readonly currentPageId: string | null;
+    readonly dataRequests: readonly {
+        readonly nodeId: string;
+        readonly dataSourceId: string;
+        readonly parameters: ScreenJsonObject;
+    }[];
     readonly dataSourceChanges: Readonly<Record<string, Readonly<Record<string, ScreenBlueprintSimulationParamChange>>>>;
     // (undocumented)
     readonly dispatches: readonly ScreenBlueprintSimulationDispatch[];
@@ -931,7 +1010,7 @@ export interface ScreenBlueprintTraceResult extends ScreenBlueprintDispatchResul
 }
 
 // @public (undocumented)
-type ScreenBlueprintTrigger = ScreenBlueprintComponentStateTrigger | ScreenBlueprintMaterialEventTrigger | ScreenBlueprintVariableEventTrigger | ScreenBlueprintLifecycleTrigger | ScreenBlueprintTimerTrigger | ScreenBlueprintCanvasTrigger | ScreenBlueprintPageChangedTrigger;
+type ScreenBlueprintTrigger = ScreenBlueprintComponentStateTrigger | ScreenBlueprintMaterialEventTrigger | ScreenBlueprintVariableEventTrigger | ScreenBlueprintLifecycleTrigger | ScreenBlueprintTimerTrigger | ScreenBlueprintCanvasTrigger | ScreenBlueprintPageChangedTrigger | ScreenBlueprintRequestDataTrigger;
 
 // @public (undocumented)
 type ScreenBlueprintValueExpression = {
