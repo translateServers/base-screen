@@ -1,6 +1,7 @@
 import type {
   ScreenBlueprintHostActionPort,
   ScreenBlueprintRuntimePort,
+  ScreenCanvasScope,
   ScreenDiagnostic,
   ScreenDocument,
   ScreenHostCatalogPort,
@@ -11,6 +12,7 @@ import type {
   ScreenParseResult,
   ScreenResourceExecutionMode,
   ScreenResourceObserver,
+  ScreenSubCanvas,
   ScreenVariableHandle,
   ScreenVariableRefreshOptions,
 } from '@base-screen/contracts';
@@ -67,7 +69,10 @@ export class BaseScreenViewerElement extends ElementBase {
   #blueprintHostActionPort: ScreenBlueprintHostActionPort | undefined;
   #document: ScreenDocument | undefined;
   #blueprintPlan: ScreenBlueprintPlan | undefined;
+  readonly #scopedBlueprintPlans = new Map<string, ScreenBlueprintPlan>();
+  readonly #canvasBlueprintPlans = new Map<string, ScreenBlueprintPlan>();
   #blueprintVariables: ScreenJsonObject | undefined;
+  #blueprintRequestGeneration = 0;
   #resourceTimeoutMs = 15_000;
   #instanceId = 'viewer';
   #mode: ScreenResourceExecutionMode = 'viewer';
@@ -113,8 +118,13 @@ export class BaseScreenViewerElement extends ElementBase {
     readDocument: () => this.#document,
   });
   readonly #blueprintTimers = new ViewerBlueprintTimerScheduler({
-    dispatch: (intervalSeconds) =>
-      this.handleBlueprintEvent({ type: 'timer', name: 'tick', intervalSeconds, payload: null }),
+    dispatch: (intervalSeconds, scopeId, canvasId) =>
+      this.handleBlueprintEvent(
+        { type: 'timer', name: 'tick', intervalSeconds, payload: null },
+        0,
+        scopeId,
+        canvasId,
+      ),
   });
 
   /**
@@ -418,7 +428,12 @@ export class BaseScreenViewerElement extends ElementBase {
         );
         // 从画布事件：蓝图动作引起的变化排到本次分发之后，其余（遮罩、Esc、宿主）直接分发。
         if (this.#dispatchDepth === undefined) {
-          this.handleBlueprintEvent(canvasBlueprintEvent(change));
+          this.handleBlueprintEvent(
+            canvasBlueprintEvent(change),
+            0,
+            change.scopeId,
+            change.type === 'canvas' ? change.canvasId : undefined,
+          );
         } else {
           this.#pendingCanvasEvents.push(change);
         }
@@ -432,7 +447,8 @@ export class BaseScreenViewerElement extends ElementBase {
           }),
         );
         const event = componentStateBlueprintEvent(change);
-        if (this.#dispatchDepth === undefined) this.handleBlueprintEvent(event);
+        if (this.#dispatchDepth === undefined)
+          this.handleBlueprintEvent(event, 0, this.componentScope(change.componentId));
         else this.#pendingStateEvents.push(event);
       },
       resourceTimeoutMs: this.#resourceTimeoutMs,
@@ -494,59 +510,134 @@ export class BaseScreenViewerElement extends ElementBase {
   }
 
   private compileBlueprint(): void {
-    if (this.#document === undefined) {
-      this.#blueprintPlan = undefined;
-      this.#blueprintVariables = undefined;
+    this.#blueprintRequestGeneration++;
+    this.#blueprintPlan = undefined;
+    this.#scopedBlueprintPlans.clear();
+    this.#canvasBlueprintPlans.clear();
+    this.#blueprintVariables = undefined;
+    const document = this.#document;
+    if (document === undefined) {
       this.#blueprintTimers.stop();
       return;
     }
-    const compiled = compileScreenBlueprint(
-      this.#document,
-      this.#contributionIndex ?? { hasBlueprintCapability: () => false },
-    );
-    if (!compiled.ok) {
-      this.#blueprintPlan = undefined;
-      this.#blueprintVariables = undefined;
-      this.#blueprintTimers.stop();
+    const capabilities = this.#contributionIndex ?? { hasBlueprintCapability: () => false };
+    const compiled = compileScreenBlueprint(document, capabilities);
+    if (compiled.ok) {
+      this.#blueprintPlan = compiled.value;
+      this.#blueprintVariables = compiled.value.initialVariables;
+    } else {
       this.dispatchEvent(
         new CustomEvent('base-screen-diagnostic', {
           detail: { diagnostics: compiled.diagnostics },
         }),
       );
-      return;
     }
-    this.#blueprintPlan = compiled.value;
-    this.#blueprintVariables = compiled.value.initialVariables;
-    this.syncBlueprintTimers();
-  }
-
-  /** 按当前计划的 timer 触发间隔增删间隔计时器；无 timer 规则时不创建任何计时器。 */
-  private syncBlueprintTimers(): void {
-    const plan = this.#blueprintPlan;
-    if (plan === undefined) {
+    for (const scope of document.canvasScopes ?? []) {
+      if (scope.blueprint === undefined) continue;
+      const scopedDocument = projectScopeDocument(document, scope);
+      const scoped = compileScreenBlueprint(scopedDocument, capabilities);
+      if (scoped.ok) {
+        this.#scopedBlueprintPlans.set(scope.id, scoped.value);
+        this.#blueprintVariables ??= scoped.value.initialVariables;
+      } else {
+        this.dispatchEvent(
+          new CustomEvent('base-screen-diagnostic', {
+            detail: {
+              diagnostics: scoped.diagnostics.map((diagnostic) => ({
+                ...diagnostic,
+                path: ['canvasScopes', scope.id, 'blueprint', ...diagnostic.path],
+              })),
+            },
+          }),
+        );
+      }
+    }
+    for (const canvas of document.subCanvases ?? []) {
+      if (canvas.blueprint === undefined) continue;
+      const targetDocument = projectSubCanvasBlueprintDocument(document, canvas);
+      const targetPlan = compileScreenBlueprint(targetDocument, capabilities);
+      if (targetPlan.ok) {
+        this.#canvasBlueprintPlans.set(canvas.id, targetPlan.value);
+        this.#blueprintVariables ??= targetPlan.value.initialVariables;
+      } else {
+        this.dispatchEvent(
+          new CustomEvent('base-screen-diagnostic', {
+            detail: {
+              diagnostics: targetPlan.diagnostics.map((diagnostic) => ({
+                ...diagnostic,
+                path: ['subCanvases', canvas.id, 'blueprint', ...diagnostic.path],
+              })),
+            },
+          }),
+        );
+      }
+    }
+    if (
+      this.#blueprintPlan === undefined &&
+      this.#scopedBlueprintPlans.size === 0 &&
+      this.#canvasBlueprintPlans.size === 0
+    ) {
       this.#blueprintTimers.stop();
       return;
     }
-    this.#blueprintTimers.sync(
-      plan.rules.flatMap((rule) =>
-        rule.trigger.type === 'timer' ? [rule.trigger.intervalSeconds] : [],
-      ),
-    );
+    this.syncBlueprintTimers();
   }
 
+  /** 按整屏与局部计划的「作用域 + 间隔」去重集合同步 timer。 */
+  private syncBlueprintTimers(): void {
+    const entries: Array<{
+      readonly intervalSeconds: number;
+      readonly scopeId?: string;
+      readonly canvasId?: string;
+    }> = [];
+    const collect = (
+      plan: ScreenBlueprintPlan | undefined,
+      scopeId?: string,
+      canvasId?: string,
+    ): void => {
+      for (const rule of plan?.rules ?? []) {
+        if (rule.trigger.type !== 'timer') continue;
+        entries.push({
+          intervalSeconds: rule.trigger.intervalSeconds,
+          ...(scopeId === undefined ? {} : { scopeId }),
+          ...(canvasId === undefined ? {} : { canvasId }),
+        });
+      }
+    };
+    collect(this.#blueprintPlan);
+    for (const [scopeId, plan] of this.#scopedBlueprintPlans) collect(plan, scopeId);
+    for (const [canvasId, plan] of this.#canvasBlueprintPlans) collect(plan, undefined, canvasId);
+    this.#blueprintTimers.sync(entries);
+  }
   /**
    * 文档就绪：每个文档装载/替换后的首个成功渲染发射一次 `lifecycle:ready`。
    * 与 Designer 的口径一致——编辑/变量导致的重渲染不重复发射，装载/替换在
    * document setter 里重新武装；蓝图编译失败（无计划）时不发射。
    */
   private fireLifecycleReady(): void {
-    if (this.#blueprintPlan === undefined || this.#lifecycleReadyFired) return;
+    if (
+      this.#blueprintPlan === undefined &&
+      this.#scopedBlueprintPlans.size === 0 &&
+      this.#canvasBlueprintPlans.size === 0
+    )
+      return;
+    if (this.#lifecycleReadyFired) return;
     this.#lifecycleReadyFired = true;
     this.handleBlueprintEvent({ type: 'lifecycle', name: 'ready', payload: null });
+    for (const scopeId of this.#scopedBlueprintPlans.keys()) {
+      this.handleBlueprintEvent({ type: 'lifecycle', name: 'ready', payload: null }, 0, scopeId);
+    }
+    for (const canvasId of this.#canvasBlueprintPlans.keys()) {
+      this.handleBlueprintEvent(
+        { type: 'lifecycle', name: 'ready', payload: null },
+        0,
+        undefined,
+        canvasId,
+      );
+    }
     // 先发实例就绪，再发起始页的「已打开」与「页面已切换」。
     this.#renderer?.announceStartPage();
   }
-
   /** 当前页；文档没有页面或尚未渲染时为 null。 */
   get currentPage(): string | null {
     return this.#renderer?.currentPage ?? null;
@@ -568,22 +659,40 @@ export class BaseScreenViewerElement extends ElementBase {
     readonly name: string;
     readonly payload: ScreenJsonValue;
   }): void {
-    this.handleBlueprintEvent({
-      type: 'material-event',
-      componentId: event.componentId,
-      name: event.name,
-      payload: event.payload,
-    });
+    this.handleBlueprintEvent(
+      {
+        type: 'material-event',
+        componentId: event.componentId,
+        name: event.name,
+        payload: event.payload,
+      },
+      0,
+      this.componentScope(event.componentId),
+      this.componentCanvas(event.componentId),
+    );
   }
 
-  private handleBlueprintEvent(event: ScreenBlueprintEvent, depth = 0): void {
-    if (this.#blueprintPlan === undefined || this.#blueprintVariables === undefined) return;
+  private handleBlueprintEvent(
+    event: ScreenBlueprintEvent,
+    depth = 0,
+    scopeId?: string,
+    canvasId?: string,
+  ): void {
+    const plan =
+      scopeId === undefined
+        ? canvasId === undefined
+          ? this.#blueprintPlan
+          : (this.#canvasBlueprintPlans.get(canvasId) ?? this.#blueprintPlan)
+        : (this.#scopedBlueprintPlans.get(scopeId) ??
+          (canvasId === undefined ? undefined : this.#canvasBlueprintPlans.get(canvasId)) ??
+          this.#blueprintPlan);
+    if (plan === undefined || this.#blueprintVariables === undefined) return;
     if (depth > 32) {
       this.emitLifecycleDiagnostic('Blueprint variable event cycle exceeded its limit.');
       return;
     }
     const previousVariables = this.#blueprintVariables;
-    const result = dispatchScreenBlueprintEvent(this.#blueprintPlan, previousVariables, event);
+    const result = dispatchScreenBlueprintEvent(plan, previousVariables, event);
     if (!result.ok) {
       this.emitLifecycleDiagnostic('Blueprint event payload is invalid.');
       return;
@@ -592,8 +701,6 @@ export class BaseScreenViewerElement extends ElementBase {
     this.#dispatchDepth = depth;
     const renderer = this.#renderer;
     const document = this.#document;
-    // 派生变量的写入在这里统一回滚：蓝图分发不做权限判断（它不知道文档），
-    // 落地前把不可写变量的改动还原，避免「先写进去、下次刷新再丢掉」。
     const guarded = {
       ...result.value,
       variables: applyVariableWriteGuard(document, previousVariables, result.value.variables),
@@ -605,6 +712,7 @@ export class BaseScreenViewerElement extends ElementBase {
         document,
         previousVariables,
         guarded,
+        scopeId,
       );
       if (diagnostics.length > 0) this.emitDiagnostics(diagnostics);
     }
@@ -631,8 +739,67 @@ export class BaseScreenViewerElement extends ElementBase {
         });
       }
     }
-    for (const componentId of result.value.componentDataRequests) {
+    for (const componentId of result.value.componentDataRequests)
       renderer?.refreshData(componentId);
+    for (const request of result.value.dataRequests) {
+      if (renderer === undefined || document === undefined) continue;
+      const generation = this.#blueprintRequestGeneration;
+      void renderer
+        .requestDataSource(request.dataSourceId, request.parameters, {
+          nodeId: request.nodeId,
+          traceId: 'blueprint:' + request.nodeId,
+        })
+        .then((response) => {
+          if (
+            generation !== this.#blueprintRequestGeneration ||
+            renderer !== this.#renderer ||
+            document !== this.#document
+          ) {
+            return;
+          }
+          const success = response.ok;
+          const diagnostic = response.ok ? undefined : response.diagnostics[0];
+          const payload: ScreenJsonValue = success
+            ? response.value
+            : {
+                code: diagnostic?.code ?? 'HOST_RESOURCE_FAILED',
+                message: '数据请求失败，请检查数据源配置或宿主服务。',
+              };
+          this.handleBlueprintEvent(
+            {
+              type: 'request-data-result',
+              nodeId: request.nodeId,
+              outcome: success ? 'success' : 'failure',
+              payload,
+            },
+            depth + 1,
+            scopeId,
+            canvasId,
+          );
+        })
+        .catch(() => {
+          if (
+            generation !== this.#blueprintRequestGeneration ||
+            renderer !== this.#renderer ||
+            document !== this.#document
+          ) {
+            return;
+          }
+          this.handleBlueprintEvent(
+            {
+              type: 'request-data-result',
+              nodeId: request.nodeId,
+              outcome: 'failure',
+              payload: {
+                code: 'HOST_RESOURCE_FAILED',
+                message: '数据请求失败，请检查数据源配置或宿主服务。',
+              },
+            },
+            depth + 1,
+            scopeId,
+            canvasId,
+          );
+        });
     }
     if (result.value.variableRequests.length > 0) {
       this.#variableRuntime.refreshVariables({
@@ -640,22 +807,61 @@ export class BaseScreenViewerElement extends ElementBase {
       });
     }
     for (const variableId of changedVariables) {
-      this.handleBlueprintEvent(
-        {
-          type: 'variable-event',
-          variableId,
-          name: 'data-updated',
-          payload: result.value.variables[variableId] ?? null,
-        },
+      this.dispatchVariableBlueprintEvent(
+        variableId,
+        result.value.variables[variableId] ?? null,
         depth + 1,
       );
     }
     for (const change of canvasEvents) {
-      this.handleBlueprintEvent(canvasBlueprintEvent(change), depth + 1);
+      this.handleBlueprintEvent(
+        canvasBlueprintEvent(change),
+        depth + 1,
+        change.scopeId,
+        change.type === 'canvas' ? change.canvasId : undefined,
+      );
     }
     for (const stateEvent of stateEvents) {
-      this.handleBlueprintEvent(stateEvent, depth + 1);
+      const componentId = 'componentId' in stateEvent ? stateEvent.componentId : undefined;
+      this.handleBlueprintEvent(
+        stateEvent,
+        depth + 1,
+        componentId === undefined ? undefined : this.componentScope(componentId),
+        componentId === undefined ? undefined : this.componentCanvas(componentId),
+      );
     }
+  }
+
+  private dispatchVariableBlueprintEvent(
+    variableId: string,
+    payload: ScreenJsonValue,
+    depth: number,
+  ): void {
+    const event: ScreenBlueprintEvent = {
+      type: 'variable-event',
+      variableId,
+      name: 'data-updated',
+      payload,
+    };
+    this.handleBlueprintEvent(event, depth);
+    for (const scopeId of this.#scopedBlueprintPlans.keys()) {
+      this.handleBlueprintEvent(event, depth, scopeId);
+    }
+    for (const canvasId of this.#canvasBlueprintPlans.keys()) {
+      this.handleBlueprintEvent(event, depth, undefined, canvasId);
+    }
+  }
+
+  private componentScope(componentId: string): string | undefined {
+    const document = this.#document;
+    if (document === undefined) return undefined;
+    return componentScopeIndexForViewer(document).get(componentId);
+  }
+
+  private componentCanvas(componentId: string): string | undefined {
+    const document = this.#document;
+    if (document === undefined) return undefined;
+    return componentCanvasIndexForViewer(document).get(componentId);
   }
 
   private setVariableValue(id: string, value: ScreenJsonValue): ScreenParseResult<null> {
@@ -688,12 +894,7 @@ export class BaseScreenViewerElement extends ElementBase {
       return rendered;
     }
     this.writeBlueprintVariables(variables, false);
-    this.handleBlueprintEvent({
-      type: 'variable-event',
-      variableId: id,
-      name: 'data-updated',
-      payload: parsed.value,
-    });
+    this.dispatchVariableBlueprintEvent(id, parsed.value, 0);
     return { ok: true, value: null, diagnostics: rendered.diagnostics };
   }
 
@@ -707,12 +908,7 @@ export class BaseScreenViewerElement extends ElementBase {
     const changed = this.#variableHandles.notify(previous, variables);
     if (emitEvents) {
       for (const variableId of changed) {
-        this.handleBlueprintEvent({
-          type: 'variable-event',
-          variableId,
-          name: 'data-updated',
-          payload: variables[variableId] ?? null,
-        });
+        this.dispatchVariableBlueprintEvent(variableId, variables[variableId] ?? null, 0);
       }
     }
     return changed;
@@ -754,6 +950,94 @@ function canvasBlueprintEvent(change: BaseScreenCanvasChange): ScreenBlueprintEv
 }
 
 /** 组件状态改变的蓝图事件：负载 `{ from, to, cause }`。 */
+function projectScopeDocument(document: ScreenDocument, scope: ScreenCanvasScope): ScreenDocument {
+  const componentScope = componentScopeIndexForViewer(document);
+  const { startCanvasId: _rootStartCanvasId, ...documentWithoutRootStart } = document;
+  return {
+    ...documentWithoutRootStart,
+    canvas: scope.canvas,
+    components: document.components.filter(
+      (component) => componentScope.get(component.id) === scope.id,
+    ),
+    subCanvases: (document.subCanvases ?? []).filter((canvas) => canvas.scopeId === scope.id),
+    ...(scope.startCanvasId === undefined ? {} : { startCanvasId: scope.startCanvasId }),
+    blueprint: scope.blueprint ?? { nodes: [], edges: [] },
+    canvasScopes: [],
+  };
+}
+
+function projectSubCanvasBlueprintDocument(
+  document: ScreenDocument,
+  target: ScreenSubCanvas,
+): ScreenDocument {
+  const componentScope = componentScopeIndexForViewer(document);
+  const componentCanvas = componentCanvasIndexForViewer(document);
+  const scope = target.scopeId;
+  const { startCanvasId: _rootStartCanvasId, ...documentWithoutRootStart } = document;
+  const localScope =
+    scope === undefined
+      ? undefined
+      : document.canvasScopes?.find((candidate) => candidate.id === scope);
+  const projected: ScreenDocument = {
+    ...documentWithoutRootStart,
+    canvas:
+      target.display === 'page'
+        ? (localScope?.canvas ?? document.canvas)
+        : { width: target.width, height: target.height, backgroundColor: target.backgroundColor },
+    components: document.components.filter(
+      (component) =>
+        componentCanvas.get(component.id) === target.id &&
+        componentScope.get(component.id) === scope,
+    ),
+    subCanvases: (document.subCanvases ?? []).filter((canvas) => canvas.scopeId === scope),
+    ...(localScope?.startCanvasId === undefined ? {} : { startCanvasId: localScope.startCanvasId }),
+    blueprint: target.blueprint ?? { nodes: [], edges: [] },
+    canvasScopes: [],
+  };
+  return projected;
+}
+
+function componentCanvasIndexForViewer(document: ScreenDocument): Map<string, string | undefined> {
+  const byId = new Map(document.components.map((component) => [component.id, component]));
+  const cache = new Map<string, string | undefined>();
+  const resolve = (id: string, visiting = new Set<string>()): string | undefined => {
+    if (cache.has(id)) return cache.get(id);
+    const component = byId.get(id);
+    if (component === undefined || visiting.has(id)) return undefined;
+    if (component.parentId === null) {
+      cache.set(id, component.canvasId);
+      return component.canvasId;
+    }
+    visiting.add(id);
+    const canvasId = resolve(component.parentId, visiting);
+    visiting.delete(id);
+    cache.set(id, canvasId);
+    return canvasId;
+  };
+  for (const component of document.components) resolve(component.id);
+  return cache;
+}
+
+function componentScopeIndexForViewer(document: ScreenDocument): Map<string, string | undefined> {
+  const byId = new Map(document.components.map((component) => [component.id, component]));
+  const cache = new Map<string, string | undefined>();
+  const resolve = (id: string, visiting = new Set<string>()): string | undefined => {
+    if (cache.has(id)) return cache.get(id);
+    const component = byId.get(id);
+    if (component === undefined || visiting.has(id)) return undefined;
+    if (component.parentId === null) {
+      cache.set(id, component.scopeId);
+      return component.scopeId;
+    }
+    visiting.add(id);
+    const scopeId = resolve(component.parentId, visiting);
+    visiting.delete(id);
+    cache.set(id, scopeId);
+    return scopeId;
+  };
+  for (const component of document.components) resolve(component.id);
+  return cache;
+}
 function componentStateBlueprintEvent(
   change: BaseScreenComponentStateChange,
 ): ScreenBlueprintEvent {

@@ -34,12 +34,35 @@ import { vi } from 'vitest';
 
 export class FakeMount {
   readonly style = {} as CSSStyleDeclaration;
+  readonly dataset: Record<string, string> = {};
   readonly attributes = new Map<string, string>();
   readonly children: FakeMaterialElement[] = [];
   textContent = '';
   removed = false;
 
-  constructor(readonly tagName = 'div') {}
+  constructor(
+    readonly tagName = 'div',
+    readonly ownerDocument?: FakeViewerDocument,
+  ) {}
+
+  get firstChild(): FakeMaterialElement | undefined {
+    return this.children[0];
+  }
+
+  insertBefore(
+    child: FakeMaterialElement,
+    reference: FakeMaterialElement | undefined,
+  ): FakeMaterialElement {
+    if (child.parent !== undefined) {
+      const previous = child.parent.children.indexOf(child);
+      if (previous >= 0) child.parent.children.splice(previous, 1);
+    }
+    child.parent = this;
+    const index = reference === undefined ? -1 : this.children.indexOf(reference);
+    if (index < 0) this.children.push(child);
+    else this.children.splice(index, 0, child);
+    return child;
+  }
 
   appendChild(child: FakeMaterialElement): FakeMaterialElement {
     child.parent = this;
@@ -50,6 +73,10 @@ export class FakeMount {
   remove(): void {
     this.removed = true;
   }
+
+  addEventListener(): void {}
+
+  removeEventListener(): void {}
 
   setAttribute(name: string, value: string): void {
     this.attributes.set(name, value);
@@ -81,7 +108,7 @@ export class FakeShadowDom {
 
 class FakeViewerDocument {
   createElement(tagName = 'div'): FakeMount {
-    return new FakeMount(tagName);
+    return new FakeMount(tagName, this);
   }
 }
 

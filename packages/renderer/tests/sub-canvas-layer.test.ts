@@ -1,6 +1,9 @@
 import type { ScreenDocument, ScreenPopupPlacement, ScreenSubCanvas } from '@base-screen/contracts';
+import { compileScreenBlueprint, dispatchScreenBlueprintEvent } from '@base-screen/core';
 import { describe, expect, it } from 'vitest';
+import { CanvasScopeController } from '../src/canvas-scope-layer.js';
 import { type BaseScreenCanvasChange, SubCanvasController } from '../src/sub-canvas-layer.js';
+import { graphFromRules } from './__fixtures__/blueprint-graph.js';
 
 /** 最小 DOM 桩：只实现浮层控制器用到的元素能力。 */
 class FakeElement {
@@ -332,6 +335,119 @@ describe('SubCanvasController pages', () => {
     expect(fallback.controller.currentPage).toBe('overview');
   });
 
+  it('opens a popup from the destination page opened event after closing the previous popup', () => {
+    const source = pages('overview');
+    const document: ScreenDocument = {
+      ...source,
+      blueprint: graphFromRules([
+        {
+          id: 'open-detail-on-security',
+          trigger: { type: 'canvas-event', canvasId: 'security', eventName: 'opened' },
+          requiredCapabilities: [
+            'blueprint.trigger.canvas-event',
+            'blueprint.action.canvas-visibility',
+          ],
+          actions: [{ type: 'canvas-visibility', canvasId: 'detail', operation: 'open' }],
+        },
+      ]),
+    };
+    const compiled = compileScreenBlueprint(document, {
+      hasBlueprintCapability: () => true,
+    });
+    expect(compiled.ok).toBe(true);
+    if (!compiled.ok) return;
+
+    const root = new FakeElement(new FakeDocument());
+    const changes: BaseScreenCanvasChange[] = [];
+    let controller: SubCanvasController;
+    controller = new SubCanvasController({
+      root: root as unknown as HTMLElement,
+      enabled: true,
+      onChange: (change) => {
+        changes.push(change);
+        if (change.type !== 'canvas' || !change.open || change.display !== 'page') return;
+        const result = dispatchScreenBlueprintEvent(
+          compiled.value,
+          {},
+          { type: 'canvas-event', canvasId: change.canvasId, name: 'opened', payload: null },
+        );
+        if (result.ok) controller.apply(result.value.canvasEffects);
+      },
+      requestRender: () => undefined,
+    });
+    controller.prepare(document);
+    controller.open('detail', undefined, 'host');
+    changes.length = 0;
+
+    expect(controller.open('security', undefined, 'host')).toBe(true);
+    expect(controller.currentPage).toBe('security');
+    expect(controller.isOpen('detail')).toBe(true);
+    expect(changes).toEqual([
+      { type: 'canvas', canvasId: 'detail', display: 'popup', open: false, reason: 'host' },
+      { type: 'canvas', canvasId: 'overview', display: 'page', open: false, reason: 'host' },
+      { type: 'canvas', canvasId: 'security', display: 'page', open: true, reason: 'host' },
+      { type: 'page-changed', from: 'overview', to: 'security', reason: 'host' },
+      { type: 'canvas', canvasId: 'detail', display: 'popup', open: true, reason: 'blueprint' },
+    ]);
+  });
+  it('bounds a blueprint loop that repeatedly switches between pages', () => {
+    const source = pages('overview');
+    const document: ScreenDocument = {
+      ...source,
+      blueprint: graphFromRules([
+        {
+          id: 'security-to-overview',
+          trigger: { type: 'canvas-event', canvasId: 'security', eventName: 'opened' },
+          requiredCapabilities: [
+            'blueprint.trigger.canvas-event',
+            'blueprint.action.canvas-visibility',
+          ],
+          actions: [{ type: 'canvas-visibility', canvasId: 'overview', operation: 'open' }],
+        },
+        {
+          id: 'overview-to-security',
+          trigger: { type: 'canvas-event', canvasId: 'overview', eventName: 'opened' },
+          requiredCapabilities: [
+            'blueprint.trigger.canvas-event',
+            'blueprint.action.canvas-visibility',
+          ],
+          actions: [{ type: 'canvas-visibility', canvasId: 'security', operation: 'open' }],
+        },
+      ]),
+    };
+    const compiled = compileScreenBlueprint(document, {
+      hasBlueprintCapability: () => true,
+    });
+    expect(compiled.ok).toBe(true);
+    if (!compiled.ok) return;
+
+    const root = new FakeElement(new FakeDocument());
+    const changes: BaseScreenCanvasChange[] = [];
+    let transitionLimitCount = 0;
+    let controller: SubCanvasController;
+    controller = new SubCanvasController({
+      root: root as unknown as HTMLElement,
+      enabled: true,
+      onChange: (change) => {
+        changes.push(change);
+        if (change.type !== 'canvas' || !change.open || change.display !== 'page') return;
+        const result = dispatchScreenBlueprintEvent(
+          compiled.value,
+          {},
+          { type: 'canvas-event', canvasId: change.canvasId, name: 'opened', payload: null },
+        );
+        if (result.ok) controller.apply(result.value.canvasEffects);
+      },
+      requestRender: () => undefined,
+      onTransitionLimit: () => transitionLimitCount++,
+    });
+    controller.prepare(document);
+    controller.announceStartPage();
+
+    expect(transitionLimitCount).toBe(1);
+    expect(changes.filter((change) => change.type === 'page-changed')).toHaveLength(129);
+  });
+
   it('switches pages: closes popups, leaves the old page, enters the new one, then page-changed', () => {
     const { controller, changes, renders } = setup();
     controller.prepare(pages());
@@ -409,5 +525,236 @@ describe('SubCanvasController pages', () => {
     changes.length = 0;
     controller.announceStartPage();
     expect(changes).toHaveLength(2);
+  });
+});
+describe('CanvasScopeController', () => {
+  it('isolates nested local pages and popup layers while keeping each scope switchable', () => {
+    const ownerDocument = new FakeDocument();
+    const root = new FakeElement(ownerDocument);
+    const changes: BaseScreenCanvasChange[] = [];
+    const document: ScreenDocument = {
+      canvas: { width: 1200, height: 800, backgroundColor: '#000000' },
+      components: [
+        {
+          ...BASE,
+          id: 'host-card',
+          name: 'Host',
+          parentId: null,
+          position: { x: 100, y: 120 },
+          size: { width: 400, height: 260 },
+        },
+        {
+          ...BASE,
+          id: 'outer-first',
+          name: 'Outer first',
+          parentId: null,
+          scopeId: 'outer-scope',
+          canvasId: 'outer-page-a',
+        },
+        {
+          ...BASE,
+          id: 'nested-host',
+          name: 'Nested host',
+          parentId: null,
+          scopeId: 'outer-scope',
+          canvasId: 'outer-page-a',
+          position: { x: 30, y: 40 },
+          size: { width: 120, height: 90 },
+        },
+        {
+          ...BASE,
+          id: 'outer-second',
+          name: 'Outer second',
+          parentId: null,
+          scopeId: 'outer-scope',
+          canvasId: 'outer-page-b',
+        },
+        {
+          ...BASE,
+          id: 'outer-modal-body',
+          name: 'Outer modal',
+          parentId: null,
+          scopeId: 'outer-scope',
+          canvasId: 'outer-modal',
+        },
+        {
+          ...BASE,
+          id: 'inner-page-body',
+          name: 'Inner page',
+          parentId: null,
+          scopeId: 'inner-scope',
+          canvasId: 'inner-page',
+        },
+        {
+          ...BASE,
+          id: 'inner-modal-body',
+          name: 'Inner modal',
+          parentId: null,
+          scopeId: 'inner-scope',
+          canvasId: 'inner-modal',
+        },
+      ],
+      subCanvases: [
+        { id: 'outer-page-a', name: 'Outer A', display: 'page', scopeId: 'outer-scope' },
+        { id: 'outer-page-b', name: 'Outer B', display: 'page', scopeId: 'outer-scope' },
+        { ...popup, id: 'outer-modal', scopeId: 'outer-scope' },
+        { id: 'inner-page', name: 'Inner', display: 'page', scopeId: 'inner-scope' },
+        { ...popup, id: 'inner-modal', scopeId: 'inner-scope' },
+      ],
+      canvasScopes: [
+        {
+          id: 'outer-scope',
+          ownerComponentId: 'host-card',
+          canvas: { width: 320, height: 200, backgroundColor: 'transparent' },
+          startCanvasId: 'outer-page-a',
+        },
+        {
+          id: 'inner-scope',
+          ownerComponentId: 'nested-host',
+          canvas: { width: 120, height: 90, backgroundColor: 'transparent' },
+          startCanvasId: 'inner-page',
+        },
+      ],
+      variables: [],
+      blueprint: { nodes: [], edges: [] },
+    };
+    const controller = new CanvasScopeController({
+      root: root as unknown as HTMLElement,
+      enabled: true,
+      onChange: (change) => changes.push(change),
+      requestRender: () => undefined,
+    });
+
+    controller.prepare(document);
+    const findScopeRoot = (element: FakeElement, scopeId: string): FakeElement | undefined => {
+      if (element.dataset.baseScreenCanvasScope === scopeId) return element;
+      for (const child of element.children) {
+        const found = findScopeRoot(child, scopeId);
+        if (found !== undefined) return found;
+      }
+      return undefined;
+    };
+    const outerRoot = findScopeRoot(root, 'outer-scope');
+    const innerRoot = findScopeRoot(root, 'inner-scope');
+    expect(outerRoot?.style).toMatchObject({
+      overflow: 'hidden',
+      left: '140px',
+      top: '150px',
+      transform: 'rotate(0deg) scale(1.25, 1.3)',
+    });
+    expect(innerRoot?.parentElement?.dataset.baseScreenCanvasLayer).toBe('page');
+    controller.announceStartPage();
+    const visible = () =>
+      controller.visibleDocument(document).components.map((component) => component.id);
+    expect(visible()).toEqual(
+      expect.arrayContaining(['host-card', 'outer-first', 'nested-host', 'inner-page-body']),
+    );
+    expect(visible()).not.toContain('outer-second');
+    expect(controller.containerFor('inner-modal-body')?.dataset.baseScreenPopupPanel).toBe(
+      'inner-modal',
+    );
+    expect(changes).toEqual(
+      expect.arrayContaining([
+        {
+          type: 'canvas',
+          canvasId: 'outer-page-a',
+          scopeId: 'outer-scope',
+          display: 'page',
+          open: true,
+          reason: 'start',
+        },
+        {
+          type: 'canvas',
+          canvasId: 'inner-page',
+          scopeId: 'inner-scope',
+          display: 'page',
+          open: true,
+          reason: 'start',
+        },
+      ]),
+    );
+
+    controller.open('outer-modal', undefined, 'host');
+    controller.open('inner-modal', undefined, 'host');
+    expect(controller.isOpen('outer-modal')).toBe(true);
+    expect(controller.isOpen('inner-modal')).toBe(true);
+    expect(changes.at(-1)).toMatchObject({
+      type: 'canvas',
+      canvasId: 'inner-modal',
+      scopeId: 'inner-scope',
+      open: true,
+    });
+    const findPopup = (element: FakeElement): FakeElement | undefined => {
+      if (element.dataset.baseScreenPopup === 'inner-modal') return element;
+      for (const child of element.children) {
+        const found = findPopup(child);
+        if (found !== undefined) return found;
+      }
+      return undefined;
+    };
+    const innerLayer = findPopup(root);
+    let tabPropagationStopped = false;
+    innerLayer?.listeners.get('keydown')?.({
+      key: 'Tab',
+      preventDefault: () => undefined,
+      stopPropagation: () => {
+        tabPropagationStopped = true;
+      },
+    });
+    expect(tabPropagationStopped).toBe(true);
+
+    controller.open('outer-page-b', undefined, 'host');
+    controller.prepare(document);
+    expect(visible()).toContain('outer-second');
+    expect(visible()).not.toContain('outer-first');
+    expect(visible()).not.toContain('inner-page-body');
+    expect(controller.isOpen('inner-modal')).toBe(true);
+    controller.open('outer-page-a', undefined, 'host');
+    controller.prepare(document);
+    expect(visible()).toContain('inner-page-body');
+    expect(controller.isOpen('inner-modal')).toBe(true);
+  });
+
+  it('leaves the selected local artboard flattened in design mode', () => {
+    const root = new FakeElement(new FakeDocument());
+    const controller = new CanvasScopeController({
+      root: root as unknown as HTMLElement,
+      enabled: false,
+      onChange: undefined,
+      requestRender: () => undefined,
+    });
+    const document: ScreenDocument = {
+      canvas: { width: 400, height: 260, backgroundColor: 'transparent' },
+      components: [
+        {
+          ...BASE,
+          id: 'local-component',
+          name: 'Local',
+          parentId: null,
+          scopeId: 'outer-scope',
+          canvasId: 'outer-page-a',
+        },
+      ],
+      subCanvases: [
+        { id: 'outer-page-a', name: 'Outer A', display: 'page', scopeId: 'outer-scope' },
+      ],
+      canvasScopes: [
+        {
+          id: 'outer-scope',
+          ownerComponentId: 'host-card',
+          canvas: { width: 320, height: 200, backgroundColor: 'transparent' },
+          startCanvasId: 'outer-page-a',
+        },
+      ],
+      variables: [],
+      blueprint: { nodes: [], edges: [] },
+    };
+
+    controller.prepare(document);
+    expect(controller.visibleDocument(document).components.map((item) => item.id)).toEqual([
+      'local-component',
+    ]);
+    expect(controller.containerFor('local-component')).toBeUndefined();
+    expect(root.children).toHaveLength(0);
   });
 });

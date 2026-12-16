@@ -11,6 +11,7 @@ import {
   validateBaseScreenMaterialProps,
 } from '@base-screen/plugin-core';
 import { BlueprintVisibilityController } from '../blueprint-visibility.js';
+import { CanvasScopeController } from '../canvas-scope-layer.js';
 import {
   DataSourceRuntime,
   type DataSourceRuntimeObserverEvent,
@@ -22,7 +23,6 @@ import {
   SourceQueryPort,
   type SourceQueryRequest,
 } from '../resource/source-query-port.js';
-import { SubCanvasController } from '../sub-canvas-layer.js';
 import type { CreateBaseScreenRendererOptions } from './renderer.js';
 import { ComponentStateMemory } from './renderer-component-states.js';
 import type {
@@ -57,7 +57,7 @@ export interface RendererState {
   readonly dataSources: DataSourceRuntime;
   readonly visibility: BlueprintVisibilityController;
   /** 从画布运行时；设计态不建页面层与浮层。 */
-  readonly subCanvases: SubCanvasController;
+  readonly subCanvases: CanvasScopeController;
   /** 组件状态的会话记忆：判定结果、蓝图设置与最近一次生效的状态。 */
   readonly componentStates: ComponentStateMemory;
   /** 实例状态变化后由 Renderer 注入的重投影钩子（构造期先给空实现）。 */
@@ -123,11 +123,18 @@ export function createRendererState(options: CreateBaseScreenRendererOptions): R
     sourceQueries,
     dataSources,
     visibility: new BlueprintVisibilityController(options.root),
-    subCanvases: new SubCanvasController({
+    subCanvases: new CanvasScopeController({
       root: options.root,
       enabled: options.mode !== 'design',
       onChange: options.onCanvasChange,
       requestRender: () => state.requestRender(),
+      onTransitionLimit: () =>
+        options.onDiagnostic?.({
+          severity: 'error',
+          code: 'PLUGIN_CORE_RENDER_FAILED',
+          path: ['subCanvases'],
+          message: 'Nested canvas transitions exceeded the runtime safety limit.',
+        }),
       ...(options.initialPageId === undefined ? {} : { initialPageId: options.initialPageId }),
     }),
     componentStates: new ComponentStateMemory(),

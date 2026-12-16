@@ -148,6 +148,12 @@ export interface BaseScreenRenderer {
       readonly traceId?: string;
     },
   ): void;
+  /** Run a configured dataset/host-resource using event-derived parameter overrides. */
+  requestDataSource(
+    dataSourceId: string,
+    parameters: ScreenJsonObject,
+    options: { readonly nodeId: string; readonly traceId: string },
+  ): Promise<ScreenParseResult<ScreenJsonValue>>;
   /** 读实例已就绪的原始结果；未就绪/失败时返回 `undefined`。 */
   readDataSourceValue(dataSourceId: string): ScreenJsonValue | undefined;
   /** 实例是否已落定（ready / error）；未请求或在途时为 false。 */
@@ -176,8 +182,11 @@ export interface BaseScreenRenderer {
     effects: readonly ScreenBlueprintVisibilityEffect[],
   ): ScreenParseResult<null>;
   resetBlueprintVisibility(): void;
-  /** 执行蓝图从画布动作与页面导航。 */
-  applyBlueprintCanvasEffects(effects: readonly ScreenBlueprintCanvasEffect[]): void;
+  /** 执行蓝图从画布动作与页面导航；局部蓝图效果只进入对应作用域。 */
+  applyBlueprintCanvasEffects(
+    effects: readonly ScreenBlueprintCanvasEffect[],
+    scopeId?: string,
+  ): void;
   /** 宿主打开 / 关闭从画布（页面 = 切页 / 返回）；返回是否发生了变化。 */
   openCanvas(
     canvasId: string,
@@ -373,9 +382,15 @@ class Renderer implements BaseScreenRenderer {
       this.#state.options.root.style.overflow = 'hidden';
     }
     applyCanvasBackground(this.#state.options.root, parsedDocument.value.canvas);
-    // 弹框打开期间新挂到画布根上的组件同样不可交互。
-    this.#state.subCanvases.syncInert();
     this.#state.mounted = next;
+    const visibleComponentIds = new Set(view.components.map((component) => component.id));
+    this.#state.subCanvases.syncAfterRender(
+      (componentId) =>
+        visibleComponentIds.has(componentId) && !this.#state.visibility.isHidden(componentId),
+      painterIndex,
+    );
+    // 弹框打开期间新挂到任一作用域的组件同样不可交互。
+    this.#state.subCanvases.syncInert();
     this.#state.componentStates.retain(new Set(next.keys()));
     this.#state.candidates = new Map(
       candidates.map((candidate) => [candidate.component.id, candidate]),
@@ -497,9 +512,12 @@ class Renderer implements BaseScreenRenderer {
     this.#state.subCanvases.reset();
   }
 
-  applyBlueprintCanvasEffects(effects: readonly ScreenBlueprintCanvasEffect[]): void {
+  applyBlueprintCanvasEffects(
+    effects: readonly ScreenBlueprintCanvasEffect[],
+    scopeId?: string,
+  ): void {
     if (this.#state.disposed) return;
-    this.#state.subCanvases.apply(effects);
+    this.#state.subCanvases.apply(effects, scopeId);
   }
 
   openCanvas(
@@ -607,6 +625,20 @@ class Renderer implements BaseScreenRenderer {
     this.#state.dataSources.refresh(dataSourceId, {
       trigger: options?.trigger ?? 'manual',
       traceId: options?.traceId ?? '',
+    });
+  }
+
+  requestDataSource(
+    dataSourceId: string,
+    parameters: ScreenJsonObject,
+    options: { readonly nodeId: string; readonly traceId: string },
+  ): Promise<ScreenParseResult<ScreenJsonValue>> {
+    if (this.#state.disposed) {
+      return Promise.resolve({ ok: false, diagnostics: [] });
+    }
+    return this.#state.dataSources.request(dataSourceId, parameters, {
+      traceId: options.traceId,
+      consumerId: 'blueprint:' + options.nodeId,
     });
   }
 

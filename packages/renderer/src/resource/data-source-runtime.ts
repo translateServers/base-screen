@@ -4,6 +4,7 @@ import {
   parseScreenJsonValue,
   readScreenComponentValueRef,
   readScreenDocumentDataSources,
+  readScreenVariableRecord,
   type ScreenDataSource,
   type ScreenDataSourceSource,
   type ScreenDiagnostic,
@@ -194,6 +195,7 @@ export class DataSourceRuntime {
   readonly #entries = new Map<string, InternalEntry>();
   readonly #clock: DataSourceRuntimeClock;
   #pushSessionSeed = 0;
+  #requestSequence = 0;
   #document: ScreenDocument | undefined;
   #variables: ScreenJsonObject = {};
   #variablesKey = canonicalJsonString({});
@@ -309,6 +311,89 @@ export class DataSourceRuntime {
    *
    * 不传 `dataSourceId` 表示全部实例。返回被重新发起的实例 id。
    */
+  async request(
+    dataSourceId: string,
+    overrides: ScreenJsonObject,
+    context: { readonly traceId: string; readonly consumerId: string },
+  ): Promise<ScreenParseResult<ScreenJsonValue>> {
+    const document = this.#document;
+    const instance =
+      document === undefined
+        ? undefined
+        : readScreenDocumentDataSources(document).find((candidate) => candidate.id === dataSourceId);
+    if (instance === undefined) return requestFailure('HOST_RESOURCE_UNAVAILABLE', 'Configured data source is unavailable.');
+    if (instance.source.kind !== 'dataset' && instance.source.kind !== 'host-resource') {
+      return requestFailure('HOST_RESOURCE_UNAVAILABLE', 'This data source cannot be requested by a Blueprint node.');
+    }
+    if (this.options.isSuspended()) return requestFailure('HOST_RESOURCE_UNAVAILABLE', 'Data requests are currently suspended.');
+    const dataSourceValues = new Map<string, ScreenJsonValue>();
+    const dataSourceErrors = new Map<string, ScreenDiagnostic>();
+    for (const [id, entry] of this.#entries) {
+      if (entry.dataState.status === 'ready' && entry.rawValue !== undefined) {
+        dataSourceValues.set(id, entry.rawValue);
+      } else if (entry.dataState.status === 'error') {
+        dataSourceErrors.set(id, entry.rawError ?? genericFailure('Host data source failed.'));
+      }
+    }
+    const evaluated = this.#evaluateParams(instance.params, {
+      variableValues: this.#variables,
+      dataSourceValues,
+      dataSourceErrors,
+    });
+    if (evaluated.kind === 'pending') {
+      return requestFailure('HOST_RESOURCE_FAILED', 'A configured data source parameter is not ready.');
+    }
+    if (evaluated.kind === 'failed') return { ok: false, diagnostics: [evaluated.diagnostic] };
+    for (const name of Object.keys(overrides)) {
+      if (!Object.hasOwn(instance.params, name)) {
+        return requestFailure('HOST_RESOURCE_INVALID', 'A request parameter is not declared by the configured data source.');
+      }
+    }
+    const parsedParams = parseScreenJsonValue({ ...evaluated.params, ...overrides }, {
+      maxBytes: MAX_DATA_SOURCE_VALUE_BYTES,
+    });
+    if (
+      !parsedParams.ok ||
+      parsedParams.value === null ||
+      Array.isArray(parsedParams.value) ||
+      typeof parsedParams.value !== 'object'
+    ) {
+      return requestFailure('HOST_RESOURCE_INVALID', 'Request parameters are invalid.');
+    }
+    const params = parsedParams.value as ScreenJsonObject;
+    const paramDiagnostic = this.options.validateParams?.(instance.source, params);
+    if (paramDiagnostic !== undefined) return { ok: false, diagnostics: [paramDiagnostic] };
+    const coordinator = this.options.coordinator;
+    if (coordinator === undefined || !this.options.sourcePort.accepts(instance.source)) {
+      return requestFailure('HOST_RESOURCE_UNAVAILABLE', 'The configured data source is unavailable.');
+    }
+    const requestKey = requestKeyOf(dataSourceId, instance.source, params);
+    // Blueprint calls are interactions, not render-time reads: identical parameters must not
+    // collapse two rapid calls into one coordinator slot. Preserve trace data and unique identity.
+    const sequence = ++this.#requestSequence;
+    const executionContext = this.options.createExecutionContext(
+      { trigger: 'manual', traceId: context.traceId },
+      dataSourceId,
+    );
+    const request = coordinator.request(
+      requestKey + ':blueprint:' + sequence,
+      shareScopeOf(instance.source),
+      context.consumerId + ':' + sequence,
+      { dataSourceId, source: instance.source, params },
+      executionContext,
+    );
+    return request.resolution.then((settled) => {
+      if (settled.kind === 'timeout') {
+        return requestFailure('HOST_RESOURCE_TIMEOUT', 'The data request timed out.');
+      }
+      if (settled.kind === 'failure') return settled.diagnostics;
+      const parsed = parseScreenJsonValue(settled.value, { maxBytes: MAX_DATA_SOURCE_VALUE_BYTES });
+      return parsed.ok
+        ? parsed
+        : requestFailure('HOST_RESOURCE_INVALID', 'The data source returned invalid JSON.');
+    });
+  }
+
   refresh(
     dataSourceId?: string,
     context?: { readonly trigger: string; readonly traceId: string },
@@ -458,6 +543,7 @@ export class DataSourceRuntime {
       return;
     }
     if (startOnly !== undefined && !startOnly.has(entry.dataSourceId)) return;
+    if (isBlueprintRequestOnlyDataSource(this.#document, instance.id)) return;
     this.#startRequest(entry, context);
   }
 
@@ -1222,6 +1308,39 @@ function readTabularCounts(value: ScreenJsonValue | undefined): {
   return {
     ...(Array.isArray(fields) ? { fieldCount: fields.length } : {}),
     ...(Array.isArray(rows) ? { rowCount: rows.length } : {}),
+  };
+}
+
+/** A datasource used only by request-data nodes stays idle until a Blueprint explicitly calls it. */
+function isBlueprintRequestOnlyDataSource(
+  document: ScreenDocument | undefined,
+  dataSourceId: string,
+): boolean {
+  if (document === undefined) return false;
+  const blueprints = [
+    document.blueprint,
+    ...(document.subCanvases ?? []).map((canvas) => canvas.blueprint),
+    ...(document.canvasScopes ?? []).map((scope) => scope.blueprint),
+  ].filter((blueprint) => blueprint !== undefined);
+  const requested = blueprints.some((blueprint) =>
+    blueprint.nodes.some((node) => node.kind === 'request-data' && node.dataSourceId === dataSourceId),
+  );
+  if (!requested) return false;
+  const directlyRead = document.components.some((component) => {
+    const ref = readScreenComponentValueRef(component);
+    return ref?.kind === 'data-source-field' && ref.dataSourceId === dataSourceId;
+  });
+  const usedByVariable = document.variables.some((variable) => {
+    const record = readScreenVariableRecord(variable);
+    return record.value.kind === 'data-source-field' && record.value.dataSourceId === dataSourceId;
+  });
+  return !directlyRead && !usedByVariable;
+}
+
+function requestFailure(code: ScreenDiagnostic['code'], message: string): ScreenParseResult<never> {
+  return {
+    ok: false,
+    diagnostics: [{ severity: 'error', code, path: [], message }],
   };
 }
 

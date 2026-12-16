@@ -8,6 +8,7 @@ export function applyBlueprintDispatchToRenderer(
   document: ScreenDocument,
   previousVariables: ScreenJsonObject,
   result: ScreenBlueprintDispatchResult,
+  scopeId?: string,
 ): readonly ScreenDiagnostic[] {
   const diagnostics: ScreenDiagnostic[] = [];
   const variablesChanged =
@@ -28,6 +29,7 @@ export function applyBlueprintDispatchToRenderer(
     if (!visibility.ok) diagnostics.push(...visibility.diagnostics);
   }
   if (result.stateEffects.length > 0) renderer.applyBlueprintStateEffects(result.stateEffects);
-  if (result.canvasEffects.length > 0) renderer.applyBlueprintCanvasEffects(result.canvasEffects);
+  if (result.canvasEffects.length > 0)
+    renderer.applyBlueprintCanvasEffects(result.canvasEffects, scopeId);
   return diagnostics;
 }

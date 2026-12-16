@@ -33,6 +33,7 @@ import type { ScreenVariableRefreshOptions } from '@base-screen/contracts';
 export type BaseScreenCanvasChange = {
     readonly type: 'canvas';
     readonly canvasId: string;
+    readonly scopeId?: string;
     readonly display: ScreenSubCanvasDisplay;
     readonly open: boolean;
     readonly reason: BaseScreenCanvasChangeReason;
@@ -41,6 +42,7 @@ export type BaseScreenCanvasChange = {
     readonly type: 'page-changed';
     readonly from: string | null;
     readonly to: string | null;
+    readonly scopeId?: string;
     readonly reason: BaseScreenCanvasChangeReason;
 };
 
@@ -74,7 +76,7 @@ export interface BaseScreenMaterialEvent {
 // @public (undocumented)
 export interface BaseScreenRenderer {
     announceStartPage(): void;
-    applyBlueprintCanvasEffects(effects: readonly ScreenBlueprintCanvasEffect[]): void;
+    applyBlueprintCanvasEffects(effects: readonly ScreenBlueprintCanvasEffect[], scopeId?: string): void;
     applyBlueprintStateEffects(effects: readonly ScreenBlueprintStateEffect[]): void;
     // (undocumented)
     applyBlueprintVisibilityEffects(effects: readonly ScreenBlueprintVisibilityEffect[]): ScreenParseResult<null>;

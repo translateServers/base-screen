@@ -22,6 +22,7 @@ export type BaseScreenCanvasChange =
   | {
       readonly type: 'canvas';
       readonly canvasId: string;
+      readonly scopeId?: string;
       readonly display: ScreenSubCanvasDisplay;
       readonly open: boolean;
       readonly reason: BaseScreenCanvasChangeReason;
@@ -31,6 +32,7 @@ export type BaseScreenCanvasChange =
       readonly type: 'page-changed';
       readonly from: string | null;
       readonly to: string | null;
+      readonly scopeId?: string;
       readonly reason: BaseScreenCanvasChangeReason;
     };
 
@@ -51,6 +53,8 @@ interface PageLayers {
 
 /** 弹框浮层叠在全部组件之上；多个弹框按打开顺序递增。 */
 const POPUP_LAYER_Z_INDEX = 1_000_000;
+/** 防止蓝图互相切页形成未终止的同步事件循环。 */
+const MAX_DEFERRED_TRANSITIONS = 128;
 const POPUP_TRANSITION_MS = 160;
 const POPUP_EASING = 'cubic-bezier(0.2, 0, 0, 1)';
 /** 弹框内可经 Tab 到达的元素（只看面板的 light DOM；物料自己的 shadow 内部由物料负责）。 */
@@ -66,6 +70,8 @@ export interface SubCanvasControllerOptions {
   readonly requestRender: () => void;
   /** 宿主指定的起始页；不存在或不是页面时回落到文档的起始页。 */
   readonly initialPageId?: string;
+  /** 防止事件循环耗尽时，向宿主报告一次诊断。 */
+  readonly onTransitionLimit?: () => void;
 }
 
 /**
@@ -91,6 +97,9 @@ export class SubCanvasController {
   readonly #returnFocus = new Map<string, Element>();
   readonly #animations = new Map<string, Animation>();
   #inertApplied = false;
+  #transitionDepth = 0;
+  #drainingTransitions = false;
+  readonly #pendingTransitions: Array<() => void> = [];
   #visible:
     | {
         readonly source: ScreenDocument;
@@ -189,35 +198,59 @@ export class SubCanvasController {
    * 已发过或没有页面时什么都不做。
    */
   announceStartPage(): void {
-    if (this.#pageStarted || this.#page === null) return;
-    this.#pageStarted = true;
-    const page = this.#page;
-    this.#emit({ type: 'canvas', canvasId: page, display: 'page', open: true, reason: 'start' });
-    this.#emit({ type: 'page-changed', from: null, to: page, reason: 'start' });
+    this.#runTransition(() => {
+      if (this.#pageStarted || this.#page === null) return;
+      this.#pageStarted = true;
+      const page = this.#page;
+      this.#emit({ type: 'canvas', canvasId: page, display: 'page', open: true, reason: 'start' });
+      this.#emit({ type: 'page-changed', from: null, to: page, reason: 'start' });
+    }, undefined);
   }
 
   /** 执行蓝图的从画布动作与页面导航，按顺序。 */
   apply(effects: readonly ScreenBlueprintCanvasEffect[]): void {
-    for (const effect of effects) {
-      if (effect.type === 'page-navigation') {
-        this.navigate(effect.operation, 'blueprint');
-        continue;
+    this.#runTransition(() => {
+      for (const effect of effects) {
+        if (effect.type === 'page-navigation') {
+          this.#navigateNow(effect.operation, 'blueprint');
+          continue;
+        }
+        const canvas = this.#subCanvases.get(effect.canvasId);
+        if (canvas === undefined) continue;
+        const open =
+          effect.operation === 'open'
+            ? true
+            : effect.operation === 'close'
+              ? false
+              : !this.isOpen(effect.canvasId);
+        if (open) this.#openNow(effect.canvasId, effect.payload, 'blueprint');
+        else this.#closeNow(effect.canvasId, 'blueprint');
       }
-      const canvas = this.#subCanvases.get(effect.canvasId);
-      if (canvas === undefined) continue;
-      const open =
-        effect.operation === 'open'
-          ? true
-          : effect.operation === 'close'
-            ? false
-            : !this.isOpen(effect.canvasId);
-      if (open) this.open(effect.canvasId, effect.payload, 'blueprint');
-      else this.close(effect.canvasId, 'blueprint');
-    }
+    }, undefined);
   }
 
   /** 打开从画布：页面 = 切页（先关全部弹框），弹框 = 打开浮层。 */
   open(
+    canvasId: string,
+    payload: ScreenJsonValue | undefined,
+    reason: BaseScreenCanvasChangeReason,
+  ): boolean {
+    if (!this.#subCanvases.has(canvasId)) return false;
+    return this.#runTransition(() => this.#openNow(canvasId, payload, reason), true);
+  }
+
+  /** 关闭从画布：弹框 = 关闭浮层；当前页 = 返回历史中的上一页（没有历史时不动）。 */
+  close(canvasId: string, reason: BaseScreenCanvasChangeReason): boolean {
+    if (!this.#subCanvases.has(canvasId)) return false;
+    return this.#runTransition(() => this.#closeNow(canvasId, reason), true);
+  }
+
+  /** 页面导航：按从画布顺序前后翻页（不循环），或返回历史中的上一页。 */
+  navigate(operation: 'previous' | 'next' | 'back', reason: BaseScreenCanvasChangeReason): boolean {
+    return this.#runTransition(() => this.#navigateNow(operation, reason), true);
+  }
+
+  #openNow(
     canvasId: string,
     payload: ScreenJsonValue | undefined,
     reason: BaseScreenCanvasChangeReason,
@@ -228,17 +261,18 @@ export class SubCanvasController {
     return this.#goPage(canvasId, payload, reason, true);
   }
 
-  /** 关闭从画布：弹框 = 关闭浮层；当前页 = 返回历史中的上一页（没有历史时不动）。 */
-  close(canvasId: string, reason: BaseScreenCanvasChangeReason): boolean {
+  #closeNow(canvasId: string, reason: BaseScreenCanvasChangeReason): boolean {
     const canvas = this.#subCanvases.get(canvasId);
     if (canvas === undefined) return false;
     if (canvas.display === 'popup') return this.#setPopup(canvasId, false, reason);
     if (canvasId !== this.#page) return false;
-    return this.navigate('back', reason);
+    return this.#navigateNow('back', reason);
   }
 
-  /** 页面导航：按从画布顺序前后翻页（不循环），或返回历史中的上一页。 */
-  navigate(operation: 'previous' | 'next' | 'back', reason: BaseScreenCanvasChangeReason): boolean {
+  #navigateNow(
+    operation: 'previous' | 'next' | 'back',
+    reason: BaseScreenCanvasChangeReason,
+  ): boolean {
     if (operation === 'back') {
       const previous = this.#history.pop();
       return previous === undefined ? false : this.#goPage(previous, undefined, reason, false);
@@ -246,6 +280,42 @@ export class SubCanvasController {
     const index = this.#page === null ? -1 : this.#pages.indexOf(this.#page);
     const target = this.#pages[operation === 'next' ? index + 1 : index - 1];
     return target === undefined ? false : this.#goPage(target, undefined, reason, true);
+  }
+
+  #runTransition<T>(operation: () => T, deferredResult: T): T {
+    if (this.#transitionDepth > 0) {
+      this.#pendingTransitions.push(() => {
+        this.#runTransition(operation, deferredResult);
+      });
+      return deferredResult;
+    }
+    this.#transitionDepth++;
+    try {
+      return operation();
+    } finally {
+      this.#transitionDepth--;
+      if (this.#transitionDepth === 0) this.#drainTransitions();
+    }
+  }
+
+  #drainTransitions(): void {
+    if (this.#drainingTransitions) return;
+    this.#drainingTransitions = true;
+    let processed = 0;
+    try {
+      while (this.#pendingTransitions.length > 0 && processed < MAX_DEFERRED_TRANSITIONS) {
+        const next = this.#pendingTransitions.shift();
+        if (next === undefined) break;
+        processed++;
+        next();
+      }
+      if (this.#pendingTransitions.length > 0) {
+        this.#pendingTransitions.length = 0;
+        this.options.onTransitionLimit?.();
+      }
+    } finally {
+      this.#drainingTransitions = false;
+    }
   }
 
   /**
@@ -466,7 +536,7 @@ export class SubCanvasController {
         if (event.target !== layer) return;
         const current = this.#subCanvases.get(popup.id);
         if (current?.display === 'popup' && current.closeOnMaskClick) {
-          this.#setPopup(popup.id, false, 'mask');
+          this.close(popup.id, 'mask');
         }
       };
       const onKeyDown = (event: KeyboardEvent): void => this.#onKeyDown(popup.id, event);
@@ -500,10 +570,13 @@ export class SubCanvasController {
       if (canvas?.display !== 'popup' || !canvas.closeOnEscape) return;
       event.preventDefault();
       event.stopPropagation();
-      this.#setPopup(canvasId, false, 'escape');
+      this.close(canvasId, 'escape');
       return;
     }
     if (event.key !== 'Tab') return;
+    // A nested scope can have its own popup inside this dialog. Let the innermost
+    // active popup own Tab so ancestor popup traps do not steal its focus loop.
+    event.stopPropagation();
     const focusable = focusableIn(entry.panel);
     const first = focusable[0];
     const last = focusable.at(-1);
