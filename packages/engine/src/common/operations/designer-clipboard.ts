@@ -1,5 +1,6 @@
 import type { ScreenComponentNode, ScreenDocument } from '@base-screen/contracts';
 import type { ScreenDocumentCommand, ScreenDocumentTransaction } from '@base-screen/core';
+import { nextMaterialComponentZIndex } from './material-component/material-component.js';
 import { hasSelectedAncestor } from './selection/designer-selection.js';
 
 export interface BaseScreenClipboard {
@@ -47,6 +48,13 @@ export function createPasteTransaction(
 ): ScreenDocumentTransaction {
   const existingIds = new Set(document.components.map((component) => component.id));
   const copiedIds = new Set(clipboard.components.map((component) => component.id));
+  // 粘贴出来的根节点是新图层，统一抬到所有现有图层之上，并保持副本之间的原有叠放顺序。
+  const rootZIndexes = new Map<string, number>();
+  const copiedRoots = clipboard.components
+    .filter((component) => component.parentId === null || !copiedIds.has(component.parentId))
+    .sort((left, right) => left.zIndex - right.zIndex);
+  const topZIndex = nextMaterialComponentZIndex(document);
+  copiedRoots.forEach((root, position) => rootZIndexes.set(root.id, topZIndex + position));
   const idMap = new Map<string, string>();
   for (const component of clipboard.components) {
     const id = nextCopiedId(existingIds, component.id);
@@ -77,6 +85,7 @@ export function createPasteTransaction(
               ? null
               : idMap.get(component.parentId)!,
           position: offsetPosition(component, copiedIds, offset),
+          ...(isRoot ? { zIndex: rootZIndexes.get(component.id)! } : {}),
         },
       });
       pending.delete(id);

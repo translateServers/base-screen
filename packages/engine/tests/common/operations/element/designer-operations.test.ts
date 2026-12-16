@@ -124,6 +124,26 @@ describe('designer operations', () => {
     });
   });
 
+  it('stacks pasted roots above every existing layer while keeping their relative order', () => {
+    const bottom = { ...component('bottom', 0, 0), zIndex: 2 };
+    const top = { ...component('top', 200, 0), zIndex: 9 };
+    const source = document([bottom, top]);
+    const clipboard = createClipboard(source, ['bottom', 'top']);
+    if (clipboard === null) {
+      throw new Error('Expected clipboard contents.');
+    }
+
+    const transaction = createPasteTransaction(source, clipboard, { x: 0, y: 0 });
+
+    const pasted = transaction.commands.map(
+      (command) => (command as { component: { id: string; zIndex: number } }).component,
+    );
+    expect(pasted).toMatchObject([
+      { id: 'bottom-copy-1', zIndex: 10 },
+      { id: 'top-copy-1', zIndex: 11 },
+    ]);
+  });
+
   it('reparents without changing the canonical canvas position', () => {
     const transaction = createReparentTransaction(['child'], 'parent');
 
