@@ -257,6 +257,26 @@ describe('DesignerPanelController material add', () => {
     expect(component.position.y + 40).toBeLessThanOrEqual(500);
   });
 
+  it('stacks a clicked material above every existing layer even when zIndex is sparse', () => {
+    const commands: unknown[] = [];
+    const base = document();
+    const sparse = {
+      ...base,
+      components: [
+        { ...base.components[0]!, id: 'label-1', zIndex: 0 },
+        { ...base.components[0]!, id: 'label-2', zIndex: 7 },
+      ],
+    } satisfies ScreenDocument;
+    const controller = createController(commands, undefined, undefined, undefined, {
+      document: sparse,
+    });
+
+    clickMaterialCard(controller, 'base.text');
+
+    const component = (commands[0] as { component: { zIndex: number } }).component;
+    expect(component.zIndex).toBe(8);
+  });
+
   it('anchors a material larger than the visible viewport so its top-left stays visible', () => {
     const commands: unknown[] = [];
     const controller = createController(

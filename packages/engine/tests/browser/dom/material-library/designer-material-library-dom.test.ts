@@ -5,6 +5,8 @@ import {
   materialCoverFit,
   orderedMaterialLibraryCards,
   populateMaterialLibrary,
+  readMaterialLibraryCards,
+  renderMaterialLibraryPage,
 } from '../../../../src/browser/dom/material-library/designer-material-library-dom.js';
 import type { BaseScreenResolvedFragmentLibraryItem } from '../../../../src/common/operations/material-library/material-library-fragments.js';
 import { parseBaseScreenMaterialLibraryGrouping } from '../../../../src/common/operations/material-library/material-library-grouping.js';
@@ -121,11 +123,17 @@ class FakeDocument {
 function createLayout() {
   const document = new FakeDocument();
   const grid = new FakeElement(document, 'div');
+  const pagination = new FakeElement(document, 'div');
   const layout = {
-    querySelector: (selector: string) => (selector === '[data-material-grid]' ? grid : null),
+    querySelector: (selector: string) =>
+      selector === '[data-material-grid]'
+        ? grid
+        : selector === '[data-material-library-pagination]'
+          ? pagination
+          : null,
     querySelectorAll: () => [],
   };
-  return { document, grid, layout: layout as unknown as ParentNode };
+  return { document, grid, pagination, layout: layout as unknown as ParentNode };
 }
 
 function entry(type: string, cover?: string): BaseScreenMaterialCatalogEntry {
@@ -159,14 +167,18 @@ function thumbOf(grid: FakeElement, index: number): FakeElement {
 }
 
 describe('material library card cover rendering', () => {
-  it('keeps the complete material type available in the compact card layout', () => {
+  it('omits tooltips on compact cards while keeping the material type in DOM text', () => {
     const { grid, layout } = createLayout();
     populateMaterialLibrary(layout, [entry('base.very-long-material-type')]);
 
     const card = grid.children[0]!.children[0]!;
     const meta = card.children[1]!;
+    const thumb = card.children[0]!;
     expect(meta.children[0]!.attributes.title).toBeUndefined();
-    expect(meta.children[1]!.attributes['data-tip']).toBe('base.very-long-material-type');
+    expect(card.attributes['data-tip']).toBeUndefined();
+    expect(meta.children[1]!.attributes['data-tip']).toBeUndefined();
+    expect(meta.children[1]!.textContent).toBe('base.very-long-material-type');
+    expect(thumb.attributes['data-tip']).toBeUndefined();
   });
 
   it('renders multiple palette items that share one canonical material type', () => {
@@ -423,5 +435,30 @@ describe('material library fragment cards', () => {
     expect(markup).toContain('viewBox="-8 -8 216 116"');
     expect(markup.match(/<rect /g)).toHaveLength(2);
     expect(markup).not.toMatch(/#[0-9a-f]{3,8}/i);
+  });
+});
+
+describe('material library collection window', () => {
+  it('mounts only one page of cards and can render a later page from the retained catalog', () => {
+    const { grid, layout, pagination } = createLayout();
+    const manifest = entry('base.card').manifest;
+    const items = Array.from({ length: 125 }, (_, index) => ({
+      id: `asset:${index + 1}`,
+      materialType: 'base.card',
+      manifest: { ...manifest, name: `Card ${index + 1}` },
+    }));
+
+    populateMaterialLibrary(layout, items);
+
+    expect(grid.children).toHaveLength(50);
+    expect(readMaterialLibraryCards(layout)).toHaveLength(125);
+    expect(pagination.children).toHaveLength(1);
+
+    const page = renderMaterialLibraryPage(layout, readMaterialLibraryCards(layout), 2);
+    expect(page?.start).toBe(101);
+    expect(page?.end).toBe(125);
+    expect(grid.children).toHaveLength(25);
+    expect(grid.children[0]?.dataset.materialCard).toBe('asset:101');
+    expect(pagination.children).toHaveLength(1);
   });
 });

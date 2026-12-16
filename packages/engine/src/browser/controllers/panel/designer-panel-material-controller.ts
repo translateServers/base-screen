@@ -4,7 +4,10 @@ import {
   resolveBaseScreenMaterialDefaultStyle,
 } from '@base-screen/plugin-core';
 import { roundScreenGeometry } from '../../../common/operations/element/designer-geometry.js';
-import { nextMaterialComponentId } from '../../../common/operations/material-component/material-component.js';
+import {
+  nextMaterialComponentId,
+  nextMaterialComponentZIndex,
+} from '../../../common/operations/material-component/material-component.js';
 import type { BaseScreenResolvedFragmentLibraryItem } from '../../../common/operations/material-library/material-library-fragments.js';
 import {
   type BaseScreenMaterialLibraryGrouping,
@@ -17,6 +20,13 @@ import {
   createInitialDataSourceForMaterialLibraryItem,
 } from '../../../common/operations/material-library/material-library-items.js';
 import { DESIGNER_UI_TEXT } from '../../../common/ui-text/designer-ui-text.js';
+import { DESIGNER_COLLECTION_PAGE_SIZE } from '../../dom/designer-collection-dom.js';
+import {
+  type MaterialLibraryCard,
+  materialLibraryCardKey,
+  readMaterialLibrarySnapshot,
+  renderMaterialLibraryPage,
+} from '../../dom/material-library/designer-material-library-dom.js';
 import { DesignerMaterialGroupNavigationController } from './designer-material-group-navigation-controller.js';
 import type { DesignerPanelControllerCallbacks } from './designer-panel-controller-callbacks.js';
 
@@ -34,6 +44,7 @@ const MATERIAL_INSERTION_CASCADE_STEPS = 8;
 export class DesignerPanelMaterialController {
   #filter: 'all' | 'favorite' | 'recent' = 'all';
   #search = '';
+  #pageIndex = 0;
   #category: string | undefined;
   #groupId: string | undefined;
   #searchTimer: ReturnType<typeof setTimeout> | undefined;
@@ -75,9 +86,24 @@ export class DesignerPanelMaterialController {
 
   onClick(target: Element): boolean {
     if (this.#navigation.onClick(target)) return true;
+    const pageControl = target.closest<HTMLButtonElement>(
+      '[data-collection-page-owner="materials"] [data-collection-page]',
+    );
+    if (pageControl?.dataset.collectionPage !== undefined) {
+      const layout = pageControl.closest<HTMLElement>('.designer');
+      this.#pageIndex += pageControl.dataset.collectionPage === 'next' ? 1 : -1;
+      this.render(layout);
+      layout
+        ?.querySelector<HTMLElement>(
+          '[data-collection-page-owner="materials"] .designer-collection-page-status',
+        )
+        ?.focus();
+      return true;
+    }
     const reset = target.closest<HTMLElement>('[data-material-library-reset]');
     if (reset?.dataset.materialLibraryReset !== undefined) {
       this.#filter = 'all';
+      this.#pageIndex = 0;
       this.#category = undefined;
       this.#groupId = undefined;
       const layout = reset.closest<HTMLElement>('.designer');
@@ -94,14 +120,18 @@ export class DesignerPanelMaterialController {
     }
     const favorite = target.closest<HTMLButtonElement>('[data-material-favorite]');
     if (favorite?.dataset.materialFavorite !== undefined) {
-      this.toggleFavorite(favorite.dataset.materialFavorite);
-      this.render(favorite.closest<HTMLElement>('.designer'));
+      const key = favorite.dataset.materialFavorite;
+      const layout = favorite.closest<HTMLElement>('.designer');
+      this.toggleFavorite(key);
+      this.render(layout);
+      this.focusMaterialCard(layout, key, true);
       return true;
     }
     const filter =
       target.closest<HTMLButtonElement>('[data-material-filter]')?.dataset.materialFilter;
     if (filter === 'all' || filter === 'favorite' || filter === 'recent') {
       this.#filter = filter;
+      this.#pageIndex = 0;
       this.render(target.closest<HTMLElement>('.designer'));
       return true;
     }
@@ -109,6 +139,7 @@ export class DesignerPanelMaterialController {
       .materialCategoryFilter;
     if (category !== undefined) {
       this.#category = this.#category === category ? undefined : category;
+      this.#pageIndex = 0;
       this.render(target.closest<HTMLElement>('.designer'));
       return true;
     }
@@ -122,7 +153,9 @@ export class DesignerPanelMaterialController {
     const fragmentId = fragmentCard?.dataset.materialFragment;
     if (fragmentCard != null && fragmentId !== undefined) {
       this.addFragment(fragmentId);
-      this.render(fragmentCard.closest<HTMLElement>('.designer'));
+      const layout = fragmentCard.closest<HTMLElement>('.designer');
+      this.render(layout);
+      this.focusMaterialCard(layout, this.libraryFragment(fragmentId)?.key ?? fragmentId);
       return true;
     }
     const materialCard = target.closest<HTMLElement>('[data-material-type]');
@@ -130,7 +163,9 @@ export class DesignerPanelMaterialController {
     const itemId = materialCard.dataset.materialItemId ?? materialCard.dataset.materialType;
     this.add(itemId);
     this.recordRecent(itemId);
-    this.render(materialCard.closest<HTMLElement>('.designer'));
+    const layout = materialCard.closest<HTMLElement>('.designer');
+    this.render(layout);
+    this.focusMaterialCard(layout, itemId);
     return true;
   }
 
@@ -206,12 +241,16 @@ export class DesignerPanelMaterialController {
       const type = materialCard.dataset.materialType;
       if (fragmentId !== undefined) {
         this.addFragment(fragmentId);
-        this.render(materialCard.closest<HTMLElement>('.designer'));
+        const layout = materialCard.closest<HTMLElement>('.designer');
+        this.render(layout);
+        this.focusMaterialCard(layout, this.libraryFragment(fragmentId)?.key ?? fragmentId);
       } else if (type !== undefined) {
         const itemId = materialCard.dataset.materialItemId ?? type;
         this.add(itemId);
         this.recordRecent(itemId);
-        this.render(materialCard.closest<HTMLElement>('.designer'));
+        const layout = materialCard.closest<HTMLElement>('.designer');
+        this.render(layout);
+        this.focusMaterialCard(layout, itemId);
       }
       return true;
     }
@@ -231,7 +270,6 @@ export class DesignerPanelMaterialController {
     ) {
       return;
     }
-    const index = document.components.length;
     const manifest = item.manifest;
     const component: ScreenComponentNode = {
       id: nextMaterialComponentId(document, manifest.type),
@@ -241,7 +279,7 @@ export class DesignerPanelMaterialController {
       position: this.insertionPosition(document, manifest),
       size: manifest.defaultSize,
       rotation: 0,
-      zIndex: index,
+      zIndex: nextMaterialComponentZIndex(document),
       status: { locked: false, hidden: false },
       props: manifest.defaultProps,
       style: resolveBaseScreenMaterialDefaultStyle(manifest, document.theme),
@@ -326,6 +364,7 @@ export class DesignerPanelMaterialController {
     }
     const changed = this.#groupId !== groupId;
     this.#groupId = groupId;
+    if (changed) this.#pageIndex = 0;
     if (layout === null) return;
     this.#navigation.refresh(layout, grouping, this.#groupId);
     this.render(layout);
@@ -342,6 +381,7 @@ export class DesignerPanelMaterialController {
     const input = layout.querySelector<HTMLInputElement>('[data-material-search]');
     if (input !== null) input.value = '';
     this.#search = '';
+    this.#pageIndex = 0;
     this.render(layout);
     input?.focus();
   }
@@ -384,6 +424,11 @@ export class DesignerPanelMaterialController {
 
   private render(layout: HTMLElement | null): void {
     if (layout === null) return;
+    const snapshot = readMaterialLibrarySnapshot(layout);
+    if (snapshot !== undefined && snapshot.cards.length > DESIGNER_COLLECTION_PAGE_SIZE) {
+      this.renderPagedMaterialLibrary(layout, snapshot.cards);
+      return;
+    }
     const grouping = this.grouping;
     const groupedTypes =
       grouping === undefined || this.#groupId === undefined
@@ -457,6 +502,94 @@ export class DesignerPanelMaterialController {
         title.textContent = unfiltered
           ? DESIGNER_UI_TEXT.materialCatalogEmpty
           : DESIGNER_UI_TEXT.materialSearchEmpty;
+    }
+  }
+
+  private renderPagedMaterialLibrary(
+    layout: HTMLElement,
+    cards: readonly MaterialLibraryCard[],
+  ): void {
+    const grouping = this.grouping;
+    const groupedTypes =
+      grouping === undefined || this.#groupId === undefined
+        ? undefined
+        : new Set(materialLibraryGroupMaterialTypes(grouping, this.#groupId));
+    const groupedFragmentIds =
+      grouping === undefined || this.#groupId === undefined
+        ? undefined
+        : new Set(materialLibraryGroupFragmentIds(grouping, this.#groupId));
+    const filtered = cards.filter((card) =>
+      this.isIncludedCard(card, grouping, groupedTypes, groupedFragmentIds),
+    );
+    const page = renderMaterialLibraryPage(layout, filtered, this.#pageIndex, this.#favorites);
+    this.#pageIndex = page?.pageIndex ?? 0;
+
+    const clear = layout.querySelector<HTMLButtonElement>('[data-material-search-clear]');
+    if (clear !== null) clear.hidden = this.#search === '';
+    for (const control of layout.querySelectorAll<HTMLButtonElement>('[data-material-filter]')) {
+      control.ariaPressed = String(control.dataset.materialFilter === this.#filter);
+    }
+    for (const control of layout.querySelectorAll<HTMLButtonElement>(
+      '[data-material-category-filter]',
+    )) {
+      control.ariaPressed = String(control.dataset.materialCategoryFilter === this.#category);
+    }
+    const empty = layout.querySelector<HTMLElement>('[data-material-search-empty]');
+    const reset = layout.querySelector<HTMLElement>('[data-material-library-reset]');
+    const unfiltered =
+      this.#search === '' &&
+      this.#filter === 'all' &&
+      this.#groupId === undefined &&
+      (grouping !== undefined || this.#category === undefined);
+    if (reset !== null) reset.hidden = unfiltered;
+    if (empty !== null) {
+      empty.hidden = filtered.length !== 0;
+      const title = empty.querySelector<HTMLElement>('.designer-empty-title');
+      if (title !== null) {
+        title.textContent = unfiltered
+          ? DESIGNER_UI_TEXT.materialCatalogEmpty
+          : DESIGNER_UI_TEXT.materialSearchEmpty;
+      }
+    }
+  }
+
+  private isIncludedCard(
+    card: MaterialLibraryCard,
+    grouping: BaseScreenMaterialLibraryGrouping | undefined,
+    groupedTypes: ReadonlySet<string> | undefined,
+    groupedFragmentIds: ReadonlySet<string> | undefined,
+  ): boolean {
+    const key = materialLibraryCardKey(card);
+    if (
+      (this.#filter === 'favorite' && !this.#favorites.has(key)) ||
+      (this.#filter === 'recent' && !this.#recents.includes(key))
+    ) {
+      return false;
+    }
+    const isFragment = card.kind === 'fragment';
+    const category = isFragment ? card.item.fragment.category : card.item.manifest.category;
+    const searchable = isFragment
+      ? `${card.item.fragment.name} ${card.item.id} ${category} ${card.item.fragment.keywords.join(' ')}`
+      : `${card.item.manifest.name} ${card.item.materialType} ${category} ${card.item.manifest.keywords.join(' ')}`;
+    const inGroup = isFragment
+      ? groupedFragmentIds === undefined || groupedFragmentIds.has(card.item.id)
+      : groupedTypes === undefined || groupedTypes.has(card.item.materialType);
+    return (
+      searchable.toLocaleLowerCase().includes(this.#search) &&
+      inGroup &&
+      (grouping !== undefined || this.#category === undefined || category === this.#category)
+    );
+  }
+
+  private focusMaterialCard(layout: HTMLElement | null, key: string, favorite = false): void {
+    if (layout === null) return;
+    for (const card of layout.querySelectorAll<HTMLElement>('[data-material-card]')) {
+      if (card.dataset.materialCard !== key) continue;
+      const selector = favorite
+        ? '[data-material-favorite]'
+        : '[data-material-type], [data-material-fragment]';
+      card.querySelector<HTMLElement>(selector)?.focus();
+      return;
     }
   }
 

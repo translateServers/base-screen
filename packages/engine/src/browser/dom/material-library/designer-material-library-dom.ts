@@ -15,6 +15,11 @@ import {
 } from '../../../common/operations/material-library/material-library-state.js';
 import { DESIGNER_UI_TEXT } from '../../../common/ui-text/designer-ui-text.js';
 import { type DesignerIconName, designerIcon } from '../../dom/designer-icons.js';
+import {
+  createDesignerCollectionPagination,
+  type DesignerCollectionPage,
+  paginateDesignerCollection,
+} from '../designer-collection-dom.js';
 import { createDesignerButton, createDesignerIconButton } from '../designer-ui-primitives.js';
 import { createDesignerBadge } from '../panel/designer-chrome-primitives.js';
 
@@ -107,6 +112,18 @@ export function materialCategoryIcon(category: string): DesignerIconName {
   return 'grid';
 }
 
+/**
+ * 列表行的类型色相：与图层树共用同一「按物料 type 稳定派生」规则，
+ * 同一物料在图层、蓝图节点库与选中态里永远是同一色相。
+ */
+export function materialTypeHue(type: string): number {
+  let hash = 0;
+  for (let index = 0; index < type.length; index += 1) {
+    hash = (hash * 31 + type.charCodeAt(index)) % 360;
+  }
+  return hash;
+}
+
 // 缩略图色相：FNV-1a 哈希到 0-359，短分类名（含 CJK）也能拉开色相差异；
 // 量化到 30° 一档（12 档），同一图标家族的卡片不会因为多一个字符就整体偏色。
 export function materialCategoryHue(category: string): number {
@@ -137,6 +154,65 @@ export function orderedMaterialLibraryMaterials(
 export type MaterialLibraryCard =
   | { readonly kind: 'material'; readonly item: BaseScreenResolvedMaterialLibraryItem }
   | { readonly kind: 'fragment'; readonly item: BaseScreenResolvedFragmentLibraryItem };
+
+interface MaterialLibrarySnapshot {
+  readonly cards: readonly MaterialLibraryCard[];
+  readonly state: BaseScreenMaterialLibraryState | undefined;
+}
+
+const materialLibrarySnapshots = new WeakMap<HTMLElement, MaterialLibrarySnapshot>();
+
+export function readMaterialLibraryCards(layout: ParentNode): readonly MaterialLibraryCard[] {
+  const grid = layout.querySelector<HTMLElement>('[data-material-grid]');
+  return grid === null ? [] : (materialLibrarySnapshots.get(grid)?.cards ?? []);
+}
+
+export function readMaterialLibrarySnapshot(
+  layout: ParentNode,
+): MaterialLibrarySnapshot | undefined {
+  const grid = layout.querySelector<HTMLElement>('[data-material-grid]');
+  return grid === null ? undefined : materialLibrarySnapshots.get(grid);
+}
+
+export function materialLibraryCardKey(card: MaterialLibraryCard): string {
+  return card.kind === 'material' ? card.item.id : card.item.key;
+}
+
+export function renderMaterialLibraryPage(
+  layout: ParentNode,
+  cards: readonly MaterialLibraryCard[],
+  requestedPageIndex: number,
+  favorites: ReadonlySet<string> = new Set(),
+): DesignerCollectionPage<MaterialLibraryCard> | undefined {
+  const grid = layout.querySelector<HTMLElement>('[data-material-grid]');
+  if (grid === null) return undefined;
+  const snapshot = materialLibrarySnapshots.get(grid);
+  const page = paginateDesignerCollection(cards, requestedPageIndex);
+  grid.replaceChildren();
+  for (const card of page.items) {
+    const element =
+      card.kind === 'material'
+        ? createMaterialCard(grid.ownerDocument, card.item)
+        : createFragmentCard(grid.ownerDocument, card.item);
+    grid.appendChild(element);
+    const favorite = element.querySelector<HTMLButtonElement>('[data-material-favorite]');
+    if (favorite !== null)
+      favorite.ariaPressed = String(favorites.has(materialLibraryCardKey(card)));
+  }
+  renderMaterialLibraryState(layout, snapshot?.state);
+  const paginationHost = layout.querySelector<HTMLElement>('[data-material-library-pagination]');
+  if (paginationHost !== null) {
+    paginationHost.replaceChildren();
+    const pagination = createDesignerCollectionPagination(
+      grid.ownerDocument,
+      'materials',
+      DESIGNER_UI_TEXT.materials,
+      page,
+    );
+    if (pagination !== undefined) paginationHost.appendChild(pagination);
+  }
+  return page;
+}
 
 /**
  * 物料与组合分片混排（决议 3）：
@@ -203,14 +279,8 @@ export function populateMaterialLibrary(
   const ordered = orderedMaterialLibraryCards(materials, fragments, materialLibraryGrouping);
   const grid = layout.querySelector<HTMLElement>('[data-material-grid]');
   if (grid !== null) {
-    grid.replaceChildren();
-    for (const card of ordered) {
-      grid.appendChild(
-        card.kind === 'material'
-          ? createMaterialCard(grid.ownerDocument, card.item)
-          : createFragmentCard(grid.ownerDocument, card.item),
-      );
-    }
+    materialLibrarySnapshots.set(grid, { cards: ordered, state: materialLibraryState });
+    renderMaterialLibraryPage(layout, ordered, 0);
   }
   const categories = materialLibraryCategories(visible, fragments);
   const categoryRail = layout.querySelector<HTMLElement>('[data-material-categories]');
@@ -245,13 +315,17 @@ export function populateMaterialLibrary(
     count.ariaLabel = DESIGNER_UI_TEXT.leftPanelCount(DESIGNER_UI_TEXT.materials, total);
     count.dataset.materialTotal = String(total);
   }
-  renderMaterialLibraryState(layout, materialLibraryState);
 }
 
 export function renderMaterialLibraryState(
   layout: ParentNode,
   state: BaseScreenMaterialLibraryState | undefined,
 ): void {
+  const grid = layout.querySelector<HTMLElement>('[data-material-grid]');
+  const snapshot = grid === null ? undefined : materialLibrarySnapshots.get(grid);
+  if (grid !== null && snapshot !== undefined) {
+    materialLibrarySnapshots.set(grid, { ...snapshot, state });
+  }
   for (const card of layout.querySelectorAll<HTMLElement>('[data-material-card]')) {
     card.removeAttribute('data-material-draft');
     card.removeAttribute('data-material-unavailable');
@@ -305,8 +379,6 @@ function createMaterialCard(
   });
   card.dataset.materialType = entry.materialType;
   card.dataset.materialItemId = entry.id;
-  // 类型在紧凑卡片里不占布局（.material-type 视觉隐藏），完整标识由卡片自身的悬浮提示承载。
-  card.setAttribute('data-tip', entry.materialType);
   card.draggable = true;
   const thumb = ownerDocument.createElement('span');
   thumb.className = 'material-thumb';
@@ -319,8 +391,8 @@ function createMaterialCard(
   if (cover !== undefined) {
     thumb.appendChild(createMaterialCoverImage(thumb.ownerDocument, cover, thumb));
   }
-  // 名称与类型分层呈现；类型视觉上退出卡片布局（见 .material-type），data-tip 保留为
-  // 窄面板与命令面板的完整标识入口，名称沿用卡片可访问名称。
+  // 名称与类型分层呈现；类型视觉上退出卡片布局（见 .material-type），
+  // 完整标识仍保留在 DOM 中供命令面板使用；卡片与缩略图均不弹 tooltip 遮挡操作。
   const meta = ownerDocument.createElement('span');
   meta.className = 'material-card-meta';
   const name = ownerDocument.createElement('span');
@@ -329,7 +401,6 @@ function createMaterialCard(
   const type = ownerDocument.createElement('span');
   type.className = 'material-type';
   type.textContent = entry.materialType;
-  type.setAttribute('data-tip', entry.materialType);
   meta.append(name, type);
   card.append(thumb, meta);
   const favorite = createDesignerIconButton(ownerDocument, {
@@ -369,7 +440,6 @@ function createFragmentCard(
     className: 'material-card',
   });
   card.dataset.materialFragment = entry.id;
-  card.setAttribute('data-tip', entry.id);
   card.draggable = true;
   const thumb = ownerDocument.createElement('span');
   thumb.className = 'material-thumb';
@@ -393,7 +463,6 @@ function createFragmentCard(
   const type = ownerDocument.createElement('span');
   type.className = 'material-type';
   type.textContent = entry.id;
-  type.setAttribute('data-tip', entry.id);
   meta.append(name, type);
   card.append(thumb, meta);
   const favorite = createDesignerIconButton(ownerDocument, {
