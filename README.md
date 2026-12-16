@@ -18,7 +18,22 @@ Base Screen 是一个轻量、可嵌入、跨框架的可视化应用设计器�
 描述可使用的可视组件。Designer 编辑和 Viewer 展示围绕同一份文档工作；项目、数据、资产、发布和长任务的
 真实处理由宿主负责，Base Screen 提供当前实例内的编辑、渲染与有界宿主端口。
 
-[快速体验](#快速体验) · [在你的应用中使用](#在你的应用中使用) · [示例总览](./examples/README.md)
+[集成指南：按目标选择入口](./docs/adoption-guide.md) · [快速体验](#快速体验) · [示例总览](./examples/README.md)
+
+## 从这里开始
+
+Base Screen 是面向现有 Web 产品的开源前端基座。想采用它时，先按目标选入口，不必先研究 monorepo 内部包：
+
+| 你要做什么 | 推荐入口 |
+| --- | --- |
+| 了解 Base Screen 是否适合我的产品 | [集成指南与能力地图](./docs/adoption-guide.md) |
+| 只读展示一份可视化文档 | [`base-screen/viewer`](./docs/adoption-guide.md#只读展示) |
+| 嵌入可视化编辑器 | [`base-screen` 组合层](./docs/adoption-guide.md#嵌入可视化编辑器) |
+| 接入 React 或 Vue | [框架桥接包与生命周期说明](./docs/adoption-guide.md#react-或-vue-页面) |
+| 实现自己的物料、数据或项目接入 | [扩展路径与宿主职责](./docs/adoption-guide.md#按目标选择接入路径) |
+| 先看完整产品体验 | [Vanilla / React / Vue 宿主示例](./examples/README.md) |
+
+README 后半部分保留底层 API 示例与设计边界；若你第一次接入，建议先读上面的集成指南。
 
 ## 适用场景
 
@@ -34,7 +49,7 @@ Base Screen 的交付重点是可组合的前端基座。示例中的项目目�
 - **统一文档与编辑历史**：严格的文档解析、诊断、序列化和 JSON Schema；编辑通过命令与事务提交，
   支持撤销、重做和当前项目会话的脏状态管理。
 - **画布设计与属性编辑**：单选与多选、移动、缩放、旋转、编组、图层排序、吸附和参考线，
-  配合属性检查器、批量样式编辑、调色板及静态文本的画布内直接编辑。
+  配合属性检查器、批量样式编辑、调色板及静态文本的画布内直接编辑；支持组件局部页面、弹窗和可嵌套画布。
 - **独立 Viewer**：消费文档与物料目录进行展示，不包含设计器编辑逻辑；宿主可单独使用
   `base-screen-viewer` 构建预览页或发布页。
 - **官方物料与分类浏览**：核心库提供文本、矩形、椭圆、图片、容器、图表和表格物料（ECharts 等重型
@@ -47,22 +62,7 @@ Base Screen 的交付重点是可组合的前端基座。示例中的项目目�
 - **物料与宿主扩展**：通过 Manifest 声明属性、样式、事件和编辑控件，支持 React/Vue 物料桥接、
   插件能力授权、主题 Token、公开命名 slot，以及宿主资源插入、拖放和替换。
 
-## 在 Codex 中使用
-
-仓库维护三类可选 Skill：宿主集成、Screen Document 创作、L2/L3 在线物料起草。源码位于 `skills/`，
-Codex 项目发现副本位于 `.agents/skills/`。修改 Skill 源后运行 `pnpm sync:codex-skills`；
-`pnpm check:codex-skills` 校验两处内容一致。宿主集成 Skill 指导运行时接入，屏幕创作 Skill 指导
-按宿主当前目录生成文档候选，在线物料 Skill 指导模板与隔离代码起草。
-
-从仓库内开发时，Codex 会发现 `.agents/skills/` 下的项目 Skill。消费者项目需要项目级 Skills 时，把相应
-Skill 文件夹复制到消费者的 `.agents/skills/`。也可以在 Codex 中调用预装的 `skill-installer`，仓库选
-`translateServers/base-screen`，路径选 `skills/base-screen-host-integration`、
-`skills/base-screen-screen-authoring` 或 `skills/base-screen-online-component-authoring`。该安装器写入
-Codex 用户级 Skills；项目级副本仍放在消费者仓库的 `.agents/skills/`。
-
-Screen MCP 是可选的本地快照工具。它校验、分析并返回屏幕文档候选，也能通过 `audit_material_spec`
-对 L2/L3 在线物料规格执行 Base Screen SDK 同源的静态体检。在线目录、宿主模板、L3 沙箱试运行、
-草稿保存、审核和发布仍由宿主 MCP 与宿主流程提供。见 [`@base-screen/mcp-server` 配置说明](./tooling/screen-mcp-server/README.md)。
+平级页面/弹窗、目标级 Blueprint、几何配置与旧文档兼容规则见[集成指南](./docs/adoption-guide.md#平级页面弹窗与目标级-blueprint)。
 
 ## 快速体验
 
@@ -89,12 +89,12 @@ pnpm dev:browser-harness  # 浏览器验证矩阵（tooling/verification/browser
 ```
 
 ```ts
-import { parseScreenDocument } from '@base-screen/contracts';
+import { parseScreenDocument } from 'base-screen/contracts';
 import {
   defineBaseScreenRectangleMaterial,
   defineBaseScreenTextMaterial,
-} from '@base-screen/material';
-import { createBaseScreenMaterialCatalog } from '@base-screen/plugin-core';
+} from 'base-screen/material';
+import { createBaseScreenMaterialCatalog } from 'base-screen/plugin-core';
 import { defineBaseScreenViewer } from 'base-screen/viewer';
 
 // 1. 注册 <base-screen-viewer> 与官方物料
@@ -180,7 +180,7 @@ const host = await loadHostRuntime();
 const runtime = adoptBaseScreenRuntime(host);
 ```
 
-适配器复用同一份 manager/catalog，只补挂载句柄、catalog 替换和销毁编排。它用于已有外部 runtime 的宿主；三端完整示例直接使用标准 `createBaseScreenRuntime()`，不再自建 manager 后再适配。`materials` 可直接接收 React/Vue 桥产出的 catalog 条目并保留表格数据适配器，宿主无需手写注册和构造器静态属性。`@base-screen/contracts`、`@base-screen/material`、`@base-screen/plugin-core`、`@base-screen/plugin-manager` 与 `@base-screen/plugin-sdk` 也可分别从 SDK 的对应子入口导入。
+适配器复用同一份 manager/catalog，只补挂载句柄、catalog 替换和销毁编排。它用于已有外部 runtime 的宿主；三端完整示例直接使用标准 `createBaseScreenRuntime()`，不再自建 manager 后再适配。`materials` 可直接接收 React/Vue 桥产出的 catalog 条目并保留表格数据适配器，宿主无需手写注册和构造器静态属性。`base-screen/contracts`、`base-screen/material`、`base-screen/plugin-core`、`base-screen/plugin-manager` 与 `base-screen/plugin-sdk` 是消费者应使用的公开子路径。不要把仓库内部的 `@base-screen/*` 工作区包名当作独立发布依赖。
 
 ### 轻量 Viewer 组合层
 
@@ -261,7 +261,7 @@ Designer 的 `onProjectState(state)` 在成功挂载后立即投影权威快照�
 
 自定义物料使用独立 React root / Vue app；宿主通过 React `createReactMaterialDefinition({ wrapRoot(node, model) { ... } })` 重新包裹 Provider，或 Vue `createVueMaterialDefinition({ configureApp(app) { ... } })` 在 mount 前调用 `app.use()` / `app.provide()`。React 包装随模型更新重新计算；Vue 每次真正创建新 app 时执行配置。Vue 组件公开声明保留 `runtime`、`mountOptions`、回调句柄与 `fallback` 插槽的类型。
 
-可选 `@base-screen/host-kit` 的 `createHostProjectAdapter()` / `createHostDatasetPort()` 接受宿主现有业务请求函数和响应映射，统一处理迁移、canonical 解析、取消、冲突与数据集错误归一化。校验后的结果观察回调用于宿主业务快照，不改变端口返回值。`createHttpProjectAdapter()` / `createRestDatasetPort()` 复用同一核心并保留示例 REST 默认协议，支持按操作映射路径、方法、JSON body 和响应。自定义项目映射保留 opaque revision，数据集保留合法标量参数与分页 cursor。
+可选 `base-screen/host-kit` 的 `createHostProjectAdapter()` / `createHostDatasetPort()` 接受宿主现有业务请求函数和响应映射，统一处理迁移、canonical 解析、取消、冲突与数据集错误归一化。校验后的结果观察回调用于宿主业务快照，不改变端口返回值。`createHttpProjectAdapter()` / `createRestDatasetPort()` 复用同一核心并保留示例 REST 默认协议，支持按操作映射路径、方法、JSON body 和响应。自定义项目映射保留 opaque revision，数据集保留合法标量参数与分页 cursor。
 
 按接入方式区分三种集成模式：
 
@@ -273,7 +273,7 @@ Designer 的 `onProjectState(state)` 在成功挂载后立即投影权威快照�
 
 直接文档模式与项目模式应分别使用；绑定项目适配器后，通过项目 API 加载，不再直接赋值 `document`。
 
-**获取包**：核心能力走单包分发，宿主只安装一个 `base-screen`，内部实现按子路径引入；外围插件暂保持私有，不在本轮发布范围。**已发布 0.1.x**，以下命令可直接使用：
+**获取包**：核心能力以单包 `base-screen` 分发，内部实现按公开子路径引入；外围插件的发布状态需按具体包确认。以下是标准安装方式：
 ```bash
 # 核心：一个包，按子路径引入（/viewer、/designer、/contracts、/engine、/host-kit…）
 npm install base-screen
@@ -300,20 +300,19 @@ tarball 用于离线验证或发布前试用，使用 `pnpm pack` 生成的**原
 ```json
 {
   "dependencies": {
-    "base-screen": "file:vendor/base-screen/base-screen-0.1.0.tgz"
+    "base-screen": "file:vendor/base-screen/base-screen-<version>.tgz"
   }
 }
 ```
 
-`pnpm install` 后按[在你的应用中使用](#在你的应用中使用)装配；升级时替换该 tarball 并重装即可。需要框架桥接包或外围插件时，再单独安装对应包。
+`pnpm install` 后按[在你的应用中使用](#在你的应用中使用)装配；升级时替换该 tarball 并重装即可。框架桥接包需按需安装；私有工作区扩展不是可直接安装的 npm 包。
 
 **环境门槛**：
 
 - 仅 ESM，浏览器运行；集成边界是 Web Components，需要真实 DOM，**不支持 CJS `require` 与 SSR**。
-- 框架桥接入口的 peer：`base-screen/react` 需要 `react` / `react-dom` `^19.1.0`，`base-screen/vue` 需要
-  `vue` `^3.5.0`；两者都是可选 peer，未使用的框架不会被安装。当前不承诺 React 18 兼容。
+- `base-screen` 对 React/Vue 的 peer 均为可选；只安装核心包时不强制安装框架。若安装 `@base-screen/react`，需提供 `react` / `react-dom` `^19.1.0`；若安装 `@base-screen/vue`，需提供 `vue` `^3.5.0`。当前不承诺 React 18 兼容。
 - 宿主面板设计令牌统一引入 `import 'base-screen/host-tokens.css'`（唯一公共样式面）。
-- `@base-screen/plugin-materials` 把 `echarts`（`^6.1.0`）声明为 peer 依赖，由宿主自行安装并与插件
+- `plugins/plugin-materials` 是当前仓库的私有工作区包，尚不是可安装的公开 npm 包。若在本仓库内构建该扩展，`echarts`（`^6.1.0`）作为 peer 依赖，由宿主自行安装并与插件
   共用同一份实例；宿主应显式安装 `echarts`，并使用 `^6.1.0` 范围内的版本。宿主未安装时 pnpm/npm 默认会
   自动安装一份；宿主安装了范围外版本时包管理器只警告或静默放行，因此不能依赖包管理器保证版本一致。
 
@@ -353,7 +352,7 @@ flowchart LR
 
 ## 示例
 
-全栈示例是「一个共享后端 + 三个对等前端」：三个前端只经 `@base-screen/*` 公共入口接入，
+全栈示例是「一个共享后端 + 三个对等前端」：三个前端经 `base-screen` 及 React/Vue 桥接包的公开入口接入，
 经 HTTP 联调同一个后端，演示宿主侧要做的全部事情（文档 CRUD、设计器与查看器嵌入、
 项目适配器与数据通道、宿主自有物料）。总览与对等矩阵见 [示例总览](./examples/README.md)。
 
@@ -372,9 +371,9 @@ pnpm dev:react-host         # 终端 2：任选一个前端（vanilla 5173 / rea
 | [vue-host](./examples/vue-host) | Vue 宿主前端：vue-router、SFC 物料桥；同时是 tarball 外部消费者载体 | `pnpm dev:vue-host`；`pnpm verify:tarball` |
 | [browser-harness](./tooling/verification/browser-harness) | 基座特性矩阵：Viewer、Designer、官方物料、项目适配器与插件管理器组合；导航页 `/` | `pnpm dev:browser-harness` |
 
-## 包结构
+## 包结构（维护者视角）
 
-仓库使用 pnpm / Turbo 管理 `packages/` 下的 12 个包。**发布面是一个单包 `base-screen`**：这些包全部标记 `private`，作为构建输入内联进它的产物，宿主只需安装 `base-screen` 并按子路径引入；框架桥接包 `@base-screen/react` / `@base-screen/vue` 也可单独安装。
+仓库使用 pnpm / Turbo 管理 `packages/` 下的 12 个包。除 `base-screen` 与独立发布的框架桥接包 `@base-screen/react` / `@base-screen/vue` 外，底层 `@base-screen/*` 均是私有工作区包。消费者只需安装 `base-screen`，从它的公开子路径导入；无需也不能逐个安装私有内部包。
 
 | 包 | 职责 |
 | --- | --- |
@@ -407,6 +406,23 @@ pnpm dev:react-host         # 终端 2：任选一个前端（vanilla 5173 / rea
 
 欢迎 issue 与 PR。环境搭建、验证命令、代码组织约定与提交流程见 [CONTRIBUTING.md](./CONTRIBUTING.md)；
 提交信息遵循 Conventional Commits。
+
+## 可选：在 Codex 中使用
+
+仓库维护三类可选 Skill：宿主集成、Screen Document 创作、L2/L3 在线物料起草。源码位于 `skills/`，
+Codex 项目发现副本位于 `.agents/skills/`。修改 Skill 源后运行 `pnpm sync:codex-skills`；
+`pnpm check:codex-skills` 校验两处内容一致。宿主集成 Skill 指导运行时接入，屏幕创作 Skill 指导
+按宿主当前目录生成文档候选，在线物料 Skill 指导模板与隔离代码起草。
+
+从仓库内开发时，Codex 会发现 `.agents/skills/` 下的项目 Skill。消费者项目需要项目级 Skills 时，把相应
+Skill 文件夹复制到消费者的 `.agents/skills/`。也可以在 Codex 中调用预装的 `skill-installer`，仓库选
+`translateServers/base-screen`，路径选 `skills/base-screen-host-integration`、
+`skills/base-screen-screen-authoring` 或 `skills/base-screen-online-component-authoring`。该安装器写入
+Codex 用户级 Skills；项目级副本仍放在消费者仓库的 `.agents/skills/`。
+
+Screen MCP 是可选的本地快照工具。它校验、分析并返回屏幕文档候选，也能通过 `audit_material_spec`
+对 L2/L3 在线物料规格执行 Base Screen SDK 同源的静态体检。在线目录、宿主模板、L3 沙箱试运行、
+草稿保存、审核和发布仍由宿主 MCP 与宿主流程提供。见 [`@base-screen/mcp-server` 配置说明](./tooling/screen-mcp-server/README.md)。
 
 ## 许可证
 

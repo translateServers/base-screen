@@ -4,6 +4,8 @@ Base Screen 的示例群：**一个共享后端 + 三个对等前端**，外加�
 
 示例以数据大屏和监控驾驶舱为主要形态，用来演示可推广到更广泛可视化应用的宿主接入方式。
 
+准备在自己的应用中采用 Base Screen？先看 [消费者集成指南与能力地图](../docs/adoption-guide.md)，再按你的技术栈运行下方示例。
+
 ```text
 examples/
 ├── shared-backend/     NestJS + Prisma/SQLite 共享后端（唯一后端，三端共用）

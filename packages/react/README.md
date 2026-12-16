@@ -1,5 +1,7 @@
 # @base-screen/react
 
+面向消费者的能力地图与集成路线见 [Base Screen 集成指南](https://github.com/translateServers/base-screen/blob/master/docs/adoption-guide.md)。
+
 把 SDK 挂载控制器接到 React 生命周期，并将 React 组件桥接为 Base Screen 物料。
 
 - `BaseScreenDesigner` / `BaseScreenViewer`：组件卸载只释放当前挂载句柄，不释放共享 `runtime`；

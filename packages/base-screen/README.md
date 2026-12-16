@@ -6,6 +6,8 @@
 适用于数据大屏、监控驾驶舱、运营看板、信息展示页与嵌入式可视化面板。大屏是成熟预设场景，
 不是包名、领域模型或公共 API 的边界。
 
+第一次接入？先看 [消费者集成指南与能力地图](https://github.com/translateServers/base-screen/blob/master/docs/adoption-guide.md)，按只读展示、嵌入编辑器、React/Vue 或自定义物料选择入口。
+
 单包分发：内部实现全部内联，宿主不需要安装 `@base-screen/*` 之类的内部包。
 npm 包只包含运行时 `dist`；Codex Skills 与 Screen MCP 是独立的可选开发工具，需要在消费者项目单独安装和配置。
 
