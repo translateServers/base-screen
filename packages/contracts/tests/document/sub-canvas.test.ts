@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { deriveScreenBlueprintRules } from '../../src/document/blueprint-graph.js';
 import { parseScreenDocument } from '../../src/document/parse.js';
 import { resolveScreenStartPageId } from '../../src/document/sub-canvas.js';
+import type { ScreenCanvasScope } from '../../src/types/document.js';
 import { component, document } from './__fixtures__/document-test-fixtures.js';
 
 const popup = {
@@ -22,6 +23,127 @@ function paths(input: Record<string, unknown>): readonly string[] {
   expect(parsed.ok).toBe(false);
   return parsed.ok ? [] : parsed.diagnostics.map((item) => item.path.join('.'));
 }
+
+describe('component canvas scopes', () => {
+  const scopedFixture = () =>
+    document({
+      components: [
+        component({ id: 'host' }),
+        component({ id: 'local-content', canvasId: 'local-page', scopeId: 'scope-a' }),
+        component({ id: 'local-popup-content', canvasId: 'local-popup', scopeId: 'scope-a' }),
+      ],
+      subCanvases: [
+        { id: 'local-page', name: '局部页', display: 'page', scopeId: 'scope-a' },
+        { ...popup, id: 'local-popup', scopeId: 'scope-a' },
+      ],
+      canvasScopes: [
+        {
+          id: 'scope-a',
+          ownerComponentId: 'host',
+          canvas: { width: 320, height: 200, backgroundColor: 'transparent' },
+          startCanvasId: 'local-page',
+          blueprint: {
+            nodes: [
+              { kind: 'component', id: 'local-node', componentId: 'local-content' },
+              { kind: 'sub-canvas', id: 'local-page-node', canvasId: 'local-page' },
+              { kind: 'sub-canvas', id: 'local-popup-node', canvasId: 'local-popup' },
+            ],
+            edges: [],
+          },
+        },
+      ],
+    });
+
+  it('validates local pages, popups, component references and the scope blueprint independently', () => {
+    const parsed = parseScreenDocument(scopedFixture());
+    expect(parsed.ok).toBe(true);
+  });
+
+  it('rejects screen-blueprint references to scoped components and canvas', () => {
+    const input = scopedFixture();
+    const parsed = parseScreenDocument({
+      ...input,
+      blueprint: {
+        nodes: [
+          { kind: 'component', id: 'wrong-component', componentId: 'local-content' },
+          { kind: 'sub-canvas', id: 'wrong-canvas', canvasId: 'local-popup' },
+        ],
+        edges: [],
+      },
+    });
+    expect(parsed.ok).toBe(false);
+    if (parsed.ok) return;
+    expect(parsed.diagnostics.map((item) => item.path.join('.'))).toEqual([
+      'blueprint.nodes.0.componentId',
+      'blueprint.nodes.1.canvasId',
+    ]);
+  });
+
+  it('allows a component to own only one local canvas scope', () => {
+    const parsedInput = parseScreenDocument(scopedFixture());
+    expect(parsedInput.ok).toBe(true);
+    if (!parsedInput.ok) return;
+    const parsed = parseScreenDocument({
+      ...parsedInput.value,
+      canvasScopes: [
+        ...parsedInput.value.canvasScopes!,
+        {
+          id: 'scope-b',
+          ownerComponentId: 'host',
+          canvas: { width: 300, height: 180, backgroundColor: 'transparent' },
+        },
+      ],
+    });
+
+    expect(parsed.ok).toBe(false);
+    if (parsed.ok) return;
+    expect(
+      parsed.diagnostics.some((item) => item.path.join('.') === 'canvasScopes.1.ownerComponentId'),
+    ).toBe(true);
+  });
+  it('rejects scope blueprints that cross into another scope', () => {
+    const parsedInput = parseScreenDocument(scopedFixture());
+    expect(parsedInput.ok).toBe(true);
+    if (!parsedInput.ok) return;
+    const input = parsedInput.value;
+    const secondScope: ScreenCanvasScope = {
+      id: 'scope-b',
+      ownerComponentId: 'host-b',
+      canvas: { width: 300, height: 180, backgroundColor: 'transparent' },
+      startCanvasId: 'page-b',
+      blueprint: { nodes: [], edges: [] },
+    };
+    const parsed = parseScreenDocument({
+      ...input,
+      components: [
+        ...input.components,
+        component({ id: 'host-b' }),
+        component({ id: 'other', canvasId: 'page-b', scopeId: 'scope-b' }),
+      ],
+      subCanvases: [
+        ...(input.subCanvases ?? []),
+        { id: 'page-b', name: 'Other', display: 'page', scopeId: 'scope-b' },
+      ],
+      canvasScopes: [
+        {
+          ...input.canvasScopes![0]!,
+          blueprint: {
+            nodes: [{ kind: 'sub-canvas', id: 'cross', canvasId: 'page-b' }],
+            edges: [],
+          },
+        },
+        secondScope,
+      ],
+    });
+    expect(parsed.ok).toBe(false);
+    if (parsed.ok) return;
+    expect(
+      parsed.diagnostics.some(
+        (item) => item.path.join('.') === 'canvasScopes.0.blueprint.nodes.0.canvasId',
+      ),
+    ).toBe(true);
+  });
+});
 
 describe('popup sub canvases', () => {
   it('parses popup sub canvases, root ownership and sub-canvas blueprint nodes', () => {
@@ -199,6 +321,97 @@ describe('popup sub canvases', () => {
         },
       }),
     ).toContain('blueprint.edges.0.payload');
+  });
+});
+
+describe('canvas-target blueprints', () => {
+  it('keeps page-switch and popup-open flows on their owning targets and allows cycles', () => {
+    const page = {
+      id: 'overview',
+      name: 'Overview',
+      display: 'page',
+      blueprint: {
+        nodes: [
+          { kind: 'component', id: 'page-button', componentId: 'page-trigger' },
+          { kind: 'sub-canvas', id: 'popup-target', canvasId: 'details' },
+        ],
+        edges: [
+          {
+            kind: 'flow',
+            id: 'page-opens-popup',
+            from: { node: 'page-button', port: 'event:click' },
+            to: { node: 'popup-target', port: 'open' },
+          },
+        ],
+      },
+    };
+    const details = {
+      ...popup,
+      id: 'details',
+      blueprint: {
+        nodes: [
+          { kind: 'component', id: 'popup-button', componentId: 'popup-trigger' },
+          { kind: 'sub-canvas', id: 'page-target', canvasId: 'overview' },
+        ],
+        edges: [
+          {
+            kind: 'flow',
+            id: 'popup-returns-to-page',
+            from: { node: 'popup-button', port: 'event:click' },
+            to: { node: 'page-target', port: 'open' },
+          },
+        ],
+      },
+    };
+    const parsed = parseScreenDocument(
+      document({
+        subCanvases: [page, details],
+        components: [
+          component({ id: 'page-trigger', canvasId: 'overview' }),
+          component({ id: 'popup-trigger', canvasId: 'details' }),
+        ],
+      }),
+    );
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    const pageRules = deriveScreenBlueprintRules(parsed.value.subCanvases![0]!.blueprint!);
+    const popupRules = deriveScreenBlueprintRules(parsed.value.subCanvases![1]!.blueprint!);
+    expect(pageRules[0]?.steps[0]).toMatchObject({
+      type: 'action',
+      action: { type: 'canvas-visibility', canvasId: 'details', operation: 'open' },
+    });
+    expect(popupRules[0]?.steps[0]).toMatchObject({
+      type: 'action',
+      action: { type: 'canvas-visibility', canvasId: 'overview', operation: 'open' },
+    });
+  });
+
+  it('rejects a target blueprint that binds to a component on a different target', () => {
+    const parsed = parseScreenDocument(
+      document({
+        subCanvases: [
+          {
+            id: 'overview',
+            name: 'Overview',
+            display: 'page',
+            blueprint: {
+              nodes: [{ kind: 'component', id: 'foreign-trigger', componentId: 'popup-trigger' }],
+              edges: [],
+            },
+          },
+          { ...popup, id: 'details' },
+        ],
+        components: [
+          component({ id: 'page-trigger', canvasId: 'overview' }),
+          component({ id: 'popup-trigger', canvasId: 'details' }),
+        ],
+      }),
+    );
+    expect(parsed.ok).toBe(false);
+    if (parsed.ok) return;
+    expect(parsed.diagnostics.map((item) => item.path.join('.'))).toContain(
+      'subCanvases.0.blueprint.nodes.0.componentId',
+    );
   });
 });
 

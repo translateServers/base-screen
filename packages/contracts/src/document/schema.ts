@@ -407,6 +407,7 @@ export const componentSchema = z.strictObject({
   dataValue: z.union([valueRefSchema, z.null()]).optional(),
   dataBinding: z.union([dataBindingSchema, z.null()]).optional(),
   canvasId: z.string().regex(new RegExp(COMPONENT_ID_PATTERN)).optional(),
+  scopeId: z.string().regex(new RegExp(COMPONENT_ID_PATTERN)).optional(),
   belowSubCanvas: z.literal(true).optional(),
 });
 
@@ -424,6 +425,8 @@ const subCanvasNameSchema = z
 export const pageCanvasSchema = z.strictObject({
   id: z.string().regex(new RegExp(COMPONENT_ID_PATTERN)),
   name: subCanvasNameSchema,
+  scopeId: z.string().regex(new RegExp(COMPONENT_ID_PATTERN)).optional(),
+  blueprint: z.lazy(() => blueprintSchema).optional(),
   display: z.literal('page'),
   backgroundColor: canvasBackgroundColorSchema.optional(),
   background: canvasBackgroundSchema.optional(),
@@ -433,6 +436,8 @@ export const pageCanvasSchema = z.strictObject({
 export const popupCanvasSchema = z.strictObject({
   id: z.string().regex(new RegExp(COMPONENT_ID_PATTERN)),
   name: subCanvasNameSchema,
+  scopeId: z.string().regex(new RegExp(COMPONENT_ID_PATTERN)).optional(),
+  blueprint: z.lazy(() => blueprintSchema).optional(),
   display: z.literal('popup'),
   width: z.number().int().min(1).max(100_000),
   height: z.number().int().min(1).max(100_000),
@@ -559,6 +564,16 @@ const blueprintNodeSchema = z.discriminatedUnion('kind', [
     enabled: blueprintEnabledSchema,
   }),
   z.strictObject({
+    kind: z.literal('request-data'),
+    id: blueprintIdSchema,
+    dataSourceId: blueprintIdSchema.optional(),
+    parameters: z.record(
+      z.string().min(1).max(128),
+      blueprintValueExpressionSchema,
+    ).optional(),
+    enabled: blueprintEnabledSchema,
+  }),
+  z.strictObject({
     kind: z.literal('host'),
     id: blueprintIdSchema,
     enabled: blueprintEnabledSchema,
@@ -647,6 +662,14 @@ export const blueprintSchema = z.strictObject({
   layout: blueprintLayoutSchema.optional(),
 });
 
+export const canvasScopeSchema = z.strictObject({
+  id: z.string().regex(new RegExp(COMPONENT_ID_PATTERN)),
+  ownerComponentId: z.string().regex(new RegExp(COMPONENT_ID_PATTERN)),
+  canvas: canvasSchema,
+  startCanvasId: z.string().regex(new RegExp(COMPONENT_ID_PATTERN)).optional(),
+  blueprint: blueprintSchema.optional(),
+});
+
 const themeColorSchema = z.string().min(1).max(64);
 
 export const themeSchema = z.strictObject({
@@ -668,6 +691,7 @@ export const documentSchema = z.strictObject({
   canvas: canvasSchema,
   components: z.array(componentSchema).max(MAX_COMPONENTS),
   subCanvases: z.array(subCanvasSchema).max(MAX_SUB_CANVASES).optional(),
+  canvasScopes: z.array(canvasScopeSchema).max(MAX_COMPONENTS).optional(),
   startCanvasId: z.string().regex(new RegExp(COMPONENT_ID_PATTERN)).optional(),
   dataSources: z.array(dataSourceSchema).max(MAX_DATA_SOURCES).optional(),
   variables: z

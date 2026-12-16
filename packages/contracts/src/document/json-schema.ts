@@ -70,15 +70,16 @@ export function generateScreenDocumentJsonSchema(): ScreenJsonObject {
   ];
   const retain = getObject(getObject(updatePolicy.properties).retain);
   retain.dependentRequired = { seconds: ['timeField'], timeField: ['seconds'] };
-  const conditionNode = findObjectWithConst(generated, 'kind', 'condition');
-  const condition = getObject(getObject(conditionNode.properties).condition);
-  condition.allOf = [
-    {
-      if: { properties: { operator: { const: 'exists' } }, required: ['operator'] },
-      then: { not: { required: ['right'] } },
-      else: { required: ['right'] },
-    },
-  ];
+  for (const conditionNode of findObjectsWithConst(generated, 'kind', 'condition')) {
+    const condition = getObject(getObject(conditionNode.properties).condition);
+    condition.allOf = [
+      {
+        if: { properties: { operator: { const: 'exists' } }, required: ['operator'] },
+        then: { not: { required: ['right'] } },
+        else: { required: ['right'] },
+      },
+    ];
+  }
   const expression = findExpressionDefinition(generated);
   const objectExpression = (expression.anyOf as unknown[]).find(
     (branch) => getObject(getObject(getObject(branch).properties).kind).const === 'object',
@@ -111,55 +112,39 @@ function isExpressionSchema(value: unknown): boolean {
   });
 }
 
-function findObjectWithConst(
+function findObjectsWithConst(
   root: unknown,
   field: string,
   constant: string,
-): Record<string, unknown> {
-  const found = searchObjectWithConst(root, field, constant);
-  if (found === undefined) {
-    throw new Error(`Schema branch with ${field} "${constant}" is missing.`);
-  }
+): readonly Record<string, unknown>[] {
+  const found: Record<string, unknown>[] = [];
+  const visited = new Set<object>();
+  const visit = (value: unknown): void => {
+    if (value === null || typeof value !== 'object' || visited.has(value)) return;
+    visited.add(value);
+    if (Array.isArray(value)) {
+      for (const item of value) visit(item);
+      return;
+    }
+    const record = value as Record<string, unknown>;
+    const properties = record.properties;
+    if (properties !== null && typeof properties === 'object' && !Array.isArray(properties)) {
+      const discriminator = (properties as Record<string, unknown>)[field];
+      if (
+        discriminator !== null &&
+        typeof discriminator === 'object' &&
+        !Array.isArray(discriminator) &&
+        (discriminator as { const?: unknown }).const === constant
+      ) {
+        found.push(record);
+      }
+    }
+    for (const child of Object.values(record)) visit(child);
+  };
+  visit(root);
+  if (found.length === 0) throw new Error(`Schema branch with ${field} "${constant}" is missing.`);
   return found;
 }
-
-function searchObjectWithConst(
-  value: unknown,
-  field: string,
-  constant: string,
-): Record<string, unknown> | undefined {
-  if (value === null || typeof value !== 'object') return undefined;
-  if (Array.isArray(value)) {
-    for (const item of value) {
-      const found = searchObjectWithConst(item, field, constant);
-      if (found !== undefined) return found;
-    }
-    return undefined;
-  }
-  const direct = tryFindObjectWithConst(value, field, constant);
-  if (direct !== undefined) return direct;
-  for (const child of Object.values(value)) {
-    const found = searchObjectWithConst(child, field, constant);
-    if (found !== undefined) return found;
-  }
-  return undefined;
-}
-
-function tryFindObjectWithConst(
-  value: unknown,
-  field: string,
-  constant: string,
-): Record<string, unknown> | undefined {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined;
-  const properties = (value as { properties?: unknown }).properties;
-  if (properties === null || typeof properties !== 'object') return undefined;
-  const discriminator = (properties as Record<string, unknown>)[field];
-  if (discriminator === null || typeof discriminator !== 'object') return undefined;
-  return (discriminator as { const?: unknown }).const === constant
-    ? (value as Record<string, unknown>)
-    : undefined;
-}
-
 function getObject(value: unknown): Record<string, unknown> {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) {
     throw new Error('Invalid JSON Schema structure in screen document schema generation.');

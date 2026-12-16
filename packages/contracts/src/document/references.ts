@@ -9,6 +9,7 @@ import type {
   ScreenValueRef,
 } from '../types/document.js';
 import { diagnoseDataSourceCycles } from './data-source-order.js';
+import { readScreenDocumentDataSources } from './read-data-value.js';
 
 export function validateReferences(
   document: ScreenDocument,
@@ -87,7 +88,11 @@ export function validateReferences(
   }
   document.components.forEach((component, index) => {
     if (component.belowSubCanvas !== undefined) {
-      if (component.parentId !== null || component.canvasId !== undefined) {
+      if (
+        component.parentId !== null ||
+        component.canvasId !== undefined ||
+        component.scopeId !== undefined
+      ) {
         collector.add(
           'DOCUMENT_FIELD_INVALID',
           at(['components', index, 'belowSubCanvas']),
@@ -284,6 +289,16 @@ export function validateReferences(
         `Blueprint node references unknown variable id "${truncateKey(node.variableId)}".`,
       );
       clean = false;
+    } else if (node.kind === 'request-data') {
+      clean = validateRequestDataNode(
+        document,
+        node,
+        base,
+        variableIds,
+        at,
+        collector,
+        phase,
+      ) && clean;
     } else if (node.kind === 'condition') {
       clean =
         validateExpressionVariables(
@@ -365,9 +380,481 @@ export function validateReferences(
         ) && clean;
     }
   });
+  clean = validateCanvasScopeReferences(document, at, collector, phase) && clean;
+  clean = validateSubCanvasBlueprintReferences(document, at, collector, phase) && clean;
   return clean;
 }
 
+function validateSubCanvasBlueprintReferences(
+  document: ScreenDocument,
+  at: (path: DiagnosticSegment[]) => DiagnosticSegment[],
+  collector: DiagnosticCollector,
+  phase: DiagnosticPhase,
+): boolean {
+  let clean = true;
+  const components = new Map(
+    document.components.map((component, index) => [component.id, { component, index }]),
+  );
+  const canvases = new Map(
+    (document.subCanvases ?? []).map((canvas, index) => [canvas.id, { canvas, index }]),
+  );
+  const variables = new Set(document.variables.map((variable) => variable.id));
+  const componentCanvasCache = new Map<string, string | undefined>();
+  const componentCanvasOf = (componentId: string): string | undefined => {
+    if (componentCanvasCache.has(componentId)) return componentCanvasCache.get(componentId);
+    const chain: string[] = [];
+    const visited = new Set<string>();
+    let current = components.get(componentId)?.component;
+    while (current !== undefined && !visited.has(current.id)) {
+      visited.add(current.id);
+      chain.push(current.id);
+      if (current.parentId === null) break;
+      current = components.get(current.parentId)?.component;
+    }
+    const rootId = current?.id;
+    const canvasId = current?.canvasId;
+    for (const id of chain) componentCanvasCache.set(id, canvasId);
+    if (rootId === undefined) return undefined;
+    return canvasId;
+  };
+  for (const [canvasIndex, canvas] of (document.subCanvases ?? []).entries()) {
+    const blueprint = canvas.blueprint;
+    if (blueprint === undefined) continue;
+    const nodeById = new Map(blueprint.nodes.map((node) => [node.id, node]));
+    for (const [nodeIndex, node] of blueprint.nodes.entries()) {
+      const base = ['subCanvases', canvasIndex, 'blueprint', 'nodes', nodeIndex] as const;
+      if (node.kind === 'component') {
+        const target = components.get(node.componentId);
+        if (target === undefined) {
+          collector.add(
+            'COMPONENT_PARENT_MISSING',
+            at([...base, 'componentId']),
+            phase,
+            `Blueprint node references unknown component id "${truncateKey(node.componentId)}".`,
+          );
+          clean = false;
+        } else if (componentCanvasOf(node.componentId) !== canvas.id) {
+          collector.add(
+            'DOCUMENT_FIELD_INVALID',
+            at([...base, 'componentId']),
+            phase,
+            'A canvas-target blueprint may only reference components placed on its own target.',
+          );
+          clean = false;
+        }
+      } else if (node.kind === 'sub-canvas') {
+        const target = canvases.get(node.canvasId)?.canvas;
+        if (target === undefined) {
+          collector.add(
+            'DOCUMENT_FIELD_INVALID',
+            at([...base, 'canvasId']),
+            phase,
+            `Blueprint node references unknown sub canvas id "${truncateKey(node.canvasId)}".`,
+          );
+          clean = false;
+        } else if (target.scopeId !== canvas.scopeId) {
+          collector.add(
+            'DOCUMENT_FIELD_INVALID',
+            at([...base, 'canvasId']),
+            phase,
+            'A canvas-target blueprint may only navigate targets in the same legacy scope.',
+          );
+          clean = false;
+        }
+      } else if (node.kind === 'variable' && !variables.has(node.variableId)) {
+        collector.add(
+          'VARIABLE_NAME_INVALID',
+          at([...base, 'variableId']),
+          phase,
+          `Blueprint node references unknown variable id "${truncateKey(node.variableId)}".`,
+        );
+        clean = false;
+      } else if (node.kind === 'request-data') {
+        clean = validateRequestDataNode(
+          document,
+          node,
+          base,
+          variables,
+          at,
+          collector,
+          phase,
+        ) && clean;
+      } else if (node.kind === 'condition') {
+        clean =
+          validateExpressionVariables(
+            node.condition.left,
+            variables,
+            [...base, 'condition', 'left'],
+            at,
+            collector,
+            phase,
+          ) && clean;
+        if (node.condition.right !== undefined) {
+          clean =
+            validateExpressionVariables(
+              node.condition.right,
+              variables,
+              [...base, 'condition', 'right'],
+              at,
+              collector,
+              phase,
+            ) && clean;
+        }
+      }
+    }
+    for (const [edgeIndex, edge] of blueprint.edges.entries()) {
+      if (edge.kind !== 'flow') continue;
+      const expressions = ['value', 'payload'] as const;
+      for (const field of expressions) {
+        const expression = edge[field];
+        if (expression === undefined) continue;
+        clean =
+          validateExpressionVariables(
+            expression,
+            variables,
+            ['subCanvases', canvasIndex, 'blueprint', 'edges', edgeIndex, field],
+            at,
+            collector,
+            phase,
+          ) && clean;
+      }
+      for (const endpoint of ['from', 'to'] as const) {
+        const ref = edge[endpoint];
+        const statePort =
+          endpoint === 'from'
+            ? ref.port === 'state-changed'
+            : ref.port === 'set-state' || ref.port === 'reset-state';
+        if (!statePort) continue;
+        const node = nodeById.get(ref.node);
+        if (node?.kind !== 'component') continue;
+        const states = components.get(node.componentId)?.component.states;
+        if (states === undefined) {
+          collector.add(
+            'DOCUMENT_FIELD_INVALID',
+            at(['subCanvases', canvasIndex, 'blueprint', 'edges', edgeIndex, endpoint, 'port']),
+            phase,
+            `Component "${truncateKey(node.componentId)}" has no states for port "${ref.port}".`,
+          );
+          clean = false;
+        } else if (
+          endpoint === 'to' &&
+          edge.stateId !== undefined &&
+          !states.items.some((state) => state.id === edge.stateId)
+        ) {
+          collector.add(
+            'DOCUMENT_FIELD_INVALID',
+            at(['subCanvases', canvasIndex, 'blueprint', 'edges', edgeIndex, 'stateId']),
+            phase,
+            `Component "${truncateKey(node.componentId)}" has no state "${truncateKey(edge.stateId)}".`,
+          );
+          clean = false;
+        }
+      }
+    }
+  }
+  return clean;
+}
+
+function validateCanvasScopeReferences(
+  document: ScreenDocument,
+  at: (path: DiagnosticSegment[]) => DiagnosticSegment[],
+  collector: DiagnosticCollector,
+  phase: DiagnosticPhase,
+): boolean {
+  let clean = true;
+  const scopes = document.canvasScopes ?? [];
+  const variableIds = new Set(document.variables.map((variable) => variable.id));
+  const scopeById = new Map(scopes.map((scope, index) => [scope.id, { scope, index }]));
+  const componentById = new Map(
+    document.components.map((component, index) => [component.id, { component, index }]),
+  );
+  const subCanvasById = new Map(
+    (document.subCanvases ?? []).map((canvas, index) => [canvas.id, { canvas, index }]),
+  );
+  const componentScope = new Map<string, string | undefined>();
+  const rootComponentCache = new Map<string, ScreenDocument['components'][number]>();
+  const rootComponentOf = (
+    component: ScreenDocument['components'][number],
+  ): ScreenDocument['components'][number] => {
+    const chain: ScreenDocument['components'][number][] = [];
+    const visited = new Set<string>();
+    let current = component;
+    while (!rootComponentCache.has(current.id) && !visited.has(current.id)) {
+      visited.add(current.id);
+      chain.push(current);
+      if (current.parentId === null) break;
+      const parent = componentById.get(current.parentId)?.component;
+      if (parent === undefined) break;
+      current = parent;
+    }
+    const root = rootComponentCache.get(current.id) ?? current;
+    rootComponentCache.set(root.id, root);
+    for (const item of chain) rootComponentCache.set(item.id, root);
+    return root;
+  };
+  for (const component of document.components) {
+    const root = rootComponentOf(component);
+    componentScope.set(component.id, root.scopeId);
+    if (component.parentId !== null && component.scopeId !== undefined) {
+      collector.add(
+        'DOCUMENT_FIELD_INVALID',
+        at(['components', componentById.get(component.id)!.index, 'scopeId']),
+        phase,
+        'Only root components may declare scopeId; children inherit their root scope.',
+      );
+      clean = false;
+    }
+    if (root.id === component.id && root.scopeId !== undefined && !scopeById.has(root.scopeId)) {
+      collector.add(
+        'DOCUMENT_FIELD_INVALID',
+        at(['components', componentById.get(component.id)!.index, 'scopeId']),
+        phase,
+        `Component references unknown canvas scope id "${truncateKey(root.scopeId)}".`,
+      );
+      clean = false;
+    }
+  }
+
+  const parentScope = new Map<string, string | undefined>();
+  const scopeByOwner = new Map<string, string>();
+  scopes.forEach((scope, index) => {
+    const base = ['canvasScopes', index] as const;
+    if (scopeById.get(scope.id)?.index !== index) {
+      collector.add(
+        'DOCUMENT_FIELD_INVALID',
+        at([...base, 'id']),
+        phase,
+        `Duplicate canvas scope id "${truncateKey(scope.id)}".`,
+      );
+      clean = false;
+    }
+    const previousScopeId = scopeByOwner.get(scope.ownerComponentId);
+    if (previousScopeId !== undefined && previousScopeId !== scope.id) {
+      collector.add(
+        'DOCUMENT_FIELD_INVALID',
+        at([...base, 'ownerComponentId']),
+        phase,
+        'A component may own only one canvas scope.',
+      );
+      clean = false;
+    } else {
+      scopeByOwner.set(scope.ownerComponentId, scope.id);
+    }
+    const owner = componentById.get(scope.ownerComponentId)?.component;
+    if (owner === undefined) {
+      collector.add(
+        'COMPONENT_PARENT_MISSING',
+        at([...base, 'ownerComponentId']),
+        phase,
+        `Canvas scope owner references unknown component id "${truncateKey(scope.ownerComponentId)}".`,
+      );
+      clean = false;
+      return;
+    }
+    if (owner.parentId !== null) {
+      collector.add(
+        'DOCUMENT_FIELD_INVALID',
+        at([...base, 'ownerComponentId']),
+        phase,
+        'A canvas scope must be anchored to a root component.',
+      );
+      clean = false;
+    }
+    const containingScope = componentScope.get(scope.ownerComponentId);
+    if (containingScope !== undefined && !scopeById.has(containingScope)) {
+      collector.add(
+        'DOCUMENT_FIELD_INVALID',
+        at([...base, 'ownerComponentId']),
+        phase,
+        'Canvas scope owner belongs to an unknown parent scope.',
+      );
+      clean = false;
+    }
+    if (containingScope === scope.id) {
+      collector.add(
+        'DOCUMENT_FIELD_INVALID',
+        at([...base, 'ownerComponentId']),
+        phase,
+        'A canvas scope cannot be anchored inside itself.',
+      );
+      clean = false;
+    }
+    parentScope.set(scope.id, containingScope);
+  });
+  const complete = new Set<string>();
+  for (const id of scopeById.keys()) {
+    const visiting = new Set<string>();
+    let current: string | undefined = id;
+    while (current !== undefined && scopeById.has(current) && !complete.has(current)) {
+      if (visiting.has(current)) {
+        const index = scopeById.get(current)!.index;
+        collector.add(
+          'DOCUMENT_FIELD_INVALID',
+          at(['canvasScopes', index, 'ownerComponentId']),
+          phase,
+          'Canvas scope ownership contains a cycle.',
+        );
+        clean = false;
+        break;
+      }
+      visiting.add(current);
+      current = parentScope.get(current);
+    }
+    for (const visited of visiting) complete.add(visited);
+  }
+
+  const canvasScopeById = new Map<string, string | undefined>();
+  (document.subCanvases ?? []).forEach((canvas, index) => {
+    canvasScopeById.set(canvas.id, canvas.scopeId);
+    if (canvas.scopeId !== undefined && !scopeById.has(canvas.scopeId)) {
+      collector.add(
+        'DOCUMENT_FIELD_INVALID',
+        at(['subCanvases', index, 'scopeId']),
+        phase,
+        `Sub canvas references unknown canvas scope id "${truncateKey(canvas.scopeId)}".`,
+      );
+      clean = false;
+    }
+  });
+  for (const { component, index } of componentById.values()) {
+    if (component.parentId !== null || component.canvasId === undefined) continue;
+    const target = subCanvasById.get(component.canvasId);
+    if (target === undefined) continue;
+    if (target.canvas.scopeId !== component.scopeId) {
+      collector.add(
+        'DOCUMENT_FIELD_INVALID',
+        at(['components', index, 'canvasId']),
+        phase,
+        'Component canvasId must reference a sub canvas in the same scope.',
+      );
+      clean = false;
+    }
+  }
+  for (const [scopeId, { scope, index }] of scopeById) {
+    if (scope.startCanvasId !== undefined) {
+      const start = subCanvasById.get(scope.startCanvasId)?.canvas;
+      if (start?.display !== 'page' || start.scopeId !== scopeId) {
+        collector.add(
+          'DOCUMENT_FIELD_INVALID',
+          at(['canvasScopes', index, 'startCanvasId']),
+          phase,
+          'startCanvasId must reference a page in the same canvas scope.',
+        );
+        clean = false;
+      }
+    }
+    for (const [nodeIndex, node] of (scope.blueprint?.nodes ?? []).entries()) {
+      const base = ['canvasScopes', index, 'blueprint', 'nodes', nodeIndex] as const;
+      if (node.kind === 'component' && componentScope.get(node.componentId) !== scopeId) {
+        collector.add(
+          'DOCUMENT_FIELD_INVALID',
+          at([...base, 'componentId']),
+          phase,
+          'A scoped blueprint may only reference components in its own scope.',
+        );
+        clean = false;
+      }
+      if (node.kind === 'sub-canvas' && canvasScopeById.get(node.canvasId) !== scopeId) {
+        collector.add(
+          'DOCUMENT_FIELD_INVALID',
+          at([...base, 'canvasId']),
+          phase,
+          'A scoped blueprint may only reference sub canvases in its own scope.',
+        );
+        clean = false;
+      }
+      if (node.kind === 'request-data') {
+        clean = validateRequestDataNode(
+          document,
+          node,
+          base,
+          variableIds,
+          at,
+          collector,
+          phase,
+        ) && clean;
+      }
+    }
+  }
+  for (const [nodeIndex, node] of document.blueprint.nodes.entries()) {
+    if (node.kind === 'component' && componentScope.get(node.componentId) !== undefined) {
+      collector.add(
+        'DOCUMENT_FIELD_INVALID',
+        at(['blueprint', 'nodes', nodeIndex, 'componentId']),
+        phase,
+        'The screen blueprint may only reference components in the screen scope.',
+      );
+      clean = false;
+    }
+    if (node.kind === 'sub-canvas' && canvasScopeById.get(node.canvasId) !== undefined) {
+      collector.add(
+        'DOCUMENT_FIELD_INVALID',
+        at(['blueprint', 'nodes', nodeIndex, 'canvasId']),
+        phase,
+        'The screen blueprint may only reference sub canvases in the screen scope.',
+      );
+      clean = false;
+    }
+  }
+  return clean;
+}
+
+function validateRequestDataNode(
+  document: ScreenDocument,
+  node: Extract<ScreenDocument['blueprint']['nodes'][number], { readonly kind: 'request-data' }>,
+  base: readonly DiagnosticSegment[],
+  variableIds: ReadonlySet<string>,
+  at: (path: DiagnosticSegment[]) => DiagnosticSegment[],
+  collector: DiagnosticCollector,
+  phase: DiagnosticPhase,
+): boolean {
+  let clean = true;
+  const source =
+    node.dataSourceId === undefined
+      ? undefined
+      : readScreenDocumentDataSources(document).find((candidate) => candidate.id === node.dataSourceId);
+  if (node.dataSourceId !== undefined && source === undefined) {
+    collector.add(
+      'DOCUMENT_FIELD_INVALID',
+      at([...base, 'dataSourceId']),
+      phase,
+      `Blueprint request node references unknown data source id "${truncateKey(node.dataSourceId)}".`,
+    );
+    clean = false;
+  } else if (
+    source !== undefined &&
+    source.source.kind !== 'dataset' &&
+    source.source.kind !== 'host-resource'
+  ) {
+    collector.add(
+      'DOCUMENT_FIELD_INVALID',
+      at([...base, 'dataSourceId']),
+      phase,
+      'Blueprint request nodes require a dataset or host-resource data source.',
+    );
+    clean = false;
+  }
+  for (const [name, expression] of Object.entries(node.parameters ?? {})) {
+    if (source !== undefined && !Object.hasOwn(source.params, name)) {
+      collector.add(
+        'DOCUMENT_FIELD_INVALID',
+        at([...base, 'parameters', name]),
+        phase,
+        `Blueprint request parameter "${truncateKey(name)}" is not declared by the data source.`,
+      );
+      clean = false;
+    }
+    clean = validateExpressionVariables(
+      expression,
+      variableIds,
+      [...base, 'parameters', name],
+      at,
+      collector,
+      phase,
+    ) && clean;
+  }
+  return clean;
+}
 /**
  * 数据源实例参数的目标判定：缺失目标、自引用。
  *

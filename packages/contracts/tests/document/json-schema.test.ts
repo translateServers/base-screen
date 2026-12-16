@@ -42,6 +42,7 @@ describe('SCREEN_DOCUMENT_JSON_SCHEMA', () => {
       'canvas',
       'components',
       'subCanvases',
+      'canvasScopes',
       'startCanvasId',
       'dataSources',
       'variables',
@@ -91,6 +92,25 @@ describe('SCREEN_DOCUMENT_JSON_SCHEMA', () => {
       (variables.items as { anyOf: Record<string, unknown>[] }).anyOf[0]!,
     );
     expect((variable.name as { pattern: string }).pattern).toBe(VARIABLE_NAME_PATTERN);
+  });
+
+  it('allows each sub-canvas target to own an isolated blueprint', () => {
+    const subCanvases = propertiesOf(schema).subCanvases as {
+      items: { oneOf: Array<Record<string, unknown>> };
+    };
+    for (const target of subCanvases.items.oneOf) {
+      const fields = propertiesOf(target);
+      const blueprint = fields.blueprint as {
+        type?: string;
+        properties?: Record<string, unknown>;
+        required?: string[];
+        additionalProperties?: boolean;
+      };
+      expect(blueprint.type).toBe('object');
+      expect(Object.keys(blueprint.properties ?? {})).toEqual(['nodes', 'edges', 'layout']);
+      expect(blueprint.required).toEqual(['nodes', 'edges']);
+      expect(blueprint.additionalProperties).toBe(false);
+    }
   });
 
   it('applies code point length limits to unicode fields', () => {
@@ -162,6 +182,16 @@ describe('SCREEN_DOCUMENT_JSON_SCHEMA', () => {
         else: { required: ['right'] },
       },
     ]);
+    const canvasScopes = propertiesOf(schema).canvasScopes as { items: Record<string, unknown> };
+    const scopedBlueprint = propertiesOf(canvasScopes.items).blueprint as Record<string, unknown>;
+    const scopedCondition = propertiesOf(scopedBlueprint).nodes as { items: { oneOf: unknown[] } };
+    const scopedConditionNode = scopedCondition.items.oneOf.find(
+      (branch) =>
+        (propertiesOf(branch).kind as { const?: string } | undefined)?.const === 'condition',
+    ) as Record<string, unknown>;
+    expect((propertiesOf(scopedConditionNode).condition as { allOf?: unknown[] }).allOf).toEqual(
+      condition.allOf,
+    );
 
     const definitions = schema.$defs as Record<string, unknown>;
     const expressions = definitions.__schema0 as { anyOf: Array<Record<string, unknown>> };

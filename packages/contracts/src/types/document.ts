@@ -266,6 +266,11 @@ export interface ScreenComponentNode {
    */
   readonly canvasId?: string;
   /**
+   * 局部画布作用域：只允许写在根组件上；未指定时属于整屏作用域。子组件继承根组件作用域。
+   * 作用域由 `ScreenCanvasScope.ownerComponentId` 锚定到一个宿主组件。
+   */
+  readonly scopeId?: string;
+  /**
    * 只对主画布根组件有效：置于当前页内容之下（整屏背景装饰等）。
    * 缺省即在页面之上；只写 `true`。
    */
@@ -373,6 +378,13 @@ export interface ScreenBlueprintComponentStateTrigger {
   readonly eventName: 'state-changed';
 }
 
+/** Asynchronous request completion; payload is the returned JSON value or a safe error summary. */
+export interface ScreenBlueprintRequestDataTrigger {
+  readonly type: 'request-data-result';
+  readonly nodeId: string;
+  readonly outcome: 'success' | 'failure';
+}
+
 export type ScreenBlueprintTrigger =
   | ScreenBlueprintComponentStateTrigger
   | ScreenBlueprintMaterialEventTrigger
@@ -380,7 +392,8 @@ export type ScreenBlueprintTrigger =
   | ScreenBlueprintLifecycleTrigger
   | ScreenBlueprintTimerTrigger
   | ScreenBlueprintCanvasTrigger
-  | ScreenBlueprintPageChangedTrigger;
+  | ScreenBlueprintPageChangedTrigger
+  | ScreenBlueprintRequestDataTrigger;
 
 export type ScreenBlueprintValueExpression =
   | { readonly kind: 'literal'; readonly value: ScreenJsonValue }
@@ -412,6 +425,14 @@ export interface ScreenBlueprintRequestVariableAction {
 export interface ScreenBlueprintRequestComponentDataAction {
   readonly type: 'request-component-data';
   readonly componentId: string;
+}
+
+/** Request a configured document data source with event/variable-derived parameter overrides. */
+export interface ScreenBlueprintRequestDataAction {
+  readonly type: 'request-data';
+  readonly nodeId: string;
+  readonly dataSourceId: string;
+  readonly parameters: Readonly<Record<string, ScreenBlueprintValueExpression>>;
 }
 
 export interface ScreenBlueprintEmitHostEventAction {
@@ -483,6 +504,7 @@ export type ScreenBlueprintAction =
   | ScreenBlueprintSetVariableAction
   | ScreenBlueprintRequestVariableAction
   | ScreenBlueprintRequestComponentDataAction
+  | ScreenBlueprintRequestDataAction
   | ScreenBlueprintEmitHostEventAction
   | ScreenBlueprintHostAction
   | ScreenBlueprintComponentVisibilityAction
@@ -495,6 +517,7 @@ export type ScreenBlueprintSemanticRole = 'related' | 'detail' | 'group' | 'dril
 export type ScreenBlueprintNodeKind =
   | 'component'
   | 'variable'
+  | 'request-data'
   | 'host'
   | 'lifecycle'
   | 'timer'
@@ -516,6 +539,15 @@ export interface ScreenBlueprintComponentNode extends ScreenBlueprintNodeBase {
 export interface ScreenBlueprintVariableNode extends ScreenBlueprintNodeBase {
   readonly kind: 'variable';
   readonly variableId: string;
+}
+
+/** Configured asynchronous data request; mapped parameters are evaluated per triggering event. */
+export interface ScreenBlueprintRequestDataNode extends ScreenBlueprintNodeBase {
+  readonly kind: 'request-data';
+  /** Omitted while the node is being configured. */
+  readonly dataSourceId?: string;
+  /** Overrides for matching configured source parameters. */
+  readonly parameters?: Readonly<Record<string, ScreenBlueprintValueExpression>>;
 }
 
 export interface ScreenBlueprintHostNode extends ScreenBlueprintNodeBase {
@@ -555,6 +587,7 @@ export interface ScreenBlueprintMainCanvasNode extends ScreenBlueprintNodeBase {
 export type ScreenBlueprintNode =
   | ScreenBlueprintComponentNode
   | ScreenBlueprintVariableNode
+  | ScreenBlueprintRequestDataNode
   | ScreenBlueprintHostNode
   | ScreenBlueprintLifecycleNode
   | ScreenBlueprintTimerNode
@@ -654,6 +687,11 @@ export type ScreenSubCanvasDisplay = 'page' | 'popup';
 interface ScreenSubCanvasBase {
   readonly id: string;
   readonly name: string;
+  /** 所属局部画布作用域；缺省表示整屏作用域。 */
+  /** Legacy component-local canvas scope; new targets omit this field. */
+  readonly scopeId?: string;
+  /** Canvas-target-owned blueprint; omitted documents retain the legacy document-level blueprint. */
+  readonly blueprint?: ScreenBlueprint;
 }
 
 /** 页面从画布：尺寸与主画布一致；背景可选，缺省透出主画布背景。 */
@@ -685,6 +723,18 @@ export interface ScreenPopupCanvas extends ScreenSubCanvasBase {
 /** 从画布：文档里主画布之外的画板；组件经根组件的 `canvasId` 归属。 */
 export type ScreenSubCanvas = ScreenPageCanvas | ScreenPopupCanvas;
 
+/**
+ * 组件局部画布作用域。作用域由父作用域里的一个根组件承载；其内部组件使用独立坐标系、
+ * 页面历史、弹框栈和蓝图。`blueprint` 缺省时局部画布仍可由宿主切换，但没有局部规则。
+ */
+export interface ScreenCanvasScope {
+  readonly id: string;
+  readonly ownerComponentId: string;
+  readonly canvas: ScreenCanvas;
+  readonly startCanvasId?: string;
+  readonly blueprint?: ScreenBlueprint;
+}
+
 /** 面板锚点：画布九宫格之一；面板的同名点对齐画布的同名点。 */
 export type ScreenPopupAnchor =
   | 'top-left'
@@ -709,6 +759,8 @@ export interface ScreenDocument {
   readonly components: readonly ScreenComponentNode[];
   /** 从画布（页面 / 弹框）；缺省即单页文档。 */
   readonly subCanvases?: readonly ScreenSubCanvas[];
+  /** 嵌套的组件局部画布作用域；缺省保持旧版整屏运行方式。 */
+  readonly canvasScopes?: readonly ScreenCanvasScope[];
   /** 起始页：必须是页面从画布；缺省取第一个页面。 */
   readonly startCanvasId?: string;
   /** 文档级数据源实例；缺省视为空集（解析器会补 `[]`）。 */

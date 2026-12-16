@@ -7,10 +7,20 @@ import { pageCanvasSchema, popupCanvasSchema } from './schema.js';
 import { checkStrictObjectKeys, isJsonObject } from './strict-object.js';
 import { addZodIssues, type DocumentDiagnosticPath } from './validate-support.js';
 
-const PAGE_FIELDS = new Set(['id', 'name', 'display', 'backgroundColor', 'background']);
+const PAGE_FIELDS = new Set([
+  'id',
+  'name',
+  'scopeId',
+  'blueprint',
+  'display',
+  'backgroundColor',
+  'background',
+]);
 const POPUP_FIELDS = new Set([
   'id',
   'name',
+  'scopeId',
+  'blueprint',
   'display',
   'width',
   'height',

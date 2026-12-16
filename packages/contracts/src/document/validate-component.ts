@@ -37,6 +37,7 @@ const COMPONENT_FIELDS = new Set([
   'dataValue',
   'dataBinding',
   'canvasId',
+  'scopeId',
   'belowSubCanvas',
 ]);
 /** 组件位上经手工校验的字段：zod 只负责其余字段，避免同一字段两套口径。 */

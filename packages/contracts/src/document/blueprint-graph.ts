@@ -55,6 +55,7 @@ export const SCREEN_BLUEPRINT_FIXED_INPUT_PORTS: Readonly<
     ...SCREEN_BLUEPRINT_COMPONENT_STATE_INPUT_PORTS,
   ],
   variable: ['set', 'request'],
+  'request-data': ['execute'],
   host: [],
   lifecycle: [],
   timer: [],
@@ -69,6 +70,7 @@ export const SCREEN_BLUEPRINT_FIXED_OUTPUT_PORTS: Readonly<
 > = {
   component: [SCREEN_BLUEPRINT_COMPONENT_STATE_OUTPUT_PORT],
   variable: ['data-updated'],
+  'request-data': ['success', 'failure'],
   host: [],
   lifecycle: ['ready'],
   timer: ['tick'],
@@ -202,6 +204,15 @@ export function screenBlueprintEdgeAction(
     }
     return undefined;
   }
+  if (target.kind === 'request-data') {
+    if (port !== 'execute' || target.dataSourceId === undefined) return undefined;
+    return {
+      type: 'request-data',
+      nodeId: target.id,
+      dataSourceId: target.dataSourceId,
+      parameters: target.parameters ?? {},
+    };
+  }
   if (target.kind === 'variable') {
     if (port === 'set' && edge.value !== undefined) {
       return { type: 'set-variable', variableId: target.variableId, value: edge.value };
@@ -259,6 +270,10 @@ export function screenBlueprintPortTrigger(
     case 'variable':
       return port === 'data-updated'
         ? { type: 'variable-event', variableId: node.variableId, eventName: 'data-updated' }
+        : undefined;
+    case 'request-data':
+      return port === 'success' || port === 'failure'
+        ? { type: 'request-data-result', nodeId: node.id, outcome: port }
         : undefined;
     case 'lifecycle':
       return port === 'ready' ? { type: 'lifecycle', eventName: 'ready' } : undefined;
@@ -431,6 +446,8 @@ function triggerCapability(trigger: ScreenBlueprintTrigger): string {
       return SCREEN_BLUEPRINT_CAPABILITIES.pageChanged;
     case 'component-state-changed':
       return SCREEN_BLUEPRINT_CAPABILITIES.componentStateChanged;
+    case 'request-data-result':
+      return SCREEN_BLUEPRINT_CAPABILITIES.requestDataResult;
   }
 }
 
@@ -455,6 +472,12 @@ function collectActionCapabilities(action: ScreenBlueprintAction, capabilities: 
       return;
     case 'request-component-data':
       capabilities.add(SCREEN_BLUEPRINT_CAPABILITIES.requestComponentData);
+      return;
+    case 'request-data':
+      capabilities.add(SCREEN_BLUEPRINT_CAPABILITIES.requestData);
+      for (const expression of Object.values(action.parameters)) {
+        collectExpressionCapabilities(expression, capabilities);
+      }
       return;
     case 'canvas-visibility':
       capabilities.add(SCREEN_BLUEPRINT_CAPABILITIES.canvasVisibility);

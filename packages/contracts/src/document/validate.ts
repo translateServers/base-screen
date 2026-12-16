@@ -9,13 +9,14 @@ import {
   MAX_VARIABLES,
 } from './limits.js';
 import { validateReferences } from './references.js';
+import { canvasScopeSchema } from './schema.js';
 import { checkStrictObjectKeys } from './strict-object.js';
 import { validateBlueprint } from './validate-blueprint.js';
 import { validateCanvas } from './validate-canvas.js';
 import { validateComponent } from './validate-component.js';
 import { validateDataSource } from './validate-data-source.js';
 import { validateSubCanvases } from './validate-sub-canvas.js';
-import type { DocumentDiagnosticPath } from './validate-support.js';
+import { addZodIssues, type DocumentDiagnosticPath } from './validate-support.js';
 import { validateTheme } from './validate-theme.js';
 import { validateVariable } from './validate-variable.js';
 
@@ -23,6 +24,7 @@ const DOCUMENT_ROOT_FIELDS = new Set([
   'canvas',
   'components',
   'subCanvases',
+  'canvasScopes',
   'startCanvasId',
   'dataSources',
   'variables',
@@ -82,6 +84,26 @@ export function validateDocument(
   validateComponents(candidate.components, sharedComponents, at, collector, phase);
   if (base === undefined || candidate.subCanvases !== base.subCanvases) {
     validateSubCanvases(candidate.subCanvases, at, collector, phase);
+    if (Array.isArray(candidate.subCanvases)) {
+      candidate.subCanvases.forEach((subCanvas, index) => {
+        if (
+          subCanvas !== null &&
+          typeof subCanvas === 'object' &&
+          'blueprint' in subCanvas &&
+          subCanvas.blueprint !== undefined
+        ) {
+          validateBlueprint(
+            subCanvas.blueprint,
+            (path) => at(['subCanvases', index, ...path]),
+            collector,
+            phase,
+          );
+        }
+      });
+    }
+  }
+  if (base === undefined || candidate.canvasScopes !== base.canvasScopes) {
+    validateCanvasScopes(candidate.canvasScopes, at, collector, phase);
   }
   if (candidate.startCanvasId !== undefined && typeof candidate.startCanvasId !== 'string') {
     collector.add(
@@ -131,6 +153,57 @@ function cloneDocumentCandidate(
     }
   }
   return result;
+}
+
+function validateCanvasScopes(
+  scopes: unknown,
+  at: DocumentDiagnosticPath,
+  collector: DiagnosticCollector,
+  phase: DiagnosticPhase,
+): void {
+  if (scopes === undefined) return;
+  if (!Array.isArray(scopes)) {
+    collector.add(
+      'DOCUMENT_FIELD_INVALID',
+      at(['canvasScopes']),
+      phase,
+      'Expected canvasScopes to be an array.',
+    );
+    return;
+  }
+  if (scopes.length > MAX_COMPONENTS) {
+    collector.add(
+      'DOCUMENT_LIMIT_EXCEEDED',
+      at(['canvasScopes']),
+      phase,
+      `Document has more than ${MAX_COMPONENTS} canvas scopes.`,
+    );
+    return;
+  }
+  scopes.forEach((scope, index) => {
+    const base = ['canvasScopes', index] as const;
+    const parsed = canvasScopeSchema.safeParse(scope);
+    if (!parsed.success) {
+      addZodIssues(
+        parsed.error.issues,
+        [...base],
+        () => 'DOCUMENT_FIELD_INVALID',
+        at,
+        collector,
+        phase,
+      );
+      return;
+    }
+    validateCanvas(parsed.data.canvas, (path) => at([...base, ...path]), collector, phase);
+    if (parsed.data.blueprint !== undefined) {
+      validateBlueprint(
+        parsed.data.blueprint,
+        (path) => at([...base, 'blueprint', ...path]),
+        collector,
+        phase,
+      );
+    }
+  });
 }
 
 function validateComponents(

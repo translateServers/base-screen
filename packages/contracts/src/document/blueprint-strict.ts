@@ -9,6 +9,7 @@ const BLUEPRINT_FIELDS = new Set(['nodes', 'edges', 'layout']);
 const NODE_FIELDS: Readonly<Record<string, ReadonlySet<string>>> = {
   component: new Set(['kind', 'id', 'componentId', 'enabled']),
   variable: new Set(['kind', 'id', 'variableId', 'enabled']),
+  'request-data': new Set(['kind', 'id', 'dataSourceId', 'parameters', 'enabled']),
   host: new Set(['kind', 'id', 'enabled']),
   lifecycle: new Set(['kind', 'id', 'enabled']),
   timer: new Set(['kind', 'id', 'intervalSeconds', 'name', 'enabled']),
@@ -22,6 +23,8 @@ const UNKNOWN_NODE_FIELDS = new Set([
   'id',
   'componentId',
   'variableId',
+  'dataSourceId',
+  'parameters',
   'canvasId',
   'intervalSeconds',
   'condition',
