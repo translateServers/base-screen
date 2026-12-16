@@ -2,9 +2,11 @@ import { createElement } from 'react';
 import { h } from 'vue';
 import type {
   ScreenComponentNode,
+  ScreenDataBinding,
   ScreenDocument,
   ScreenJsonObject,
   ScreenJsonValue,
+  ScreenValueRef,
 } from '../../../packages/contracts/src/index.ts';
 import { SCREEN_BLUEPRINT_CAPABILITY_IDS } from '../../../packages/contracts/src/index.ts';
 import {
@@ -97,6 +99,7 @@ import {
   HARNESS_INSPECTOR_CONTROL_TAG_NAME,
   harnessInspectorDemoMaterialPackage,
 } from './inspector-control-fixture.ts';
+import { createLoopNestingDemo } from './loop-nesting-demo.ts';
 import { defineHarnessPluginPanel, HARNESS_PLUGIN_PANEL_TAG_NAME } from './plugin-panel-element.ts';
 import {
   defineHarnessSemanticChartMaterial,
@@ -114,12 +117,13 @@ const hostedDatasetRankingManifest = hostedModule.hostedDatasetRankingManifest;
 
 const harnessSearch = new URLSearchParams(window.location.search);
 /**
- * `?designer` 默认是「范式组件展示」：画布与物料库只放交付面的范式物料（
- * `packages/material` 与 `plugins`），不出现 harness 自带的演示/验证夹具物料。
- * 浏览器断言依赖的验证文档（桥接按钮、语义图表、排行卡、蓝图与变量样例）改由
+ * `?designer` 默认加载页面 / 弹窗循环嵌套蓝图示例；`?designer&gallery` 保留范式组件展示。
+ * 两种页面都只使用交付面的范式物料（`packages/material` 与 `plugins`），不加载 harness
+ * 自带的演示夹具物料。浏览器断言依赖的验证文档（桥接按钮、语义图表、排行卡、变量样例）改由
  * `?designer&verify` 打开；专项案例、物料分组压力页、组件工坊仍用验证文档。
  */
 const tabsDemoMode = harnessSearch.has('tabs-demo');
+const galleryMode = harnessSearch.has('gallery');
 const showcaseMode =
   tabsDemoMode ||
   (harnessSearch.has('designer') &&
@@ -812,8 +816,15 @@ interface HarnessComponentOptions {
   readonly value?: ScreenJsonValue;
   readonly style?: ScreenJsonObject;
   readonly props?: ScreenJsonObject;
+  readonly dataValue?: ScreenValueRef | null;
+  readonly dataBinding?: ScreenDataBinding | null;
+  readonly staticBinding?: ScreenDataBinding;
   /** 所在从画布；省略即主画布。 */
   readonly canvasId?: string;
+  /** 所属组件局部画布作用域；省略即整屏作用域。 */
+  readonly scopeId?: string;
+  /** 主画布公共层：页面从画布之下持续显示。 */
+  readonly belowSubCanvas?: true;
 }
 
 /** 按物料 manifest 的默认属性、样式与示例数据生成组件，和从物料库拖进来的结果一致。 */
@@ -832,6 +843,8 @@ function createHarnessMaterialComponent(
     name,
     parentId: null,
     ...(options.canvasId === undefined ? {} : { canvasId: options.canvasId }),
+    ...(options.scopeId === undefined ? {} : { scopeId: options.scopeId }),
+    ...(options.belowSubCanvas === undefined ? {} : { belowSubCanvas: true as const }),
     position: { x, y },
     size: { width, height },
     rotation: 0,
@@ -843,15 +856,25 @@ function createHarnessMaterialComponent(
       ...options.style,
     },
     dataSource:
-      manifest.defaultData === undefined
+      options.dataValue !== undefined
         ? null
-        : {
-            type: 'static' as const,
-            value: structuredClone(options.value ?? manifest.defaultData),
-            ...(manifest.staticData?.kind === 'tabular'
-              ? { binding: structuredClone(manifest.staticData.defaultBinding) }
-              : {}),
-          },
+        : manifest.defaultData === undefined
+          ? null
+          : {
+              type: 'static' as const,
+              value: structuredClone(options.value ?? manifest.defaultData),
+              ...(manifest.staticData?.kind === 'tabular'
+                ? {
+                    binding: structuredClone(
+                      options.staticBinding ?? manifest.staticData.defaultBinding,
+                    ),
+                  }
+                : {}),
+            },
+    ...(options.dataValue === undefined ? {} : { dataValue: structuredClone(options.dataValue) }),
+    ...(options.dataBinding === undefined
+      ? {}
+      : { dataBinding: structuredClone(options.dataBinding) }),
   };
 }
 
@@ -863,6 +886,12 @@ const showcaseComponents: ScreenComponentNode[] = SHOWCASE_SLOTS.map((slot, inde
     ...(style === undefined ? {} : { style }),
   });
 });
+
+/** 默认设计页附带可编辑的页面 / 弹窗循环嵌套示例。 */
+const loopNestingDemo =
+  showcaseMode && !tabsDemoMode && !galleryMode
+    ? createLoopNestingDemo(createHarnessMaterialComponent)
+    : null;
 
 /**
  * 标签页切换画布示例（`?tabs-demo`）：主画布放标题与「标签页」，三个页面各放一组组件。
@@ -1345,6 +1374,80 @@ let hostVariableTimer: ReturnType<typeof startHostVariableTimer> | undefined;
 let hostVariableWrites: Array<{ readonly variableId: string; readonly value: ScreenJsonValue }> =
   [];
 const datasetRequests: unknown[] = [];
+const loopAlertDetails: Readonly<Record<string, readonly [string, string, string, string]>> = {
+  'ALT-001': [
+    '东区冷却回路压力偏低',
+    '高优先级 · 已通知值班人员',
+    '处理中 · 已分派值班组',
+    '09:42:18',
+  ],
+  'ALT-002': ['北区排风机通讯中断', '中优先级 · 等待现场确认', '已确认 · 等待复核', '09:39:06'],
+  'ALT-003': ['西区配电柜温升异常', '高优先级 · 需要立即巡检', '待派单 · 尚未处理', '09:36:44'],
+  'ALT-004': ['南区照明回路波动', '低优先级 · 进入观察名单', '观察中 · 自动跟踪', '09:31:20'],
+};
+type LoopAlertDetail = (typeof loopAlertDetails)[keyof typeof loopAlertDetails];
+const loopDetailFields = [
+  { id: 'title', label: '标题', valueType: 'string' },
+  { id: 'summary', label: '摘要', valueType: 'string' },
+  { id: 'meta', label: '状态', valueType: 'string' },
+  { id: 'updatedAt', label: '更新时间', valueType: 'string' },
+] as const;
+const loopDetailDatasetDefinitions: Readonly<
+  Record<
+    string,
+    {
+      readonly name: string;
+      readonly description: string;
+      readonly resolve: (alertId: string, detail: LoopAlertDetail) => LoopAlertDetail;
+    }
+  >
+> = {
+  'loop-alert-detail-api': {
+    name: '告警详情接口（模拟）',
+    description: '按告警编号返回告警详情。',
+    resolve: (_alertId, detail) => detail,
+  },
+  'loop-device-context-api': {
+    name: '关联设备上下文接口（模拟）',
+    description: '按告警编号返回关联设备上下文，字段与详情弹窗兼容。',
+    resolve: (alertId, detail) => [
+      `关联设备 · ${alertId}`,
+      `关联告警：${detail[0]}；${detail[1]}`,
+      `设备状态 · ${detail[2]}`,
+      detail[3],
+    ],
+  },
+  'loop-alert-action-api': {
+    name: '告警处置记录接口（模拟）',
+    description: '按告警编号返回处置记录摘要，字段与详情弹窗兼容。',
+    resolve: (alertId, detail) => [
+      `处置记录 · ${alertId}`,
+      `处置摘要：${detail[1]}`,
+      `处置状态 · ${detail[2]}`,
+      detail[3],
+    ],
+  },
+  'loop-alert-history-api': {
+    name: '历史告警快照接口（模拟）',
+    description: '按告警编号返回历史快照，字段与详情弹窗兼容。',
+    resolve: (alertId, detail) => [
+      `历史快照 · ${alertId}`,
+      `历史摘要：${detail[0]}；${detail[1]}`,
+      `归档前状态 · ${detail[2]}`,
+      detail[3],
+    ],
+  },
+  'loop-alert-site-api': {
+    name: '告警现场信息接口（模拟）',
+    description: '按告警编号返回现场信息摘要，字段与详情弹窗兼容。',
+    resolve: (alertId, detail) => [
+      `现场信息 · ${alertId}`,
+      `现场摘要：${detail[0]}；${detail[1]}`,
+      `采集状态 · ${detail[2]}`,
+      detail[3],
+    ],
+  },
+};
 const variableRequests: Array<{
   readonly variableId: string;
   readonly sourceId: string;
@@ -1422,6 +1525,29 @@ const datasetPort = {
         diagnostics: [],
       };
     }
+    const loopDetail = loopDetailDatasetDefinitions[datasetId];
+    if (loopDetail !== undefined) {
+      return {
+        ok: true as const,
+        value: {
+          datasetId,
+          name: loopDetail.name,
+          description: loopDetail.description,
+          groupId: 'system',
+          fields: loopDetailFields,
+          parameters: [
+            {
+              name: 'alertId',
+              label: '告警编号',
+              valueType: 'string' as const,
+              required: true,
+              maxLength: 32,
+            },
+          ],
+        },
+        diagnostics: [],
+      };
+    }
     return {
       ok: true as const,
       value: {
@@ -1483,6 +1609,22 @@ const datasetPort = {
         value: {
           fields: [{ id: 'value', label: '指标值', valueType: 'number' as const }],
           rows: [{ value: metricValue }],
+        },
+        diagnostics: [],
+      };
+    }
+    const loopDetail = loopDetailDatasetDefinitions[request.datasetId];
+    if (loopDetail !== undefined) {
+      const alertId = String(request.params.alertId ?? 'ALT-001');
+      const [title, summary, meta, updatedAt] = loopDetail.resolve(
+        alertId,
+        loopAlertDetails[alertId] ?? loopAlertDetails['ALT-001']!,
+      );
+      return {
+        ok: true as const,
+        value: {
+          fields: loopDetailFields,
+          rows: [{ title, summary, meta, updatedAt }],
         },
         diagnostics: [],
       };
@@ -1738,17 +1880,30 @@ const viewerConfigured = viewer.configure({
 if (!viewerConfigured.ok) {
   throw new Error('Browser Harness Viewer configuration failed.');
 }
-/** 范式组件展示文档：只有画布与范式物料组件，不带验证用的变量、数据源与蓝图。 */
-const showcaseDocument = {
-  canvas: { width: 1920, height: 1080, backgroundColor: '#17212b' },
-  components: showcaseComponents,
-  variables: [],
-  blueprint: { nodes: [], edges: [] },
+/** 循环示例保留主画布的左右常驻内容，中间透明页面由蓝图切换；物料展墙仍可从 `?designer&gallery` 查看。 */
+const showcaseDocument: ScreenDocument = {
+  canvas: { width: 1920, height: 1080, backgroundColor: '#081321' },
+  components: loopNestingDemo?.components ?? showcaseComponents,
+  ...(loopNestingDemo === null
+    ? {}
+    : {
+        subCanvases: loopNestingDemo.subCanvases,
+        startCanvasId: 'loop-center-device',
+      }),
+  dataSources: loopNestingDemo?.dataSources ?? [],
+  variables: loopNestingDemo?.variables ?? [],
+  blueprint: loopNestingDemo?.blueprint ?? { nodes: [], edges: [] },
 };
 let envelope = {
   projectId: 'browser-harness',
   revision: '1',
-  name: tabsDemoMode ? '标签页切换画布' : showcaseMode ? '范式组件展示' : '浏览器验证',
+  name: tabsDemoMode
+    ? '标签页切换画布'
+    : loopNestingDemo !== null
+      ? '局部切换 · 循环嵌套示例'
+      : showcaseMode
+        ? '范式组件展示'
+        : '浏览器验证',
   description: null,
   document: (tabsDemoMode
     ? tabsDemoDocument
@@ -1817,6 +1972,17 @@ if (!loaded.ok) {
       .join(',')}`,
   );
 }
+if (loopNestingDemo !== null) {
+  const selected = designer.setArtboard('loop-center-device');
+  if (!selected.ok) {
+    throw new Error(
+      `Browser harness failed to open the middle-module example: ${selected.diagnostics
+        .map((diagnostic) => `${diagnostic.code}@${diagnostic.path.join('.')}`)
+        .join(',')}`,
+    );
+  }
+}
+
 designer.runtimeContributions = runtimeContributions;
 viewer.document = designer.document;
 

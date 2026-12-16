@@ -17,9 +17,14 @@ interface BaselineEntry {
 
 const BASELINES: readonly BaselineEntry[] = [
   {
-    title: '范式组件展示',
-    summary: '1920 × 1080 画布，只放交付面的范式物料；物料库同样只列范式物料。',
+    title: '局部切换与循环嵌套示例',
+    summary: '左右主画布内容常驻，中间设备 / 告警视图按蓝图切换；各自打开弹窗并可循环嵌套。',
     href: './?designer',
+  },
+  {
+    title: '范式组件展示',
+    summary: '1920 × 1080 画布展示项目自带物料；物料库只列交付面的范式物料。',
+    href: './?designer&gallery',
   },
   {
     title: '全屏设计器（验证文档）',
