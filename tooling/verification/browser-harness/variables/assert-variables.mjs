@@ -136,7 +136,7 @@ export async function assertAuthoringVariables(page, designer) {
     variableModule.contextValue !== '0' ||
     !variableModule.keyboardActionVisible ||
     (variableModule.nameWidth ?? 0) < 24 ||
-    variableModule.toggleHeight !== 28 ||
+    variableModule.toggleHeight !== 22 ||
     variableModule.variableTypes.join(',') !== 'data-source,static,url-query'
   ) {
     throw new Error(

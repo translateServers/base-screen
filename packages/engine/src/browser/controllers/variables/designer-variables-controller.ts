@@ -40,6 +40,7 @@ export class DesignerVariablesController {
   #scope: HTMLElement | undefined;
   #inspector: DesignerVariableInspectorSurface | undefined;
   #search = '';
+  #pageIndex = 0;
   #typeFilter: 'all' | ScreenVariable['type'] = 'all';
   #expandedVariableId: string | undefined;
   #expandedReferenceId: string | undefined;
@@ -133,7 +134,7 @@ export class DesignerVariablesController {
     const document = this.callbacks.getDocument();
     this.#lastDocument = document;
     const draft = this.currentDraft(this.disclosureState());
-    renderDesignerVariables(panel, document, draft);
+    this.#pageIndex = renderDesignerVariables(panel, document, draft);
     const scope = this.#scope ?? panel;
     const inspector = ensureDesignerVariableInspector(scope);
     this.#inspector = inspector;
@@ -258,6 +259,7 @@ export class DesignerVariablesController {
       menuIndex: this.#menuIndex,
       canAddToBlueprint: this.callbacks.addToBlueprint !== undefined,
       search: this.#search,
+      pageIndex: this.#pageIndex,
       typeFilter: this.#typeFilter,
       referenceCounts,
       references,
@@ -268,6 +270,19 @@ export class DesignerVariablesController {
   }
 
   onClick(target: Element): boolean {
+    const pageControl = target.closest<HTMLButtonElement>(
+      '[data-collection-page-owner="variables"] [data-collection-page]',
+    );
+    if (pageControl?.dataset.collectionPage !== undefined) {
+      this.#pageIndex += pageControl.dataset.collectionPage === 'next' ? 1 : -1;
+      this.render();
+      this.#panel
+        ?.querySelector<HTMLElement>(
+          '[data-collection-page-owner="variables"] .designer-collection-page-status',
+        )
+        ?.focus();
+      return true;
+    }
     const actionTarget = target.closest<HTMLElement>('[data-variable-action]');
     const action = actionTarget?.dataset.variableAction;
     if (action === undefined) {
@@ -284,6 +299,7 @@ export class DesignerVariablesController {
     switch (action) {
       case 'clear-search':
         this.#search = '';
+        this.#pageIndex = 0;
         this.renderAndFocus('[data-variable-search]');
         return true;
       case 'add':
@@ -353,6 +369,7 @@ export class DesignerVariablesController {
       case 'filter-static':
       case 'filter-data-source':
       case 'filter-url-query': {
+        this.#pageIndex = 0;
         this.#typeFilter =
           action === 'filter-all'
             ? 'all'
@@ -493,6 +510,7 @@ export class DesignerVariablesController {
     }
     if (target.dataset.variableSearch !== undefined) {
       this.#search = target.value;
+      this.#pageIndex = 0;
       this.#menuIndex = undefined;
       this.renderAndRestoreInput('[data-variable-search]', target.value.length);
       return true;

@@ -74,7 +74,6 @@ export function appendVariablesToolbar(
       ariaLabel: DESIGNER_UI_TEXT.variables.filterAria,
       className: 'variable-source-filter',
       selected: state.typeFilter,
-      size: 'compact',
       options: [
         {
           value: 'all',

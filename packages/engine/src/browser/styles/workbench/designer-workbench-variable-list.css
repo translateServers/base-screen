@@ -1,6 +1,5 @@
 /* 变量列表的共享排版：行几何与状态由 designer-workbench-variables.css 负责，
-   本文件只保留变量名/值/宿主 ID 的等宽排版；类型徽标走 chrome 层的 .designer-badge。 */
-.variable-name,
+   变量名沿用共享列表行的名称排版；本文件只保留变量值/宿主 ID 的等宽排版。 */
 .variable-value,
 .variable-host-id,
 .variable-editor-title code {

@@ -12,6 +12,11 @@ import {
 } from '../../common/operations/designer-variable-view.js';
 import { DESIGNER_UI_TEXT } from '../../common/ui-text/designer-ui-text.js';
 import { designerIcon } from '../dom/designer-icons.js';
+import {
+  createDesignerCollectionPagination,
+  paginateDesignerCollection,
+} from './designer-collection-dom.js';
+import { DESIGNER_ROW_CLASS, designerRowClass } from './designer-list-row.js';
 import { createDesignerButton } from './designer-ui-primitives.js';
 import {
   appendVariableReferenceList,
@@ -39,6 +44,7 @@ export interface DesignerVariablesDraft {
   readonly menuIndex: number | undefined;
   readonly canAddToBlueprint: boolean;
   readonly search: string;
+  readonly pageIndex?: number | undefined;
   readonly typeFilter: 'all' | ScreenVariable['type'];
   readonly referenceCounts: ReadonlyMap<string, number>;
   readonly references: readonly DesignerVariableReference[];
@@ -70,7 +76,7 @@ export function renderDesignerVariables(
   panel: HTMLElement,
   document: ScreenDocument | undefined,
   draft: DesignerVariablesDraft,
-): void {
+): number {
   panel.replaceChildren();
   const variables = readDesignerVariableViews(document);
   panel.dataset.variableCount = String(variables.length);
@@ -81,7 +87,7 @@ export function renderDesignerVariables(
   if (variables.length === 0) {
     appendVariablesEmptyState(content, true);
     panel.appendChild(content);
-    return;
+    return 0;
   }
   const entries = variables
     .map((variable, index) => ({ index, variable }))
@@ -90,12 +96,17 @@ export function renderDesignerVariables(
   if (entries.length === 0) {
     appendVariablesEmptyState(content, false, draft.search, draft.typeFilter);
     panel.appendChild(content);
-    return;
+    return 0;
   }
+  const page = paginateDesignerCollection(entries, draft.pageIndex ?? 0);
+  const pageEntryIds = new Set(page.items.map(({ variable }) => variable.id));
   // 原型按来源分组（设计变量 / 数据集 / 查询参数），组内保持文档顺序；
-  // 行的编辑索引仍取文档下标，分组只影响呈现，不改变任何命令寻址。
+  // 每组在同一全局窗口中投影，列表只把 50 行挂载到 DOM。
   for (const group of variableGroups(entries)) {
-    if (group.entries.length === 0) continue;
+    const visibleGroupEntries = group.entries.filter(({ variable }) =>
+      pageEntryIds.has(variable.id),
+    );
+    if (visibleGroupEntries.length === 0) continue;
     const section = panel.ownerDocument.createElement('section');
     section.className = 'variable-group';
     section.dataset.variableGroup = group.types[0];
@@ -139,13 +150,22 @@ export function renderDesignerVariables(
     list.className = 'variable-list';
     list.setAttribute('role', 'list');
     list.setAttribute('aria-label', group.label);
-    for (const { index, variable } of group.entries) {
-      appendVariableRow(list, variable, index, draft);
+    for (const { index, variable } of visibleGroupEntries) {
+      const groupIndex = group.entries.findIndex((entry) => entry.variable.id === variable.id);
+      appendVariableRow(list, variable, index, draft, groupIndex + 1, group.entries.length);
     }
     section.appendChild(list);
     content.appendChild(section);
   }
+  const pagination = createDesignerCollectionPagination(
+    panel.ownerDocument,
+    'variables',
+    DESIGNER_UI_TEXT.variables.list,
+    page,
+  );
+  if (pagination !== undefined) content.appendChild(pagination);
   panel.appendChild(content);
+  return page.pageIndex;
 }
 
 interface VariableGroup {
@@ -190,13 +210,18 @@ function appendVariableRow(
   variable: DesignerVariableView,
   index: number,
   draft: DesignerVariablesDraft,
+  position: number,
+  setSize: number,
 ): void {
   const row = list.ownerDocument.createElement('div');
-  row.className = 'variable-row';
+  row.className = designerRowClass(DESIGNER_ROW_CLASS.row, 'variable-row');
+  row.dataset.density = 'default';
   row.dataset.variableRow = String(index);
   row.dataset.variableType = variable.type;
   row.dataset.variableId = variable.id;
   row.setAttribute('role', 'listitem');
+  row.setAttribute('aria-posinset', String(position));
+  row.setAttribute('aria-setsize', String(setSize));
   appendVariableSummary(row, variable, index, draft);
   list.appendChild(row);
 }
@@ -211,32 +236,27 @@ function appendVariableSummary(
   row.dataset.expanded = String(expanded);
   const header = row.ownerDocument.createElement('div');
   header.className = 'variable-row-header';
+  const toggleLabel = expanded
+    ? DESIGNER_UI_TEXT.variables.collapseVariable(variable.name)
+    : DESIGNER_UI_TEXT.variables.expandVariable(variable.name);
   const toggle = createDesignerButton(row.ownerDocument, {
-    ariaLabel: expanded
-      ? DESIGNER_UI_TEXT.variables.collapseVariable(variable.name)
-      : DESIGNER_UI_TEXT.variables.expandVariable(variable.name),
-    className: 'variable-row-toggle',
-    tip: expanded
-      ? DESIGNER_UI_TEXT.variables.collapseVariable(variable.name)
-      : DESIGNER_UI_TEXT.variables.expandVariable(variable.name),
+    ariaLabel: toggleLabel,
+    className: designerRowClass(DESIGNER_ROW_CLASS.disclosure, 'variable-row-toggle'),
+    tip: toggleLabel,
     variant: 'ghost',
   });
   toggle.dataset.variableAction = 'toggle-variable';
   toggle.dataset.variableIndex = String(index);
   toggle.setAttribute('aria-expanded', String(expanded));
-  toggle.appendChild(createVariableGlyph(row.ownerDocument, variable));
-  const chevron = row.ownerDocument.createElement('span');
-  chevron.className = 'variable-row-chevron';
-  chevron.innerHTML = designerIcon(expanded ? 'chevron-down' : 'chevron-right');
-  toggle.appendChild(chevron);
+  toggle.innerHTML = designerIcon(expanded ? 'chevron-down' : 'chevron-right');
   header.appendChild(toggle);
+  header.appendChild(createVariableGlyph(row.ownerDocument, variable));
 
   const identity = row.ownerDocument.createElement('div');
   identity.className = 'variable-row-identity';
   const name = row.ownerDocument.createElement('code');
-  name.className = 'variable-name';
+  name.className = designerRowClass(DESIGNER_ROW_CLASS.name, 'variable-name');
   name.textContent = variable.name;
-  name.setAttribute('data-tip', variable.name);
   identity.appendChild(name);
   // 引用数常驻行内：扫读时不必展开就能判断「这个变量有没有被用到」。
   const referenceCount = draft.referenceCounts.get(variable.id) ?? 0;
@@ -396,14 +416,14 @@ export function createVariableGlyph(
   const color = variable.type === 'static' ? colorValue(variable.initialValue) : undefined;
   if (color !== undefined) {
     const swatch = ownerDocument.createElement('span');
-    swatch.className = 'variable-swatch';
+    swatch.className = designerRowClass(DESIGNER_ROW_CLASS.glyph, 'variable-swatch');
     swatch.style.background = color;
     swatch.setAttribute('aria-hidden', 'true');
     glyph.appendChild(swatch);
     return glyph;
   }
   const brick = ownerDocument.createElement('span');
-  brick.className = 'variable-type-brick';
+  brick.className = designerRowClass(DESIGNER_ROW_CLASS.glyph, 'variable-type-brick');
   brick.innerHTML = designerIcon(
     variable.type === 'data-source'
       ? 'database'
@@ -439,10 +459,6 @@ function createRowContext(ownerDocument: Document, variable: DesignerVariableVie
     variable.type === 'static'
       ? summarizeValue(formatValue(variable.initialValue))
       : variable.sourceId;
-  value.setAttribute(
-    'data-tip',
-    variable.type === 'static' ? formatValue(variable.initialValue) : variable.sourceId,
-  );
   context.appendChild(label);
   context.appendChild(value);
   return context;

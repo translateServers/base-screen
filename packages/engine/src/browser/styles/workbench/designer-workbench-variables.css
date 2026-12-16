@@ -13,14 +13,14 @@
   display: none;
 }
 
-/* 工具条：搜索占满剩余宽度，右侧保持单一主入口。 */
+/* 工具条：搜索占满剩余宽度，右侧保持单一主入口；控件间隙与行间距统一 8px 节奏。 */
 .variable-panel-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--designer-space-2);
-  padding: calc(var(--designer-space-4) + var(--designer-space-1)) var(--designer-space-5);
+  gap: var(--designer-space-4);
+  padding: var(--designer-space-4) var(--designer-space-5);
   border-bottom: 1px solid var(--designer-border-subtle);
   background: var(--designer-surface-panel);
 }
@@ -126,7 +126,7 @@
   min-height: 28px;
   margin: 0;
   padding: var(--designer-space-3) var(--designer-space-3) calc(var(--designer-space-1) + 1px)
-    var(--designer-space-4);
+    calc(var(--designer-space-4) + 2px);
   color: var(--designer-text-muted);
   font: 500 var(--designer-font-size-xs) / 1.4 var(--designer-font-family-mono);
   letter-spacing: 0.05em;
@@ -191,24 +191,42 @@
 .variable-list {
   display: grid;
   min-width: 0;
-  gap: 1px;
+  gap: 0;
   margin: 0;
   padding: 0;
 }
 
-/* 单行：16px 图形槽 + 名称 + 右侧只读值。 */
+/* 单行：22px 类型色块 + 名称 + 右侧只读值，行外壳与类型色块由共享列表行部件提供。 */
 .variable-row {
+  --row-hue: 268;
+
   min-width: 0;
   border: 1px solid transparent;
-  border-radius: var(--designer-radius-3);
-  transition:
-    background-color var(--designer-motion),
-    border-color var(--designer-motion);
+  transition: border-color var(--designer-motion);
+}
+
+/* 类型色相与 materialTypeHue(type) 同值：同一来源在图层、变量与蓝图里颜色一致。 */
+.variable-row[data-variable-type="static"] {
+  --row-hue: 78;
+}
+
+.variable-row[data-variable-type="data-source"] {
+  --row-hue: 182;
+}
+
+.variable-row[data-variable-type="url-query"] {
+  --row-hue: 50;
 }
 
 .variable-row[data-expanded="true"] {
-  border-color: var(--designer-border-default);
-  background: var(--designer-surface-control);
+  border-color: transparent;
+  background: color-mix(
+    in oklab,
+    var(--designer-surface-control-active),
+    var(--designer-text-primary) 7%
+  );
+  box-shadow: inset 0 0 0 1px var(--designer-border-default);
+  color: var(--designer-text-primary);
 }
 
 .variable-row-header {
@@ -216,28 +234,22 @@
   display: grid;
   min-width: 0;
   min-height: 38px;
-  grid-template-columns: 16px minmax(0, 1fr) auto;
+  grid-template-columns: 18px 22px minmax(0, 1fr) auto auto;
   align-items: center;
-  gap: var(--designer-space-4);
-  padding: 0 var(--designer-space-4);
-  border-radius: var(--designer-radius-3);
-  color: var(--designer-text-secondary);
-  transition: background-color var(--designer-motion);
+  gap: 0;
+  padding: 0 var(--designer-space-1) 0 0;
+  border-radius: var(--designer-radius-control);
+  color: inherit;
 }
 
-.variable-row-header:hover {
-  background: var(--designer-surface-control-hover);
-  color: var(--designer-text-primary);
-}
-
-/* 展开箭头叠在来源图形上：hover/展开时淡入，静止态只显示来源图形，不留第二列。 */
-.variable-row-toggle {
+/* 常驻折叠箭头：与图层树同一折叠槽与尺寸，静止态也可见。 */
+.variable-row-header > .variable-row-toggle {
   position: relative;
   display: grid;
-  width: 16px;
-  height: 28px;
-  min-width: 0;
-  min-height: 28px;
+  width: 14px;
+  height: 22px;
+  min-width: 14px;
+  min-height: 22px;
   place-items: center;
   padding: 0;
   border: 0;
@@ -247,75 +259,37 @@
   color: var(--designer-text-muted);
 }
 
-.variable-row-toggle:hover:not(:disabled) {
-  background: transparent;
+.variable-row-header:hover > .variable-row-toggle {
+  color: var(--designer-text-secondary);
+}
+
+.variable-row[data-expanded="true"] .variable-row-header > .variable-row-toggle {
+  color: var(--designer-text-secondary);
+}
+
+.variable-row-header > .variable-row-toggle:hover:not(:disabled) {
+  background: var(--designer-surface-control-active);
   box-shadow: none;
   color: var(--designer-text-primary);
 }
 
-.variable-row-glyph {
-  display: inline-grid;
-  width: 16px;
-  height: 16px;
-  place-items: center;
-  color: var(--designer-text-muted);
-  transition: opacity var(--designer-motion);
-}
-
-.variable-row-glyph svg {
-  width: 14px;
-  height: 14px;
-}
-
-.variable-type-brick {
-  display: grid;
-  width: 16px;
-  height: 16px;
-  place-items: center;
-  border-radius: var(--designer-radius-3);
-  background: var(--designer-surface-control);
-  color: var(--designer-text-muted);
-  box-shadow: inset 0 0 0 1px var(--designer-border-subtle);
-}
-
-.variable-type-brick svg {
-  width: 10px;
-  height: 10px;
-}
-
-.variable-swatch {
-  display: inline-block;
-  width: 14px;
-  height: 14px;
-  border-radius: var(--designer-radius-3);
-  box-shadow:
-    0 0 0 1px var(--designer-border-default),
-    inset 0 0 0 1px color-mix(in srgb, var(--designer-surface-panel) 30%, transparent);
-}
-
-.variable-row-chevron {
-  position: absolute;
-  inset: 0;
-  display: inline-grid;
-  place-items: center;
-  color: var(--designer-text-muted);
-  opacity: 0;
-  transition: opacity var(--designer-motion);
-}
-
-.variable-row-chevron svg {
+.variable-row-header > .variable-row-toggle svg {
   width: 12px;
   height: 12px;
 }
 
-.variable-row-header:hover .variable-row-glyph,
-.variable-row[data-expanded="true"] .variable-row-glyph {
-  opacity: 0;
+.variable-row-glyph {
+  display: inline-grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
 }
 
-.variable-row-header:hover .variable-row-chevron,
-.variable-row[data-expanded="true"] .variable-row-chevron {
-  opacity: 1;
+.variable-swatch {
+  display: inline-block;
+  box-shadow:
+    0 0 0 1px var(--designer-border-default),
+    inset 0 0 0 1px color-mix(in srgb, var(--designer-surface-panel) 30%, transparent);
 }
 
 .variable-row-identity {
@@ -323,17 +297,7 @@
   min-width: 0;
   align-items: center;
   gap: var(--designer-space-2);
-}
-
-.variable-name {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--designer-text-primary);
-  /* 家族槽只接受 family-only 令牌：--designer-font-numeric 是整条 font 简写，
-     嵌进另一条简写的家族位置同样非法，整条声明会作废。 */
-  font: 500 var(--designer-font-size-sm) / 1.4 var(--designer-font-family-mono);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  padding-left: var(--designer-space-2);
 }
 
 /* 引用数徽标：形态来自共享徽标原语，这里只保证它不被变量名挤掉。 */
@@ -363,40 +327,69 @@
   white-space: nowrap;
 }
 
-/* 操作簇与值共位：悬停/聚焦时盖住值右侧，值本身不再淡出——避免「读数消失」的跳变，
-   被盖住的部分仍有 data-tip 兜底。 */
+.variable-row[data-expanded="true"] .variable-row-context-value {
+  color: var(--designer-text-secondary);
+}
+
+/* 行尾操作与图层行的锁/显隐开关同一颗图标按钮：24px 透明底、悬停揭示、悬停高亮。 */
 .variable-row-actions {
-  position: absolute;
-  top: 5px;
-  right: 4px;
-  z-index: 1;
   display: flex;
   align-items: center;
-  gap: 1px;
-  padding: var(--designer-space-1);
-  border-radius: var(--designer-radius-3);
-  background: var(--designer-surface-panel);
-  box-shadow: -10px 0 12px -5px var(--designer-surface-panel);
+  gap: var(--designer-space-1);
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--designer-motion);
 }
 
-.variable-row-header:hover .variable-row-actions,
-.variable-row-header:focus-within .variable-row-actions,
+.variable-row:hover .variable-row-actions,
+.variable-row:focus-within .variable-row-actions,
 .variable-row[data-expanded="true"] .variable-row-actions {
   opacity: 1;
   pointer-events: auto;
 }
 
-.variable-row-actions .variable-button-label,
-.variable-row-actions .variable-row-edit .variable-button-label {
-  display: inline;
-  color: inherit;
-  font-size: var(--designer-font-size-xs);
-  font-weight: 500;
-  line-height: 1;
-  white-space: nowrap;
+.variable-row .variable-row-actions .variable-row-edit,
+.variable-row .variable-row-actions .variable-row-more {
+  display: grid;
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  place-items: center;
+  gap: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--designer-radius-3);
+  background: transparent;
+  color: var(--designer-text-muted);
+  box-shadow: none;
+  transition:
+    background-color var(--designer-motion),
+    color var(--designer-motion);
+}
+
+.variable-row .variable-row-actions .variable-row-edit:hover:not(:disabled),
+.variable-row .variable-row-actions .variable-row-more:hover:not(:disabled) {
+  background: var(--designer-surface-control-active);
+  color: var(--designer-text-primary);
+}
+
+.variable-row .variable-row-actions .variable-button-glyph {
+  display: inline-grid;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  place-items: center;
+}
+
+.variable-row .variable-row-actions .variable-button-glyph svg {
+  width: 100%;
+  height: 100%;
+}
+
+.variable-row .variable-row-actions .variable-button-label {
+  display: none;
 }
 
 /* 展开详情：作为行内的次级块，左缩进对齐名称，不回到卡片形态。 */

@@ -157,6 +157,33 @@ function descendants(element: FakeElement): FakeElement[] {
 }
 
 describe('designer variables controller', () => {
+  it('renders variables in bounded pages and keeps document indexes stable', () => {
+    const variables = Array.from({ length: 125 }, (_, index) => ({
+      type: 'static' as const,
+      id: `variable-${index}`,
+      name: `variable-${index}`,
+      initialValue: index,
+    }));
+    const { controller, panel } = harness(variables);
+    const rows = () =>
+      descendants(panel).filter((child) => child.dataset.variableRow !== undefined);
+
+    expect(rows()).toHaveLength(50);
+    expect(rows()[0]?.dataset.variableRow).toBe('0');
+    expect(rows()[49]?.dataset.variableRow).toBe('49');
+    expect(
+      descendants(panel).find((child) => child.dataset.collectionPageOwner === 'variables'),
+    ).toBeDefined();
+
+    controller.onClick({
+      closest: () => ({ dataset: { collectionPage: 'next' } }),
+    } as never);
+
+    expect(rows()).toHaveLength(50);
+    expect(rows()[0]?.dataset.variableRow).toBe('50');
+    expect(rows()[49]?.dataset.variableRow).toBe('99');
+  });
+
   it('renders inline variable rows with source details and stable ids', () => {
     const { controller, panel } = harness([
       { type: 'static', id: 'count', name: 'count', initialValue: 0 },
