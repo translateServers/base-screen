@@ -83,7 +83,16 @@
 
 /* ── 蓝图库行 ───────────────────────────────────────────────────────────────── */
 
-/* 蓝图行首图标是通用层叠图标（不承载类型色相），选中时跟名称一起提到 primary。 */
-.blueprint-palette-item[data-selected="true"] .blueprint-palette-glyph {
+/* 与图层行一致：选中时名称提到 primary、副行提到 secondary，类型色块保留原本色相。 */
+.blueprint-palette-item[data-selected="true"] .blueprint-palette-primary,
+.blueprint-palette-item[data-selected="true"] .blueprint-palette-copy strong {
   color: var(--designer-text-primary);
+}
+
+.blueprint-palette-item[data-selected="true"] .blueprint-palette-copy small {
+  color: var(--designer-text-secondary);
+}
+
+.blueprint-palette-item[data-selected="true"] > .blueprint-palette-collapse {
+  color: var(--designer-text-secondary);
 }

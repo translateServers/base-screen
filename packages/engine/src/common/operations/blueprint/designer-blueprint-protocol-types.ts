@@ -25,6 +25,7 @@ export type BaseScreenDesignerWorkbenchModeChangeReason = 'user' | 'api' | 'fall
 export type BaseScreenBlueprintCanvasNodeKind =
   | 'component'
   | 'variable'
+  | 'request-data'
   | 'host'
   | 'lifecycle'
   | 'timer'
@@ -93,6 +94,10 @@ export interface BaseScreenBlueprintCanvasNode {
   readonly intervalSeconds?: number;
   readonly name?: string;
   readonly condition?: ScreenBlueprintCondition;
+  readonly dataSourceId?: string;
+  readonly dataSourceName?: string;
+  readonly dataSourceParameters?: readonly string[];
+  readonly requestParameters?: Readonly<Record<string, ScreenBlueprintValueExpression>>;
   readonly inboundCount: number;
   readonly outboundCount: number;
 }
@@ -155,7 +160,8 @@ export type BaseScreenBlueprintCanvasInsertNode =
       readonly intervalSeconds?: number;
       readonly position?: BaseScreenBlueprintCanvasNodePosition;
     }
-  | { readonly kind: 'condition'; readonly position?: BaseScreenBlueprintCanvasNodePosition };
+  | { readonly kind: 'condition'; readonly position?: BaseScreenBlueprintCanvasNodePosition }
+  | { readonly kind: 'request-data'; readonly position?: BaseScreenBlueprintCanvasNodePosition };
 
 /** 多选：节点与连线可同时选中；两者都空即无选择。 */
 export interface BaseScreenBlueprintCanvasSelection {
@@ -228,7 +234,12 @@ interface BaseScreenBlueprintCanvasCommandBase {
 export type BaseScreenBlueprintCanvasNodeUpdate =
   | { readonly type: 'name'; readonly name: string | null }
   | { readonly type: 'interval'; readonly intervalSeconds: number }
-  | { readonly type: 'enabled'; readonly enabled: boolean };
+  | { readonly type: 'enabled'; readonly enabled: boolean }
+  | {
+      readonly type: 'request-data';
+      readonly dataSourceId: string | null;
+      readonly parameters: Readonly<Record<string, ScreenBlueprintValueExpression>>;
+    };
 
 export type BaseScreenBlueprintCanvasCommand =
   | (BaseScreenBlueprintCanvasCommandBase & { readonly type: 'ready' })

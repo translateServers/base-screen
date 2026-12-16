@@ -101,7 +101,8 @@ export function designerWorkspaceMarkup(visibleMaterialCount: number): string {
             <nav class="material-group-navigation" data-material-groups aria-label="${DESIGNER_UI_TEXT.materialGroups}" hidden></nav>
           </div>
           <div class="material-library-results">
-            <div class="material-grid" data-material-grid>${materialLibrarySkeletonMarkup(visibleMaterialCount)}</div>
+            <div class="material-grid" data-material-grid>${materialLibrarySkeletonMarkup(Math.min(visibleMaterialCount, 50))}</div>
+            <div data-material-library-pagination></div>
             <div class="designer-empty material-search-empty" data-material-search-empty hidden>
               <span class="designer-empty-icon" aria-hidden="true">${designerIcon('search')}</span>
               <p class="designer-empty-title" role="status">${DESIGNER_UI_TEXT.materialSearchEmpty}</p>
@@ -226,10 +227,14 @@ export function designerWorkspaceMarkup(visibleMaterialCount: number): string {
             ${sizeEntryField('height')}
             <p class="designer-coordinate-entry-error" id="designer-size-entry-error" data-size-entry-error role="alert" aria-live="assertive"></p>
           </form>
+          <button type="button" class="canvas-offscreen-arrow" data-offscreen-arrow hidden aria-label="" data-tip="">
+            <span class="canvas-offscreen-arrow-glyph" aria-hidden="true">${designerIcon('arrow-up')}</span>
+          </button>
         </div>
         <nav class="designer-canvas-tabs" data-canvas-tabs aria-label="${DESIGNER_UI_TEXT.artboard.tabsAria}"></nav>
       </div>
       <section class="designer-blueprint-surface" data-blueprint-surface hidden aria-label="${DESIGNER_UI_TEXT.blueprint.canvas}">
+        <div class="designer-blueprint-scope-badge" data-blueprint-scope-badge role="status" aria-live="polite"></div>
         <slot name="${BASE_SCREEN_DESIGNER_BLUEPRINT_CANVAS_SLOT}" data-blueprint-canvas-slot></slot>
         <div class="designer-blueprint-default-canvas" data-blueprint-default-canvas></div>
         <div class="designer-blueprint-fallback" data-blueprint-fallback>${DESIGNER_UI_TEXT.blueprint.noHostCanvas}</div>

@@ -177,3 +177,25 @@
 .designer[data-authoring-mode="blueprint"][data-right-collapsed="true"] .blueprint-inspector {
   display: none;
 }
+.designer-blueprint-scope-badge {
+  position: absolute;
+  top: calc(var(--designer-column-header-height) + var(--designer-space-4));
+  left: var(--designer-space-5);
+  z-index: calc(var(--designer-z-workspace-overlay) + 1);
+  max-width: min(520px, calc(100% - 40px));
+  overflow: hidden;
+  padding: var(--designer-space-2) var(--designer-space-3);
+  border: 1px solid var(--designer-border-default);
+  border-radius: var(--designer-radius-pill);
+  background: var(--designer-surface-overlay);
+  box-shadow: var(--designer-elev-ring);
+  color: var(--designer-text-secondary);
+  font: var(--designer-font-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.designer-blueprint-scope-badge:empty {
+  display: none;
+}

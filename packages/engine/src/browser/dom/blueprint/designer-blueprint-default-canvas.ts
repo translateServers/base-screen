@@ -50,7 +50,7 @@ const TEXT = DESIGNER_UI_TEXT.blueprint.graph;
 const ADDABLE_KINDS: readonly Exclude<
   BaseScreenBlueprintCanvasNodeKind,
   'component' | 'variable' | 'sub-canvas' | 'main-canvas'
->[] = ['lifecycle', 'timer', 'condition', 'host'];
+>[] = ['lifecycle', 'timer', 'condition', 'host', 'request-data'];
 const KIND_ICONS: Readonly<Record<BaseScreenBlueprintCanvasNodeKind, DesignerIconName>> = {
   component: 'cube',
   variable: 'variable',
@@ -58,6 +58,7 @@ const KIND_ICONS: Readonly<Record<BaseScreenBlueprintCanvasNodeKind, DesignerIco
   lifecycle: 'play',
   timer: 'activity',
   condition: 'sliders',
+  'request-data': 'database',
   'sub-canvas': 'copy',
   'main-canvas': 'grid',
 };
@@ -648,7 +649,7 @@ class DefaultBlueprintCanvas {
     const markup =
       triggers.length === 0
         ? `<p class="bp-simulation-empty">${escapeHtml(text.noTriggers)}</p>`
-        : `<label class="designer-field"><span class="designer-field-label">${escapeHtml(text.trigger)}</span><select class="designer-control designer-select" data-bp-sim-trigger>${triggers
+        : `<label class="designer-field bp-simulation-trigger"><span class="designer-field-label">${escapeHtml(text.trigger)}</span><select class="designer-control designer-select" data-bp-sim-trigger>${triggers
             .map(
               (trigger) =>
                 `<option value="${escapeAttribute(key(trigger))}"${key(trigger) === this.#simulationTrigger ? ' selected' : ''}>${escapeHtml(trigger.label)}</option>`,
@@ -657,7 +658,7 @@ class DefaultBlueprintCanvas {
           <label class="designer-field bp-simulation-payload"><span class="designer-field-label">${escapeHtml(text.payload)}</span><textarea class="designer-control designer-input" data-bp-sim-payload rows="2" spellcheck="false">${escapeHtml(payload)}</textarea></label>
           <div class="bp-simulation-actions">
             <button type="button" class="designer-control designer-button" data-variant="primary" data-bp-sim="run">${designerIcon('play')}<span>${escapeHtml(text.run)}</span></button>
-            <button type="button" class="designer-control designer-button" data-bp-sim="clear"${this.#state?.trace === null ? ' disabled' : ''}>${escapeHtml(text.clear)}</button>
+            <button type="button" class="designer-control designer-button" data-variant="neutral" data-bp-sim="clear"${this.#state?.trace === null ? ' disabled' : ''}>${escapeHtml(text.clear)}</button>
           </div>
           <p class="bp-simulation-message" data-bp-sim-message aria-live="polite"></p>`;
     if (markup === this.#simulationMarkup) return;
@@ -1380,7 +1381,7 @@ class DefaultBlueprintCanvas {
     const nodes = this.#selection.nodes;
     if (action.startsWith('add:')) {
       const kind = action.slice('add:'.length);
-      if (kind === 'host' || kind === 'lifecycle' || kind === 'timer' || kind === 'condition') {
+      if (kind === 'host' || kind === 'lifecycle' || kind === 'timer' || kind === 'condition' || kind === 'request-data') {
         this.send({
           type: 'insert-node',
           kind,

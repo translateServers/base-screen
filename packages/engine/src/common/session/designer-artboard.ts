@@ -27,6 +27,30 @@ export interface DesignerArtboardView {
 /** `null` 是主画布；其余是从画布 id。 */
 export type DesignerArtboardId = string | null;
 
+export interface DesignerArtboardPathItem {
+  readonly kind: 'canvas' | 'owner';
+  readonly id: string;
+  readonly name: string;
+  readonly display?: 'main' | 'page' | 'popup';
+}
+
+/** 当前画布从主画布开始的所属路径，局部画布之间通过拥有者组件连接。 */
+export function readDesignerArtboardPath(
+  document: ScreenDocument,
+  artboard: DesignerArtboardId,
+): readonly DesignerArtboardPathItem[] {
+  const main: DesignerArtboardPathItem = {
+    kind: 'canvas',
+    id: '',
+    name: '主画布',
+    display: 'main',
+  };
+  if (artboard === null) return [main];
+  const canvas = document.subCanvases?.find((candidate) => candidate.id === artboard);
+  if (canvas === undefined) return [main];
+  return [{ kind: 'canvas', id: canvas.id, name: canvas.name, display: canvas.display }];
+}
+
 export function readDesignerArtboardCanvas(
   document: ScreenDocument,
   artboard: DesignerArtboardId,
@@ -65,10 +89,18 @@ export function listDesignerCanvasComponentIds(
   document: ScreenDocument,
   artboard: DesignerArtboardId,
 ): ReadonlySet<string> {
-  const owner = componentArtboards(document.components);
+  const subCanvas = readDesignerArtboardCanvas(document, artboard);
+  const targetScope = subCanvas?.scopeId;
+  const owners = componentArtboards(document.components);
+  const scopes = componentScopes(document.components);
   const result = new Set<string>();
   for (const component of document.components) {
-    if ((owner.get(component.id) ?? null) === artboard) result.add(component.id);
+    if (
+      (owners.get(component.id) ?? null) === artboard &&
+      scopes.get(component.id) === targetScope
+    ) {
+      result.add(component.id);
+    }
   }
   return result;
 }
@@ -81,6 +113,76 @@ export function listDesignerArtboardComponentIds(document: ScreenDocument): Read
 /** 组件 id → 所属从画布 id（沿父链找根组件的 `canvasId`；主画布组件不在表里）。 */
 export function readDesignerComponentArtboards(document: ScreenDocument): Map<string, string> {
   return componentArtboards(document.components);
+}
+
+/**
+ * 蓝图工作台的局部画布文档。画布编辑仍使用完整文档投影；蓝图工作台只拿到当前作用域，
+ * 并把局部Scope折叠成一个普通ScreenDocument，使既有蓝图编辑器与校验逻辑可原样复用。
+ */
+export function projectDesignerBlueprintDocument(
+  document: ScreenDocument,
+  artboard: DesignerArtboardId,
+): ScreenDocument {
+  const canvas = readDesignerArtboardCanvas(document, artboard);
+  if (canvas === undefined) {
+    const artboards = componentArtboards(document.components);
+    const hasLegacyCrossCanvasNodes = document.blueprint.nodes.some(
+      (node) => node.kind === 'component' && artboards.get(node.componentId) !== undefined,
+    );
+    if (hasLegacyCrossCanvasNodes) return document;
+    const components = document.components.filter(
+      (component) => (artboards.get(component.id) ?? null) === null,
+    );
+    const { canvasScopes: _canvasScopes, ...root } = document;
+    return {
+      ...root,
+      components,
+      subCanvases: (document.subCanvases ?? []).filter(
+        (candidate) => candidate.scopeId === undefined,
+      ),
+      canvasScopes: [],
+    };
+  }
+  if (canvas.scopeId !== undefined) {
+    const scope = document.canvasScopes?.find((candidate) => candidate.id === canvas.scopeId);
+    if (scope === undefined) return document;
+    const scopeIndex = componentScopes(document.components);
+    const components = document.components
+      .filter((component) => scopeIndex.get(component.id) === scope.id)
+      .map((component) => {
+        if (component.parentId !== null || component.scopeId === undefined) return component;
+        const { scopeId: _scopeId, ...root } = component;
+        return root;
+      });
+    const subCanvases = (document.subCanvases ?? [])
+      .filter((candidate) => candidate.scopeId === scope.id)
+      .map((candidate) => {
+        const { scopeId: _scopeId, ...localCanvas } = candidate;
+        return localCanvas;
+      });
+    const { startCanvasId: _startCanvasId, canvasScopes: _canvasScopes, ...rest } = document;
+    return {
+      ...rest,
+      canvas: scope.canvas,
+      components,
+      subCanvases,
+      ...(scope.startCanvasId === undefined ? {} : { startCanvasId: scope.startCanvasId }),
+      blueprint: scope.blueprint ?? { nodes: [], edges: [] },
+    };
+  }
+  const artboards = componentArtboards(document.components);
+  const components = document.components.filter(
+    (component) => (artboards.get(component.id) ?? null) === canvas.id,
+  );
+  return {
+    ...document,
+    components,
+    subCanvases: (document.subCanvases ?? []).filter(
+      (candidate) => candidate.scopeId === undefined,
+    ),
+    canvasScopes: [],
+    blueprint: canvas.blueprint ?? { nodes: [], edges: [] },
+  };
 }
 
 /**
@@ -106,10 +208,14 @@ export function projectDesignerArtboard(
 ): DesignerArtboardView {
   const subCanvas = readDesignerArtboardCanvas(document, artboard);
   const owner = componentArtboards(document.components);
+  const scopes = componentScopes(document.components);
   const outside = new Set<string>();
   const target = subCanvas?.id ?? null;
+  const targetScope = subCanvas?.scopeId;
   for (const component of document.components) {
-    if ((owner.get(component.id) ?? null) !== target) outside.add(component.id);
+    if ((owner.get(component.id) ?? null) !== target || scopes.get(component.id) !== targetScope) {
+      outside.add(component.id);
+    }
   }
   if (subCanvas === undefined && outside.size === 0) return { document, outside };
   const components = document.components.map((component) =>
@@ -117,7 +223,10 @@ export function projectDesignerArtboard(
   );
   const view: ScreenDocument = {
     ...document,
-    canvas: subCanvas === undefined ? document.canvas : artboardCanvas(document.canvas, subCanvas),
+    canvas:
+      subCanvas === undefined
+        ? document.canvas
+        : artboardCanvas(artboardBaseCanvas(document, subCanvas), subCanvas),
     components,
   };
   if (subCanvas !== undefined) viewArtboards.set(view, subCanvas.id);
@@ -139,22 +248,35 @@ export function mergeDesignerArtboard(
   const previousById = new Map(previous.components.map((component) => [component.id, component]));
   const components = view.components.map((component) => {
     if (outside.has(component.id)) return previousById.get(component.id) ?? component;
-    return assignArtboard(component, canvasId);
+    return assignArtboard(component, canvasId, subCanvas?.scopeId);
   });
   if (subCanvas === undefined) {
     return { ...view, canvas: view.canvas, components };
   }
-  const projected = artboardCanvas(previous.canvas, subCanvas);
+  const projected = artboardCanvas(artboardBaseCanvas(previous, subCanvas), subCanvas);
   const subCanvases = (view.subCanvases ?? []).map((candidate) =>
     candidate.id === subCanvas.id ? applyCanvas(candidate, view.canvas, projected) : candidate,
   );
-  return { ...view, canvas: previous.canvas, components, subCanvases };
+  return {
+    ...view,
+    canvas: previous.canvas,
+    components,
+    blueprint: previous.blueprint,
+    subCanvases,
+  };
 }
 
 /**
  * 从画布在视图里扮演画布：页面 = 主画布尺寸 + 页面背景（未设则透出主画布背景）；
  * 弹框 = 面板宽高与背景。背景图只在主画布上可用。
  */
+function artboardBaseCanvas(document: ScreenDocument, subCanvas: ScreenSubCanvas): ScreenCanvas {
+  return subCanvas.scopeId === undefined
+    ? document.canvas
+    : (document.canvasScopes?.find((scope) => scope.id === subCanvas.scopeId)?.canvas ??
+        document.canvas);
+}
+
 function artboardCanvas(main: ScreenCanvas, subCanvas: ScreenSubCanvas): ScreenCanvas {
   if (subCanvas.display === 'page') {
     if (subCanvas.backgroundColor === undefined && subCanvas.background === undefined) return main;
@@ -206,24 +328,34 @@ function applyCanvas(
   return popup;
 }
 
-/** 根组件写上当前画板的 `canvasId`（主画布则去掉）；子组件不带 `canvasId`。 */
+/** 根组件写上当前画板和作用域；子组件通过父链继承两者。 */
 function assignArtboard(
   component: ScreenComponentNode,
   canvasId: string | undefined,
+  scopeId: string | undefined,
 ): ScreenComponentNode {
-  const wanted = component.parentId === null ? canvasId : undefined;
-  if (component.canvasId === wanted && (wanted === undefined || !component.belowSubCanvas)) {
+  const isRoot = component.parentId === null;
+  const wantedCanvasId = isRoot ? canvasId : undefined;
+  const wantedScopeId = isRoot ? scopeId : undefined;
+  const wantedBelow =
+    isRoot && wantedCanvasId === undefined && wantedScopeId === undefined
+      ? component.belowSubCanvas
+      : undefined;
+  if (
+    component.canvasId === wantedCanvasId &&
+    component.scopeId === wantedScopeId &&
+    component.belowSubCanvas === wantedBelow
+  ) {
     return component;
   }
-  const { canvasId: _canvasId, belowSubCanvas, ...rest } = component;
-  if (wanted === undefined) {
-    return belowSubCanvas === true && component.parentId === null
-      ? { ...rest, belowSubCanvas }
-      : rest;
-  }
-  return { ...rest, canvasId: wanted };
+  const { canvasId: _canvasId, scopeId: _scopeId, belowSubCanvas: _below, ...rest } = component;
+  return {
+    ...rest,
+    ...(wantedCanvasId === undefined ? {} : { canvasId: wantedCanvasId }),
+    ...(wantedScopeId === undefined ? {} : { scopeId: wantedScopeId }),
+    ...(wantedBelow === undefined ? {} : { belowSubCanvas: wantedBelow }),
+  };
 }
-
 function componentArtboards(components: readonly ScreenComponentNode[]): Map<string, string> {
   const byId = new Map(components.map((component) => [component.id, component]));
   const result = new Map<string, string>();
@@ -239,6 +371,25 @@ function componentArtboards(components: readonly ScreenComponentNode[]): Map<str
     if (current.parentId === null && current.canvasId !== undefined) {
       result.set(component.id, current.canvasId);
     }
+  }
+  return result;
+}
+/** 组件 id → 所属局部画布作用域（沿父链找根组件）。 */
+function componentScopes(
+  components: readonly ScreenComponentNode[],
+): Map<string, string | undefined> {
+  const byId = new Map(components.map((component) => [component.id, component]));
+  const result = new Map<string, string | undefined>();
+  for (const component of components) {
+    let current = component;
+    const seen = new Set<string>();
+    while (current.parentId !== null && !seen.has(current.id)) {
+      seen.add(current.id);
+      const parent = byId.get(current.parentId);
+      if (parent === undefined) break;
+      current = parent;
+    }
+    if (current.parentId === null) result.set(component.id, current.scopeId);
   }
   return result;
 }

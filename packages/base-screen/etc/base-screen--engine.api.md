@@ -2196,6 +2196,20 @@ type ScreenCanvasPatch = {
     readonly backgroundImageFit?: ScreenCanvasBackgroundImageFit | null;
 };
 
+// @public
+interface ScreenCanvasScope {
+    // (undocumented)
+    readonly blueprint?: ScreenBlueprint;
+    // (undocumented)
+    readonly canvas: ScreenCanvas;
+    // (undocumented)
+    readonly id: string;
+    // (undocumented)
+    readonly ownerComponentId: string;
+    // (undocumented)
+    readonly startCanvasId?: string;
+}
+
 // @public (undocumented)
 type ScreenComponentDataSource = ScreenStaticDataSource | ScreenDatasetDataSource | ScreenHostResourceDataSource | ScreenVariableDataSource;
 
@@ -2218,6 +2232,7 @@ interface ScreenComponentNode {
     readonly props: ScreenJsonObject;
     // (undocumented)
     readonly rotation: number;
+    readonly scopeId?: string;
     // (undocumented)
     readonly size: ScreenSize;
     readonly states?: ScreenComponentStates;
@@ -2607,6 +2622,7 @@ interface ScreenDocument {
     readonly blueprint: ScreenBlueprint;
     // (undocumented)
     readonly canvas: ScreenCanvas;
+    readonly canvasScopes?: readonly ScreenCanvasScope[];
     // (undocumented)
     readonly components: readonly ScreenComponentNode[];
     readonly dataSources?: readonly ScreenDataSource[];
@@ -2637,6 +2653,17 @@ type ScreenDocumentCommand = {
     readonly parentId: string | null;
 } | {
     readonly type: 'replace-blueprint';
+    readonly blueprint: ScreenBlueprint;
+} | {
+    readonly type: 'replace-canvas-scopes';
+    readonly canvasScopes: readonly ScreenCanvasScope[];
+} | {
+    readonly type: 'replace-canvas-scope-blueprint';
+    readonly scopeId: string;
+    readonly blueprint: ScreenBlueprint;
+} | {
+    readonly type: 'replace-sub-canvas-blueprint';
+    readonly canvasId: string;
     readonly blueprint: ScreenBlueprint;
 } | {
     readonly type: 'replace-data-sources';
@@ -3482,10 +3509,12 @@ type ScreenSubCanvas = ScreenPageCanvas | ScreenPopupCanvas;
 
 // @public (undocumented)
 interface ScreenSubCanvasBase {
+    readonly blueprint?: ScreenBlueprint;
     // (undocumented)
     readonly id: string;
     // (undocumented)
     readonly name: string;
+    readonly scopeId?: string;
 }
 
 // @public (undocumented)

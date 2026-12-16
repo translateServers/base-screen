@@ -5,9 +5,13 @@ import type {
   ScreenDocument,
   ScreenHostCatalogPort,
   ScreenJsonObject,
+  ScreenJsonValue,
   ScreenParseResult,
 } from '@base-screen/contracts';
-import type { ScreenBlueprintVisibilityEffect } from '@base-screen/core';
+import type {
+  ScreenBlueprintCanvasEffect,
+  ScreenBlueprintVisibilityEffect,
+} from '@base-screen/core';
 import type { BaseScreenRuntimeContributionIndex } from '@base-screen/plugin-core';
 import type { BaseScreenRenderer } from '@base-screen/renderer';
 import { describe, expect, it, vi } from 'vitest';
@@ -19,6 +23,11 @@ class FakeRenderer implements BaseScreenRenderer {
   readonly variables: ScreenJsonObject[] = [];
   readonly contexts: Array<{ readonly trigger?: string; readonly traceId?: string } | undefined> =
     [];
+  readonly dataRequests: Array<{
+    readonly dataSourceId: string;
+    readonly parameters: ScreenJsonObject;
+    readonly options: { readonly nodeId: string; readonly traceId: string };
+  }> = [];
   readonly refreshes: (string | undefined)[] = [];
   readonly stateEffects: unknown[] = [];
   readonly visibilityEffects: (readonly ScreenBlueprintVisibilityEffect[])[] = [];
@@ -62,6 +71,14 @@ class FakeRenderer implements BaseScreenRenderer {
 
   // 数据源实例接口（T02c-2）：设计器画布运行时不走这条路径，桩实现即可。
   prepareDataSources(): void {}
+  requestDataSource(
+    dataSourceId: string,
+    parameters: ScreenJsonObject,
+    options: { readonly nodeId: string; readonly traceId: string },
+  ): Promise<ScreenParseResult<ScreenJsonValue>> {
+    this.dataRequests.push({ dataSourceId, parameters, options });
+    return Promise.resolve({ ok: true, value: { requested: true }, diagnostics: [] });
+  }
   refreshDataSource(): void {}
   readDataSourceValue(): undefined {
     return undefined;
@@ -138,6 +155,11 @@ function createHarness(
   options: {
     readonly runtimeContributions?: BaseScreenRuntimeContributionIndex;
     readonly hostActionPort?: ScreenBlueprintHostActionPort;
+    readonly applyCanvasEffects?: (
+      effects: readonly ScreenBlueprintCanvasEffect[],
+      variables: ScreenJsonObject,
+      scopeId?: string,
+    ) => void;
   } = {},
 ): {
   readonly controller: DesignerCanvasRuntimeController;
@@ -155,6 +177,9 @@ function createHarness(
     getBlueprintHostActionPort: () => options.hostActionPort,
     emitBlueprintHostEvent: (event) => hostEvents.push(event),
     emitDiagnostics: (items) => diagnostics.push([...items]),
+    ...(options.applyCanvasEffects === undefined
+      ? {}
+      : { applyCanvasEffects: options.applyCanvasEffects }),
   });
   return { controller, renderer, diagnostics, hostEvents };
 }
@@ -169,6 +194,53 @@ function catalogPort(resolve: ScreenHostCatalogPort['resolve']): ScreenHostCatal
 }
 
 describe('DesignerCanvasRuntimeController', () => {
+  it('runs request-data actions in the Designer preview with the event-mapped parameters', async () => {
+    const capabilities: BaseScreenRuntimeContributionIndex = {
+      getResourceType: () => undefined,
+      hasBlueprintCapability: () => true,
+    };
+    const screen: ScreenDocument = {
+      ...documentWith([]),
+      dataSources: [
+        {
+          id: 'alert-detail',
+          name: 'Alert detail',
+          source: { kind: 'dataset', datasetId: 'alert-detail' },
+          params: { alertId: { kind: 'inline', value: 'ALT-001' } },
+        },
+      ],
+      blueprint: graphFromRules([
+        {
+          id: 'row-detail',
+          trigger: { type: 'material-event', componentId: 'alerts', eventName: 'rowClick' },
+          actions: [
+            {
+              type: 'request-data',
+              nodeId: 'request-node',
+              dataSourceId: 'alert-detail',
+              parameters: { alertId: { kind: 'event-payload', path: ['row', 'alertId'] } },
+            },
+          ],
+        },
+      ]),
+    };
+    const { controller, renderer } = createHarness(undefined, { runtimeContributions: capabilities });
+    expect(controller.render(screen).ok).toBe(true);
+    controller.handleMaterialEvent({
+      type: 'base-screen-material-event',
+      componentId: 'alerts',
+      name: 'rowClick',
+      payload: { row: { alertId: 'ALT-004' } },
+    });
+    expect(renderer.dataRequests).toEqual([
+      {
+        dataSourceId: 'alert-detail',
+        parameters: { alertId: 'ALT-004' },
+        options: { nodeId: 'request-node', traceId: 'blueprint:request-node' },
+      },
+    ]);
+  });
+
   it('previews a component state on the canvas and resets back to the judge', () => {
     const { controller, renderer } = createHarness();
 
@@ -515,6 +587,200 @@ describe('DesignerCanvasRuntimeController', () => {
     expect(renderer.refreshes).toEqual([]);
   });
 
+  it('keeps legacy root routing until a target blueprint takes ownership', () => {
+    const capabilities = {
+      getResourceType: () => undefined,
+      hasBlueprintCapability: () => true,
+    };
+    const makeBlueprint = (eventName: string) =>
+      graphFromRules([
+        {
+          id: `opened-${eventName}`,
+          trigger: { type: 'canvas-event', canvasId: 'target-page', eventName: 'opened' },
+          requiredCapabilities: [
+            'blueprint.trigger.canvas-event',
+            'blueprint.action.emit-host-event',
+          ],
+          actions: [
+            {
+              type: 'emit-host-event',
+              eventName,
+              payload: { kind: 'literal', value: null },
+            },
+          ],
+        },
+      ]);
+    const documentWithBlueprints = (
+      targetBlueprint?: ScreenDocument['blueprint'],
+    ): ScreenDocument => ({
+      ...documentWith([]),
+      blueprint: makeBlueprint('legacy_root_rule'),
+      subCanvases: [
+        {
+          id: 'target-page',
+          name: 'Target page',
+          display: 'page',
+          ...(targetBlueprint === undefined ? {} : { blueprint: targetBlueprint }),
+        },
+      ],
+    });
+    const openTargetPage = (document: ScreenDocument): readonly ScreenBlueprintHostEvent[] => {
+      const { controller, diagnostics, hostEvents } = createHarness(undefined, {
+        runtimeContributions: capabilities,
+      });
+      expect(controller.render(document).ok).toBe(true);
+      controller.handleCanvasChange({
+        type: 'canvas',
+        canvasId: 'target-page',
+        display: 'page',
+        open: true,
+        reason: 'host',
+      });
+      expect(diagnostics).toEqual([]);
+      return hostEvents;
+    };
+
+    expect(openTargetPage(documentWithBlueprints())).toEqual([
+      { name: 'legacy_root_rule', payload: null },
+    ]);
+    expect(openTargetPage(documentWithBlueprints(makeBlueprint('target_owned_rule')))).toEqual([
+      { name: 'target_owned_rule', payload: null },
+    ]);
+  });
+
+  it('applies component-state effects produced by Designer blueprint dispatch', () => {
+    const { controller, renderer } = createHarness(undefined, {
+      runtimeContributions: {
+        getResourceType: () => undefined,
+        hasBlueprintCapability: () => true,
+      },
+    });
+    const document: ScreenDocument = {
+      ...documentWith([]),
+      components: [
+        {
+          id: 'button',
+          type: 'base.text',
+          name: 'button',
+          parentId: null,
+          position: { x: 0, y: 0 },
+          size: { width: 100, height: 40 },
+          rotation: 0,
+          zIndex: 0,
+          status: { locked: false, hidden: false },
+          props: {},
+          style: {},
+          states: { items: [{ id: 'active', name: 'Active', style: {} }] },
+          dataSource: null,
+        },
+      ],
+      blueprint: graphFromRules([
+        {
+          id: 'set-button-state',
+          trigger: { type: 'material-event', componentId: 'button', eventName: 'click' },
+          requiredCapabilities: [
+            'blueprint.trigger.material-event',
+            'blueprint.action.component-state',
+          ],
+          actions: [
+            { type: 'component-state', componentId: 'button', operation: 'set', stateId: 'active' },
+          ],
+        },
+      ]),
+    };
+
+    expect(controller.render(document).ok).toBe(true);
+    controller.handleMaterialEvent({
+      componentId: 'button',
+      type: 'base.text',
+      name: 'click',
+      payload: null,
+    });
+
+    expect(renderer.stateEffects).toEqual([
+      { componentId: 'button', operation: 'set', stateId: 'active' },
+    ]);
+  });
+  it('dispatches local canvas events only through their owning Designer blueprint scope', () => {
+    const applied: Array<{
+      readonly scopeId?: string;
+      readonly effects: readonly ScreenBlueprintCanvasEffect[];
+    }> = [];
+    const { controller, diagnostics } = createHarness(undefined, {
+      runtimeContributions: {
+        getResourceType: () => undefined,
+        hasBlueprintCapability: () => true,
+      },
+      applyCanvasEffects: (effects, _variables, scopeId) => {
+        if (effects.length > 0)
+          applied.push({ effects, ...(scopeId === undefined ? {} : { scopeId }) });
+      },
+    });
+    const document: ScreenDocument = {
+      ...documentWith([]),
+      subCanvases: [
+        { id: 'local-page', name: 'Local page', display: 'page', scopeId: 'scope-a' },
+        {
+          id: 'local-popup',
+          name: 'Local popup',
+          display: 'popup',
+          scopeId: 'scope-a',
+          width: 200,
+          height: 120,
+          backgroundColor: '#000000',
+          borderRadius: 0,
+          maskColor: 'rgba(0, 0, 0, 0.4)',
+          closeOnMaskClick: true,
+          closeOnEscape: true,
+        },
+        { id: 'other-page', name: 'Other page', display: 'page', scopeId: 'scope-b' },
+      ],
+      canvasScopes: [
+        {
+          id: 'scope-a',
+          ownerComponentId: 'host-a',
+          canvas: { width: 320, height: 200, backgroundColor: 'transparent' },
+          startCanvasId: 'local-page',
+          blueprint: graphFromRules([
+            {
+              id: 'open-local-popup',
+              trigger: { type: 'canvas-event', canvasId: 'local-page', eventName: 'opened' },
+              requiredCapabilities: [
+                'blueprint.trigger.canvas-event',
+                'blueprint.action.canvas-visibility',
+              ],
+              actions: [{ type: 'canvas-visibility', canvasId: 'local-popup', operation: 'open' }],
+            },
+          ]),
+        },
+        {
+          id: 'scope-b',
+          ownerComponentId: 'host-b',
+          canvas: { width: 320, height: 200, backgroundColor: 'transparent' },
+          startCanvasId: 'other-page',
+          blueprint: { nodes: [], edges: [] },
+        },
+      ],
+    };
+
+    expect(controller.render(document).ok).toBe(true);
+    controller.handleCanvasChange({
+      type: 'canvas',
+      canvasId: 'local-page',
+      scopeId: 'scope-a',
+      display: 'page',
+      open: true,
+      reason: 'blueprint',
+    });
+
+    expect(applied).toEqual([
+      {
+        scopeId: 'scope-a',
+        effects: [{ type: 'canvas-visibility', canvasId: 'local-popup', operation: 'open' }],
+      },
+    ]);
+    expect(diagnostics).toEqual([]);
+  });
   it('dispatches Designer material events through the canonical blueprint runtime', () => {
     const hostActions: ScreenBlueprintHostEvent[] = [];
     const { controller, renderer, diagnostics, hostEvents } = createHarness(undefined, {

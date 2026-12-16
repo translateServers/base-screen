@@ -3,6 +3,7 @@ import type {
   ScreenBlueprintValueExpression,
   ScreenDocument,
 } from '@base-screen/contracts';
+import { readScreenDocumentDataSources } from '@base-screen/contracts';
 import type { BaseScreenMaterialCatalog } from '@base-screen/plugin-core';
 import type {
   BaseScreenBlueprintCanvasEdge,
@@ -88,7 +89,11 @@ function section(key: string, title: string, body: string, summary = ''): string
  * 字段行占位：模板里只写「标签 + 控件」，行骨架由 `hydrateDesignerBlueprintFieldRows`
  * 用 `createDesignerFieldRow` / `createDesignerSwitchField` 生成，外观与设计视图检查器同源。
  */
-function field(label: string, control: string, variant: 'row' | 'expression' = 'row'): string {
+function field(
+  label: string,
+  control: string,
+  variant: 'row' | 'expression' | 'stacked' = 'row',
+): string {
   return `<div data-blueprint-field-row="${escapeAttribute(label)}" data-blueprint-field-variant="${variant}">${control}</div>`;
 }
 
@@ -208,6 +213,50 @@ function nodeSpecificConfiguration(
               true,
             ),
       ].join('');
+    }
+    case 'request-data': {
+      const dataSources = readScreenDocumentDataSources(document).filter(
+        (source) => source.source.kind === 'dataset' || source.source.kind === 'host-resource',
+      );
+      const current = dataSources.find((source) => source.id === node.dataSourceId);
+      const sourceOptions = dataSources
+        .map((source) => {
+          const kind = source.source.kind === 'dataset' ? '数据集' : '宿主资源';
+          return `<option value="${escapeAttribute(source.id)}"${source.id === node.dataSourceId ? ' selected' : ''}>${escapeHtml(source.name)} · ${kind}</option>`;
+        })
+        .join('');
+      const sourceControl = `<div class="blueprint-request-source">${field(
+        GRAPH.requestDataSource,
+        `<select class="designer-control designer-select" data-blueprint-node-field="dataSourceId" data-node-id="${id}"><option value="">${escapeHtml(GRAPH.requestDataSourcePlaceholder)}</option>${sourceOptions}</select>`,
+        'stacked',
+      )}</div>`;
+      if (current === undefined) {
+        return `<div class="blueprint-request-data">${sourceControl}${emptyLine(GRAPH.requestDataSourceEmpty)}</div>`;
+      }
+      const mappings = Object.keys(current.params)
+        .sort()
+        .map((name) => {
+          const expression = node.requestParameters?.[name];
+          const parameterLabel = GRAPH.requestParameter(name);
+          const action =
+            expression === undefined
+              ? `<button type="button" class="designer-control designer-button" data-size="compact" data-variant="neutral" data-blueprint-map-request-parameter="${escapeAttribute(name)}" data-node-id="${id}">${escapeHtml(GRAPH.mapRequestRowField(name))}</button>`
+              : `<button type="button" class="designer-control designer-button" data-size="compact" data-variant="ghost" data-blueprint-unmap-request-parameter="${escapeAttribute(name)}" data-node-id="${id}">${escapeHtml(GRAPH.unmapRequestParameter)}</button>`;
+          const content =
+            expression === undefined
+              ? `<div class="blueprint-request-parameter-default"><small>${escapeHtml(GRAPH.requestParameterDefault)}</small>${action}</div>`
+              : expressionEditor(
+                  document,
+                  'node',
+                  node.id,
+                  'parameter:' + name,
+                  TEXT.valueSource,
+                  expression,
+                  true,
+                );
+          return `<div class="blueprint-request-parameter" role="group" aria-label="${escapeAttribute(parameterLabel)}"><div class="blueprint-request-parameter-header"><span>${escapeHtml(parameterLabel)}</span>${expression === undefined ? '' : action}</div><div class="blueprint-request-parameter-content">${content}</div></div>`;
+        });
+      return `<div class="blueprint-request-data">${sourceControl}${mappings.length === 0 ? '' : `<div class="blueprint-request-parameters">${mappings.join('')}</div>`}</div>`;
     }
     case 'component':
       return fact(GRAPH.material, '', node.materialType ?? node.subtitle);
@@ -388,7 +437,7 @@ function expressionEditor(
   document: ScreenDocument,
   owner: 'edge' | 'node',
   ownerId: string,
-  slot: 'value' | 'payload' | 'left' | 'right',
+  slot: string,
   label: string,
   expression: ScreenBlueprintValueExpression,
   allowEventField: boolean,
@@ -449,13 +498,14 @@ export function hydrateDesignerBlueprintFieldRows(root: ParentNode): void {
     const label = placeholder.dataset.blueprintFieldRow ?? '';
     const expression = placeholder.dataset.blueprintFieldVariant === 'expression';
     const interactive = placeholder.querySelector('input, select, textarea') !== null;
+    const stacked = placeholder.dataset.blueprintFieldVariant === 'stacked';
     const row = createDesignerFieldRow(ownerDocument, {
       label,
       // 多控件行与只读行不用 <label>：点击标签不该把焦点甩给其中某一个控件。
       tagName: interactive && !expression ? 'label' : 'div',
       className: expression
         ? 'blueprint-config-field blueprint-expression-row'
-        : 'blueprint-config-field',
+        : `blueprint-config-field${stacked ? ' designer-field-stacked' : ''}`,
     });
     if (expression) {
       const text = ownerDocument.createElement('span');

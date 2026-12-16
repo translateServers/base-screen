@@ -119,6 +119,7 @@ function preferredId(blueprint: ScreenBlueprint, preferred: string, prefix: stri
 export type DesignerBlueprintNodeSpec =
   | { readonly kind: 'component'; readonly componentId: string }
   | { readonly kind: 'variable'; readonly variableId: string }
+  | { readonly kind: 'request-data' }
   | { readonly kind: 'sub-canvas'; readonly canvasId: string }
   | { readonly kind: 'host' }
   | { readonly kind: 'lifecycle' }
@@ -213,6 +214,12 @@ export function insertDesignerBlueprintNode(
         ...(spec.name === undefined ? {} : { name: spec.name }),
       };
       break;
+    case 'request-data':
+      created = {
+        kind: 'request-data',
+        id: allocateBlueprintId(blueprint, 'request-data'),
+      };
+      break;
   }
   if (existing !== undefined) {
     return {
@@ -243,6 +250,8 @@ export interface DesignerBlueprintConnectionContext {
   /** 组件节点的事件锚点是否可连（manifest 声明且能力可用）。 */
   readonly isEventAvailable: (componentId: string, eventName: string) => boolean;
   /** 宿主动作锚点是否已声明；宿主事件锚点总可连（事件名由作者决定）。 */
+  /** 请求节点必须选中当前文档里已配置的数据集或宿主资源。 */
+  readonly isRequestDataSourceAvailable?: (dataSourceId: string | undefined) => boolean;
   readonly isHostActionAvailable: (actionId: string) => boolean;
   /** 组件声明的状态 id：没有状态时不能连状态锚点；`set-state` 默认取第一个。 */
   readonly componentStateIds?: (componentId: string) => readonly string[];
@@ -320,6 +329,12 @@ export function connectDesignerBlueprintPorts(
     target.kind === 'component' &&
     (to.port === 'set-state' || to.port === 'reset-state') &&
     targetStates.length === 0
+  ) {
+    return { ok: false, reason: 'unavailable' };
+  }
+  if (
+    target.kind === 'request-data' &&
+    (to.port !== 'execute' || !context.isRequestDataSourceAvailable?.(target.dataSourceId))
   ) {
     return { ok: false, reason: 'unavailable' };
   }
@@ -451,6 +466,7 @@ export type DesignerBlueprintNodePatch =
   | { readonly type: 'name'; readonly name: string | null }
   | { readonly type: 'interval'; readonly intervalSeconds: number }
   | { readonly type: 'condition'; readonly condition: ScreenBlueprintCondition }
+  | { readonly type: 'request-data'; readonly dataSourceId: string | null; readonly parameters: Readonly<Record<string, ScreenBlueprintValueExpression>> }
   | { readonly type: 'enabled'; readonly enabled: boolean };
 
 export function updateDesignerBlueprintNode(
@@ -477,6 +493,16 @@ export function updateDesignerBlueprintNode(
       if (node.kind !== 'condition') return null;
       next = { ...node, condition: patch.condition };
       break;
+    case 'request-data': {
+      if (node.kind !== 'request-data') return null;
+      const { dataSourceId: _dataSourceId, parameters: _parameters, ...rest } = node;
+      next = {
+        ...rest,
+        ...(patch.dataSourceId === null ? {} : { dataSourceId: patch.dataSourceId }),
+        ...(Object.keys(patch.parameters).length === 0 ? {} : { parameters: patch.parameters }),
+      };
+      break;
+    }
     case 'enabled': {
       const { enabled: _enabled, ...rest } = node;
       next = patch.enabled ? rest : { ...rest, enabled: false };

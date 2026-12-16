@@ -31,6 +31,7 @@ import {
   type DesignerArtboardView,
   mergeDesignerArtboard,
   projectDesignerArtboard,
+  projectDesignerBlueprintDocument,
 } from './designer-artboard.js';
 
 export interface DesignerSessionCallbacks {
@@ -81,6 +82,13 @@ export class DesignerSession {
 
   get fullDocument(): ScreenDocument | undefined {
     return this.#document;
+  }
+
+  /** 当前作用域的蓝图工作台文档；未编辑局部画布时与完整文档相同。 */
+  get blueprintDocument(): ScreenDocument | undefined {
+    return this.#document === undefined
+      ? undefined
+      : projectDesignerBlueprintDocument(this.#document, this.#artboard);
   }
 
   get artboard(): DesignerArtboardId {
@@ -196,7 +204,14 @@ export class DesignerSession {
     const scope = artboardScope(transaction, view.outside, this.#artboard);
     if (scope === 'outside') return this.executeFullTransaction(transaction);
     const scoped = scope === 'mixed' ? withoutOutside(transaction, view.outside) : transaction;
-    const result = applyScreenDocumentTransaction(view.document, scoped);
+    const localScopeId = this.currentScopeId();
+    const effective =
+      localScopeId !== undefined
+        ? replaceGlobalBlueprintCommand(scoped, localScopeId)
+        : this.#artboard !== null
+          ? replaceTargetBlueprintCommand(scoped, this.#artboard)
+          : scoped;
+    const result = applyScreenDocumentTransaction(view.document, effective);
     if (!result.ok) {
       return { ok: false, diagnostics: result.diagnostics };
     }
@@ -233,6 +248,12 @@ export class DesignerSession {
     this.callbacks.emitChange(this.#document);
     this.applyArtboard(artboard);
     return { ok: true, value: document, diagnostics: [] };
+  }
+
+  private currentScopeId(): string | undefined {
+    const artboard = this.#artboard;
+    if (artboard === null || this.#document === undefined) return undefined;
+    return this.#document.subCanvases?.find((canvas) => canvas.id === artboard)?.scopeId;
   }
 
   /** 当前从画布不在文档里了（撤销、删除）：退回主画布。 */
@@ -411,6 +432,42 @@ function failure(message: string): ScreenParseResult<ScreenDocument> {
 }
 
 /** 事务引用的组件落在哪：全在当前画板 / 全在画板外 / 两边都有。 */
+function replaceGlobalBlueprintCommand(
+  transaction: ScreenDocumentTransaction,
+  scopeId: string,
+): ScreenDocumentTransaction {
+  let changed = false;
+  const commands = transaction.commands.map((command) => {
+    if (command.type !== 'replace-blueprint') return command;
+    changed = true;
+    return {
+      type: 'replace-canvas-scope-blueprint' as const,
+      scopeId,
+      blueprint: command.blueprint,
+    };
+  });
+  return changed ? { ...transaction, commands } : transaction;
+}
+
+function replaceTargetBlueprintCommand(
+  transaction: ScreenDocumentTransaction,
+  canvasId: string,
+): ScreenDocumentTransaction {
+  let changed = false;
+  const commands: ScreenDocumentCommand[] = transaction.commands.map(
+    (command): ScreenDocumentCommand => {
+      if (command.type !== 'replace-blueprint') return command;
+      changed = true;
+      return {
+        type: 'replace-sub-canvas-blueprint',
+        canvasId,
+        blueprint: command.blueprint,
+      };
+    },
+  );
+  return changed ? { ...transaction, commands } : transaction;
+}
+
 function artboardScope(
   transaction: ScreenDocumentTransaction,
   outside: ReadonlySet<string>,

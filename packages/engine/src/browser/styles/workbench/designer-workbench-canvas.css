@@ -8,6 +8,40 @@
   box-shadow: inset 0 0 0 2px var(--designer-focus-ring);
 }
 
+.canvas-offscreen-arrow {
+  position: absolute;
+  z-index: var(--designer-z-workspace-overlay);
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--designer-accent) 62%, transparent);
+  border-radius: 999px;
+  background: var(--designer-surface-raised);
+  color: var(--designer-accent);
+  box-shadow: var(--designer-shadow-float);
+  cursor: pointer;
+  transform-origin: center;
+  touch-action: auto;
+}
+
+.canvas-offscreen-arrow[hidden] {
+  display: none;
+}
+
+.canvas-offscreen-arrow:hover {
+  background: var(--designer-surface-control-hover);
+}
+
+.canvas-offscreen-arrow-glyph,
+.canvas-offscreen-arrow-glyph svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+  pointer-events: none;
+}
+
 .designer-coordinate-entry {
   position: absolute;
   z-index: var(--designer-z-workspace-overlay);
@@ -1380,4 +1414,170 @@
 .canvas-popup-preview-root {
   width: 100%;
   height: 100%;
+}
+/* 当前画布路径与标签处于同一导航层级；长路径收敛为一行，完整路径仍通过 title/ARIA 可读。 */
+.designer-canvas-tabs .designer-canvas-context {
+  display: inline-flex;
+  max-width: min(280px, 30vw);
+  height: 26px;
+  min-height: 0;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--designer-space-2);
+  padding: 0 var(--designer-space-3);
+  border-radius: var(--designer-radius-2);
+  color: var(--designer-text-secondary);
+  font: var(--designer-font-small);
+}
+
+.designer-canvas-tabs .designer-canvas-context:hover:not(:disabled) {
+  background: var(--designer-surface-control-hover);
+  box-shadow: none;
+  color: var(--designer-text-primary);
+}
+
+.designer-canvas-context-icon,
+.designer-canvas-context-chevron {
+  display: inline-flex;
+  flex: 0 0 auto;
+  color: var(--designer-text-muted);
+}
+
+.designer-canvas-context-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.designer-canvas-context-chevron svg {
+  width: 12px;
+  height: 12px;
+}
+
+.designer-canvas-context-path {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.designer-canvas-tabs .designer-canvas-context:focus-visible {
+  outline-offset: -2px;
+}
+
+/* 可滚动的层级画布选择器：页面/弹框位于拥有者组件之下，任意深度都沿树返回父级。 */
+.designer-artboard-menu:has(.designer-artboard-navigator) {
+  box-sizing: border-box;
+  width: min(360px, calc(100vw - 24px));
+  max-height: min(520px, 70vh);
+  overflow: hidden;
+  padding: var(--designer-space-3);
+}
+
+.designer-artboard-navigator {
+  display: flex;
+  max-height: min(490px, calc(70vh - 24px));
+  min-height: 0;
+  flex-direction: column;
+  gap: var(--designer-space-2);
+}
+
+.designer-artboard-navigator-title {
+  margin: 0;
+  padding: var(--designer-space-1) var(--designer-space-2) var(--designer-space-2);
+  color: var(--designer-text-muted);
+  font: var(--designer-font-small);
+  font-weight: 600;
+}
+
+.designer-artboard-tree {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.designer-artboard-tree-node {
+  min-width: 0;
+}
+
+.designer-artboard-tree-children {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--designer-space-1);
+  margin-left: var(--designer-space-4);
+  padding-left: var(--designer-space-2);
+  border-left: 1px solid var(--designer-border-subtle);
+}
+
+.designer-artboard-tree-canvas {
+  width: 100%;
+  min-height: 32px;
+  text-align: left;
+}
+
+.designer-artboard-tree-canvas[aria-current="page"] {
+  background: var(--designer-surface-control-active);
+  color: var(--designer-text-primary);
+}
+
+.designer-artboard-tree-kind {
+  flex: 0 0 auto;
+  color: var(--designer-text-muted);
+  font: var(--designer-font-small);
+}
+
+.designer-artboard-tree-scope {
+  min-width: 0;
+}
+
+.designer-artboard-tree-scope > summary {
+  display: flex;
+  min-height: 32px;
+  align-items: center;
+  gap: var(--designer-space-3);
+  padding: 0 var(--designer-space-3);
+  border-radius: var(--designer-radius-control);
+  color: var(--designer-text-secondary);
+  font: var(--designer-font-small);
+  cursor: pointer;
+  list-style: none;
+}
+
+.designer-artboard-tree-scope > summary::-webkit-details-marker {
+  display: none;
+}
+
+.designer-artboard-tree-scope > summary:hover,
+.designer-artboard-tree-scope > summary:focus-visible {
+  background: var(--designer-surface-control-hover);
+  color: var(--designer-text-primary);
+  outline: none;
+}
+
+.designer-artboard-tree-owner-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  color: var(--designer-accent);
+}
+
+.designer-artboard-tree-owner-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.designer-artboard-tree-owner-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.designer-artboard-tree-scope > .designer-artboard-tree-children {
+  margin-left: var(--designer-space-5);
+}
+
+.designer-artboard-tree-empty {
+  margin: var(--designer-space-2) 0;
+  color: var(--designer-text-muted);
+  font: var(--designer-font-small);
 }

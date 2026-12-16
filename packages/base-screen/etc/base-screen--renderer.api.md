@@ -8,6 +8,7 @@
 export type BaseScreenCanvasChange = {
     readonly type: 'canvas';
     readonly canvasId: string;
+    readonly scopeId?: string;
     readonly display: ScreenSubCanvasDisplay;
     readonly open: boolean;
     readonly reason: BaseScreenCanvasChangeReason;
@@ -16,6 +17,7 @@ export type BaseScreenCanvasChange = {
     readonly type: 'page-changed';
     readonly from: string | null;
     readonly to: string | null;
+    readonly scopeId?: string;
     readonly reason: BaseScreenCanvasChangeReason;
 };
 
@@ -476,7 +478,7 @@ interface BaseScreenPluginFragmentContribution extends BaseScreenFragmentDefinit
 // @public (undocumented)
 export interface BaseScreenRenderer {
     announceStartPage(): void;
-    applyBlueprintCanvasEffects(effects: readonly ScreenBlueprintCanvasEffect[]): void;
+    applyBlueprintCanvasEffects(effects: readonly ScreenBlueprintCanvasEffect[], scopeId?: string): void;
     applyBlueprintStateEffects(effects: readonly ScreenBlueprintStateEffect[]): void;
     // (undocumented)
     applyBlueprintVisibilityEffects(effects: readonly ScreenBlueprintVisibilityEffect[]): ScreenParseResult<null>;
@@ -1009,6 +1011,20 @@ interface ScreenCanvasColorStop {
     readonly position: number;
 }
 
+// @public
+interface ScreenCanvasScope {
+    // (undocumented)
+    readonly blueprint?: ScreenBlueprint;
+    // (undocumented)
+    readonly canvas: ScreenCanvas;
+    // (undocumented)
+    readonly id: string;
+    // (undocumented)
+    readonly ownerComponentId: string;
+    // (undocumented)
+    readonly startCanvasId?: string;
+}
+
 // @public (undocumented)
 type ScreenComponentDataSource = ScreenStaticDataSource | ScreenDatasetDataSource | ScreenHostResourceDataSource | ScreenVariableDataSource;
 
@@ -1031,6 +1047,7 @@ interface ScreenComponentNode {
     readonly props: ScreenJsonObject;
     // (undocumented)
     readonly rotation: number;
+    readonly scopeId?: string;
     // (undocumented)
     readonly size: ScreenSize;
     readonly states?: ScreenComponentStates;
@@ -1318,6 +1335,7 @@ interface ScreenDocument {
     readonly blueprint: ScreenBlueprint;
     // (undocumented)
     readonly canvas: ScreenCanvas;
+    readonly canvasScopes?: readonly ScreenCanvasScope[];
     // (undocumented)
     readonly components: readonly ScreenComponentNode[];
     readonly dataSources?: readonly ScreenDataSource[];
@@ -1715,10 +1733,12 @@ type ScreenSubCanvas = ScreenPageCanvas | ScreenPopupCanvas;
 
 // @public (undocumented)
 interface ScreenSubCanvasBase {
+    readonly blueprint?: ScreenBlueprint;
     // (undocumented)
     readonly id: string;
     // (undocumented)
     readonly name: string;
+    readonly scopeId?: string;
 }
 
 // @public

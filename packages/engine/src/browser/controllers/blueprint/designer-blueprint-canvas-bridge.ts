@@ -1,5 +1,4 @@
 import {
-  parseScreenDocument,
   readScreenBlueprintEventPort,
   type ScreenBlueprint,
   type ScreenBlueprintAction,
@@ -183,12 +182,13 @@ export class DesignerBlueprintCanvasBridge {
     ) {
       return { ok: true, value: document, diagnostics: [] };
     }
-    const parsed = parseScreenDocument({ ...document, blueprint });
-    if (!parsed.ok) return parsed;
+    // 此处的 document 可能是当前画板的局部投影：它保留其它画板的蓝图引用，
+    // 却只包含当前画板的组件，因此不能把它当作 canonical 文档再次整体验证。
+    // replace-blueprint 会由 DesignerSession 合并回完整文档并在那里完成原子校验。
     // 作者期不因能力缺失拒绝编辑：未授权能力由状态诊断提示，运行时失败关闭。
     return this.callbacks.executeCommand({
       type: 'replace-blueprint',
-      blueprint: parsed.value.blueprint,
+      blueprint,
     });
   }
 
@@ -427,7 +427,8 @@ export class DesignerBlueprintCanvasBridge {
             steps.push({
               kind:
                 step.action.type === 'request-variable' ||
-                step.action.type === 'request-component-data'
+                step.action.type === 'request-component-data' ||
+                step.action.type === 'request-data'
                   ? 'request'
                   : 'action',
               edgeId: step.edgeId,
@@ -510,6 +511,9 @@ function simulationEvent(
   if (node.kind === 'variable' && port === 'data-updated') {
     return { type: 'variable-event', variableId: node.variableId, name: 'data-updated', payload };
   }
+  if (node.kind === 'request-data' && (port === 'success' || port === 'failure')) {
+    return { type: 'request-data-result', nodeId: node.id, outcome: port, payload };
+  }
   if (node.kind === 'lifecycle' && port === 'ready') {
     return { type: 'lifecycle', name: 'ready', payload };
   }
@@ -533,6 +537,8 @@ function describeAction(action: ScreenBlueprintAction, document: ScreenDocument)
       return `${TEXT.ports[action.operation] ?? action.operation} · ${componentName(action.componentId)}`;
     case 'request-component-data':
       return TEXT.simulation.requested(componentName(action.componentId));
+    case 'request-data':
+      return TEXT.simulation.requested(action.dataSourceId);
     case 'request-variable':
       return TEXT.simulation.requested(action.variableId);
     case 'set-variable':

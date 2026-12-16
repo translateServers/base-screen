@@ -57,7 +57,11 @@ export class DesignerPanelSelectionController {
       this.groupEntry.manifest.designCapabilities.children &&
       selected.length >= 2 &&
       selected.every((component) => !isScreenComponentEffectivelyLocked(document!, component.id)) &&
-      new Set(selected.map((component) => component.parentId)).size === 1
+      new Set(selected.map((component) => component.parentId)).size === 1 &&
+      // 编组壳只能接替同一个画布/作用域的根：跨画板或跨作用域的成员不能被同一个壳表达。
+      new Set(selected.map((component) => component.canvasId ?? null)).size === 1 &&
+      new Set(selected.map((component) => component.scopeId ?? null)).size === 1 &&
+      new Set(selected.map((component) => component.belowSubCanvas === true)).size === 1
     );
   }
 
@@ -157,11 +161,18 @@ export class DesignerPanelSelectionController {
     if (!this.canGroup || document === undefined || entry === undefined || bounds === null) {
       return failure('Grouping is unavailable.');
     }
+    // 画布归属与作用域只允许写在根组件上：编组壳接替被选根组件成为新的根，
+    // 因此要原样继承它们的 canvasId / scopeId / belowSubCanvas，否则编组会把
+    // 页面或作用域内容带回主画布，或让被降为子组件的成员带着 scopeId 失败关闭。
+    const [first] = selected;
     const group: ScreenComponentNode = {
       id: nextMaterialComponentId(document, entry.manifest.type),
       type: entry.manifest.type,
       name: entry.manifest.name,
-      parentId: selected[0]?.parentId ?? null,
+      parentId: first?.parentId ?? null,
+      ...(first?.canvasId === undefined ? {} : { canvasId: first.canvasId }),
+      ...(first?.scopeId === undefined ? {} : { scopeId: first.scopeId }),
+      ...(first?.belowSubCanvas === true ? { belowSubCanvas: true as const } : {}),
       position: { x: roundScreenGeometry(bounds.left), y: roundScreenGeometry(bounds.top) },
       size: {
         width: roundScreenGeometry(bounds.right - bounds.left),

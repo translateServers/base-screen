@@ -1,12 +1,14 @@
-import type {
-  ScreenComponentNode,
-  ScreenDocument,
-  ScreenParseResult,
+import {
+  parseScreenDocument,
+  type ScreenComponentNode,
+  type ScreenDocument,
+  type ScreenParseResult,
 } from '@base-screen/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   listDesignerArtboardComponentIds,
   projectDesignerArtboard,
+  projectDesignerBlueprintDocument,
   readDesignerArtboardOf,
 } from '../../../src/common/session/designer-artboard.js';
 import { DesignerSession } from '../../../src/common/session/designer-session.js';
@@ -214,6 +216,133 @@ describe('designer artboards', () => {
     expect(recolored.ok).toBe(true);
     expect(page()).toMatchObject({ backgroundColor: '#223344' });
     expect(session.fullDocument?.canvas.backgroundColor).toBe('#000000');
+  });
+
+  it('isolates a scoped canvas and its blueprint while preserving the host and global document', () => {
+    const local = {
+      ...screen(),
+      subCanvases: [
+        {
+          id: 'detail',
+          name: '告警详情',
+          display: 'popup' as const,
+          width: 640,
+          height: 400,
+          backgroundColor: '#141c2b',
+          borderRadius: 8,
+          maskColor: 'rgba(0, 0, 0, 0.6)',
+          closeOnMaskClick: true,
+          closeOnEscape: true,
+        },
+        { id: 'local-home', name: '局部主页', display: 'page' as const, scopeId: 'scope-panel' },
+        {
+          id: 'local-popup',
+          name: '局部弹窗',
+          display: 'popup' as const,
+          scopeId: 'scope-panel',
+          width: 200,
+          height: 120,
+          backgroundColor: '#111111',
+          borderRadius: 4,
+          maskColor: 'rgba(0, 0, 0, 0.5)',
+          closeOnMaskClick: true,
+          closeOnEscape: true,
+        },
+      ],
+      canvasScopes: [
+        {
+          id: 'scope-panel',
+          ownerComponentId: 'main',
+          canvas: { width: 300, height: 180, backgroundColor: '#101010' },
+          startCanvasId: 'local-home',
+          blueprint: { nodes: [{ kind: 'lifecycle' as const, id: 'scope-ready' }], edges: [] },
+        },
+      ],
+      components: [
+        component('main'),
+        component('global-popup', { canvasId: 'detail' }),
+        component('local-panel', { canvasId: 'local-home', scopeId: 'scope-panel' }),
+        component('local-child', { parentId: 'local-panel' }),
+        component('local-popup-content', { canvasId: 'local-popup', scopeId: 'scope-panel' }),
+      ],
+    } satisfies ScreenDocument;
+
+    const view = projectDesignerArtboard(local, 'local-home');
+    expect(view.document.canvas).toEqual(local.canvasScopes?.[0]?.canvas);
+    expect(view.document.blueprint).toEqual(local.blueprint);
+    const blueprintDocument = projectDesignerBlueprintDocument(local, 'local-home');
+    expect(blueprintDocument.blueprint).toEqual(local.canvasScopes?.[0]?.blueprint);
+    expect(blueprintDocument.components.map((item) => item.id)).toEqual([
+      'local-panel',
+      'local-child',
+      'local-popup-content',
+    ]);
+    expect(blueprintDocument.canvasScopes).toBeUndefined();
+    expect([...view.outside]).toEqual(['main', 'global-popup', 'local-popup-content']);
+    expect([...listDesignerArtboardComponentIds(view.document)]).toEqual([
+      'local-panel',
+      'local-child',
+    ]);
+
+    const { session } = createSession();
+    expect(session.replaceDocument(local).ok).toBe(true);
+    expect(session.setArtboard('local-home').ok).toBe(true);
+    const added = session.executeTransaction({
+      commands: [{ type: 'add-component', component: component('new-local') }],
+    });
+    expect(added.ok).toBe(true);
+    expect(session.fullDocument?.components.find((item) => item.id === 'new-local')).toMatchObject({
+      canvasId: 'local-home',
+      scopeId: 'scope-panel',
+    });
+
+    const nextBlueprint = {
+      nodes: [{ kind: 'lifecycle' as const, id: 'edited-ready' }],
+      edges: [],
+    };
+    const updated = session.executeTransaction({
+      commands: [{ type: 'replace-blueprint', blueprint: nextBlueprint }],
+    });
+    expect(updated.ok).toBe(true);
+    expect(session.fullDocument?.blueprint).toEqual(local.blueprint);
+    expect(session.fullDocument?.canvasScopes?.[0]?.blueprint).toEqual(nextBlueprint);
+    expect(session.blueprintDocument?.blueprint).toEqual(nextBlueprint);
+  });
+
+  it('writes a target blueprint without changing the main blueprint or another target', () => {
+    const { session } = createSession();
+    const detailBlueprint = {
+      nodes: [{ kind: 'component' as const, id: 'detail-component', componentId: 'panel' }],
+      edges: [],
+    };
+    const documentWithOtherBlueprint: ScreenDocument = {
+      ...screen(),
+      subCanvases: [
+        { ...popup, blueprint: detailBlueprint },
+        { id: 'security', name: '安防', display: 'page' },
+      ],
+    };
+    expect(session.replaceDocument(documentWithOtherBlueprint).ok).toBe(true);
+    expect(session.setArtboard('security').ok).toBe(true);
+    // 局部蓝图投影不包含 detail 的组件，但保留了 detail 自己有效的蓝图引用。
+    expect(parseScreenDocument(session.blueprintDocument!).ok).toBe(false);
+    const targetBlueprint = {
+      nodes: [{ kind: 'lifecycle' as const, id: 'security-ready' }],
+      edges: [],
+    };
+    const updated = session.executeTransaction({
+      commands: [{ type: 'replace-blueprint', blueprint: targetBlueprint }],
+    });
+    expect(updated.ok).toBe(true);
+    expect(session.fullDocument?.blueprint).toEqual({ nodes: [], edges: [] });
+    expect(
+      session.fullDocument?.subCanvases?.find((canvas) => canvas.id === 'security')?.blueprint,
+    ).toEqual(targetBlueprint);
+    expect(
+      session.fullDocument?.subCanvases?.find((canvas) => canvas.id === 'detail')?.blueprint,
+    ).toEqual(detailBlueprint);
+    expect(session.blueprintDocument?.blueprint).toEqual(targetBlueprint);
+    expect(session.blueprintDocument?.components.map((item) => item.id)).toEqual(['camera']);
   });
 
   it('routes move-components to the full document', () => {

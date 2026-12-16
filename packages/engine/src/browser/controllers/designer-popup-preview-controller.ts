@@ -5,7 +5,10 @@ import type {
   BaseScreenMaterialEvent,
   BaseScreenRenderer,
 } from '@base-screen/renderer';
-import { listDesignerPopupComponentIds } from '../../common/session/designer-artboard.js';
+import {
+  listDesignerPopupComponentIds,
+  projectDesignerBlueprintDocument,
+} from '../../common/session/designer-artboard.js';
 
 export interface DesignerPopupPreviewCallbacks {
   /** 建一个只给弹框预览用的渲染器（预览模式、可交互），挂在 `root` 上。 */
@@ -21,7 +24,7 @@ export interface DesignerPopupPreviewCallbacks {
   /** 状态栏「事件」开着且正在编辑主画布或页面时才预览弹框。 */
   readonly isEnabled: () => boolean;
   /** 弹框里的组件事件：走与画布组件同一条蓝图分派。 */
-  readonly onMaterialEvent: (event: BaseScreenMaterialEvent) => void;
+  readonly onMaterialEvent: (event: BaseScreenMaterialEvent, scopeId?: string) => void;
   /** 弹框真正打开 / 关闭后回调：用于分派「已打开 / 已关闭」。 */
   readonly onPopupChange: (change: Extract<BaseScreenCanvasChange, { type: 'canvas' }>) => void;
 }
@@ -30,21 +33,19 @@ export interface DesignerPopupPreviewCallbacks {
 const HIDE_DELAY_MS = 200;
 
 /**
- * 设计态的弹框预览（沿用）。
- *
- * 设计器主渲染器是 design 模式，不建弹框浮层，主画布视图里弹框组件也被隐藏锁定。状态栏「事件」打开后，
- * 蓝图里的「打开弹框」在这里以预览模式另起一个渲染器呈现：只挂弹框里的组件、画布背景透明，
- * 遮罩 / 定位 / Esc / 焦点全部沿用运行时的弹框浮层，所以看到的就是查看器里的样子。
- * 预览层里的指针与键盘事件不再冒泡到设计器（不会触发框选、删除等编辑操作）；弹框全部关闭后预览层收起。
+ * 设计态弹框预览：按当前蓝图作用域投影独立文档，使局部页面中的蓝图也能打开同域弹框。
+ * 预览层里的指针与键盘事件不再冒泡到设计器，避免触发框选、删除等编辑操作。
  */
 export class DesignerPopupPreviewController {
   #host: HTMLElement | undefined;
   #root: HTMLElement | undefined;
   #renderer: BaseScreenRenderer | undefined;
   #rendererKey: unknown;
+  #scopeId: string | undefined;
   #variables: ScreenJsonObject = {};
   #open = new Set<string>();
   #rendered: ScreenDocument | undefined;
+  #renderedScopeId: string | undefined;
   #source: ScreenDocument | undefined;
   #hideTimer: ReturnType<typeof setTimeout> | undefined;
   readonly #removers: (() => void)[] = [];
@@ -80,7 +81,9 @@ export class DesignerPopupPreviewController {
     this.#host = undefined;
     this.#root = undefined;
     this.#rendered = undefined;
+    this.#renderedScopeId = undefined;
     this.#source = undefined;
+    this.#scopeId = undefined;
     this.#open.clear();
   }
 
@@ -88,9 +91,22 @@ export class DesignerPopupPreviewController {
     return this.#open.size > 0;
   }
 
-  /** 蓝图分派结果落地：先同步变量与文档，再执行弹框开合（页面与导航由画布运行时切画板）。 */
-  apply(effects: readonly ScreenBlueprintCanvasEffect[], variables: ScreenJsonObject): void {
+  /** 蓝图分派结果落地：先同步变量与当前作用域文档，再执行弹框开合。 */
+  apply(
+    effects: readonly ScreenBlueprintCanvasEffect[],
+    variables: ScreenJsonObject,
+    scopeId?: string,
+  ): void {
     this.#variables = variables;
+    if (this.#scopeId !== scopeId) {
+      this.#clearHideTimer();
+      this.#renderer?.resetBlueprintVisibility();
+      this.#open.clear();
+      if (this.#host !== undefined) this.#host.hidden = true;
+      this.#scopeId = scopeId;
+      this.#rendered = undefined;
+      this.#renderedScopeId = undefined;
+    }
     if (effects.length === 0) {
       if (this.active) this.#render();
       return;
@@ -101,7 +117,7 @@ export class DesignerPopupPreviewController {
     renderer.applyBlueprintCanvasEffects(effects);
   }
 
-  /** 文档编辑、关掉「事件」、切到弹框画板时：全部关闭，不发通知（同主画布显隐复位）。 */
+  /** 文档编辑、关掉「事件」、切到弹框画板时：全部关闭，不发通知。 */
   reset(): void {
     this.#clearHideTimer();
     this.#renderer?.resetBlueprintVisibility();
@@ -115,42 +131,58 @@ export class DesignerPopupPreviewController {
     this.#renderer?.dispose();
     this.#renderer = undefined;
     this.#rendered = undefined;
+    this.#renderedScopeId = undefined;
     this.#open.clear();
     const root = this.#root;
     if (root === undefined) return undefined;
     this.#rendererKey = key;
     this.#renderer = this.callbacks.createRenderer(
       root,
-      (event) => this.callbacks.onMaterialEvent(event),
+      (event) => this.callbacks.onMaterialEvent(event, this.#scopeId),
       (change) => this.#onChange(change),
     );
     return this.#renderer;
   }
 
   /**
-   * 弹框预览文档：只含弹框与其中的组件，画布背景透明（主画布 / 页面由设计器自己的渲染器画）。
-   * 页面从画布不进预览文档，预览渲染器不建页面层、不会自己切页。
+   * 弹框预览只包含当前 Scope 的弹框与组件，画布背景透明。局部 Scope 先投影为普通文档，
+   * 避免把其他作用域的弹框和组件挂到同一个预览层。
    */
   #render(): boolean {
     const renderer = this.#renderer;
     const source = this.callbacks.getDocument();
     if (renderer === undefined || source === undefined) return false;
-    if (source !== this.#source || this.#rendered === undefined) {
+    if (
+      source !== this.#source ||
+      this.#rendered === undefined ||
+      this.#renderedScopeId !== this.#scopeId
+    ) {
       this.#source = source;
-      const inside = listDesignerPopupComponentIds(source);
+      const scopeCanvas =
+        this.#scopeId === undefined
+          ? undefined
+          : (source.subCanvases ?? []).find((canvas) => canvas.scopeId === this.#scopeId);
+      const projected =
+        this.#scopeId === undefined
+          ? projectRootDocument(source)
+          : scopeCanvas === undefined
+            ? { ...source, components: [], subCanvases: [], canvasScopes: [] }
+            : projectDesignerBlueprintDocument(source, scopeCanvas.id);
+      const inside = listDesignerPopupComponentIds(projected);
       this.#rendered = {
-        ...source,
+        ...projected,
         canvas: {
-          width: source.canvas.width,
-          height: source.canvas.height,
+          width: projected.canvas.width,
+          height: projected.canvas.height,
           backgroundColor: 'transparent',
         },
-        components: source.components.filter((component) => inside.has(component.id)),
+        components: projected.components.filter((component) => inside.has(component.id)),
         blueprint: { nodes: [], edges: [] },
       };
       const { startCanvasId: _start, ...rest } = this.#rendered;
-      const popups = (source.subCanvases ?? []).filter((canvas) => canvas.display === 'popup');
-      this.#rendered = { ...rest, subCanvases: popups };
+      const popups = (projected.subCanvases ?? []).filter((canvas) => canvas.display === 'popup');
+      this.#rendered = { ...rest, subCanvases: popups, canvasScopes: [] };
+      this.#renderedScopeId = this.#scopeId;
     }
     const variables = renderer.setVariables(this.#variables);
     if (!variables.ok) return false;
@@ -172,7 +204,11 @@ export class DesignerPopupPreviewController {
         }, HIDE_DELAY_MS);
       }
     }
-    this.callbacks.onPopupChange(change);
+    const scopedChange =
+      change.scopeId === undefined && this.#scopeId !== undefined
+        ? { ...change, scopeId: this.#scopeId }
+        : change;
+    this.callbacks.onPopupChange(scopedChange);
   }
 
   #clearHideTimer(): void {
@@ -180,4 +216,37 @@ export class DesignerPopupPreviewController {
     clearTimeout(this.#hideTimer);
     this.#hideTimer = undefined;
   }
+}
+function projectRootDocument(document: ScreenDocument): ScreenDocument {
+  const scopeByComponent = componentScopeIndex(document);
+  const { canvasScopes: _scopes, ...rootDocument } = document;
+  return {
+    ...rootDocument,
+    components: document.components.filter(
+      (component) => scopeByComponent.get(component.id) === undefined,
+    ),
+    subCanvases: (document.subCanvases ?? []).filter((canvas) => canvas.scopeId === undefined),
+    canvasScopes: [],
+  };
+}
+
+function componentScopeIndex(document: ScreenDocument): Map<string, string | undefined> {
+  const byId = new Map(document.components.map((component) => [component.id, component]));
+  const cache = new Map<string, string | undefined>();
+  const resolve = (id: string, visiting = new Set<string>()): string | undefined => {
+    if (cache.has(id)) return cache.get(id);
+    const component = byId.get(id);
+    if (component === undefined || visiting.has(id)) return undefined;
+    if (component.parentId === null) {
+      cache.set(id, component.scopeId);
+      return component.scopeId;
+    }
+    visiting.add(id);
+    const scopeId = resolve(component.parentId, visiting);
+    visiting.delete(id);
+    cache.set(id, scopeId);
+    return scopeId;
+  };
+  for (const component of document.components) resolve(component.id);
+  return cache;
 }

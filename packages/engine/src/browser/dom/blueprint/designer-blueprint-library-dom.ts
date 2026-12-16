@@ -12,11 +12,24 @@ import {
 import { DESIGNER_UI_TEXT } from '../../../common/ui-text/designer-ui-text.js';
 import { type DesignerIconName, designerIcon } from '../../dom/designer-icons.js';
 import {
+  designerCollectionPaginationMarkup,
+  paginateDesignerCollection,
+} from '../designer-collection-dom.js';
+import {
   blueprintHostLeftPanelTabId,
   hostLeftPanelGroupId,
   hostLeftPanelPanelId,
   hostLeftPanelTab,
 } from '../designer-left-panel-groups-dom.js';
+import {
+  DESIGNER_ROW_CLASS,
+  designerRowClass,
+  designerRowGlyphMarkup,
+} from '../designer-list-row.js';
+import {
+  materialCategoryIcon,
+  materialTypeHue,
+} from '../material-library/designer-material-library-dom.js';
 import { escapeAttribute, escapeHtml } from './designer-blueprint-dom-helpers.js';
 
 export type DesignerBlueprintLibraryBuiltinTab = 'components' | 'relations' | 'variables';
@@ -32,7 +45,7 @@ const LIBRARY_TABS: readonly DesignerBlueprintLibraryBuiltinTab[] = [
 const FUNCTION_NODE_KINDS: readonly Exclude<
   BaseScreenBlueprintCanvasNodeKind,
   'component' | 'variable' | 'sub-canvas' | 'main-canvas'
->[] = ['lifecycle', 'timer', 'condition', 'host'];
+>[] = ['lifecycle', 'timer', 'condition', 'host', 'request-data'];
 
 const TEXT = DESIGNER_UI_TEXT.blueprint;
 
@@ -43,6 +56,8 @@ export interface DesignerBlueprintLibraryModel {
   readonly variables: readonly DesignerBlueprintLibraryEntry[];
   readonly selection: BaseScreenBlueprintCanvasSelection;
   readonly query: string;
+  readonly pageIndices?: Readonly<Record<string, number>> | undefined;
+  readonly collapsed?: ReadonlySet<string> | undefined;
   readonly activeTab: DesignerBlueprintLibraryTab;
   readonly groups: readonly BaseScreenDesignerLeftPanelGroup[] | undefined;
 }
@@ -96,7 +111,16 @@ function libraryPane(
 ): string {
   const query = model.query.trim().toLocaleLowerCase();
   if (activeTab === 'components') {
-    return entityPane(model.components, model.selection, query, TEXT.layers, TEXT.noComponentNodes);
+    return entityPane(
+      model.components,
+      model.selection,
+      query,
+      TEXT.layers,
+      TEXT.noComponentNodes,
+      'blueprint-components',
+      model.pageIndices?.['blueprint-components'] ?? 0,
+      model.collapsed,
+    );
   }
   if (activeTab === 'variables') {
     return entityPane(
@@ -105,6 +129,8 @@ function libraryPane(
       query,
       TEXT.globalVariables,
       TEXT.noVariables,
+      'blueprint-variables',
+      model.pageIndices?.['blueprint-variables'] ?? 0,
     );
   }
   return functionPane(model, query);
@@ -116,29 +142,88 @@ function entityPane(
   query: string,
   title: string,
   empty: string,
+  collectionKey: string,
+  pageIndex: number,
+  collapsed?: ReadonlySet<string>,
 ): string {
-  const visible = entries.filter(
-    (entry) =>
-      query.length === 0 ||
-      `${entry.name} ${entry.entityId} ${entry.subtitle}`.toLocaleLowerCase().includes(query),
-  );
-  if (visible.length === 0) return emptyState(empty);
-  return `<section class="blueprint-palette-group" aria-label="${escapeAttribute(title)}">
-    <header><strong>${escapeHtml(title)}</strong><span>${visible.length}</span></header>
+  const matched = filterBlueprintEntries(entries, query);
+  if (matched.length === 0) return emptyState(empty);
+  // 折叠状态始终作用于当前可见层级：普通列表与搜索结果都可折叠/展开。
+  const visible =
+    collapsed !== undefined && collapsed.size > 0
+      ? collapseBlueprintEntries(matched, collapsed)
+      : matched;
+  const page = paginateDesignerCollection(visible, pageIndex);
+  return `<section class="blueprint-palette-group" aria-label="${escapeAttribute(title)}" data-collection-page-index-owner="${escapeAttribute(collectionKey)}" data-collection-page-index="${page.pageIndex}">
+    <header><strong>${escapeHtml(title)}</strong><span>${matched.length}</span></header>
     <div class="blueprint-palette-list">
-      ${visible.map((entry) => entityItem(entry, selection)).join('')}
+      ${page.items.map((entry) => entityItem(entry, selection, collapsed)).join('')}
     </div>
+    ${designerCollectionPaginationMarkup(collectionKey, title, page)}
     <p class="blueprint-library-hint">${TEXT.componentNodeHint}</p>
   </section>`;
+}
+
+function filterBlueprintEntries(
+  entries: readonly DesignerBlueprintLibraryEntry[],
+  query: string,
+): readonly DesignerBlueprintLibraryEntry[] {
+  if (query.length === 0) return entries;
+  const matches = entries.map((entry) =>
+    `${entry.name} ${entry.entityId} ${entry.subtitle}`.toLocaleLowerCase().includes(query),
+  );
+  const parentIndexes: number[] = [];
+  const ancestors: number[] = [];
+  for (let index = 0; index < entries.length; index++) {
+    const entry = entries[index]!;
+    ancestors.length = Math.min(ancestors.length, entry.depth);
+    parentIndexes.push(entry.depth > 0 ? (ancestors[entry.depth - 1] ?? -1) : -1);
+    ancestors[entry.depth] = index;
+  }
+  const included = new Set<number>();
+  for (let index = 0; index < entries.length; index++) {
+    if (!matches[index]) continue;
+    // 命中项保留祖先链作为上下文，并带出它在树下的全部后代。
+    for (let cursor = parentIndexes[index]!; cursor >= 0; cursor = parentIndexes[cursor]!) {
+      included.add(cursor);
+    }
+    included.add(index);
+    for (
+      let cursor = index + 1;
+      cursor < entries.length && entries[cursor]!.depth > entries[index]!.depth;
+      cursor++
+    ) {
+      included.add(cursor);
+    }
+  }
+  return entries.filter((_, index) => included.has(index));
+}
+
+function collapseBlueprintEntries(
+  entries: readonly DesignerBlueprintLibraryEntry[],
+  collapsed: ReadonlySet<string>,
+): readonly DesignerBlueprintLibraryEntry[] {
+  const visible: DesignerBlueprintLibraryEntry[] = [];
+  const ancestors: string[] = [];
+  for (const entry of entries) {
+    ancestors.length = Math.min(ancestors.length, entry.depth);
+    const hidden = ancestors.some((id) => collapsed.has(id));
+    ancestors[entry.depth] = entry.entityId;
+    if (!hidden) visible.push(entry);
+  }
+  return visible;
 }
 
 function entityItem(
   entry: DesignerBlueprintLibraryEntry,
   selection: BaseScreenBlueprintCanvasSelection,
+  collapsed?: ReadonlySet<string>,
 ): string {
   const placed = entry.nodeId !== undefined;
   const selected = placed && selection.nodes.includes(entry.nodeId ?? '');
   const isComponent = entry.kind === 'component';
+  const hasChildren = entry.childCount > 0;
+  const isCollapsed = hasChildren && (collapsed?.has(entry.entityId) ?? false);
   const action = placed
     ? `data-blueprint-select-node="${escapeAttribute(entry.nodeId ?? '')}"`
     : isComponent
@@ -154,15 +239,30 @@ function entityItem(
   const drag = placed
     ? ''
     : ` draggable="true" data-blueprint-drag-kind="${entry.kind}" data-${isComponent ? 'component' : 'variable'}-id="${escapeAttribute(entry.entityId)}" data-blueprint-drag-label="${escapeAttribute(entry.name)}"`;
-  const icon: DesignerIconName = isComponent ? 'layers' : 'variable';
-  const detail = isComponent ? TEXT.componentEventCount(entry.eventCount) : entry.subtitle;
-  return `<div class="designer-list-row blueprint-palette-item" data-density="default" data-depth="${entry.depth}" style="--bp-indent: ${entry.depth * 16}px" data-placed="${String(placed)}" data-selected="${String(selected)}" data-node-kind="${entry.kind}"${drag}>
-    <button type="button" class="blueprint-palette-primary" ${action} aria-label="${escapeAttribute(label)}" data-tip="${escapeAttribute(label)}">
-      <span class="blueprint-palette-glyph" aria-hidden="true">${designerIcon(icon)}</span>
-      <span class="blueprint-palette-copy"><strong>${escapeHtml(entry.name)}</strong><small>${escapeHtml(detail)}</small></span>
+  const collapseLabel = isCollapsed ? TEXT.expandComponentChildren : TEXT.collapseComponentChildren;
+  const collapse = hasChildren
+    ? `<button type="button" class="${designerRowClass('designer-control', 'designer-button', DESIGNER_ROW_CLASS.disclosure, 'blueprint-palette-collapse')}" data-blueprint-collapse="${escapeAttribute(entry.entityId)}" aria-expanded="${String(!isCollapsed)}" aria-label="${escapeAttribute(collapseLabel)}" data-tip="${escapeAttribute(collapseLabel)}">${designerIcon(isCollapsed ? 'chevron-right' : 'chevron-down')}</button>`
+    : '';
+  const icon: DesignerIconName = isComponent
+    ? materialCategoryIcon(`${entry.materialCategory ?? ''} ${entry.subtitle}`)
+    : 'variable';
+  const hue = materialTypeHue(isComponent ? entry.subtitle : 'variable');
+  const detail = isComponent ? componentDetail(entry) : escapeHtml(entry.subtitle);
+  return `<div class="${designerRowClass(DESIGNER_ROW_CLASS.row, 'blueprint-palette-item')}" data-density="default" data-depth="${entry.depth}" style="--bp-indent: ${entry.depth * 16}px; --bp-depth: ${entry.depth}; --row-hue: ${hue}" data-placed="${String(placed)}" data-selected="${String(selected)}" data-node-kind="${entry.kind}"${entry.depth > 0 ? ' data-blueprint-nested="true"' : ''}>
+    ${collapse}
+    <button type="button" class="blueprint-palette-primary" ${action}${drag} aria-label="${escapeAttribute(label)}">
+      ${designerRowGlyphMarkup(icon, 'blueprint-palette-glyph', label)}
+      <span class="${designerRowClass(DESIGNER_ROW_CLASS.copy, 'blueprint-palette-copy')}"><strong class="${DESIGNER_ROW_CLASS.name}">${escapeHtml(entry.name)}</strong><small class="${DESIGNER_ROW_CLASS.meta}">${detail}</small></span>
       <span class="blueprint-palette-state" aria-hidden="true">${placed ? designerIcon('check') : designerIcon('plus')}</span>
     </button>
   </div>`;
+}
+
+function componentDetail(entry: DesignerBlueprintLibraryEntry): string {
+  const typeLabel = entry.materialName ?? entry.subtitle;
+  const eventCount = `<span class="${designerRowClass(DESIGNER_ROW_CLASS.detail, 'blueprint-palette-event-count')}">${escapeHtml(TEXT.componentEventCount(entry.eventCount))}</span>`;
+  if (typeLabel.trim() === entry.name.trim()) return eventCount;
+  return `<span class="${designerRowClass(DESIGNER_ROW_CLASS.type, 'blueprint-palette-type')}">${escapeHtml(typeLabel)}</span><span class="${designerRowClass(DESIGNER_ROW_CLASS.separator, 'blueprint-palette-separator')}"> · </span>${eventCount}`;
 }
 
 function functionPane(model: DesignerBlueprintLibraryModel, query: string): string {
@@ -198,11 +298,13 @@ function functionPane(model: DesignerBlueprintLibraryModel, query: string): stri
             ? 'sliders'
             : kind === 'host'
               ? 'terminal'
-              : 'play';
-      return `<div class="designer-list-row blueprint-palette-item" data-density="default" data-placed="${String(placed)}" data-node-kind="${kind}"${placed ? '' : ` draggable="true" data-blueprint-drag-kind="${kind}" data-blueprint-drag-label="${escapeAttribute(graphText.nodeKinds[kind])}"`}>
-        <button type="button" class="blueprint-palette-primary" ${action} aria-label="${escapeAttribute(label)}" data-tip="${escapeAttribute(label)}">
-          <span class="blueprint-palette-glyph" aria-hidden="true">${designerIcon(icon)}</span>
-          <span class="blueprint-palette-copy"><strong>${escapeHtml(graphText.nodeKinds[kind])}</strong><small>${escapeHtml(graphText.nodeKindHints[kind])}</small></span>
+              : kind === 'request-data'
+                ? 'database'
+                : 'play';
+      return `<div class="${designerRowClass(DESIGNER_ROW_CLASS.row, 'blueprint-palette-item')}" data-density="default" data-placed="${String(placed)}" data-node-kind="${kind}" style="--row-hue: ${materialTypeHue(kind)}"${placed ? '' : ` draggable="true" data-blueprint-drag-kind="${kind}" data-blueprint-drag-label="${escapeAttribute(graphText.nodeKinds[kind])}"`}>
+        <button type="button" class="blueprint-palette-primary" ${action} aria-label="${escapeAttribute(label)}">
+          ${designerRowGlyphMarkup(icon, 'blueprint-palette-glyph', label)}
+          <span class="${designerRowClass(DESIGNER_ROW_CLASS.copy, 'blueprint-palette-copy')}"><strong class="${DESIGNER_ROW_CLASS.name}">${escapeHtml(graphText.nodeKinds[kind])}</strong><small class="${DESIGNER_ROW_CLASS.meta}">${escapeHtml(graphText.nodeKindHints[kind])}</small></span>
           <span class="blueprint-palette-state" aria-hidden="true">${placed ? designerIcon('check') : designerIcon('plus')}</span>
         </button>
       </div>`;
@@ -215,14 +317,18 @@ function functionPane(model: DesignerBlueprintLibraryModel, query: string): stri
       .toLocaleLowerCase()
       .includes(query);
   });
-  const edgeItems = edges
+  const edgePage = paginateDesignerCollection(
+    edges,
+    model.pageIndices?.['blueprint-relations'] ?? 0,
+  );
+  const edgeItems = edgePage.items
     .map((edge) => {
       const selected = model.selection.edges.includes(edge.id);
       const text = `${titles.get(edge.source) ?? edge.source} → ${titles.get(edge.target) ?? edge.target}`;
       return `<div class="designer-list-row blueprint-relation-item" data-density="default" data-selected="${String(selected)}" data-category="${edge.category}" data-active="${String(edge.active)}">
         <button type="button" class="blueprint-palette-primary" data-blueprint-select-edge="${escapeAttribute(edge.id)}" aria-label="${escapeAttribute(text)}">
           <span class="blueprint-relation-swatch" aria-hidden="true"></span>
-          <span class="blueprint-palette-copy"><strong>${escapeHtml(text)}</strong><small>${escapeHtml(`${graphText.edgeCategories[edge.category]} · ${edge.label}`)}</small></span>
+          <span class="${designerRowClass(DESIGNER_ROW_CLASS.copy, 'blueprint-palette-copy')}"><strong class="${DESIGNER_ROW_CLASS.name}">${escapeHtml(text)}</strong><small class="${DESIGNER_ROW_CLASS.meta}">${escapeHtml(`${graphText.edgeCategories[edge.category]} · ${edge.label}`)}</small></span>
         </button>
       </div>`;
     })
@@ -233,9 +339,10 @@ function functionPane(model: DesignerBlueprintLibraryModel, query: string): stri
       <p class="blueprint-library-hint">${TEXT.directNodeHint}</p>
     </section>
     ${canvasGroup(model, query)}
-    <section class="blueprint-palette-group" aria-label="${TEXT.graph.edgeList}">
+    <section class="blueprint-palette-group" aria-label="${TEXT.graph.edgeList}" data-collection-page-index-owner="blueprint-relations" data-collection-page-index="${edgePage.pageIndex}">
       <header><strong>${TEXT.graph.edgeList}</strong><span>${edges.length}</span></header>
       <div class="blueprint-palette-list">${edgeItems || emptyState(graphText.noEdges)}</div>
+      ${designerCollectionPaginationMarkup('blueprint-relations', TEXT.graph.edgeList, edgePage)}
     </section>`;
 }
 
@@ -278,7 +385,8 @@ function canvasGroup(model: DesignerBlueprintLibraryModel, query: string): strin
     (entry) =>
       query.length === 0 || `${entry.name} ${entry.id}`.toLocaleLowerCase().includes(query),
   );
-  const items = entries
+  const page = paginateDesignerCollection(entries, model.pageIndices?.['blueprint-canvases'] ?? 0);
+  const items = page.items
     .map((entry) => {
       const node = model.graph.nodes.find((candidate) =>
         entry.kind === 'main-canvas'
@@ -294,18 +402,19 @@ function canvasGroup(model: DesignerBlueprintLibraryModel, query: string): strin
       const drag = placed
         ? ''
         : ` draggable="true" data-blueprint-drag-kind="${entry.kind}"${entry.kind === 'sub-canvas' ? ` data-canvas-id="${escapeAttribute(entry.id)}"` : ''} data-blueprint-drag-label="${escapeAttribute(entry.name)}"`;
-      return `<div class="designer-list-row blueprint-palette-item" data-density="default" data-placed="${String(placed)}" data-selected="${String(selected)}" data-node-kind="${entry.kind}"${drag}>
-        <button type="button" class="blueprint-palette-primary" ${action} aria-label="${escapeAttribute(label)}" data-tip="${escapeAttribute(label)}">
-          <span class="blueprint-palette-glyph" aria-hidden="true">${designerIcon(entry.icon)}</span>
-          <span class="blueprint-palette-copy"><strong>${escapeHtml(entry.name)}</strong><small>${escapeHtml(entry.detail)}</small></span>
+      return `<div class="${designerRowClass(DESIGNER_ROW_CLASS.row, 'blueprint-palette-item')}" data-density="default" data-placed="${String(placed)}" data-selected="${String(selected)}" data-node-kind="${entry.kind}" style="--row-hue: ${materialTypeHue(entry.kind)}"${drag}>
+        <button type="button" class="blueprint-palette-primary" ${action} aria-label="${escapeAttribute(label)}">
+          ${designerRowGlyphMarkup(entry.icon, 'blueprint-palette-glyph', label)}
+          <span class="${designerRowClass(DESIGNER_ROW_CLASS.copy, 'blueprint-palette-copy')}"><strong class="${DESIGNER_ROW_CLASS.name}">${escapeHtml(entry.name)}</strong><small class="${DESIGNER_ROW_CLASS.meta}">${escapeHtml(entry.detail)}</small></span>
           <span class="blueprint-palette-state" aria-hidden="true">${placed ? designerIcon('check') : designerIcon('plus')}</span>
         </button>
       </div>`;
     })
     .join('');
-  return `<section class="blueprint-palette-group" aria-label="${TEXT.canvases}">
+  return `<section class="blueprint-palette-group" aria-label="${TEXT.canvases}" data-collection-page-index-owner="blueprint-canvases" data-collection-page-index="${page.pageIndex}">
       <header><strong>${TEXT.canvases}</strong><span>${entries.length}</span></header>
       <div class="blueprint-palette-list">${items || emptyState(TEXT.noSubCanvases)}</div>
+      ${designerCollectionPaginationMarkup('blueprint-canvases', TEXT.canvases, page)}
     </section>`;
 }
 

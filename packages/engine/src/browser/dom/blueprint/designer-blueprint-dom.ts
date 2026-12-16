@@ -290,6 +290,9 @@ function renderEffect(
     title.textContent =
       DESIGNER_UI_TEXT.blueprint.graph.mainCanvasPorts[action.operation] ?? action.operation;
     value.textContent = DESIGNER_UI_TEXT.blueprint.canvases;
+  } else if (action.type === 'request-data') {
+    title.textContent = DESIGNER_UI_TEXT.blueprint.graph.nodeKinds['request-data'];
+    value.textContent = action.dataSourceId;
   } else if (action.type === 'component-state') {
     title.textContent = `${
       DESIGNER_UI_TEXT.blueprint.graph.ports[

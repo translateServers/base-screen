@@ -97,6 +97,12 @@ export class DesignerBlueprintPanelsController {
   #library: HTMLElement | undefined;
   #inspector: HTMLElement | undefined;
   #search = '';
+  readonly #libraryPageIndices: Record<string, number> = {};
+  readonly #collapsedComponents = new Set<string>();
+  readonly #searchCollapsedComponents = new Set<string>();
+  #renderedLibraryKey: string | undefined;
+  #renderedInspectorKey: string | undefined;
+  #resetLibraryScroll = false;
   #libraryTab: DesignerBlueprintLibraryTab = 'components';
   #inspectorTab: DesignerBlueprintInspectorTab = 'configuration';
 
@@ -114,6 +120,12 @@ export class DesignerBlueprintPanelsController {
 
   reset(): void {
     this.#search = '';
+    for (const key of Object.keys(this.#libraryPageIndices)) this.#libraryPageIndices[key] = 0;
+    this.#collapsedComponents.clear();
+    this.#searchCollapsedComponents.clear();
+    this.#renderedLibraryKey = undefined;
+    this.#renderedInspectorKey = undefined;
+    this.#resetLibraryScroll = false;
     this.#libraryTab = 'components';
     this.#inspectorTab = 'configuration';
   }
@@ -146,6 +158,19 @@ export class DesignerBlueprintPanelsController {
     const document = this.callbacks.getDocument();
     const graph = this.callbacks.getGraph();
     const selection = this.callbacks.getSelection();
+    // 面板外壳是整段 innerHTML 重建：同一上下文（同页签、同搜索词、同选择）内保留滚动位置，
+    // 展开/折叠组件时列表不会跳回顶部；搜索、切页签或翻页仍回到顶部。
+    const libraryKey = `${this.#libraryTab}\u0000${this.#search}`;
+    const preserveLibraryScroll =
+      this.#renderedLibraryKey === libraryKey && !this.#resetLibraryScroll;
+    const libraryScroll = preserveLibraryScroll ? readPaneScroll(this.#library) : undefined;
+    const inspectorKey = [
+      this.#inspectorTab,
+      selection.nodes.join('\u0001'),
+      selection.edges.join('\u0001'),
+    ].join('\u0000');
+    const preserveInspectorScroll = this.#renderedInspectorKey === inspectorKey;
+    const inspectorScroll = preserveInspectorScroll ? readPaneScroll(this.#inspector) : undefined;
     const components =
       document === undefined
         ? []
@@ -164,9 +189,21 @@ export class DesignerBlueprintPanelsController {
           : buildDesignerBlueprintVariableLibrary(document, DESIGNER_UI_TEXT.blueprint),
       selection,
       query: this.#search,
+      pageIndices: this.#libraryPageIndices,
+      // 搜索态默认展开全部匹配层级，搜索中的折叠只影响本次搜索，清空搜索后恢复原折叠状态。
+      collapsed: this.activeCollapsedComponents(),
       activeTab: this.#libraryTab,
       groups: this.callbacks.getLeftPanelGroups(),
     });
+    for (const section of this.#library?.querySelectorAll<HTMLElement>(
+      '[data-collection-page-index-owner][data-collection-page-index]',
+    ) ?? []) {
+      const owner = section.dataset.collectionPageIndexOwner;
+      const pageIndex = Number(section.dataset.collectionPageIndex);
+      if (owner !== undefined && Number.isFinite(pageIndex)) {
+        this.#libraryPageIndices[owner] = pageIndex;
+      }
+    }
     renderDesignerBlueprintInspector(
       this.#inspector,
       document,
@@ -181,6 +218,11 @@ export class DesignerBlueprintPanelsController {
     // 值仍由原生元素承载，change 继续冒泡给既有命令管线。
     if (this.#library !== undefined) adoptDesignerFormControls(this.#library);
     if (this.#inspector !== undefined) adoptDesignerFormControls(this.#inspector);
+    restorePaneScroll(this.#library, libraryScroll);
+    restorePaneScroll(this.#inspector, inspectorScroll);
+    this.#renderedLibraryKey = libraryKey;
+    this.#renderedInspectorKey = inspectorKey;
+    this.#resetLibraryScroll = false;
     if (this.callbacks.getMode() === 'blueprint' && this.#library !== undefined) {
       syncDesignerBlueprintHostLeftPanel(
         this.#library.getRootNode() as ShadowRoot,
@@ -218,11 +260,43 @@ export class DesignerBlueprintPanelsController {
         ?.focus();
       return true;
     }
+    const pageControl = target.closest<HTMLButtonElement>(
+      '[data-collection-page-owner^="blueprint-"] [data-collection-page]',
+    );
+    if (pageControl?.dataset.collectionPage !== undefined) {
+      const owner = pageControl.closest<HTMLElement>('[data-collection-page-owner]')?.dataset
+        .collectionPageOwner;
+      if (owner === undefined) return true;
+      this.#libraryPageIndices[owner] =
+        (this.#libraryPageIndices[owner] ?? 0) +
+        (pageControl.dataset.collectionPage === 'next' ? 1 : -1);
+      this.#resetLibraryScroll = true;
+      this.render();
+      this.#library
+        ?.querySelector<HTMLElement>(
+          `[data-collection-page-owner="${owner}"] .designer-collection-page-status`,
+        )
+        ?.focus();
+      return true;
+    }
+    const collapse = target.closest<HTMLButtonElement>('[data-blueprint-collapse]');
+    if (collapse?.dataset.blueprintCollapse !== undefined) {
+      const id = collapse.dataset.blueprintCollapse;
+      const collapsed = this.activeCollapsedComponents();
+      if (collapsed.has(id)) collapsed.delete(id);
+      else collapsed.add(id);
+      this.render();
+      this.#library
+        ?.querySelector<HTMLButtonElement>(`[data-blueprint-collapse="${id}"]`)
+        ?.focus({ preventScroll: true });
+      return true;
+    }
     const element = target.closest<HTMLElement>(
-      '[data-blueprint-select-node], [data-blueprint-select-edge], [data-blueprint-add-component], [data-blueprint-add-variable], [data-blueprint-add-canvas], [data-blueprint-insert-node], [data-blueprint-delete], [data-blueprint-nodes-enabled], [data-blueprint-edge-order], [data-blueprint-clear-trace]',
+      '[data-blueprint-select-node], [data-blueprint-select-edge], [data-blueprint-add-component], [data-blueprint-add-variable], [data-blueprint-add-canvas], [data-blueprint-insert-node], [data-blueprint-map-request-parameter], [data-blueprint-unmap-request-parameter], [data-blueprint-delete], [data-blueprint-nodes-enabled], [data-blueprint-edge-order], [data-blueprint-clear-trace]',
     );
     if (element === null) return false;
     const data = element.dataset;
+    const document = this.callbacks.getDocument();
     if (data.blueprintSelectNode !== undefined) {
       this.callbacks.select({ nodes: [data.blueprintSelectNode], edges: [] }, true);
       return true;
@@ -252,16 +326,40 @@ export class DesignerBlueprintPanelsController {
       insertKind === 'host' ||
       insertKind === 'lifecycle' ||
       insertKind === 'timer' ||
-      insertKind === 'condition'
+      insertKind === 'condition' ||
+      insertKind === 'request-data'
     ) {
       this.insert({ kind: insertKind });
+      return true;
+    }
+    if (
+      data.blueprintMapRequestParameter !== undefined ||
+      data.blueprintUnmapRequestParameter !== undefined
+    ) {
+      const nodeId = data.nodeId;
+      const parameter = data.blueprintMapRequestParameter ?? data.blueprintUnmapRequestParameter;
+      if (document === undefined || nodeId === undefined || parameter === undefined) return true;
+      const node = findBlueprintNode(document.blueprint, nodeId);
+      if (node?.kind !== 'request-data') return true;
+      const parameters = { ...(node.parameters ?? {}) };
+      if (data.blueprintMapRequestParameter !== undefined) {
+        parameters[parameter] = { kind: 'event-payload', path: ['row', parameter] };
+      } else {
+        delete parameters[parameter];
+      }
+      this.commitOrRestore(
+        updateDesignerBlueprintNode(document.blueprint, nodeId, {
+          type: 'request-data',
+          dataSourceId: node.dataSourceId ?? null,
+          parameters,
+        }),
+      );
       return true;
     }
     if (data.blueprintClearTrace !== undefined) {
       this.callbacks.clearTrace();
       return true;
     }
-    const document = this.callbacks.getDocument();
     if (document === undefined) return true;
     if (data.blueprintDelete !== undefined) {
       const result = this.callbacks.commitBlueprint(
@@ -314,7 +412,8 @@ export class DesignerBlueprintPanelsController {
       kind === 'host' ||
       kind === 'lifecycle' ||
       kind === 'timer' ||
-      kind === 'condition'
+      kind === 'condition' ||
+      kind === 'request-data'
     ) {
       payload = { kind };
     }
@@ -361,7 +460,9 @@ export class DesignerBlueprintPanelsController {
   onInput(target: Element): boolean {
     const search = target.closest<HTMLInputElement>('[data-blueprint-library-search]');
     if (search === null) return false;
+    if (search.value !== this.#search) this.#searchCollapsedComponents.clear();
     this.#search = search.value;
+    for (const key of Object.keys(this.#libraryPageIndices)) this.#libraryPageIndices[key] = 0;
     this.render();
     const refreshed = this.#library?.querySelector<HTMLInputElement>(
       '[data-blueprint-library-search]',
@@ -434,6 +535,12 @@ export class DesignerBlueprintPanelsController {
     let next: ScreenBlueprint | null = null;
     if (field === 'name') {
       next = updateDesignerBlueprintNode(document.blueprint, nodeId, { type: 'name', name: value });
+    } else if (field === 'dataSourceId' && node.kind === 'request-data') {
+      next = updateDesignerBlueprintNode(document.blueprint, nodeId, {
+        type: 'request-data',
+        dataSourceId: value === '' ? null : value,
+        parameters: value === node.dataSourceId ? (node.parameters ?? {}) : {},
+      });
     } else if (field === 'enabled') {
       next = updateDesignerBlueprintNode(document.blueprint, nodeId, {
         type: 'enabled',
@@ -546,7 +653,9 @@ export class DesignerBlueprintPanelsController {
         const fields =
           owner === 'edge'
             ? designerBlueprintEventFieldPaths(document, ownerId, this.callbacks.getCatalog())
-            : [];
+            : owner === 'node' && slot.startsWith('parameter:')
+              ? [['row', slot.slice('parameter:'.length)]]
+              : [];
         expression = { kind: 'event-payload', path: fields[0] ?? ['value'] };
       } else if (source === 'variable') {
         const first = readDesignerVariableViews(document)[0];
@@ -600,6 +709,16 @@ export class DesignerBlueprintPanelsController {
           condition: { ...node.condition, [slot]: expression },
         });
       }
+    } else if (owner === 'node' && slot.startsWith('parameter:')) {
+      const node = findBlueprintNode(document.blueprint, ownerId);
+      const name = slot.slice('parameter:'.length);
+      if (node?.kind === 'request-data') {
+        next = updateDesignerBlueprintNode(document.blueprint, ownerId, {
+          type: 'request-data',
+          dataSourceId: node.dataSourceId ?? null,
+          parameters: { ...(node.parameters ?? {}), [name]: expression },
+        });
+      }
     }
     this.commitOrRestore(next);
   }
@@ -642,4 +761,33 @@ export class DesignerBlueprintPanelsController {
           group.id === groupId && baseScreenDesignerLeftPanelGroupSupportsMode(group, 'blueprint'),
       );
   }
+
+  private activeCollapsedComponents(): Set<string> {
+    return this.#search.trim().length > 0
+      ? this.#searchCollapsedComponents
+      : this.#collapsedComponents;
+  }
+}
+
+interface BlueprintPaneScroll {
+  readonly top: number;
+  readonly left: number;
+}
+
+function readPaneScroll(container: HTMLElement | undefined): BlueprintPaneScroll | undefined {
+  const pane = container?.querySelector<HTMLElement>('.blueprint-panel-scroll');
+  return pane === null || pane === undefined
+    ? undefined
+    : { top: pane.scrollTop, left: pane.scrollLeft };
+}
+
+function restorePaneScroll(
+  container: HTMLElement | undefined,
+  position: BlueprintPaneScroll | undefined,
+): void {
+  if (container === undefined || position === undefined) return;
+  const pane = container.querySelector<HTMLElement>('.blueprint-panel-scroll');
+  if (pane === null) return;
+  pane.scrollLeft = position.left;
+  pane.scrollTop = position.top;
 }

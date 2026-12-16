@@ -17,6 +17,7 @@ import { pruneDesignerBlueprintEntities } from '../../common/operations/blueprin
 import {
   type DesignerArtboardId,
   listDesignerCanvasComponentIds,
+  readDesignerArtboardPath,
 } from '../../common/session/designer-artboard.js';
 import { DESIGNER_UI_TEXT } from '../../common/ui-text/designer-ui-text.js';
 import { readDesignerColorPaletteValue } from '../dom/color/designer-color-palette-dom.js';
@@ -76,9 +77,7 @@ export function canvasTabsOverflow(
 }
 
 /**
- * 画布标签条：画布底部「主画布 | 页面… | 弹框…」，点击切换编辑画板，
- * 「+」新建页面 / 弹框，末尾是参照底图开关。检查器「从画布」段（名称、显示方式、页面背景、起始页、
- * 弹框遮罩 / 圆角 / 位置 / 关闭方式、复制与删除）的提交也在这里，统一作用于完整文档。
+ * 画布目标导航：主画布、页面与弹窗作为平级目标；目标之间的行为关系由蓝图维护。
  */
 export class DesignerArtboardController {
   #strip: HTMLElement | undefined;
@@ -86,6 +85,7 @@ export class DesignerArtboardController {
   #host: HTMLElement | undefined;
   #context: DesignerArtboardContext | undefined;
   #open = false;
+  #menuMode: 'create' | 'tab' | 'navigator' = 'create';
   /** 右键标签打开的菜单：目标画布（'' = 主画布或标签条空白）与指针位置；`undefined` = 「+」新建菜单。 */
   #tabMenu: { readonly id: string; readonly x: number; readonly y: number } | undefined;
   /** 正在原地改名的从画布 id。 */
@@ -120,6 +120,7 @@ export class DesignerArtboardController {
     this.#menu = undefined;
     this.#host = undefined;
     this.#open = false;
+    this.#menuMode = 'create';
     this.#tabMenu = undefined;
     this.#renaming = undefined;
   }
@@ -172,14 +173,21 @@ export class DesignerArtboardController {
   closeMenu(focusTrigger = true): boolean {
     if (!this.#open) return false;
     const tabMenu = this.#tabMenu;
+    const mode = this.#menuMode;
     this.#open = false;
     this.#tabMenu = undefined;
     this.render();
     if (focusTrigger) {
       const trigger =
-        tabMenu === undefined
-          ? this.#strip?.querySelector<HTMLElement>('[data-artboard-create]')
-          : this.#tabButton(tabMenu.id);
+        mode === 'navigator'
+          ? this.#strip?.querySelector<HTMLElement>('[data-artboard-navigator-toggle]')
+          : mode === 'create'
+            ? this.#strip?.querySelector<HTMLElement>('[data-artboard-create]')
+            : tabMenu?.id === ''
+              ? this.#strip?.querySelector<HTMLElement>('[data-artboard-create]')
+              : tabMenu === undefined
+                ? undefined
+                : this.#tabButton(tabMenu.id);
       trigger?.focus();
     }
     return true;
@@ -196,6 +204,7 @@ export class DesignerArtboardController {
     const id = tab?.dataset.artboardSelect ?? '';
     if (id !== '' && findSubCanvas(this.#context?.getDocument(), id) === undefined) return true;
     this.#tabMenu = { id, x: event.clientX, y: event.clientY };
+    this.#menuMode = 'tab';
     this.#open = true;
     this.render();
     this.#menu?.querySelector<HTMLElement>('[role="menuitem"]:not(:disabled)')?.focus();
@@ -262,14 +271,20 @@ export class DesignerArtboardController {
     const menu = this.#menu;
     if (menu === undefined) return;
     menu.hidden = !this.#open;
+    menu.setAttribute('role', this.#menuMode === 'navigator' ? 'dialog' : 'menu');
     if (!this.#open) {
       menu.replaceChildren();
       return;
     }
     const tabMenu = this.#tabMenu;
     const subCanvas =
-      tabMenu === undefined || tabMenu.id === '' ? undefined : findSubCanvas(document, tabMenu.id);
-    if (subCanvas !== undefined && document !== undefined) {
+      this.#menuMode === 'tab' && tabMenu !== undefined && tabMenu.id !== ''
+        ? findSubCanvas(document, tabMenu.id)
+        : undefined;
+    if (this.#menuMode === 'navigator' && document !== undefined) {
+      menu.setAttribute('aria-label', TEXT.navigatorTitle);
+      menu.innerHTML = artboardNavigatorMarkup(document, this.#context?.getArtboard() ?? null);
+    } else if (subCanvas !== undefined && document !== undefined) {
       menu.setAttribute('aria-label', TEXT.tabMenuAria(subCanvas.name));
       menu.innerHTML = subCanvasMenuMarkup(document, subCanvas);
     } else {
@@ -277,11 +292,37 @@ export class DesignerArtboardController {
       menu.innerHTML = createMenuMarkup();
     }
     adoptDesignerFormControls(menu);
-    if (tabMenu === undefined) this.#position(menu);
-    else this.#positionAt(menu, tabMenu.x, tabMenu.y);
+    if (this.#menuMode === 'tab' && tabMenu !== undefined)
+      this.#positionAt(menu, tabMenu.x, tabMenu.y);
+    else
+      this.#position(
+        menu,
+        this.#menuMode === 'navigator'
+          ? '[data-artboard-navigator-toggle]'
+          : '[data-artboard-create]',
+      );
   }
 
   onClick(target: Element): boolean {
+    const navigatorToggle = target.closest<HTMLElement>('[data-artboard-navigator-toggle]');
+    if (navigatorToggle !== null) {
+      if (this.#open && this.#menuMode === 'navigator') this.closeMenu(false);
+      else {
+        this.#menuMode = 'navigator';
+        this.#tabMenu = undefined;
+        this.#open = true;
+        this.render();
+        this.#menu?.querySelector<HTMLElement>('[data-artboard-navigate]')?.focus();
+      }
+      return true;
+    }
+    const navigationTarget = target.closest<HTMLElement>('[data-artboard-navigate]');
+    if (navigationTarget !== null) {
+      const id = navigationTarget.dataset.artboardNavigate ?? '';
+      this.closeMenu(false);
+      this.#switch(id === '' ? null : id);
+      return true;
+    }
     const tabAction = target.closest<HTMLElement>('[data-artboard-tab-action]');
     if (tabAction !== null) {
       const id = this.#tabMenu?.id ?? '';
@@ -291,7 +332,8 @@ export class DesignerArtboardController {
     }
     if (target.closest('[data-artboard-rename]') !== null) return true;
     if (target.closest('[data-artboard-create]') !== null) {
-      this.#open = !(this.#open && this.#tabMenu === undefined);
+      this.#open = !(this.#open && this.#menuMode === 'create');
+      this.#menuMode = 'create';
       this.#tabMenu = undefined;
       this.render();
       if (this.#open) this.#menu?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
@@ -376,7 +418,7 @@ export class DesignerArtboardController {
     return true;
   }
 
-  /** 新建页面 / 弹框并切到它；名称按「页面 n」「弹框 n」递增。 */
+  /** 新建顶层页面 / 弹窗目标，并切到它；关联行为留给该目标的蓝图。 */
   createSubCanvas(display: 'page' | 'popup'): boolean {
     const context = this.#context;
     const document = context?.getDocument();
@@ -387,13 +429,23 @@ export class DesignerArtboardController {
     const nameOf = display === 'page' ? TEXT.defaultPageName : TEXT.defaultPopupName;
     let index = 1;
     while (ids.has(`${display}-${index}`) || names.has(nameOf(index))) index++;
-    const id = `${display}-${index}`;
+    const id = uniqueId(`${display}-${index}`, ids);
+    const blueprint = { nodes: [], edges: [] } as const;
     const subCanvas: ScreenSubCanvas =
       display === 'page'
-        ? { id, name: nameOf(index), display: 'page' }
-        : defaultPopup(id, nameOf(index), document);
+        ? { id, name: nameOf(index), display: 'page', blueprint }
+        : { ...defaultPopup(id, nameOf(index), document), blueprint };
+    const firstRootPage =
+      display === 'page' &&
+      !subCanvases.some((canvas) => canvas.display === 'page' && canvas.scopeId === undefined);
     const result = context.execute({
-      commands: [{ type: 'replace-sub-canvases', subCanvases: [...subCanvases, subCanvas] }],
+      commands: [
+        {
+          type: 'replace-sub-canvases',
+          subCanvases: [...subCanvases, subCanvas],
+          ...(firstRootPage ? { startCanvasId: id } : {}),
+        },
+      ],
     });
     if (!result.ok) {
       context.reportDiagnostics(result.diagnostics);
@@ -471,6 +523,7 @@ export class DesignerArtboardController {
   }
 
   /** 删除从画布（缺省当前画布）：连同其中的组件、蓝图里引用它们的节点一起移除，一次可撤销事务。 */
+  /** 删除从画布（缺省当前画布）：连同其中的组件、作用域蓝图引用一起移除，一次可撤销事务。 */
   deleteCurrentSubCanvas(id?: string): boolean {
     const context = this.#context;
     const document = context?.getDocument();
@@ -480,12 +533,51 @@ export class DesignerArtboardController {
       (component) => component.parentId === null && component.canvasId === current.id,
     );
     const removed = listDesignerCanvasComponentIds(document, current.id);
-    const blueprint = pruneDesignerBlueprintEntities(document.blueprint, {
-      componentIds: removed,
-      subCanvasIds: new Set([current.id]),
-    });
     const commands: ScreenDocumentCommand[] = [];
-    if (blueprint !== document.blueprint) commands.push({ type: 'replace-blueprint', blueprint });
+    const scope =
+      current.scopeId === undefined
+        ? undefined
+        : document.canvasScopes?.find((candidate) => candidate.id === current.scopeId);
+    if (scope !== undefined) {
+      const blueprint = pruneDesignerBlueprintEntities(
+        scope.blueprint ?? { nodes: [], edges: [] },
+        {
+          componentIds: removed,
+          subCanvasIds: new Set([current.id]),
+        },
+      );
+      const fallbackStart =
+        scope.startCanvasId === current.id
+          ? document.subCanvases?.find(
+              (canvas) =>
+                canvas.id !== current.id &&
+                canvas.scopeId === scope.id &&
+                canvas.display === 'page',
+            )?.id
+          : scope.startCanvasId;
+      const { startCanvasId: _previousStart, blueprint: _previousBlueprint, ...rest } = scope;
+      const nextScope = {
+        ...rest,
+        ...(fallbackStart === undefined ? {} : { startCanvasId: fallbackStart }),
+        ...(scope.blueprint === undefined &&
+        blueprint.nodes.length === 0 &&
+        blueprint.edges.length === 0
+          ? {}
+          : { blueprint }),
+      };
+      const nextScopes = (document.canvasScopes ?? []).map((candidate) =>
+        candidate.id === scope.id ? nextScope : candidate,
+      );
+      if (fallbackStart !== scope.startCanvasId || blueprint !== scope.blueprint) {
+        commands.push({ type: 'replace-canvas-scopes', canvasScopes: nextScopes });
+      }
+    } else {
+      const blueprint = pruneDesignerBlueprintEntities(document.blueprint, {
+        componentIds: removed,
+        subCanvasIds: new Set([current.id]),
+      });
+      if (blueprint !== document.blueprint) commands.push({ type: 'replace-blueprint', blueprint });
+    }
     if (roots.length > 0) {
       commands.push({
         type: 'remove-components',
@@ -495,7 +587,9 @@ export class DesignerArtboardController {
     commands.push({
       type: 'replace-sub-canvases',
       subCanvases: (document.subCanvases ?? []).filter((candidate) => candidate.id !== current.id),
-      ...(document.startCanvasId === current.id ? { startCanvasId: null } : {}),
+      ...(current.scopeId === undefined && document.startCanvasId === current.id
+        ? { startCanvasId: null }
+        : {}),
     });
     const result = context.execute({ commands });
     if (!result.ok) {
@@ -506,15 +600,59 @@ export class DesignerArtboardController {
     context.fit();
     return true;
   }
-
   /** 右键「移到…」：把根组件移到另一块画布（`null` = 主画布）。 */
   moveComponents(componentIds: readonly string[], canvasId: DesignerArtboardId): boolean {
     const context = this.#context;
     const document = context?.getDocument();
     if (context === undefined || document === undefined || componentIds.length === 0) return false;
-    const result = context.execute({
-      commands: [{ type: 'move-components', componentIds: [...componentIds], canvasId }],
-    });
+    const roots = rootSelection(document, componentIds);
+    const targetScopeId = findSubCanvas(document, canvasId)?.scopeId;
+    const movedRoots = roots.filter((component) => component.scopeId !== targetScopeId);
+    const componentIdsByScope = new Map<string | undefined, Set<string>>();
+    const children = new Map<string, string[]>();
+    for (const component of document.components) {
+      if (component.parentId === null) continue;
+      const siblings = children.get(component.parentId) ?? [];
+      siblings.push(component.id);
+      children.set(component.parentId, siblings);
+    }
+    const pending = movedRoots.map((component) => component.id);
+    while (pending.length > 0) {
+      const componentId = pending.pop()!;
+      const component = document.components.find((candidate) => candidate.id === componentId);
+      if (component === undefined) continue;
+      const scopeComponents = componentIdsByScope.get(component.scopeId) ?? new Set<string>();
+      scopeComponents.add(componentId);
+      componentIdsByScope.set(component.scopeId, scopeComponents);
+      pending.push(...(children.get(componentId) ?? []));
+    }
+
+    const commands: ScreenDocumentCommand[] = [];
+    const globalRemoved = componentIdsByScope.get(undefined);
+    if (globalRemoved !== undefined) {
+      const blueprint = pruneDesignerBlueprintEntities(document.blueprint, {
+        componentIds: globalRemoved,
+      });
+      if (blueprint !== document.blueprint) commands.push({ type: 'replace-blueprint', blueprint });
+    }
+    if ([...componentIdsByScope.keys()].some((scopeId) => scopeId !== undefined)) {
+      const canvasScopes = (document.canvasScopes ?? []).map((scope) => {
+        const removed = componentIdsByScope.get(scope.id);
+        if (removed === undefined) return scope;
+        const blueprint = pruneDesignerBlueprintEntities(
+          scope.blueprint ?? { nodes: [], edges: [] },
+          {
+            componentIds: removed,
+          },
+        );
+        return blueprint === scope.blueprint ? scope : { ...scope, blueprint };
+      });
+      if (canvasScopes.some((scope, index) => scope !== document.canvasScopes?.[index])) {
+        commands.push({ type: 'replace-canvas-scopes', canvasScopes });
+      }
+    }
+    commands.push({ type: 'move-components', componentIds: [...componentIds], canvasId });
+    const result = context.execute({ commands });
     if (!result.ok) {
       context.reportDiagnostics(result.diagnostics);
       return false;
@@ -535,7 +673,6 @@ export class DesignerArtboardController {
     const roots = rootSelection(document, selectedIds);
     if (roots.length === 0) return '';
     const subCanvases = document.subCanvases ?? [];
-    if (subCanvases.length === 0) return '';
     const artboard = this.#context?.getArtboard() ?? null;
     const targets: {
       readonly id: string;
@@ -566,9 +703,12 @@ export class DesignerArtboardController {
         ? `<button type="button" class="designer-control designer-button designer-menu-item" role="menuitemcheckbox" aria-checked="${String(roots.every((component) => component.belowSubCanvas === true))}" data-below-sub-canvas><span class="menu-item-icon" aria-hidden="true"><span class="menu-item-glyph">${designerIcon('send-to-back')}</span><span class="menu-item-check">${designerIcon('check')}</span></span><span class="menu-item-label">${TEXT.belowSubCanvas}</span></button>`
         : '';
     if (move === '' && below === '') return '';
-    return `<div class="designer-menu-separator" data-menu-separator role="separator"></div>${move}${below}`;
+    const moveSection =
+      move === '' && below === ''
+        ? ''
+        : `<div class="designer-menu-separator" data-menu-separator role="separator"></div>${move}${below}`;
+    return `${moveSection}`;
   }
-
   /** 右键画布段的点击：移到别的画布，或切换「置于从画布下方」。 */
   onContextMenuClick(target: Element, selectedIds: readonly string[]): boolean {
     const move = target.closest<HTMLElement>('[data-move-to-canvas]');
@@ -600,14 +740,14 @@ export class DesignerArtboardController {
     if (!result.ok) context.reportDiagnostics(result.diagnostics);
     return true;
   }
-
   #renderStrip(
     strip: HTMLElement,
     document: ScreenDocument | undefined,
     artboard: DesignerArtboardId,
   ): void {
     const subCanvases = document?.subCanvases ?? [];
-    const start = document === undefined ? null : resolveScreenStartPageId(document);
+    const visibleCanvases = subCanvases;
+
     const tab = (
       id: string,
       display: 'main' | 'page' | 'popup',
@@ -615,30 +755,35 @@ export class DesignerArtboardController {
       selected: boolean,
     ): string => {
       const star =
-        display === 'page' && id === start
-          ? `<span class="designer-canvas-tab-start" aria-label="${TEXT.startPage}" data-tip="${TEXT.startPage}">${designerIcon('star')}</span>`
+        display === 'page' &&
+        document !== undefined &&
+        isDesignerStartPage(document, findSubCanvas(document, id) as ScreenPageCanvas)
+          ? `<span class="designer-canvas-tab-start" aria-label="${escapeHtml(TEXT.startPage)}" data-tip="${escapeHtml(TEXT.startPage)}">${designerIcon('star')}</span>`
           : '';
       const icon = `<span class="designer-canvas-tab-icon" aria-hidden="true">${designerIcon(ICON[display])}</span>`;
       if (id !== '' && id === this.#renaming) {
-        return `<span class="designer-canvas-tab designer-canvas-tab-renaming" aria-selected="${String(selected)}" data-canvas-display="${display}">${icon}<input type="text" class="designer-control designer-input designer-canvas-tab-rename" data-artboard-rename value="${escapeHtml(name)}" aria-label="${TEXT.renameAria}" spellcheck="false" autocomplete="off"></span>`;
+        return `<span class="designer-canvas-tab designer-canvas-tab-renaming" aria-selected="${String(selected)}" data-canvas-display="${display}">${icon}<input type="text" class="designer-control designer-input designer-canvas-tab-rename" data-artboard-rename value="${escapeHtml(name)}" aria-label="${escapeHtml(TEXT.renameAria)}" spellcheck="false" autocomplete="off"></span>`;
       }
       return `<button type="button" class="designer-control designer-button designer-canvas-tab" data-variant="ghost" role="tab" aria-selected="${String(selected)}" data-artboard-select="${escapeHtml(id)}" data-canvas-display="${display}">${icon}<span class="designer-canvas-tab-name">${escapeHtml(name)}</span>${star}</button>`;
     };
-    const referenceAvailable = subCanvases.some((canvas) => canvas.display === 'page');
+    const path = document === undefined ? [] : readDesignerArtboardPath(document, artboard);
+    const pathLabel = path.map((item) => item.name).join(' / ');
+    const breadcrumb = `<button type="button" class="designer-control designer-button designer-canvas-context" data-variant="ghost" data-artboard-navigator-toggle aria-haspopup="dialog" aria-expanded="${String(this.#open && this.#menuMode === 'navigator')}" aria-label="${escapeHtml(TEXT.breadcrumbAria)}：${escapeHtml(pathLabel)}" title="${escapeHtml(pathLabel)}"><span class="designer-canvas-context-icon" aria-hidden="true">${designerIcon('layers')}</span><span class="designer-canvas-context-path">${escapeHtml(pathLabel)}</span><span class="designer-canvas-context-chevron" aria-hidden="true">${designerIcon('chevron-down')}</span></button>`;
+    const referenceAvailable = visibleCanvases.some((canvas) => canvas.display === 'page');
     const referenceLabel = this.#reference ? TEXT.referenceOnAria : TEXT.referenceOffAria;
-    const markup = `<div class="designer-canvas-tabs-list" role="tablist" aria-label="${TEXT.tabsAria}">
-      ${tab('', 'main', TEXT.mainCanvas, artboard === null)}
-      ${subCanvases.map((canvas) => tab(canvas.id, canvas.display, canvas.name, canvas.id === artboard)).join('')}
-    </div>
-    <button type="button" class="designer-control designer-button designer-icon-button designer-canvas-tabs-add" data-variant="ghost" data-artboard-create aria-haspopup="menu" aria-expanded="${String(this.#open)}" aria-label="${TEXT.createAria}" data-tip="${TEXT.createAria}">${designerIcon('plus')}</button>
-    ${
-      referenceAvailable
-        ? `<span class="designer-canvas-tabs-divider" aria-hidden="true"></span><button type="button" class="designer-control designer-button designer-canvas-tabs-reference" data-variant="ghost" data-artboard-reference aria-pressed="${String(this.#reference)}" aria-label="${referenceLabel}" data-tip="${referenceLabel}"><span aria-hidden="true">${designerIcon('layers')}</span><span>${TEXT.reference}</span></button>`
-        : ''
-    }`;
+    const markup = `${breadcrumb}
+      <span class="designer-canvas-tabs-divider" aria-hidden="true"></span>
+      <div class="designer-canvas-tabs-list" role="tablist" aria-label="${escapeHtml(TEXT.tabsAria)}">
+        ${tab('', 'main', TEXT.mainCanvas, artboard === null)}
+        ${visibleCanvases.map((canvas) => tab(canvas.id, canvas.display, canvas.name, canvas.id === artboard)).join('')}
+      </div>
+      <button type="button" class="designer-control designer-button designer-icon-button designer-canvas-tabs-add" data-variant="ghost" data-artboard-create aria-haspopup="menu" aria-expanded="${String(this.#open && this.#menuMode === 'create')}" aria-label="${escapeHtml(TEXT.createAria)}" data-tip="${escapeHtml(TEXT.createAria)}">${designerIcon('plus')}</button>
+      ${
+        referenceAvailable
+          ? `<span class="designer-canvas-tabs-divider" aria-hidden="true"></span><button type="button" class="designer-control designer-button designer-canvas-tabs-reference" data-variant="ghost" data-artboard-reference aria-pressed="${String(this.#reference)}" aria-label="${escapeHtml(referenceLabel)}" data-tip="${escapeHtml(referenceLabel)}"><span aria-hidden="true">${designerIcon('layers')}</span><span>${TEXT.reference}</span></button>`
+          : ''
+      }`;
     if (strip.dataset.markup !== markup) {
-      // innerHTML 会重建列表节点，滚动位置随之归零：切换画布时要先把位置接回来，
-      // 否则选中的标签一变，整条就被弹回最左。
       const scrollLeft = strip.querySelector<HTMLElement>('.designer-canvas-tabs-list')?.scrollLeft;
       strip.dataset.markup = markup;
       strip.innerHTML = markup;
@@ -649,7 +794,6 @@ export class DesignerArtboardController {
     }
     this.#syncTabOverflow();
   }
-
   #popupChange(
     popup: ScreenPopupCanvas,
     property: string | undefined,
@@ -689,11 +833,58 @@ export class DesignerArtboardController {
     const current = this.#current(id);
     if (context === undefined || document === undefined || current === undefined) return;
     if (current.display === display) return;
+    const retained = {
+      ...(current.scopeId === undefined ? {} : { scopeId: current.scopeId }),
+      ...(current.blueprint === undefined ? {} : { blueprint: current.blueprint }),
+    };
     const next: ScreenSubCanvas =
       display === 'page'
-        ? { id: current.id, name: current.name, display: 'page' }
-        : defaultPopup(current.id, current.name, document);
-    if (!this.#replace(next)) return;
+        ? { id: current.id, name: current.name, display: 'page', ...retained }
+        : { ...defaultPopup(current.id, current.name, document), ...retained };
+    const commands: ScreenDocumentCommand[] = [
+      {
+        type: 'replace-sub-canvases',
+        subCanvases: (document.subCanvases ?? []).map((canvas) =>
+          canvas.id === next.id ? next : canvas,
+        ),
+      },
+    ];
+    if (current.display === 'page' && display === 'popup') {
+      if (current.scopeId === undefined && document.startCanvasId === current.id) {
+        const fallback = (document.subCanvases ?? []).find(
+          (canvas) =>
+            canvas.id !== current.id && canvas.scopeId === undefined && canvas.display === 'page',
+        );
+        commands[0] = {
+          type: 'replace-sub-canvases',
+          subCanvases: (document.subCanvases ?? []).map((canvas) =>
+            canvas.id === next.id ? next : canvas,
+          ),
+          startCanvasId: fallback?.id ?? null,
+        };
+      } else if (current.scopeId !== undefined) {
+        const scope = document.canvasScopes?.find((candidate) => candidate.id === current.scopeId);
+        if (scope?.startCanvasId === current.id) {
+          const fallback = (document.subCanvases ?? []).find(
+            (canvas) =>
+              canvas.id !== current.id &&
+              canvas.scopeId === current.scopeId &&
+              canvas.display === 'page',
+          );
+          const nextScopes = (document.canvasScopes ?? []).map((candidate) => {
+            if (candidate.id !== current.scopeId) return candidate;
+            const { startCanvasId: _startCanvasId, ...rest } = candidate;
+            return fallback === undefined ? rest : { ...rest, startCanvasId: fallback.id };
+          });
+          commands.unshift({ type: 'replace-canvas-scopes', canvasScopes: nextScopes });
+        }
+      }
+    }
+    const result = context.execute({ commands });
+    if (!result.ok) {
+      context.reportDiagnostics(result.diagnostics);
+      return;
+    }
     let overflow = 0;
     if (next.display === 'popup') {
       for (const component of document.components) {
@@ -716,15 +907,24 @@ export class DesignerArtboardController {
     const document = context?.getDocument();
     const current = this.#current(id);
     if (context === undefined || document === undefined || current?.display !== 'page') return;
-    const result = context.execute({
-      commands: [
-        {
-          type: 'replace-sub-canvases',
-          subCanvases: document.subCanvases ?? [],
-          startCanvasId: current.id,
-        },
-      ],
-    });
+    const commands: ScreenDocumentCommand[] =
+      current.scopeId === undefined
+        ? [
+            {
+              type: 'replace-sub-canvases',
+              subCanvases: document.subCanvases ?? [],
+              startCanvasId: current.id,
+            },
+          ]
+        : [
+            {
+              type: 'replace-canvas-scopes',
+              canvasScopes: (document.canvasScopes ?? []).map((scope) =>
+                scope.id === current.scopeId ? { ...scope, startCanvasId: current.id } : scope,
+              ),
+            },
+          ];
+    const result = context.execute({ commands });
     if (!result.ok) {
       context.reportDiagnostics(result.diagnostics);
       return;
@@ -742,6 +942,7 @@ export class DesignerArtboardController {
       return;
     }
     context.fit();
+    this.#tabButton(artboard ?? '')?.focus();
   }
 
   #current(id?: string): ScreenSubCanvas | undefined {
@@ -767,8 +968,10 @@ export class DesignerArtboardController {
     const context = this.#context;
     const subCanvases = [...(context?.getDocument()?.subCanvases ?? [])];
     const index = subCanvases.findIndex((canvas) => canvas.id === id);
+    const current = subCanvases[index];
+    if (context === undefined || index === -1 || current === undefined) return;
     const next = index + delta;
-    if (context === undefined || index === -1 || next < 0 || next >= subCanvases.length) return;
+    if (next < 0 || next >= subCanvases.length) return;
     [subCanvases[index], subCanvases[next]] = [subCanvases[next]!, subCanvases[index]!];
     const result = context.execute({
       commands: [{ type: 'replace-sub-canvases', subCanvases }],
@@ -907,8 +1110,8 @@ export class DesignerArtboardController {
   }
 
   /** 菜单挂在工作区上：标签条在画布底部，所以贴「+」按钮向上展开。 */
-  #position(menu: HTMLElement): void {
-    const trigger = this.#strip?.querySelector<HTMLElement>('[data-artboard-create]');
+  #position(menu: HTMLElement, triggerSelector = '[data-artboard-create]'): void {
+    const trigger = this.#strip?.querySelector<HTMLElement>(triggerSelector);
     const host = this.#host;
     if (trigger == null || host === undefined) return;
     const triggerRect = trigger.getBoundingClientRect();
@@ -917,6 +1120,18 @@ export class DesignerArtboardController {
     menu.style.top = 'auto';
     menu.style.bottom = `${hostRect.bottom - triggerRect.top + 4}px`;
   }
+}
+
+function artboardNavigatorMarkup(document: ScreenDocument, active: DesignerArtboardId): string {
+  const mainSelected = active === null;
+  const main = `<button type="button" class="designer-control designer-button designer-menu-item designer-artboard-tree-canvas" data-artboard-navigate=""${mainSelected ? ' aria-current="page"' : ''}><span class="menu-item-icon" aria-hidden="true">${designerIcon(ICON.main)}</span><span class="menu-item-label">${TEXT.mainCanvas}</span><span class="designer-artboard-tree-kind">${TEXT.displayMain}</span></button>`;
+  const targets = (document.subCanvases ?? [])
+    .map((canvas) => {
+      const selected = canvas.id === active;
+      return `<button type="button" class="designer-control designer-button designer-menu-item designer-artboard-tree-canvas" data-artboard-navigate="${escapeHtml(canvas.id)}"${selected ? ' aria-current="page"' : ''}><span class="menu-item-icon" aria-hidden="true">${designerIcon(ICON[canvas.display])}</span><span class="menu-item-label">${escapeHtml(canvas.name)}</span><span class="designer-artboard-tree-kind">${canvas.display === 'page' ? TEXT.displayPage : TEXT.displayPopup}</span></button>`;
+    })
+    .join('');
+  return `<section class="designer-artboard-navigator" aria-label="${TEXT.navigatorTreeAria}"><h2 class="designer-artboard-navigator-title">${TEXT.navigatorTitle}</h2><div class="designer-artboard-tree designer-artboard-target-list">${main}${targets}</div></section>`;
 }
 
 function menuItem(
@@ -944,8 +1159,8 @@ function createMenuMarkup(): string {
 
 function subCanvasMenuMarkup(document: ScreenDocument, subCanvas: ScreenSubCanvas): string {
   const subCanvases = document.subCanvases ?? [];
-  const index = subCanvases.indexOf(subCanvas);
-  const isStart = resolveScreenStartPageId(document) === subCanvas.id;
+  const index = subCanvases.findIndex((canvas) => canvas.id === subCanvas.id);
+  const isStart = isDesignerStartPage(document, subCanvas);
   return [
     menuHeading(ICON[subCanvas.display], subCanvas.name),
     menuItem('rename', TEXT.rename, 'pencil', { kbd: 'F2' }),
@@ -964,6 +1179,24 @@ function subCanvasMenuMarkup(document: ScreenDocument, subCanvas: ScreenSubCanva
     MENU_SEPARATOR,
     menuItem('delete', TEXT.deleteSubCanvas, 'trash', { danger: true }),
   ].join('');
+}
+
+function isDesignerStartPage(document: ScreenDocument, canvas: ScreenSubCanvas): boolean {
+  if (canvas.display !== 'page') return false;
+  return canvas.scopeId === undefined
+    ? resolveScreenStartPageId(document) === canvas.id
+    : document.canvasScopes?.find((scope) => scope.id === canvas.scopeId)?.startCanvasId ===
+        canvas.id;
+}
+
+function uniqueId(base: string, used: ReadonlySet<string>): string {
+  const candidate = base.slice(0, 124);
+  if (!used.has(candidate)) return candidate;
+  for (let index = 2; ; index++) {
+    const suffix = `-${index}`;
+    const next = `${candidate.slice(0, 128 - suffix.length)}${suffix}`;
+    if (!used.has(next)) return next;
+  }
 }
 
 function defaultPopup(id: string, name: string, document: ScreenDocument): ScreenPopupCanvas {

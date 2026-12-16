@@ -132,15 +132,21 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) 24px;
   align-items: stretch;
-  margin-bottom: var(--designer-space-1);
+  margin-bottom: 0;
 }
 
-.blueprint-palette-item[draggable="true"] {
+.blueprint-palette-item[draggable="true"],
+.blueprint-palette-item [draggable="true"] {
   cursor: grab;
 }
 
-.blueprint-palette-item[draggable="true"]:active {
+.blueprint-palette-item[draggable="true"]:active,
+.blueprint-palette-item [draggable="true"]:active {
   cursor: grabbing;
+}
+
+.blueprint-palette-primary[draggable="true"] {
+  touch-action: none;
 }
 
 /* 「已放置」不铺底：它由行尾的定位图标与「已添加」芯片表达，一旦铺灰底就会和
@@ -168,7 +174,7 @@
   display: grid;
   grid-template-columns: 22px minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--designer-space-3);
+  gap: var(--designer-space-2);
   padding: var(--designer-space-1) var(--designer-space-3);
   text-align: left;
 }
@@ -181,31 +187,6 @@
 .blueprint-palette-primary:focus-visible,
 .blueprint-palette-action:focus-visible {
   outline: none;
-}
-
-.blueprint-palette-primary > span:nth-child(2) {
-  min-width: 0;
-  display: grid;
-  gap: 1px;
-}
-
-.blueprint-palette-primary strong,
-.blueprint-palette-primary small {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.blueprint-palette-primary strong {
-  color: var(--designer-text-primary);
-  font: var(--designer-font);
-  font-weight: 500;
-}
-
-.blueprint-palette-primary small {
-  color: var(--designer-text-muted);
-  font: var(--designer-font-small);
-  font-size: var(--designer-font-size-xs);
 }
 
 .blueprint-palette-primary em {
@@ -229,25 +210,6 @@
   font-size: var(--designer-font-size-xs);
   font-style: normal;
   white-space: nowrap;
-}
-
-.blueprint-palette-glyph {
-  display: inline-grid;
-  width: 22px;
-  height: 22px;
-  border-radius: var(--designer-radius-3);
-  background: var(--designer-surface-control);
-  box-shadow: inset 0 0 0 1px var(--designer-border-subtle);
-  color: var(--designer-text-secondary);
-  place-items: center;
-  transition:
-    background-color var(--designer-motion),
-    color var(--designer-motion);
-}
-
-.blueprint-palette-glyph svg {
-  width: 13px;
-  height: 13px;
 }
 
 .blueprint-palette-action svg,
@@ -767,6 +729,99 @@
   margin: 0;
 }
 
+/* 请求数据节点：数据源名称占满一行，避免检查器标签列挤压控件。参数统一收进卡片，
+   默认值与事件映射共享相同层级；只有参数内容不同，操作位置不漂移。 */
+.blueprint-request-data,
+.blueprint-request-parameters {
+  min-width: 0;
+  display: grid;
+  gap: var(--designer-space-3);
+}
+
+.blueprint-request-source > .designer-field {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--designer-space-2);
+  margin: 0;
+}
+
+.blueprint-request-source > .designer-field > .designer-field-label-text {
+  min-height: 0;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+}
+
+.blueprint-request-source .designer-field-control,
+.blueprint-request-source .designer-select {
+  width: 100%;
+  min-width: 0;
+}
+
+.blueprint-request-parameter {
+  min-width: 0;
+  display: grid;
+  gap: var(--designer-space-2);
+  padding: var(--designer-space-3);
+  border: 1px solid var(--designer-border-subtle);
+  border-radius: var(--designer-radius-3);
+  background: var(--designer-surface-control);
+}
+
+.blueprint-request-parameter-header {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--designer-space-2);
+  color: var(--designer-text-primary);
+  font: var(--designer-font-small);
+  font-weight: 600;
+}
+
+.blueprint-request-parameter-header > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.blueprint-request-parameter-header > .designer-button {
+  flex: 0 1 auto;
+  max-width: 100%;
+  margin-left: auto;
+  white-space: normal;
+  line-height: 1.3;
+}
+
+.blueprint-request-parameter-content,
+.blueprint-request-parameter-content > .blueprint-expression {
+  min-width: 0;
+  display: grid;
+}
+
+.blueprint-request-parameter-content > .blueprint-expression > .designer-field {
+  margin: 0;
+}
+
+.blueprint-request-parameter-default {
+  min-width: 0;
+  display: grid;
+  justify-items: start;
+  gap: var(--designer-space-2);
+}
+
+.blueprint-request-parameter-default > small {
+  color: var(--designer-text-muted);
+  font: var(--designer-font-small);
+  line-height: 1.5;
+}
+
+.blueprint-request-parameter-default > .designer-button {
+  max-width: 100%;
+  white-space: normal;
+  line-height: 1.35;
+  text-align: left;
+}
 /* 「运行」页的步数是中性计数；只有「问题」用告警红。 */
 .blueprint-inspector-mode em[data-tone="neutral"] {
   background: var(--designer-surface-control-active);
@@ -820,12 +875,6 @@
 .blueprint-palette-item,
 .blueprint-relation-item {
   grid-template-columns: minmax(0, 1fr);
-}
-
-.blueprint-palette-copy {
-  min-width: 0;
-  display: grid;
-  gap: 1px;
 }
 
 .blueprint-palette-state {

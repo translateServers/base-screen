@@ -144,33 +144,87 @@
 }
 
 .designer-blueprint-canvas .bp-simulation {
-  display: flex;
+  display: grid;
   flex: none;
-  align-items: flex-end;
-  gap: var(--designer-space-5);
-  padding: var(--designer-space-4) var(--designer-space-5);
-  background: var(--designer-surface-raised);
-  box-shadow: 0 -1px 0 var(--designer-border-subtle);
+  grid-template-columns: minmax(190px, 250px) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--designer-space-5) var(--designer-space-6);
+  box-sizing: border-box;
+  padding: var(--designer-space-5) var(--designer-space-6);
+  border-top: 1px solid var(--designer-border-subtle);
+  background: color-mix(in srgb, var(--designer-surface-raised) 96%, var(--designer-accent) 4%);
 }
 
 .designer-blueprint-canvas .bp-simulation .designer-field {
-  min-width: 200px;
+  min-width: 0;
+  gap: var(--designer-space-2);
+}
+
+.designer-blueprint-canvas .bp-simulation .designer-field-label {
+  color: var(--designer-text-muted);
+  font-size: var(--designer-font-size-xs);
+  font-weight: 550;
+  line-height: 1.2;
+}
+
+.designer-blueprint-canvas .bp-simulation-trigger {
+  width: 100%;
+  max-width: 250px;
 }
 
 .designer-blueprint-canvas .bp-simulation-payload {
-  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .designer-blueprint-canvas .bp-simulation-payload textarea {
+  box-sizing: border-box;
   width: 100%;
-  min-height: 34px;
+  min-height: 56px;
+  padding: var(--designer-space-4) var(--designer-space-5);
+  border-color: var(--designer-border-default);
+  border-radius: var(--designer-radius-3);
+  background: var(--designer-surface-control);
+  color: var(--designer-text-primary);
+  font-family: var(--designer-font-family-mono);
+  font-size: var(--designer-font-size-sm);
+  line-height: 1.45;
   resize: vertical;
-  font: var(--designer-font-numeric);
+  transition:
+    border-color var(--designer-motion),
+    box-shadow var(--designer-motion),
+    background-color var(--designer-motion);
+}
+
+.designer-blueprint-canvas .bp-simulation-payload textarea:hover {
+  border-color: var(--designer-border-strong);
+}
+
+.designer-blueprint-canvas .bp-simulation-payload textarea:focus-visible {
+  border-color: var(--designer-focus-ring);
+  outline: 0;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--designer-focus-ring) 24%, transparent);
 }
 
 .designer-blueprint-canvas .bp-simulation-actions {
   display: flex;
+  align-items: center;
   gap: var(--designer-space-2);
+  padding-bottom: 1px;
+}
+
+.designer-blueprint-canvas .bp-simulation-actions .designer-button {
+  min-height: 34px;
+  padding-inline: var(--designer-space-5);
+}
+
+.designer-blueprint-canvas .bp-simulation-message {
+  grid-column: 1 / -1;
+  min-height: 0;
+  font-size: var(--designer-font-size-xs);
+}
+
+.designer-blueprint-canvas .bp-simulation-message:empty {
+  display: none;
 }
 
 .designer-blueprint-canvas .bp-simulation-empty,
@@ -179,12 +233,63 @@
   color: var(--designer-text-muted);
 }
 
+.designer-blueprint-canvas .bp-simulation-empty {
+  grid-column: 1 / -1;
+  padding: var(--designer-space-2) 0;
+}
+
 .designer-blueprint-canvas .bp-toolbar::-webkit-scrollbar {
   display: none;
 }
 
 /* 窄画布（左右栏展开、窗口不宽）：带字按钮只留图标，校验状态只留图标，分组间距收紧。
    文字仍在 aria-label / data-tip 里。 */
+@container bp-canvas (width < 680px) {
+  .designer-blueprint-canvas .bp-simulation {
+    grid-template-columns: minmax(140px, 0.42fr) minmax(0, 1fr);
+    gap: var(--designer-space-4) var(--designer-space-5);
+    padding: var(--designer-space-4) var(--designer-space-5);
+  }
+
+  .designer-blueprint-canvas .bp-simulation-trigger {
+    max-width: none;
+  }
+
+  .designer-blueprint-canvas .bp-simulation-payload {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .designer-blueprint-canvas .bp-simulation-actions {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+  }
+}
+
+@container bp-canvas (width < 420px) {
+  .designer-blueprint-canvas .bp-simulation {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .designer-blueprint-canvas .bp-simulation-trigger,
+  .designer-blueprint-canvas .bp-simulation-payload,
+  .designer-blueprint-canvas .bp-simulation-actions,
+  .designer-blueprint-canvas .bp-simulation-message,
+  .designer-blueprint-canvas .bp-simulation-empty {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .designer-blueprint-canvas .bp-simulation-actions {
+    justify-self: stretch;
+  }
+
+  .designer-blueprint-canvas .bp-simulation-actions .designer-button {
+    flex: 1;
+  }
+}
+
 @container bp-canvas (width < 720px) {
   .designer-blueprint-canvas .bp-toolbar {
     gap: var(--designer-space-3);

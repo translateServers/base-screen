@@ -1,4 +1,5 @@
 import {
+  readScreenDocumentDataSources,
   readScreenBlueprintActionPort,
   readScreenBlueprintEdgeCategory,
   readScreenBlueprintEventPort,
@@ -8,6 +9,7 @@ import {
   type ScreenBlueprintCondition,
   type ScreenBlueprintEdge,
   type ScreenBlueprintNode,
+  type ScreenComponentNode,
   type ScreenDocument,
   screenBlueprintPortTrigger,
 } from '@base-screen/contracts';
@@ -130,6 +132,11 @@ export function buildDesignerBlueprintConnectionContext(
       ),
     isHostActionAvailable: (actionId) =>
       isDesignerBlueprintHostActionDeclared(runtimeContributions, actionId),
+    isRequestDataSourceAvailable: (dataSourceId) => {
+      if (dataSourceId === undefined) return false;
+      const source = readScreenDocumentDataSources(document).find((item) => item.id === dataSourceId);
+      return source?.source.kind === 'dataset' || source?.source.kind === 'host-resource';
+    },
     componentStateIds: (componentId) =>
       document.components
         .find((component) => component.id === componentId)
@@ -144,6 +151,10 @@ export interface DesignerBlueprintLibraryEntry {
   readonly name: string;
   readonly subtitle: string;
   readonly depth: number;
+  readonly childCount: number;
+  /** 可读物料名与分类：列表行与图层树共用同一类型图标 / 色相表现。 */
+  readonly materialName?: string;
+  readonly materialCategory?: string;
   readonly nodeId?: string;
   readonly eventCount: number;
 }
@@ -154,20 +165,79 @@ export function buildDesignerBlueprintComponentLibrary(
   runtimeContributions: BaseScreenRuntimeContributionIndex | undefined,
 ): readonly DesignerBlueprintLibraryEntry[] {
   const events = buildDesignerBlueprintEventOptions(document, catalog, runtimeContributions);
-  const depths = componentDepths(document);
-  return document.components.map((component) => {
+  return orderBlueprintComponents(document.components).map(({ component, depth, childCount }) => {
     const node = findComponentBlueprintNode(document.blueprint, component.id);
+    const manifest = catalog?.get(component.type)?.manifest;
     return {
       kind: 'component',
       entityId: component.id,
       name: component.name,
       subtitle: component.type,
-      depth: depths.get(component.id) ?? 0,
+      depth,
+      childCount,
+      materialName: manifest?.name ?? component.type,
+      ...(manifest?.category === undefined ? {} : { materialCategory: manifest.category }),
       ...(node === undefined ? {} : { nodeId: node.id }),
       eventCount: events.filter((event) => event.componentId === component.id && event.available)
         .length,
     };
   });
+}
+
+/**
+ * 组件库按图层树顺序输出：父级在前、子项紧随其后，同级与图层面板一致（zIndex 从高到低）。
+ * 编组时组壳总是追加在文档末尾，直接按 `components` 数组顺序列出会让带缩进的子项
+ * 跑到父级上方、组壳孤零零落在列表末尾。
+ */
+function orderBlueprintComponents(
+  components: readonly ScreenComponentNode[],
+): readonly {
+  readonly component: ScreenComponentNode;
+  readonly depth: number;
+  readonly childCount: number;
+}[] {
+  const byId = new Map(components.map((component) => [component.id, component]));
+  const order = new Map(components.map((component, index) => [component.id, index]));
+  const children = new Map<string, ScreenComponentNode[]>();
+  const roots: ScreenComponentNode[] = [];
+  for (const component of components) {
+    const parentId = component.parentId;
+    if (parentId !== null && parentId !== component.id && byId.has(parentId)) {
+      const siblings = children.get(parentId) ?? [];
+      siblings.push(component);
+      children.set(parentId, siblings);
+    } else {
+      roots.push(component);
+    }
+  }
+  const sorted = (siblings: readonly ScreenComponentNode[]): ScreenComponentNode[] =>
+    [...siblings].sort(
+      (left, right) => right.zIndex - left.zIndex || order.get(right.id)! - order.get(left.id)!,
+    );
+  const result: {
+    readonly component: ScreenComponentNode;
+    readonly depth: number;
+    readonly childCount: number;
+  }[] = [];
+  const visited = new Set<string>();
+  const visit = (siblings: readonly ScreenComponentNode[], depth: number): void => {
+    for (const component of sorted(siblings)) {
+      if (visited.has(component.id)) continue;
+      visited.add(component.id);
+      const childCount = children.get(component.id)?.length ?? 0;
+      result.push({ component, depth, childCount });
+      const nested = children.get(component.id);
+      if (nested !== undefined) visit(nested, depth + 1);
+    }
+  };
+  visit(roots, 0);
+  // 循环父链等非法文档不应让组件从列表里消失，未访问到的项按原顺序补在末尾。
+  for (const component of components) {
+    if (visited.has(component.id)) continue;
+    visited.add(component.id);
+    result.push({ component, depth: 0, childCount: 0 });
+  }
+  return result;
 }
 
 export function buildDesignerBlueprintVariableLibrary(
@@ -182,6 +252,7 @@ export function buildDesignerBlueprintVariableLibrary(
       name: variable.name,
       subtitle: text.variableKind[variable.type],
       depth: 0,
+      childCount: 0,
       ...(node === undefined ? {} : { nodeId: node.id }),
       eventCount: 1,
     };
@@ -205,6 +276,7 @@ export function buildDesignerBlueprintGraph(
   const components = new Map(document.components.map((component) => [component.id, component]));
   const variables = new Map(readDesignerVariableViews(document).map((view) => [view.id, view]));
   const subCanvases = new Map((document.subCanvases ?? []).map((canvas) => [canvas.id, canvas]));
+  const dataSources = new Map(readScreenDocumentDataSources(document).map((source) => [source.id, source]));
   const saved = new Map(blueprint.layout?.nodes.map((node) => [node.id, node] as const));
   const positions = autoLayout(blueprint.nodes, blueprint.edges);
   const connectedPorts = new Set<string>();
@@ -244,8 +316,26 @@ export function buildDesignerBlueprintGraph(
   const nodes: BaseScreenBlueprintCanvasNode[] = blueprint.nodes.map(
     (node): BaseScreenBlueprintCanvasNode => {
       const position = saved.get(node.id) ?? positions.get(node.id) ?? { x: ORIGIN, y: ORIGIN };
+      const requestSource =
+        node.kind === 'request-data' && node.dataSourceId !== undefined
+          ? dataSources.get(node.dataSourceId)
+          : undefined;
+      const availableRequestSource =
+        requestSource !== undefined &&
+        (requestSource.source.kind === 'dataset' || requestSource.source.kind === 'host-resource')
+          ? requestSource
+          : undefined;
+      const requestSourceAvailable = availableRequestSource !== undefined;
       const fixedInputs = SCREEN_BLUEPRINT_FIXED_INPUT_PORTS[node.kind].map((id) =>
-        port(node, 'in', id, TEXT.ports[id] ?? id),
+        port(
+          node,
+          'in',
+          id,
+          node.kind === 'request-data' && id === 'execute'
+            ? TEXT.ports.execute ?? '执行'
+            : TEXT.ports[id] ?? id,
+          node.kind !== 'request-data' || requestSourceAvailable,
+        ),
       );
       const fixedOutputs = SCREEN_BLUEPRINT_FIXED_OUTPUT_PORTS[node.kind].map((id) =>
         port(node, 'out', id, TEXT.ports[id] ?? id),
@@ -311,6 +401,22 @@ export function buildDesignerBlueprintGraph(
             ...(variable === undefined ? {} : { variableType: variable.type }),
           };
         }
+        case 'request-data':
+          return {
+            ...base,
+            title: TEXT.nodeKinds['request-data'],
+            subtitle: availableRequestSource?.name ?? TEXT.nodeKindHints['request-data'],
+            outputs: fixedOutputs,
+            inputs: fixedInputs,
+            ...(availableRequestSource === undefined
+              ? {}
+              : {
+                  dataSourceId: availableRequestSource.id,
+                  dataSourceName: availableRequestSource.name,
+                  dataSourceParameters: Object.keys(availableRequestSource.params).sort(),
+                }),
+            ...(node.parameters === undefined ? {} : { requestParameters: node.parameters }),
+          };
         case 'host': {
           const inputs: BaseScreenBlueprintCanvasPort[] = [];
           for (const used of usedPorts(node, 'in')) {
@@ -580,19 +686,4 @@ function autoLayout(
   return positions;
 }
 
-function componentDepths(document: ScreenDocument): ReadonlyMap<string, number> {
-  const byId = new Map(document.components.map((component) => [component.id, component] as const));
-  const depths = new Map<string, number>();
-  for (const component of document.components) {
-    let depth = 0;
-    let parentId = component.parentId;
-    const seen = new Set<string>([component.id]);
-    while (parentId !== null && !seen.has(parentId)) {
-      seen.add(parentId);
-      depth += 1;
-      parentId = byId.get(parentId)?.parentId ?? null;
-    }
-    depths.set(component.id, depth);
-  }
-  return depths;
-}
+

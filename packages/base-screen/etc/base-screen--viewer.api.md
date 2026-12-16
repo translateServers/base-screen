@@ -1305,6 +1305,20 @@ interface ScreenCanvasColorStop {
     readonly position: number;
 }
 
+// @public
+interface ScreenCanvasScope {
+    // (undocumented)
+    readonly blueprint?: ScreenBlueprint;
+    // (undocumented)
+    readonly canvas: ScreenCanvas;
+    // (undocumented)
+    readonly id: string;
+    // (undocumented)
+    readonly ownerComponentId: string;
+    // (undocumented)
+    readonly startCanvasId?: string;
+}
+
 // @public (undocumented)
 type ScreenComponentDataSource = ScreenStaticDataSource | ScreenDatasetDataSource | ScreenHostResourceDataSource | ScreenVariableDataSource;
 
@@ -1327,6 +1341,7 @@ interface ScreenComponentNode {
     readonly props: ScreenJsonObject;
     // (undocumented)
     readonly rotation: number;
+    readonly scopeId?: string;
     // (undocumented)
     readonly size: ScreenSize;
     readonly states?: ScreenComponentStates;
@@ -1614,6 +1629,7 @@ interface ScreenDocument {
     readonly blueprint: ScreenBlueprint;
     // (undocumented)
     readonly canvas: ScreenCanvas;
+    readonly canvasScopes?: readonly ScreenCanvasScope[];
     // (undocumented)
     readonly components: readonly ScreenComponentNode[];
     readonly dataSources?: readonly ScreenDataSource[];
@@ -2011,10 +2027,12 @@ type ScreenSubCanvas = ScreenPageCanvas | ScreenPopupCanvas;
 
 // @public (undocumented)
 interface ScreenSubCanvasBase {
+    readonly blueprint?: ScreenBlueprint;
     // (undocumented)
     readonly id: string;
     // (undocumented)
     readonly name: string;
+    readonly scopeId?: string;
 }
 
 // @public (undocumented)

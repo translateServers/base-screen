@@ -3,6 +3,7 @@ import {
   parseScreenJsonValue,
   SCREEN_BLUEPRINT_PORT_PATTERN,
   type ScreenBlueprintLayoutNode,
+  type ScreenBlueprintValueExpression,
   type ScreenBlueprintLayoutViewport,
   type ScreenParseResult,
 } from '@base-screen/contracts';
@@ -95,6 +96,7 @@ export function parseBaseScreenBlueprintCanvasCommand(
         lifecycle: [],
         timer: ['intervalSeconds'],
         condition: [],
+        'request-data': [],
       };
       const kind = typeof input.kind === 'string' ? input.kind : '';
       const extra = fields[kind];
@@ -144,7 +146,7 @@ export function parseBaseScreenBlueprintCanvasCommand(
       return success({
         ...base,
         type: 'insert-node',
-        kind: kind as 'host' | 'lifecycle' | 'condition' | 'main-canvas',
+        kind: kind as 'host' | 'lifecycle' | 'condition' | 'main-canvas' | 'request-data',
         ...at,
       });
     }
@@ -234,6 +236,29 @@ export function parseBaseScreenBlueprintCanvasCommand(
   }
 }
 
+function isValueExpression(value: unknown): value is ScreenBlueprintValueExpression {
+  if (!isRecord(value) || typeof value.kind !== 'string') return false;
+  switch (value.kind) {
+    case 'literal':
+      return Object.keys(value).every((key) => key === 'kind' || key === 'value') &&
+        'value' in value && parseScreenJsonValue(value.value).ok;
+    case 'event-payload':
+      return Object.keys(value).every((key) => key === 'kind' || key === 'path') &&
+        Array.isArray(value.path) && value.path.length <= 64 && value.path.every((part) => isBoundedString(part, 128));
+    case 'variable':
+      return Object.keys(value).every((key) => key === 'kind' || key === 'variableId') && isIdentifier(value.variableId);
+    case 'array':
+      return Object.keys(value).every((key) => key === 'kind' || key === 'items') &&
+        Array.isArray(value.items) && value.items.length <= 256 && value.items.every(isValueExpression);
+    case 'object':
+      return Object.keys(value).every((key) => key === 'kind' || key === 'properties') &&
+        isRecord(value.properties) && Object.keys(value.properties).length <= 256 &&
+        Object.values(value.properties).every(isValueExpression);
+    default:
+      return false;
+  }
+}
+
 const PORT_PATTERN = new RegExp(SCREEN_BLUEPRINT_PORT_PATTERN);
 const MAX_SELECTION_IDS = 4096;
 
@@ -288,6 +313,17 @@ function parseNodeUpdate(input: unknown): BaseScreenBlueprintCanvasNodeUpdate | 
     return typeof input.enabled === 'boolean'
       ? { type: 'enabled', enabled: input.enabled }
       : undefined;
+  }
+  if (input.type === 'request-data') {
+    if (firstUnknownField(input, new Set(['type', 'dataSourceId', 'parameters'])) !== undefined) return undefined;
+    if (input.dataSourceId !== null && !isIdentifier(input.dataSourceId)) return undefined;
+    if (!isRecord(input.parameters) || Object.keys(input.parameters).length > 256) return undefined;
+    const parameters: Record<string, ScreenBlueprintValueExpression> = {};
+    for (const [name, expression] of Object.entries(input.parameters)) {
+      if (!isBoundedString(name, 128) || !isValueExpression(expression)) return undefined;
+      parameters[name] = expression;
+    }
+    return { type: 'request-data', dataSourceId: input.dataSourceId, parameters };
   }
   return undefined;
 }

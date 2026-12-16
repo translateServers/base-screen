@@ -1,4 +1,4 @@
-import type { ScreenDocument } from '@base-screen/contracts';
+import { parseScreenDocument, type ScreenDocument } from '@base-screen/contracts';
 import type { ScreenDocumentCommand } from '@base-screen/core';
 import type {
   BaseScreenMaterialCatalog,
@@ -15,6 +15,7 @@ import {
   type BaseScreenBlueprintCanvasState,
   EMPTY_BLUEPRINT_CANVAS_SELECTION,
 } from '../../../../src/common/operations/blueprint/designer-blueprint-protocol.js';
+import { projectDesignerBlueprintDocument } from '../../../../src/common/session/designer-artboard.js';
 import { DESIGNER_UI_TEXT } from '../../../../src/common/ui-text/designer-ui-text.js';
 
 function component(id: string, index: number): ScreenDocument['components'][number] {
@@ -181,6 +182,51 @@ describe('Blueprint canvas state bridge', () => {
     const state = test.send({ type: 'ready' });
     expect(state?.lastCommand).toMatchObject({ status: 'accepted', diagnostics: [] });
     expect(test.diagnostics).not.toHaveBeenCalled();
+  });
+
+  it('commits a component from the active artboard without validating unrelated projected blueprints', () => {
+    const document: ScreenDocument = {
+      canvas: { width: 100, height: 100, backgroundColor: '#000000' },
+      components: [
+        { ...component('active', 0), canvasId: 'active-page' },
+        { ...component('other', 1), canvasId: 'other-page' },
+      ],
+      variables: [],
+      blueprint: { nodes: [], edges: [] },
+      subCanvases: [
+        { id: 'active-page', name: 'Active', display: 'page', blueprint: { nodes: [], edges: [] } },
+        {
+          id: 'other-page',
+          name: 'Other',
+          display: 'page',
+          blueprint: {
+            nodes: [{ kind: 'component', id: 'other-node', componentId: 'other' }],
+            edges: [],
+          },
+        },
+      ],
+    };
+    const projected = projectDesignerBlueprintDocument(document, 'active-page');
+
+    // 蓝图工作台投影只包含当前画板的组件；其它画板的蓝图仍引用其各自组件，
+    // 因而它不是可以独立做整文档校验的 canonical document。
+    expect(parseScreenDocument(projected).ok).toBe(false);
+
+    const test = harness(projected);
+    const state = test.send({
+      type: 'insert-node',
+      kind: 'component',
+      componentId: 'active',
+    });
+
+    expect(test.executeCommand).toHaveBeenCalledWith({
+      type: 'replace-blueprint',
+      blueprint: expect.objectContaining({
+        nodes: [expect.objectContaining({ kind: 'component', componentId: 'active' })],
+      }),
+    });
+    expect(state?.lastCommand).toMatchObject({ status: 'accepted', diagnostics: [] });
+    expect(test.selection.nodes).toEqual(['component:active']);
   });
 
   it('rejects stale writes but lets selection through, and deduplicates command ids', () => {

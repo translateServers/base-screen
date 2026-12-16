@@ -16,6 +16,7 @@ import {
   DESIGNER_BLUEPRINT_NODE_ROW_HEIGHT,
 } from '../../../../src/common/operations/blueprint/designer-blueprint-geometry.js';
 import {
+  buildDesignerBlueprintComponentLibrary,
   buildDesignerBlueprintConnectionContext,
   buildDesignerBlueprintGraph,
   buildDesignerBlueprintSimulationTriggers,
@@ -138,6 +139,57 @@ describe('Blueprint graph operations', () => {
         componentId: 'ghost',
       }),
     ).toBeNull();
+  });
+
+  it('requires a configured request source before connecting the execute input', () => {
+    let blueprint = seeded();
+    const inserted = insertDesignerBlueprintNode(withBlueprint(blueprint), { kind: 'request-data' });
+    if (inserted === null) throw new Error('request node insert failed');
+    blueprint = mustParse(inserted.blueprint);
+    const nodeId = inserted.nodeId;
+    expect(
+      connectDesignerBlueprintPorts(
+        blueprint,
+        { node: 'component:source', port: 'event:click' },
+        { node: nodeId, port: 'execute' },
+        context,
+      ),
+    ).toEqual({ ok: false, reason: 'unavailable' });
+
+    const configuredDocument: ScreenDocument = {
+      ...base,
+      dataSources: [
+        {
+          id: 'alert-detail',
+          name: 'Alert detail',
+          source: { kind: 'dataset', datasetId: 'alert-detail' },
+          params: { alertId: { kind: 'inline', value: 'ALT-001' } },
+        },
+      ],
+    };
+    const configuredNode = updateDesignerBlueprintNode(blueprint, nodeId, {
+      type: 'request-data',
+      dataSourceId: 'alert-detail',
+      parameters: {},
+    });
+    if (configuredNode === null) throw new Error('request node update failed');
+    const configuredContext = buildDesignerBlueprintConnectionContext(
+      configuredDocument,
+      catalog,
+      runtime,
+    );
+    const connected = connectDesignerBlueprintPorts(
+      configuredNode,
+      { node: 'component:source', port: 'event:click' },
+      { node: nodeId, port: 'execute' },
+      configuredContext,
+    );
+    expect(connected.ok).toBe(true);
+    if (connected.ok) {
+      expect(
+        parseScreenDocument({ ...configuredDocument, blueprint: connected.blueprint }).ok,
+      ).toBe(true);
+    }
   });
 
   it('connects ports with default fields and rejects invalid, duplicate and cyclic edges', () => {
@@ -432,5 +484,49 @@ describe('Blueprint canvas projection', () => {
       ['action:missing', false],
     ]);
     expect(graph.edges[0]?.category).toBe('exit');
+  });
+
+  it('lists grouped components in layer-tree order with the group shell before its children', () => {
+    const component = (
+      id: string,
+      parentId: string | null,
+      zIndex: number,
+      type = 'base.button',
+    ) => ({
+      id,
+      type,
+      name: id,
+      parentId,
+      position: { x: 0, y: 0 },
+      size: { width: 10, height: 10 },
+      rotation: 0,
+      zIndex,
+      status: { locked: false, hidden: false },
+      props: {},
+      style: {},
+      dataSource: null,
+    });
+    const document: ScreenDocument = {
+      ...base,
+      // 与编组事务产生的形态一致：组壳追加在文档末尾，子组件保留在原位置。
+      components: [
+        component('child-low', 'group', 1),
+        component('child-high', 'group', 3),
+        component('standalone', null, 5),
+        component('group', null, 10, 'base.container'),
+      ],
+      blueprint: {
+        nodes: [{ kind: 'component', id: 'component:child-low', componentId: 'child-low' }],
+        edges: [],
+      },
+    };
+    const entries = buildDesignerBlueprintComponentLibrary(document, catalog, runtime);
+    expect(entries.map((entry) => [entry.entityId, entry.depth, entry.nodeId ?? null])).toEqual([
+      ['group', 0, null],
+      ['child-high', 1, null],
+      ['child-low', 1, 'component:child-low'],
+      ['standalone', 0, null],
+    ]);
+    expect(entries.map((entry) => entry.childCount)).toEqual([2, 0, 0, 0]);
   });
 });

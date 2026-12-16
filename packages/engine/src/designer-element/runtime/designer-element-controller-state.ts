@@ -50,10 +50,27 @@ import {
   BASE_SCREEN_PROJECT_STATE_CHANGE_EVENT,
   type BaseScreenProjectStateChangeEventDetail,
 } from '../../common/project/project-controller.js';
+import { readDesignerArtboardPath } from '../../common/session/designer-artboard.js';
 import { DesignerSession } from '../../common/session/designer-session.js';
-import { designerDiagnosticSummary } from '../../common/ui-text/designer-ui-text.js';
+import {
+  DESIGNER_UI_TEXT,
+  designerDiagnosticSummary,
+} from '../../common/ui-text/designer-ui-text.js';
 import { getDesignerGeometryDocument } from './designer-element-geometry.js';
 import type { DesignerElementHost, DesignerElementState } from './designer-element-state.js';
+
+function renderBlueprintScopeBadge(
+  element: DesignerElementHost,
+  state: DesignerElementState,
+): void {
+  const badge = element.shadowRoot?.querySelector<HTMLElement>('[data-blueprint-scope-badge]');
+  const document = state.session.fullDocument;
+  if (badge === null || badge === undefined || document === undefined) return;
+  const path = readDesignerArtboardPath(document, state.session.artboard)
+    .map((item) => item.name)
+    .join(' / ');
+  badge.textContent = DESIGNER_UI_TEXT.artboard.blueprintScope(path);
+}
 
 export function initializeDesignerElementControllers(
   element: DesignerElementHost,
@@ -80,9 +97,9 @@ export function initializeDesignerElementControllers(
         }),
       ),
     emitDiagnostics: (diagnostics) => state.runtime.emitDiagnostics(element, diagnostics),
-    applyCanvasEffects: (effects, variables) => {
-      state.popupPreviewController.apply(effects, variables);
-      state.pagePreviewController.apply(effects);
+    applyCanvasEffects: (effects, variables, scopeId) => {
+      state.popupPreviewController.apply(effects, variables, scopeId);
+      state.pagePreviewController.apply(effects, scopeId);
     },
     resetPopups: () => state.popupPreviewController.reset(),
   });
@@ -112,7 +129,8 @@ export function initializeDesignerElementControllers(
     getRendererKey: () => state.catalog,
     getDocument: () => state.session.fullDocument,
     isEnabled: () => state.workbenchController.nativeEventsEnabled && !isPopupArtboard(state),
-    onMaterialEvent: (event) => state.runtime.forwardNativeMaterialEvent(element, event),
+    onMaterialEvent: (event, scopeId) =>
+      state.runtime.forwardNativeMaterialEvent(element, event, scopeId),
     onPopupChange: (change) => state.canvasRuntimeController.handleCanvasChange(change),
   });
   state.topbarController = new DesignerTopbarController({
@@ -144,6 +162,7 @@ export function initializeDesignerElementControllers(
       state.documentGeneration++;
       state.blueprintWorkbenchController.dispatchState();
       state.artboardController.render();
+      renderBlueprintScopeBadge(element, state);
       state.referenceLayerController.sync();
       // 文档提交/撤销/重做/替换都不经 renderInteraction，面板必须在这里也拿到新快照。
       state.runtime.syncDesignerPluginPanels(element);
@@ -182,6 +201,7 @@ export function initializeDesignerElementControllers(
       element.toggleAttribute('data-artboard-popup', isPopupArtboard(state));
       element.toggleAttribute('data-artboard-sub', artboard !== null);
       state.runtime.renderControls(element);
+      renderBlueprintScopeBadge(element, state);
       element.dispatchEvent(
         new CustomEvent('base-screen-artboard-change', {
           bubbles: true,
@@ -192,6 +212,7 @@ export function initializeDesignerElementControllers(
     },
     onReady: ({ projectId, revision }) => {
       state.runtime.resetSessionSurfaces(element);
+      renderBlueprintScopeBadge(element, state);
       state.lastSavedAt = Date.now();
       state.runtime.renderTopbarSaveStatus(element);
       element.dispatchEvent(
@@ -415,7 +436,15 @@ export function initializeDesignerElementControllers(
     },
     getStartPageId: () => {
       const document = state.session.fullDocument;
-      return document === undefined ? null : resolveScreenStartPageId(document);
+      if (document === undefined) return null;
+      const artboard = state.session.artboard;
+      const scopeId =
+        artboard === null
+          ? undefined
+          : document.subCanvases?.find((canvas) => canvas.id === artboard)?.scopeId;
+      return scopeId === undefined
+        ? resolveScreenStartPageId(document)
+        : (document.canvasScopes?.find((scope) => scope.id === scopeId)?.startCanvasId ?? null);
     },
     getMaterialLibraryItems: () => state.resolvedMaterialLibraryItems,
     getMaterialLibraryGrouping: () => state.materialLibraryGrouping,
@@ -494,6 +523,17 @@ export function initializeDesignerElementControllers(
   });
   state.viewportController = new DesignerViewportController({
     getDocument: () => state.session.document,
+    getComponentCenter: (componentId) => {
+      const component = getDesignerGeometryDocument(state)?.components.find(
+        (item) => item.id === componentId,
+      );
+      return component === undefined
+        ? undefined
+        : {
+            x: component.position.x + component.size.width / 2,
+            y: component.position.y + component.size.height / 2,
+          };
+    },
     onBlur: () => {
       state.runtime.cancelGesture(element);
       state.workbenchController.cancelTransientState();
@@ -506,6 +546,7 @@ export function initializeDesignerElementControllers(
       state.workbenchController.renderCanvasPrecision();
       state.coordinateEntryController.sync();
       state.sizeEntryController.sync();
+      state.runtime.renderOffscreenIndicator(element);
     },
   });
   state.workbenchController = new DesignerWorkbenchController({
@@ -529,7 +570,7 @@ export function initializeDesignerElementControllers(
   });
   state.blueprintWorkbenchController = new DesignerBlueprintWorkbenchController({
     getHost: () => element,
-    getDocument: () => state.session.document,
+    getDocument: () => state.session.blueprintDocument,
     getCatalog: () => state.catalog,
     getRuntimeContributions: () => state.runtimeContributions,
     getDocumentRevision: () => state.documentGeneration,
