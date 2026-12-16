@@ -440,3 +440,100 @@ describe('DesignerGestureController listener pairing', () => {
     expect(removed).toHaveLength(13);
   });
 });
+
+describe('DesignerGestureController viewport background pan', () => {
+  function setup(options: { readonly handActive?: boolean } = {}) {
+    vi.stubGlobal('Element', FakeElement);
+    vi.stubGlobal('HTMLElement', FakeElement);
+    const canvas = createCanvas();
+    const viewport = createViewport();
+    const panBy = vi.fn();
+    const reduceSelection = vi.fn();
+    const setPanning = vi.fn();
+    const focusViewport = vi.fn();
+    const controller = new DesignerGestureController({
+      getActiveTool: () => (options.handActive === true ? 'hand' : 'select'),
+      getCatalog: catalog,
+      getDocument: document,
+      getInteraction: () => ({
+        selectedComponentIds: ['rectangle-1'],
+        focusedComponentId: 'rectangle-1',
+      }),
+      getToolMaterialTypes: () => undefined,
+      getViewport: () => ({ zoom: 1, offset: { x: 0, y: 0 } }),
+      isHandActive: () => options.handActive === true,
+      panBy,
+      reduceSelection,
+      renderSelection: () => undefined,
+      reportTransaction: () => undefined,
+      snapCanvasSelection: (_bounds, translation) => translation,
+      snapCanvasPoint: (point) => point,
+      zoomBy: () => undefined,
+      setPanning,
+      focusViewport,
+    });
+    controller.connect(canvas.canvas);
+    controller.connectViewport(viewport.viewport);
+    return { controller, viewport, panBy, reduceSelection, setPanning, focusViewport };
+  }
+
+  it('pans from the viewport background when the hand tool is active, keeping the selection', () => {
+    const { controller, viewport, panBy, reduceSelection, setPanning, focusViewport } = setup({
+      handActive: true,
+    });
+
+    viewport.dispatch('pointerdown', {
+      pointerId: 1,
+      clientX: 100,
+      clientY: 100,
+      preventDefault: () => undefined,
+      target: viewport.viewport,
+    } as unknown as PointerEvent);
+    expect(setPanning).toHaveBeenCalledWith(true);
+    expect(focusViewport).toHaveBeenCalled();
+    expect(controller.active).toBe(true);
+
+    viewport.dispatch('pointermove', {
+      pointerId: 1,
+      clientX: 130,
+      clientY: 120,
+      target: viewport.viewport,
+    } as unknown as PointerEvent);
+    expect(panBy).toHaveBeenCalledWith({ x: 30, y: 20 });
+
+    viewport.dispatch('pointerup', {
+      pointerId: 1,
+      clientX: 130,
+      clientY: 120,
+      target: viewport.viewport,
+    } as unknown as PointerEvent);
+    expect(setPanning).toHaveBeenLastCalledWith(false);
+    expect(controller.active).toBe(false);
+    expect(reduceSelection).not.toHaveBeenCalled();
+  });
+
+  it('leaves interactive controls layered on the viewport to themselves while panning is active', () => {
+    const { controller, viewport, panBy, reduceSelection, setPanning } = setup({
+      handActive: true,
+    });
+    const arrow = new FakeElement();
+    arrow.matches['[data-offscreen-arrow]'] = arrow;
+    const field = new FakeElement();
+    field.matches['form, button, input, textarea, select'] = field;
+
+    for (const target of [arrow, field]) {
+      viewport.dispatch('pointerdown', {
+        pointerId: 1,
+        clientX: 100,
+        clientY: 100,
+        preventDefault: () => undefined,
+        target,
+      } as unknown as PointerEvent);
+    }
+
+    expect(controller.active).toBe(false);
+    expect(setPanning).not.toHaveBeenCalled();
+    expect(panBy).not.toHaveBeenCalled();
+    expect(reduceSelection).not.toHaveBeenCalled();
+  });
+});

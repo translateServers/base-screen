@@ -142,6 +142,8 @@ export interface DesignerElementState {
   canvas: HTMLDivElement | undefined;
   viewportElement: HTMLDivElement | undefined;
   selection: HTMLDivElement | undefined;
+  /** 画布边缘的离屏方向箭头：选中目标不在当前视窗内时出现，点击平移到目标。 */
+  offscreenArrow: HTMLButtonElement | undefined;
   properties: HTMLDivElement | undefined;
   dataPanel: HTMLDivElement | undefined;
   interactionPanel: HTMLDivElement | undefined;

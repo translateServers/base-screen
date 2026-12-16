@@ -5,6 +5,7 @@ import {
   type ScreenJsonValue,
   type ScreenParseResult,
 } from '@base-screen/contracts';
+import { getScreenComponentBounds } from '@base-screen/core';
 import {
   type BaseScreenCanvasChange,
   type BaseScreenMaterialEvent,
@@ -13,6 +14,10 @@ import {
 } from '@base-screen/renderer';
 import { renderDesignerInteractionPanel } from '../../browser/dom/designer-interaction-dom.js';
 import { renderDesignerLeftPanelGroups } from '../../browser/dom/designer-left-panel-groups-dom.js';
+import {
+  type DesignerOffscreenIndicatorInput,
+  renderDesignerOffscreenIndicator,
+} from '../../browser/dom/designer-offscreen-indicator-dom.js';
 import { renderDesignerSelection } from '../../browser/dom/designer-selection-dom.js';
 import {
   createDesignerWorkspace,
@@ -23,6 +28,10 @@ import {
   adoptDesignerStyleSheets,
   createDesignerStyle,
 } from '../../browser/styles/designer-style.js';
+import {
+  designerCanvasPointToClientPoint,
+  getDesignerCanvasBounds,
+} from '../../browser/viewport/designer-canvas-coordinates.js';
 import {
   BASE_SCREEN_MATERIAL_LIBRARY_ACTION_EVENT,
   type BaseScreenMaterialLibraryAction,
@@ -79,6 +88,8 @@ export function initialize(element: DesignerElementHost): void {
   elementState.viewportElement = shadow.querySelector<HTMLDivElement>('[data-viewport]')!;
   elementState.canvas = shadow.querySelector<HTMLDivElement>('[data-canvas]')!;
   elementState.selection = shadow.querySelector<HTMLDivElement>('[data-selection]')!;
+  elementState.offscreenArrow =
+    shadow.querySelector<HTMLButtonElement>('[data-offscreen-arrow]') ?? undefined;
   elementState.properties = shadow.querySelector<HTMLDivElement>('[data-properties]')!;
   elementState.dataPanel = shadow.querySelector<HTMLDivElement>('[data-inspector-pane="data"]')!;
   elementState.interactionPanel = shadow.querySelector<HTMLDivElement>(
@@ -370,6 +381,7 @@ export function renderInteraction(element: DesignerElementHost): void {
   if (elementState.statusFeedback !== undefined) elementState.statusFeedback.textContent = '';
   elementState.panelController.captureInspectorGroupPreferences(element.shadowRoot);
   elementState.runtime.renderSelection(element);
+  elementState.runtime.renderOffscreenIndicator(element);
   elementState.coordinateEntryController.sync();
   elementState.sizeEntryController.sync();
   elementState.runtime.renderProperties(element);
@@ -454,6 +466,66 @@ export function renderSelection(element: DesignerElementHost): void {
     elementState.session.interaction.selectedComponentIds,
     elementState.catalog,
   );
+}
+
+/**
+ * 选中目标完全在可见画布区域之外时，在视窗边缘画一个指向目标的箭头。
+ * 目标真正可见时隐藏；多选只跟随焦点组件。点击箭头由 viewport 控制器带到目标。
+ */
+export function renderOffscreenIndicator(element: DesignerElementHost): void {
+  const elementState = getDesignerElementState(element);
+
+  renderDesignerOffscreenIndicator(
+    elementState.offscreenArrow,
+    offscreenIndicatorInput(elementState),
+  );
+}
+
+function offscreenIndicatorInput(
+  elementState: DesignerElementState,
+): DesignerOffscreenIndicatorInput | undefined {
+  const interaction = elementState.session.interaction;
+  const componentId =
+    interaction.focusedComponentId ??
+    (interaction.selectedComponentIds.length === 1
+      ? interaction.selectedComponentIds[0]
+      : undefined);
+  const viewport = elementState.viewportElement;
+  const canvas = elementState.canvas;
+  if (componentId === undefined || viewport === undefined || canvas === undefined) {
+    return undefined;
+  }
+  const component = getDesignerGeometryDocument(elementState)?.components.find(
+    (item) => item.id === componentId,
+  );
+  const visible = elementState.viewportController.visibleCanvasBounds();
+  if (component === undefined || visible === undefined) return undefined;
+  const bounds = getScreenComponentBounds(component);
+  const intersects =
+    bounds.right > visible.left &&
+    bounds.left < visible.right &&
+    bounds.bottom > visible.top &&
+    bounds.top < visible.bottom;
+  if (intersects) return undefined;
+  const view = viewport.getBoundingClientRect();
+  if (!(view.width > 0 && view.height > 0)) return undefined;
+  const zoom = elementState.viewportController.state.zoom;
+  // getBoundingClientRect 已包含画布平移，这里只做缩放换算；绝对定位的箭头以视口
+  // 内边距盒为坐标系，所以再扣除视口矩形与自身边框。
+  const center = designerCanvasPointToClientPoint(
+    { x: (bounds.left + bounds.right) / 2, y: (bounds.top + bounds.bottom) / 2 },
+    getDesignerCanvasBounds(canvas),
+    zoom,
+  );
+  return {
+    componentId: component.id,
+    componentName: component.name,
+    target: {
+      x: center.clientX - (view.left + viewport.clientLeft),
+      y: center.clientY - (view.top + viewport.clientTop),
+    },
+    viewport: { width: viewport.clientWidth, height: viewport.clientHeight },
+  };
 }
 
 export function renderControls(element: DesignerElementHost): void {
@@ -696,8 +768,9 @@ export function applyNativeEvents(element: DesignerElementHost, enabled: boolean
 export function forwardNativeMaterialEvent(
   element: DesignerElementHost,
   event: BaseScreenMaterialEvent,
+  scopeId?: string,
 ): void {
-  getDesignerElementState(element).canvasRuntimeController.handleMaterialEvent(event);
+  getDesignerElementState(element).canvasRuntimeController.handleMaterialEvent(event, scopeId);
   element.dispatchEvent(
     new CustomEvent<BaseScreenMaterialEvent>('base-screen-material-event', {
       bubbles: true,

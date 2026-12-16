@@ -172,14 +172,7 @@ export class DesignerGestureController {
     event.preventDefault();
     this.callbacks.focusViewport?.();
     if (this.callbacks.isHandActive()) {
-      event.preventDefault();
-      this.#environment.capturePointer(event.pointerId);
-      this.#pan = {
-        pointerId: event.pointerId,
-        startClientX: event.clientX,
-        startClientY: event.clientY,
-      };
-      this.callbacks.setPanning?.(true);
+      this.startPan(event);
       return;
     }
     if (this.callbacks.getActiveTool() === 'zoom') {
@@ -411,12 +404,29 @@ export class DesignerGestureController {
       !(target instanceof Element) ||
       canvas === undefined ||
       canvas.contains(target) ||
-      this.callbacks.getInteraction().selectedComponentIds.length === 0
+      isViewportControl(target)
     ) {
       return;
     }
+    if (this.callbacks.isHandActive()) {
+      this.startPan(event);
+      return;
+    }
+    if (this.callbacks.getInteraction().selectedComponentIds.length === 0) return;
     this.#groupEditing.clear();
     this.callbacks.reduceSelection({ type: 'clear-selection' });
+  }
+
+  private startPan(event: PointerEvent): void {
+    event.preventDefault();
+    this.callbacks.focusViewport?.();
+    this.#environment.capturePointer(event.pointerId);
+    this.#pan = {
+      pointerId: event.pointerId,
+      startClientX: event.clientX,
+      startClientY: event.clientY,
+    };
+    this.callbacks.setPanning?.(true);
   }
 
   private isCanvasEvent(event: Event): boolean {
@@ -438,4 +448,12 @@ export class DesignerGestureController {
 
 function isPrimaryPointer(event: PointerEvent): boolean {
   return event.button === undefined || event.button === 0;
+}
+
+/** 叠在视窗上的独立控件（离屏箭头、坐标/尺寸输入）优先消费指针，不触发平移或清选区。 */
+function isViewportControl(target: Element): boolean {
+  return (
+    target.closest('[data-offscreen-arrow]') !== null ||
+    target.closest('form, button, input, textarea, select') !== null
+  );
 }

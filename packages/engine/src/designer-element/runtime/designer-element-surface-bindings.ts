@@ -51,6 +51,7 @@ export function initializeDesignerElementSurfaceBindings(
       (target) => state.integrationController.onClick(target as Element),
       (target) => state.variablesController.onClick(target as Element),
       (target) => state.workbenchController.onClick(target as Element),
+      (target) => state.viewportController.onClick(target as Element),
       (_target, event) => state.layersController.onClick(event as MouseEvent),
       (_target, event) => {
         state.panelController.onClick(event as MouseEvent);
@@ -188,6 +189,7 @@ export function initializeDesignerElementSurfaceBindings(
     pointerDownCapture: (target, event) =>
       state.intentChoiceController.onPointerDown(target, event),
     pointerDown: (_target, event) => {
+      state.layersController.onPointerDown(event as PointerEvent);
       state.panelController.onPointerDown(event as PointerEvent);
       state.workbenchController.onPointerDown(event as PointerEvent);
       return true;

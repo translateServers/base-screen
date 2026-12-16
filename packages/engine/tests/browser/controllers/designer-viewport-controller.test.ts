@@ -121,6 +121,72 @@ describe('DesignerViewportController zoom anchor', () => {
   });
 });
 
+describe('DesignerViewportController smooth pan', () => {
+  function stubAnimationFrames() {
+    let id = 0;
+    const pending = new Map<number, FrameRequestCallback>();
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      id += 1;
+      pending.set(id, callback);
+      return id;
+    });
+    vi.stubGlobal('cancelAnimationFrame', (frame: number) => {
+      pending.delete(frame);
+    });
+    return {
+      size: () => pending.size,
+      run: (time: number) => {
+        const callbacks = [...pending.values()];
+        pending.clear();
+        for (const callback of callbacks) callback(time);
+      },
+    };
+  }
+
+  function restoreAnimationFrames(): void {
+    vi.stubGlobal('requestAnimationFrame', undefined);
+    vi.stubGlobal('cancelAnimationFrame', undefined);
+  }
+
+  it('eases centerOn into place and lands on the instant offset', () => {
+    const frames = stubAnimationFrames();
+    try {
+      const { controller } = createController();
+      const { canvas } = connectCanvas(controller, 800, 600);
+
+      controller.centerOn({ x: 100, y: 50 });
+      expect(frames.size()).toBe(1);
+      // 只排了首帧：连接时的初始变换还留在原地，没有直接跳到终点。
+      expect(canvas.style.transform).toBe('translate(0px, 0px) scale(1)');
+
+      frames.run(0);
+      expect(canvas.style.transform).not.toBe('translate(270px, 220px) scale(1)');
+
+      frames.run(400);
+      expect(canvas.style.transform).toBe('translate(270px, 220px) scale(1)');
+      expect(frames.size()).toBe(0);
+    } finally {
+      restoreAnimationFrames();
+    }
+  });
+
+  it('cancels the running animation on manual pan', () => {
+    const frames = stubAnimationFrames();
+    try {
+      const { controller } = createController();
+      connectCanvas(controller, 800, 600);
+
+      controller.centerOn({ x: 100, y: 50 });
+      frames.run(0);
+      controller.panBy({ x: -10, y: 0 });
+
+      expect(frames.size()).toBe(0);
+    } finally {
+      restoreAnimationFrames();
+    }
+  });
+});
+
 describe('DesignerViewportController focus', () => {
   it('keeps the initial pointer focus out of focus-visible and clears its fallback on blur', () => {
     const { controller } = createController();

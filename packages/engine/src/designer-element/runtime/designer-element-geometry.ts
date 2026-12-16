@@ -18,6 +18,7 @@ export function createDesignerAutoWidthController(
     onGeometryChange: () => {
       state.workbenchController.invalidateGeometry();
       state.runtime.renderSelection(element);
+      state.runtime.renderOffscreenIndicator(element);
       state.coordinateEntryController.sync();
       state.sizeEntryController.refreshGeometry();
       const document = getDesignerGeometryDocument(state);

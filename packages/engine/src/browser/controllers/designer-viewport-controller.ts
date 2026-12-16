@@ -21,10 +21,14 @@ import {
 
 export interface DesignerViewportControllerCallbacks {
   readonly getDocument: () => ScreenDocument | undefined;
+  /** 组件中心（画布坐标）；离屏箭头点击后用它把视窗带过去。 */
+  readonly getComponentCenter?: (componentId: string) => ScreenPoint | undefined;
   readonly onBlur: () => void;
   readonly onToolChange: (tool: DesignerToolId) => void;
   readonly onViewportChange?: () => void;
 }
+
+export const DESIGNER_PAN_ANIMATION_MS = 220;
 
 export class DesignerViewportController {
   #state: ScreenViewportState = { zoom: 1, offset: { x: 0, y: 0 } };
@@ -34,6 +38,8 @@ export class DesignerViewportController {
   #spacePressed = false;
   #activeTool: DesignerToolId = 'select';
   #hovered = false;
+  /** 平滑平移的动画帧：用户滚轮/拖拽/缩放时立即取消，避免和手动操作抢偏移。 */
+  #panFrame: number | undefined;
 
   constructor(private readonly callbacks: DesignerViewportControllerCallbacks) {}
 
@@ -87,6 +93,7 @@ export class DesignerViewportController {
 
   /** 成对移除视窗监听并复位悬停状态（元素 disconnect 时由宿主调用）。 */
   disconnect(): void {
+    this.cancelPanAnimation();
     const viewport = this.#viewport;
     if (viewport !== undefined) {
       for (const { type, listener } of this.#listeners) {
@@ -116,6 +123,7 @@ export class DesignerViewportController {
   }
 
   setZoom(zoom: number, anchor = { x: 0, y: 0 }): void {
+    this.cancelPanAnimation();
     this.#state = reduceScreenViewport(this.#state, {
       type: 'set-zoom',
       zoom: clampDesignerZoom(zoom),
@@ -134,6 +142,7 @@ export class DesignerViewportController {
   }
 
   panBy(delta: { readonly x: number; readonly y: number }): void {
+    this.cancelPanAnimation();
     this.#state = reduceScreenViewport(this.#state, { type: 'pan-by', delta });
     this.render();
   }
@@ -147,8 +156,63 @@ export class DesignerViewportController {
       x: canvas.offsetLeft + this.#state.offset.x + point.x * this.#state.zoom,
       y: canvas.offsetTop + this.#state.offset.y + point.y * this.#state.zoom,
     };
-    this.panBy({ x: target.x - current.x, y: target.y - current.y });
+    this.smoothPanBy({ x: target.x - current.x, y: target.y - current.y });
     this.focus();
+  }
+
+  /**
+   * 平滑平移：ease-out 缓动把视窗带到目标，225ms 内完成。滚轮、拖拽、缩放与断开
+   * 都会取消动画；减少动效偏好或环境没有 rAF 时直接落位。
+   */
+  private smoothPanBy(delta: { readonly x: number; readonly y: number }): void {
+    this.cancelPanAnimation();
+    if (
+      typeof requestAnimationFrame !== 'function' ||
+      prefersReducedMotion() ||
+      (delta.x === 0 && delta.y === 0)
+    ) {
+      this.panBy(delta);
+      return;
+    }
+    const start = { ...this.#state.offset };
+    const end = { x: start.x + delta.x, y: start.y + delta.y };
+    let startedAt: number | undefined;
+    const step = (now: number): void => {
+      startedAt ??= now;
+      const progress = Math.min(1, (now - startedAt) / DESIGNER_PAN_ANIMATION_MS);
+      const eased = 1 - (1 - progress) ** 3;
+      this.#state = {
+        ...this.#state,
+        offset: {
+          x: start.x + (end.x - start.x) * eased,
+          y: start.y + (end.y - start.y) * eased,
+        },
+      };
+      this.render();
+      if (progress < 1) {
+        this.#panFrame = requestAnimationFrame(step);
+      } else {
+        this.#panFrame = undefined;
+      }
+    };
+    this.#panFrame = requestAnimationFrame(step);
+  }
+
+  private cancelPanAnimation(): void {
+    if (this.#panFrame === undefined) return;
+    if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(this.#panFrame);
+    this.#panFrame = undefined;
+  }
+
+  /** 点击画布边缘的离屏方向箭头：把视窗平移到该组件中心。 */
+  onClick(target: Element): boolean {
+    const arrow = target.closest<HTMLElement>('[data-offscreen-arrow]');
+    const componentId = arrow?.dataset.offscreenArrow;
+    if (arrow === null || componentId === undefined) return false;
+    const center = this.callbacks.getComponentCenter?.(componentId);
+    if (center === undefined) return false;
+    this.centerOn(center);
+    return true;
   }
 
   /** 当前可见视窗中心对应的 canonical 画布坐标；表面尚未建立时由调用方回退。 */
@@ -190,11 +254,13 @@ export class DesignerViewportController {
   }
 
   reset(): void {
+    this.cancelPanAnimation();
     this.#state = reduceScreenViewport(this.#state, { type: 'reset' });
     this.render();
   }
 
   fit(): void {
+    this.cancelPanAnimation();
     const document = this.callbacks.getDocument();
     const viewport = this.#viewport;
     if (document === undefined || viewport === undefined) return;
@@ -367,4 +433,12 @@ export class DesignerViewportController {
 function getParentNode(element: Element | undefined): ParentNode | null {
   const root = element?.getRootNode();
   return root instanceof Document || root instanceof DocumentFragment ? root : null;
+}
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
 }

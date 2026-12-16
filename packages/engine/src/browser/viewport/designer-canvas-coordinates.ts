@@ -48,6 +48,23 @@ export function clientPointToDesignerCanvasPoint(
   };
 }
 
+/**
+ * 画布点 → client 坐标。bounds 必须是**已变换**的 canvas 矩形（getBoundingClientRect），
+ * 它已经包含平移；不要再叠加视口 offset，否则平移会算两遍。
+ */
+export function designerCanvasPointToClientPoint(
+  point: { readonly x: number; readonly y: number },
+  bounds: DesignerCanvasBounds,
+  zoom: number,
+): DesignerClientPoint {
+  const scale = Math.max(zoom, Number.EPSILON);
+  const origin = getDesignerCanvasClientOrigin(bounds, scale);
+  return {
+    clientX: origin.left + point.x * scale,
+    clientY: origin.top + point.y * scale,
+  };
+}
+
 /** Canvas region currently visible inside the viewport, in document coordinates. */
 export function getDesignerVisibleCanvasRegion(
   viewport: HTMLElement,
