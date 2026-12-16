@@ -5,6 +5,32 @@
    尺寸契约：列表行只有 default 40 / comfortable 44 / compact 32 三档，
    控件高度只有 30 / 28 两档；行选中底色只在 designer-workbench-selection.css。 */
 
+/* Shared, bounded paging for large editor collections. */
+.designer-collection-pagination {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--designer-space-2);
+  padding: var(--designer-space-2) 0;
+}
+
+.designer-collection-page-button {
+  min-width: 60px;
+  justify-self: start;
+}
+
+.designer-collection-page-button:last-child {
+  justify-self: end;
+}
+
+.designer-collection-page-status {
+  color: var(--designer-text-muted);
+  font: var(--designer-font-small);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+}
+
 /* ── 分区 ─────────────────────────────────────────────────────────────────── */
 
 .designer-panel-section {
@@ -260,6 +286,84 @@ details:not([open]) .designer-panel-section-disclosure {
   color: var(--designer-text-primary);
 }
 
+/* ── 共享列表行部件 ────────────────────────────────────────────────────────
+   图层树、蓝图节点库与变量列表共用同一套行内视觉外壳：类型色块、双行正文、
+   折叠按钮基色。各面板样式只保留自己的布局与交互差异，不再各写一份外观。 */
+.designer-row-glyph {
+  display: inline-grid;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  place-items: center;
+  border-radius: var(--designer-radius-3);
+  background: color-mix(in oklab, currentColor 12%, transparent);
+  color: oklch(0.56 0.13 var(--row-hue, 258));
+  transition:
+    background-color var(--designer-motion),
+    color var(--designer-motion);
+}
+
+.designer-row-glyph svg {
+  width: 13px;
+  height: 13px;
+}
+
+.designer-list-row:hover .designer-row-glyph {
+  background: color-mix(in oklab, currentColor 16%, transparent);
+  color: oklch(0.5 0.14 var(--row-hue, 258));
+}
+
+.designer-row-copy {
+  min-width: 0;
+  display: grid;
+  align-content: center;
+  gap: 0;
+}
+
+.designer-row-name {
+  min-width: 0;
+  overflow: hidden;
+  color: inherit;
+  font: var(--designer-font);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.designer-row-meta {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  overflow: hidden;
+  color: var(--designer-text-muted);
+  font: var(--designer-font-small);
+  font-size: var(--designer-font-size-xs);
+}
+
+.designer-row-type {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.designer-row-separator {
+  flex: none;
+  color: var(--designer-text-disabled);
+}
+
+.designer-row-detail {
+  flex: none;
+  white-space: nowrap;
+}
+
+.designer-row-disclosure {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--designer-text-muted);
+}
+
 /* ── 检查器 / 数据面板的分区变体 ──────────────────────────────────────────────
    下面是同一套 section 标题在特定面板里的档位差异（字号、缩进），
    仍是 chrome 外观的一部分——面板 CSS 不得再各自覆写。 */
@@ -446,22 +550,74 @@ details:not([open]) .designer-panel-section-disclosure {
 }
 
 .blueprint-palette-item:has(.blueprint-palette-primary:focus-visible),
-.blueprint-palette-item:has(.blueprint-palette-action:focus-visible) {
+.blueprint-palette-item:has(.blueprint-palette-action:focus-visible),
+.blueprint-palette-item:has(.blueprint-palette-collapse:focus-visible) {
   outline: 2px solid var(--designer-focus-ring);
   outline-offset: -2px;
-}
-
-.blueprint-palette-item:hover .blueprint-palette-glyph {
-  color: var(--designer-text-secondary);
-}
-
-.blueprint-palette-item[data-placed="true"] .blueprint-palette-glyph {
-  color: var(--designer-accent);
 }
 
 /* 蓝图组件树的层级缩进与图层树同一基准：18px 起始 + 每级 16px。 */
 .blueprint-palette-item[data-depth] .blueprint-palette-primary {
   padding-left: calc(var(--designer-space-6) + var(--designer-space-1) + var(--bp-indent, 0px));
+}
+
+/* 折叠箭头与图层树同一折叠位：不占栅格，叶子行与父级行的图标落在同一条竖线上。 */
+.blueprint-palette-item > .blueprint-palette-collapse {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--bp-depth, 0) * 16px + 2px);
+  display: grid;
+  width: 14px;
+  height: 22px;
+  min-width: 14px;
+  min-height: 22px;
+  place-items: center;
+  padding: 0;
+  transform: translateY(-50%);
+  border: 0;
+  border-radius: var(--designer-radius-1);
+  background: transparent;
+  color: var(--designer-text-muted);
+  box-shadow: none;
+}
+
+.blueprint-palette-item > .blueprint-palette-collapse svg {
+  width: 12px;
+  height: 12px;
+}
+
+.blueprint-palette-item > .blueprint-palette-collapse:hover {
+  background: var(--designer-surface-control-active);
+  color: var(--designer-text-primary);
+}
+
+.blueprint-palette-item > .blueprint-palette-collapse:focus-visible {
+  outline: none;
+}
+
+.blueprint-palette-item:hover > .blueprint-palette-collapse {
+  color: var(--designer-text-secondary);
+}
+
+/* 层级引导线：与图层树同一画法，每级一条 1px 竖线钉在祖先折叠位中心。 */
+.blueprint-palette-item[data-blueprint-nested="true"]::before {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: calc(var(--bp-depth, 0) * 16px - 7px);
+  background-image: repeating-linear-gradient(
+    to right,
+    var(--blueprint-palette-guide, var(--designer-border-subtle)) 0 1px,
+    transparent 1px 16px
+  );
+  background-position-x: 9px;
+  content: "";
+  pointer-events: none;
+}
+
+.blueprint-palette-item[data-blueprint-nested="true"]:hover,
+.blueprint-palette-item[data-blueprint-nested="true"]:focus-within {
+  --blueprint-palette-guide: var(--designer-border-strong);
 }
 
 /* ── 图层行 ───────────────────────────────────────────────────────────────── */
@@ -528,11 +684,6 @@ details:not([open]) .designer-panel-section-disclosure {
 .layer-row:has(.layer-select:focus-visible) {
   outline: 2px solid var(--designer-focus-ring);
   outline-offset: -2px;
-}
-
-.layer-row:hover .layer-glyph {
-  background: color-mix(in oklab, currentColor 16%, transparent);
-  color: oklch(0.5 0.14 var(--layer-hue, 258));
 }
 
 /* 行尾状态开关：常态收起，悬停 / 聚焦 / 已处于该状态时露出。 */
