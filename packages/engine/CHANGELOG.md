@@ -1,5 +1,16 @@
 # @base-screen/engine
 
+## 0.3.1-rc.2
+
+### Patch Changes
+
+- a728b6a: 为页面与弹窗提供独立蓝图，并支持通过蓝图在平级画布目标之间切换或打开弹窗；保留旧的组件局部画布文档兼容。
+- Updated dependencies [a728b6a]
+  - @base-screen/contracts@0.3.1-rc.2
+  - @base-screen/core@0.3.1-rc.2
+  - @base-screen/plugin-core@0.2.3-rc.2
+  - @base-screen/renderer@0.2.2-rc.2
+
 ## 0.3.0
 
 ### Minor Changes
@@ -60,7 +71,7 @@
   - `engine`：蓝图工作台的「模拟」改用它，轨迹与原先一致。
   - `host-kit`：筛选联动采纳前，按画像样本逐个取值造来源事件交给 `simulateScreenBlueprint`，看目标实例参数会不会变成不同的合法取值；页签（`tabChange.value`）与数值类（`valueClick.value`）负载也纳入模拟，不再记「未模拟」。
 
-- 2dd17d3: 行为生成补齐  D2 推迟项，修复浏览器核对中发现的问题。
+- 2dd17d3: 行为生成补齐 D2 推迟项，修复浏览器核对中发现的问题。
 
   - `host-kit`：
     - 筛选联动支持 `reset: true`（再点同一项恢复原值，编译成蓝图条件分支）；

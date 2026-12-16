@@ -1,5 +1,12 @@
 # @base-screen/vue
 
+## 0.2.3-rc.2
+
+### Patch Changes
+
+- Updated dependencies [a728b6a]
+  - base-screen@0.4.3-rc.2
+
 ## 0.2.2
 
 ### Patch Changes

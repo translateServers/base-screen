@@ -1,5 +1,14 @@
 # @base-screen-example/react-host
 
+## 0.0.5-rc.2
+
+### Patch Changes
+
+- Updated dependencies [a728b6a]
+  - base-screen@0.4.3-rc.2
+  - @base-screen/plugin-materials@0.2.2-rc.2
+  - @base-screen/react@0.2.3-rc.2
+
 ## 0.0.4
 
 ### Patch Changes

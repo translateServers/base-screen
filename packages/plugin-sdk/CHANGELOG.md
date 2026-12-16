@@ -1,5 +1,14 @@
 # @base-screen/plugin-sdk
 
+## 0.3.3-rc.2
+
+### Patch Changes
+
+- Updated dependencies [a728b6a]
+  - @base-screen/contracts@0.3.1-rc.2
+  - @base-screen/core@0.3.1-rc.2
+  - @base-screen/plugin-core@0.2.3-rc.2
+
 ## 0.3.2
 
 ### Patch Changes

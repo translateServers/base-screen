@@ -1,10 +1,12 @@
 # @base-screen/mcp-server
 
-## Unreleased
+## 0.1.2-rc.2
 
-### Minor Changes
+### Patch Changes
 
-- Add the read-only `audit_material_spec` tool for shared Base Screen L2/L3 spec parsing, compilation, and L2 template auditing.
+- d475153: Add a read-only `audit_material_spec` tool for L2/L3 online material candidates. It reuses the Base Screen SDK spec compiler and L2 template audit, and returns host-validation and L3 sandbox requirements.
+- Updated dependencies [a728b6a]
+  - base-screen@0.4.3-rc.2
 
 ## 0.1.1
 

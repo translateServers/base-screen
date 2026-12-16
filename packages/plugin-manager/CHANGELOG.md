@@ -1,5 +1,13 @@
 # @base-screen/plugin-manager
 
+## 0.2.2-rc.2
+
+### Patch Changes
+
+- Updated dependencies [a728b6a]
+  - @base-screen/contracts@0.3.1-rc.2
+  - @base-screen/plugin-core@0.2.3-rc.2
+
 ## 0.2.1
 
 ### Patch Changes

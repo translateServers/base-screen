@@ -1,5 +1,20 @@
 # @base-screen/sdk
 
+## 0.2.4-rc.2
+
+### Patch Changes
+
+- a728b6a: 为页面与弹窗提供独立蓝图，并支持通过蓝图在平级画布目标之间切换或打开弹窗；保留旧的组件局部画布文档兼容。
+- Updated dependencies [a728b6a]
+  - @base-screen/contracts@0.3.1-rc.2
+  - @base-screen/core@0.3.1-rc.2
+  - @base-screen/engine@0.3.1-rc.2
+  - @base-screen/plugin-core@0.2.3-rc.2
+  - @base-screen/renderer@0.2.2-rc.2
+  - @base-screen/material@0.2.2-rc.2
+  - @base-screen/plugin-manager@0.2.2-rc.2
+  - @base-screen/plugin-sdk@0.3.3-rc.2
+
 ## 0.2.3
 
 ### Patch Changes

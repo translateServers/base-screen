@@ -1,5 +1,13 @@
 # @base-screen/host-kit
 
+## 0.3.1-rc.2
+
+### Patch Changes
+
+- Updated dependencies [a728b6a]
+  - @base-screen/contracts@0.3.1-rc.2
+  - @base-screen/core@0.3.1-rc.2
+
 ## 0.3.0
 
 ### Minor Changes
@@ -23,7 +31,7 @@
   - `host-kit`：`IntentCatalogMaterial.statePreset` 可选；阈值状态按它生成外观，与设计器「按分级生成状态」一致，缺省退回只换文字色。三端示例宿主的目录摘要带上键表。
   - `tooling/screen-mcp-server`：`compile_screen_intent` 接受 `capabilities` 与数据集样本 `values`，返回编译出的 `behaviors`，说明里写明联动、阈值状态与 `gaps`；新增 `simulate_blueprint`（一个事件及其级联的模拟，返回各层触发的规则与结束时变了的变量、显隐、数据源参数）。冒烟检查更新为 17 个工具。
 
-- 2dd17d3: 行为生成补齐  D2 推迟项，修复浏览器核对中发现的问题。
+- 2dd17d3: 行为生成补齐 D2 推迟项，修复浏览器核对中发现的问题。
 
   - `host-kit`：
     - 筛选联动支持 `reset: true`（再点同一项恢复原值，编译成蓝图条件分支）；
