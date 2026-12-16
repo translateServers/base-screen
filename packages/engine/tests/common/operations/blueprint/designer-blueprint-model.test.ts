@@ -143,7 +143,9 @@ describe('Blueprint graph operations', () => {
 
   it('requires a configured request source before connecting the execute input', () => {
     let blueprint = seeded();
-    const inserted = insertDesignerBlueprintNode(withBlueprint(blueprint), { kind: 'request-data' });
+    const inserted = insertDesignerBlueprintNode(withBlueprint(blueprint), {
+      kind: 'request-data',
+    });
     if (inserted === null) throw new Error('request node insert failed');
     blueprint = mustParse(inserted.blueprint);
     const nodeId = inserted.nodeId;

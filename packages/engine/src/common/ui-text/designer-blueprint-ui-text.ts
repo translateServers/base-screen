@@ -506,7 +506,7 @@ export const DESIGNER_BLUEPRINT_UI_TEXT = {
     requestParameterDefault: '使用数据源中配置的默认值',
     mapRequestRowField: (name: string) => '映射触发行的 ' + name + ' 字段',
     unmapRequestParameter: '恢复数据源默认值',
-    requestDataSourceEmpty: '没有可请求的数据源。请先配置数据集或宿主资源。',
+    requestDataSourceEmpty: '没有可请求的数据源。请先配置数据集或业务资源。',
     requestDataSourcePlaceholder: '选择数据源',
     durationMs: '时长（毫秒）',
     traceDepth: (depth: number) => `第 ${depth} 层`,

@@ -466,7 +466,11 @@ export type DesignerBlueprintNodePatch =
   | { readonly type: 'name'; readonly name: string | null }
   | { readonly type: 'interval'; readonly intervalSeconds: number }
   | { readonly type: 'condition'; readonly condition: ScreenBlueprintCondition }
-  | { readonly type: 'request-data'; readonly dataSourceId: string | null; readonly parameters: Readonly<Record<string, ScreenBlueprintValueExpression>> }
+  | {
+      readonly type: 'request-data';
+      readonly dataSourceId: string | null;
+      readonly parameters: Readonly<Record<string, ScreenBlueprintValueExpression>>;
+    }
   | { readonly type: 'enabled'; readonly enabled: boolean };
 
 export function updateDesignerBlueprintNode(

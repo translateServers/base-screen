@@ -35,10 +35,7 @@
                   "maxLength": 128
                 }
               },
-              "required": [
-                "type",
-                "color"
-              ],
+              "required": ["type", "color"],
               "additionalProperties": false
             },
             {
@@ -71,19 +68,12 @@
                         "maximum": 100
                       }
                     },
-                    "required": [
-                      "color",
-                      "position"
-                    ],
+                    "required": ["color", "position"],
                     "additionalProperties": false
                   }
                 }
               },
-              "required": [
-                "type",
-                "angle",
-                "stops"
-              ],
+              "required": ["type", "angle", "stops"],
               "additionalProperties": false
             },
             {
@@ -107,10 +97,7 @@
                       "maximum": 100
                     }
                   },
-                  "required": [
-                    "x",
-                    "y"
-                  ],
+                  "required": ["x", "y"],
                   "additionalProperties": false
                 },
                 "stops": {
@@ -131,19 +118,12 @@
                         "maximum": 100
                       }
                     },
-                    "required": [
-                      "color",
-                      "position"
-                    ],
+                    "required": ["color", "position"],
                     "additionalProperties": false
                   }
                 }
               },
-              "required": [
-                "type",
-                "position",
-                "stops"
-              ],
+              "required": ["type", "position", "stops"],
               "additionalProperties": false
             }
           ]
@@ -155,17 +135,10 @@
         },
         "backgroundImageFit": {
           "type": "string",
-          "enum": [
-            "cover",
-            "contain"
-          ]
+          "enum": ["cover", "contain"]
         }
       },
-      "required": [
-        "width",
-        "height",
-        "backgroundColor"
-      ],
+      "required": ["width", "height", "backgroundColor"],
       "additionalProperties": false
     },
     "components": {
@@ -212,10 +185,7 @@
                 "maximum": 1000000
               }
             },
-            "required": [
-              "x",
-              "y"
-            ],
+            "required": ["x", "y"],
             "additionalProperties": false
           },
           "size": {
@@ -232,10 +202,7 @@
                 "maximum": 1000000
               }
             },
-            "required": [
-              "width",
-              "height"
-            ],
+            "required": ["width", "height"],
             "additionalProperties": false
           },
           "rotation": {
@@ -258,10 +225,7 @@
                 "type": "boolean"
               }
             },
-            "required": [
-              "locked",
-              "hidden"
-            ],
+            "required": ["locked", "hidden"],
             "additionalProperties": false
           },
           "props": {
@@ -304,11 +268,7 @@
                       "additionalProperties": {}
                     }
                   },
-                  "required": [
-                    "id",
-                    "name",
-                    "style"
-                  ],
+                  "required": ["id", "name", "style"],
                   "additionalProperties": false
                 }
               },
@@ -334,10 +294,7 @@
                             }
                           }
                         },
-                        "required": [
-                          "kind",
-                          "path"
-                        ],
+                        "required": ["kind", "path"],
                         "additionalProperties": false
                       },
                       {
@@ -361,11 +318,7 @@
                             }
                           }
                         },
-                        "required": [
-                          "kind",
-                          "variableId",
-                          "path"
-                        ],
+                        "required": ["kind", "variableId", "path"],
                         "additionalProperties": false
                       },
                       {
@@ -415,10 +368,7 @@
                                         ]
                                       }
                                     },
-                                    "required": [
-                                      "kind",
-                                      "value"
-                                    ],
+                                    "required": ["kind", "value"],
                                     "additionalProperties": false
                                   },
                                   {
@@ -433,19 +383,13 @@
                                         "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
                                       }
                                     },
-                                    "required": [
-                                      "kind",
-                                      "variableId"
-                                    ],
+                                    "required": ["kind", "variableId"],
                                     "additionalProperties": false
                                   }
                                 ]
                               }
                             },
-                            "required": [
-                              "field",
-                              "equals"
-                            ],
+                            "required": ["field", "equals"],
                             "additionalProperties": false
                           },
                           "path": {
@@ -458,11 +402,7 @@
                             }
                           }
                         },
-                        "required": [
-                          "kind",
-                          "dataSourceId",
-                          "path"
-                        ],
+                        "required": ["kind", "dataSourceId", "path"],
                         "additionalProperties": false
                       }
                     ]
@@ -475,16 +415,7 @@
                       "properties": {
                         "operator": {
                           "type": "string",
-                          "enum": [
-                            "eq",
-                            "neq",
-                            "gt",
-                            "gte",
-                            "lt",
-                            "lte",
-                            "contains",
-                            "exists"
-                          ]
+                          "enum": ["eq", "neq", "gt", "gte", "lt", "lte", "contains", "exists"]
                         },
                         "value": {},
                         "stateId": {
@@ -492,10 +423,7 @@
                           "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
                         }
                       },
-                      "required": [
-                        "operator",
-                        "stateId"
-                      ],
+                      "required": ["operator", "stateId"],
                       "additionalProperties": false,
                       "allOf": [
                         {
@@ -505,37 +433,26 @@
                                 "const": "exists"
                               }
                             },
-                            "required": [
-                              "operator"
-                            ]
+                            "required": ["operator"]
                           },
                           "then": {
                             "not": {
-                              "required": [
-                                "value"
-                              ]
+                              "required": ["value"]
                             }
                           },
                           "else": {
-                            "required": [
-                              "value"
-                            ]
+                            "required": ["value"]
                           }
                         }
                       ]
                     }
                   }
                 },
-                "required": [
-                  "input",
-                  "cases"
-                ],
+                "required": ["input", "cases"],
                 "additionalProperties": false
               }
             },
-            "required": [
-              "items"
-            ],
+            "required": ["items"],
             "additionalProperties": false
           },
           "dataSource": {
@@ -570,16 +487,11 @@
                         }
                       }
                     },
-                    "required": [
-                      "fields"
-                    ],
+                    "required": ["fields"],
                     "additionalProperties": false
                   }
                 },
-                "required": [
-                  "type",
-                  "value"
-                ],
+                "required": ["type", "value"],
                 "additionalProperties": false
               },
               {
@@ -613,10 +525,7 @@
                             },
                             "value": {}
                           },
-                          "required": [
-                            "kind",
-                            "value"
-                          ],
+                          "required": ["kind", "value"],
                           "additionalProperties": false
                         },
                         {
@@ -631,10 +540,7 @@
                               "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
                             }
                           },
-                          "required": [
-                            "kind",
-                            "variableId"
-                          ],
+                          "required": ["kind", "variableId"],
                           "additionalProperties": false
                         }
                       ]
@@ -664,9 +570,7 @@
                             }
                           }
                         },
-                        "required": [
-                          "fields"
-                        ],
+                        "required": ["fields"],
                         "additionalProperties": false
                       },
                       {
@@ -675,12 +579,7 @@
                     ]
                   }
                 },
-                "required": [
-                  "type",
-                  "datasetId",
-                  "params",
-                  "binding"
-                ],
+                "required": ["type", "datasetId", "params", "binding"],
                 "additionalProperties": false
               },
               {
@@ -717,10 +616,7 @@
                             },
                             "value": {}
                           },
-                          "required": [
-                            "kind",
-                            "value"
-                          ],
+                          "required": ["kind", "value"],
                           "additionalProperties": false
                         },
                         {
@@ -735,10 +631,7 @@
                               "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
                             }
                           },
-                          "required": [
-                            "kind",
-                            "variableId"
-                          ],
+                          "required": ["kind", "variableId"],
                           "additionalProperties": false
                         }
                       ]
@@ -768,9 +661,7 @@
                             }
                           }
                         },
-                        "required": [
-                          "fields"
-                        ],
+                        "required": ["fields"],
                         "additionalProperties": false
                       },
                       {
@@ -779,13 +670,7 @@
                     ]
                   }
                 },
-                "required": [
-                  "type",
-                  "resourceType",
-                  "resourceId",
-                  "params",
-                  "binding"
-                ],
+                "required": ["type", "resourceType", "resourceId", "params", "binding"],
                 "additionalProperties": false
               },
               {
@@ -821,9 +706,7 @@
                         }
                       }
                     },
-                    "required": [
-                      "fields"
-                    ],
+                    "required": ["fields"],
                     "additionalProperties": false
                   },
                   "processorId": {
@@ -832,10 +715,7 @@
                     "maxLength": 256
                   }
                 },
-                "required": [
-                  "type",
-                  "variableId"
-                ],
+                "required": ["type", "variableId"],
                 "additionalProperties": false
               },
               {
@@ -860,10 +740,7 @@
                         "const": true
                       }
                     },
-                    "required": [
-                      "kind",
-                      "value"
-                    ],
+                    "required": ["kind", "value"],
                     "additionalProperties": false
                   },
                   {
@@ -878,10 +755,7 @@
                         "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
                       }
                     },
-                    "required": [
-                      "kind",
-                      "variableId"
-                    ],
+                    "required": ["kind", "variableId"],
                     "additionalProperties": false
                   },
                   {
@@ -904,11 +778,7 @@
                         }
                       }
                     },
-                    "required": [
-                      "kind",
-                      "dataSourceId",
-                      "path"
-                    ],
+                    "required": ["kind", "dataSourceId", "path"],
                     "additionalProperties": false
                   }
                 ]
@@ -942,9 +812,7 @@
                     }
                   }
                 },
-                "required": [
-                  "fields"
-                ],
+                "required": ["fields"],
                 "additionalProperties": false
               },
               {
@@ -1030,11 +898,7 @@
                               "const": false
                             }
                           },
-                          "required": [
-                            "kind",
-                            "id",
-                            "componentId"
-                          ],
+                          "required": ["kind", "id", "componentId"],
                           "additionalProperties": false
                         },
                         {
@@ -1057,11 +921,7 @@
                               "const": false
                             }
                           },
-                          "required": [
-                            "kind",
-                            "id",
-                            "variableId"
-                          ],
+                          "required": ["kind", "id", "variableId"],
                           "additionalProperties": false
                         },
                         {
@@ -1095,10 +955,7 @@
                               "const": false
                             }
                           },
-                          "required": [
-                            "kind",
-                            "id"
-                          ],
+                          "required": ["kind", "id"],
                           "additionalProperties": false
                         },
                         {
@@ -1117,10 +974,7 @@
                               "const": false
                             }
                           },
-                          "required": [
-                            "kind",
-                            "id"
-                          ],
+                          "required": ["kind", "id"],
                           "additionalProperties": false
                         },
                         {
@@ -1139,10 +993,7 @@
                               "const": false
                             }
                           },
-                          "required": [
-                            "kind",
-                            "id"
-                          ],
+                          "required": ["kind", "id"],
                           "additionalProperties": false
                         },
                         {
@@ -1170,11 +1021,7 @@
                               "const": false
                             }
                           },
-                          "required": [
-                            "kind",
-                            "id",
-                            "intervalSeconds"
-                          ],
+                          "required": ["kind", "id", "intervalSeconds"],
                           "additionalProperties": false
                         },
                         {
@@ -1211,10 +1058,7 @@
                                   "$ref": "#/$defs/__schema0"
                                 }
                               },
-                              "required": [
-                                "left",
-                                "operator"
-                              ],
+                              "required": ["left", "operator"],
                               "additionalProperties": false,
                               "allOf": [
                                 {
@@ -1224,21 +1068,15 @@
                                         "const": "exists"
                                       }
                                     },
-                                    "required": [
-                                      "operator"
-                                    ]
+                                    "required": ["operator"]
                                   },
                                   "then": {
                                     "not": {
-                                      "required": [
-                                        "right"
-                                      ]
+                                      "required": ["right"]
                                     }
                                   },
                                   "else": {
-                                    "required": [
-                                      "right"
-                                    ]
+                                    "required": ["right"]
                                   }
                                 }
                               ]
@@ -1252,11 +1090,7 @@
                               "const": false
                             }
                           },
-                          "required": [
-                            "kind",
-                            "id",
-                            "condition"
-                          ],
+                          "required": ["kind", "id", "condition"],
                           "additionalProperties": false
                         },
                         {
@@ -1279,11 +1113,7 @@
                               "const": false
                             }
                           },
-                          "required": [
-                            "kind",
-                            "id",
-                            "canvasId"
-                          ],
+                          "required": ["kind", "id", "canvasId"],
                           "additionalProperties": false
                         },
                         {
@@ -1302,10 +1132,7 @@
                               "const": false
                             }
                           },
-                          "required": [
-                            "kind",
-                            "id"
-                          ],
+                          "required": ["kind", "id"],
                           "additionalProperties": false
                         }
                       ]
@@ -1339,10 +1166,7 @@
                                   "pattern": "^(?:[a-z][a-z-]{0,31}|event:[A-Za-z_][A-Za-z0-9_]{0,127}|action:[A-Za-z0-9][A-Za-z0-9._:-]{0,127})$"
                                 }
                               },
-                              "required": [
-                                "node",
-                                "port"
-                              ],
+                              "required": ["node", "port"],
                               "additionalProperties": false
                             },
                             "to": {
@@ -1357,10 +1181,7 @@
                                   "pattern": "^(?:[a-z][a-z-]{0,31}|event:[A-Za-z_][A-Za-z0-9_]{0,127}|action:[A-Za-z0-9][A-Za-z0-9._:-]{0,127})$"
                                 }
                               },
-                              "required": [
-                                "node",
-                                "port"
-                              ],
+                              "required": ["node", "port"],
                               "additionalProperties": false
                             },
                             "value": {
@@ -1374,11 +1195,7 @@
                               "properties": {
                                 "effect": {
                                   "type": "string",
-                                  "enum": [
-                                    "appear",
-                                    "fade",
-                                    "slide-up"
-                                  ]
+                                  "enum": ["appear", "fade", "slide-up"]
                                 },
                                 "durationMs": {
                                   "type": "integer",
@@ -1387,18 +1204,10 @@
                                 },
                                 "easing": {
                                   "type": "string",
-                                  "enum": [
-                                    "linear",
-                                    "ease-in-out-quad",
-                                    "ease-in-out-expo"
-                                  ]
+                                  "enum": ["linear", "ease-in-out-quad", "ease-in-out-expo"]
                                 }
                               },
-                              "required": [
-                                "effect",
-                                "durationMs",
-                                "easing"
-                              ],
+                              "required": ["effect", "durationMs", "easing"],
                               "additionalProperties": false
                             },
                             "stateId": {
@@ -1413,12 +1222,7 @@
                               }
                             }
                           },
-                          "required": [
-                            "kind",
-                            "id",
-                            "from",
-                            "to"
-                          ],
+                          "required": ["kind", "id", "from", "to"],
                           "additionalProperties": false
                         },
                         {
@@ -1440,9 +1244,7 @@
                                   "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
                                 }
                               },
-                              "required": [
-                                "node"
-                              ],
+                              "required": ["node"],
                               "additionalProperties": false
                             },
                             "to": {
@@ -1453,28 +1255,15 @@
                                   "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
                                 }
                               },
-                              "required": [
-                                "node"
-                              ],
+                              "required": ["node"],
                               "additionalProperties": false
                             },
                             "role": {
                               "type": "string",
-                              "enum": [
-                                "related",
-                                "detail",
-                                "group",
-                                "drill-down"
-                              ]
+                              "enum": ["related", "detail", "group", "drill-down"]
                             }
                           },
-                          "required": [
-                            "kind",
-                            "id",
-                            "from",
-                            "to",
-                            "role"
-                          ],
+                          "required": ["kind", "id", "from", "to", "role"],
                           "additionalProperties": false
                         }
                       ]
@@ -1503,11 +1292,7 @@
                               "type": "boolean"
                             }
                           },
-                          "required": [
-                            "id",
-                            "x",
-                            "y"
-                          ],
+                          "required": ["id", "x", "y"],
                           "additionalProperties": false
                         }
                       },
@@ -1526,24 +1311,15 @@
                             "maximum": 4
                           }
                         },
-                        "required": [
-                          "x",
-                          "y",
-                          "zoom"
-                        ],
+                        "required": ["x", "y", "zoom"],
                         "additionalProperties": false
                       }
                     },
-                    "required": [
-                      "nodes"
-                    ],
+                    "required": ["nodes"],
                     "additionalProperties": false
                   }
                 },
-                "required": [
-                  "nodes",
-                  "edges"
-                ],
+                "required": ["nodes", "edges"],
                 "additionalProperties": false
               },
               "display": {
@@ -1570,10 +1346,7 @@
                         "maxLength": 128
                       }
                     },
-                    "required": [
-                      "type",
-                      "color"
-                    ],
+                    "required": ["type", "color"],
                     "additionalProperties": false
                   },
                   {
@@ -1606,19 +1379,12 @@
                               "maximum": 100
                             }
                           },
-                          "required": [
-                            "color",
-                            "position"
-                          ],
+                          "required": ["color", "position"],
                           "additionalProperties": false
                         }
                       }
                     },
-                    "required": [
-                      "type",
-                      "angle",
-                      "stops"
-                    ],
+                    "required": ["type", "angle", "stops"],
                     "additionalProperties": false
                   },
                   {
@@ -1642,10 +1408,7 @@
                             "maximum": 100
                           }
                         },
-                        "required": [
-                          "x",
-                          "y"
-                        ],
+                        "required": ["x", "y"],
                         "additionalProperties": false
                       },
                       "stops": {
@@ -1666,29 +1429,18 @@
                               "maximum": 100
                             }
                           },
-                          "required": [
-                            "color",
-                            "position"
-                          ],
+                          "required": ["color", "position"],
                           "additionalProperties": false
                         }
                       }
                     },
-                    "required": [
-                      "type",
-                      "position",
-                      "stops"
-                    ],
+                    "required": ["type", "position", "stops"],
                     "additionalProperties": false
                   }
                 ]
               }
             },
-            "required": [
-              "id",
-              "name",
-              "display"
-            ],
+            "required": ["id", "name", "display"],
             "additionalProperties": false
           },
           {
@@ -1734,11 +1486,7 @@
                               "const": false
                             }
                           },
-                          "required": [
-                            "kind",
-                            "id",
-                            "componentId"
-                          ],
+                          "required": ["kind", "id", "componentId"],
                           "additionalProperties": false
                         },
                         {
@@ -1761,11 +1509,7 @@
                               "const": false
                             }
                           },
-                          "required": [
-                            "kind",
-                            "id",
-                            "variableId"
-                          ],
+                          "required": ["kind", "id", "variableId"],
                           "additionalProperties": false
                         },
                         {
@@ -1799,10 +1543,7 @@
                               "const": false
                             }
                           },
-                          "required": [
-                            "kind",
-                            "id"
-                          ],
+                          "required": ["kind", "id"],
                           "additionalProperties": false
                         },
                         {
@@ -1821,10 +1562,7 @@
                               "const": false
                             }
                           },
-                          "required": [
-                            "kind",
-                            "id"
-                          ],
+                          "required": ["kind", "id"],
                           "additionalProperties": false
                         },
                         {
@@ -1843,10 +1581,7 @@
                               "const": false
                             }
                           },
-                          "required": [
-                            "kind",
-                            "id"
-                          ],
+                          "required": ["kind", "id"],
                           "additionalProperties": false
                         },
                         {
@@ -1874,11 +1609,7 @@
                               "const": false
                             }
                           },
-                          "required": [
-                            "kind",
-                            "id",
-                            "intervalSeconds"
-                          ],
+                          "required": ["kind", "id", "intervalSeconds"],
                           "additionalProperties": false
                         },
                         {
@@ -1915,10 +1646,7 @@
                                   "$ref": "#/$defs/__schema0"
                                 }
                               },
-                              "required": [
-                                "left",
-                                "operator"
-                              ],
+                              "required": ["left", "operator"],
                               "additionalProperties": false,
                               "allOf": [
                                 {
@@ -1928,21 +1656,15 @@
                                         "const": "exists"
                                       }
                                     },
-                                    "required": [
-                                      "operator"
-                                    ]
+                                    "required": ["operator"]
                                   },
                                   "then": {
                                     "not": {
-                                      "required": [
-                                        "right"
-                                      ]
+                                      "required": ["right"]
                                     }
                                   },
                                   "else": {
-                                    "required": [
-                                      "right"
-                                    ]
+                                    "required": ["right"]
                                   }
                                 }
                               ]
@@ -1956,11 +1678,7 @@
                               "const": false
                             }
                           },
-                          "required": [
-                            "kind",
-                            "id",
-                            "condition"
-                          ],
+                          "required": ["kind", "id", "condition"],
                           "additionalProperties": false
                         },
                         {
@@ -1983,11 +1701,7 @@
                               "const": false
                             }
                           },
-                          "required": [
-                            "kind",
-                            "id",
-                            "canvasId"
-                          ],
+                          "required": ["kind", "id", "canvasId"],
                           "additionalProperties": false
                         },
                         {
@@ -2006,10 +1720,7 @@
                               "const": false
                             }
                           },
-                          "required": [
-                            "kind",
-                            "id"
-                          ],
+                          "required": ["kind", "id"],
                           "additionalProperties": false
                         }
                       ]
@@ -2043,10 +1754,7 @@
                                   "pattern": "^(?:[a-z][a-z-]{0,31}|event:[A-Za-z_][A-Za-z0-9_]{0,127}|action:[A-Za-z0-9][A-Za-z0-9._:-]{0,127})$"
                                 }
                               },
-                              "required": [
-                                "node",
-                                "port"
-                              ],
+                              "required": ["node", "port"],
                               "additionalProperties": false
                             },
                             "to": {
@@ -2061,10 +1769,7 @@
                                   "pattern": "^(?:[a-z][a-z-]{0,31}|event:[A-Za-z_][A-Za-z0-9_]{0,127}|action:[A-Za-z0-9][A-Za-z0-9._:-]{0,127})$"
                                 }
                               },
-                              "required": [
-                                "node",
-                                "port"
-                              ],
+                              "required": ["node", "port"],
                               "additionalProperties": false
                             },
                             "value": {
@@ -2078,11 +1783,7 @@
                               "properties": {
                                 "effect": {
                                   "type": "string",
-                                  "enum": [
-                                    "appear",
-                                    "fade",
-                                    "slide-up"
-                                  ]
+                                  "enum": ["appear", "fade", "slide-up"]
                                 },
                                 "durationMs": {
                                   "type": "integer",
@@ -2091,18 +1792,10 @@
                                 },
                                 "easing": {
                                   "type": "string",
-                                  "enum": [
-                                    "linear",
-                                    "ease-in-out-quad",
-                                    "ease-in-out-expo"
-                                  ]
+                                  "enum": ["linear", "ease-in-out-quad", "ease-in-out-expo"]
                                 }
                               },
-                              "required": [
-                                "effect",
-                                "durationMs",
-                                "easing"
-                              ],
+                              "required": ["effect", "durationMs", "easing"],
                               "additionalProperties": false
                             },
                             "stateId": {
@@ -2117,12 +1810,7 @@
                               }
                             }
                           },
-                          "required": [
-                            "kind",
-                            "id",
-                            "from",
-                            "to"
-                          ],
+                          "required": ["kind", "id", "from", "to"],
                           "additionalProperties": false
                         },
                         {
@@ -2144,9 +1832,7 @@
                                   "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
                                 }
                               },
-                              "required": [
-                                "node"
-                              ],
+                              "required": ["node"],
                               "additionalProperties": false
                             },
                             "to": {
@@ -2157,28 +1843,15 @@
                                   "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
                                 }
                               },
-                              "required": [
-                                "node"
-                              ],
+                              "required": ["node"],
                               "additionalProperties": false
                             },
                             "role": {
                               "type": "string",
-                              "enum": [
-                                "related",
-                                "detail",
-                                "group",
-                                "drill-down"
-                              ]
+                              "enum": ["related", "detail", "group", "drill-down"]
                             }
                           },
-                          "required": [
-                            "kind",
-                            "id",
-                            "from",
-                            "to",
-                            "role"
-                          ],
+                          "required": ["kind", "id", "from", "to", "role"],
                           "additionalProperties": false
                         }
                       ]
@@ -2207,11 +1880,7 @@
                               "type": "boolean"
                             }
                           },
-                          "required": [
-                            "id",
-                            "x",
-                            "y"
-                          ],
+                          "required": ["id", "x", "y"],
                           "additionalProperties": false
                         }
                       },
@@ -2230,24 +1899,15 @@
                             "maximum": 4
                           }
                         },
-                        "required": [
-                          "x",
-                          "y",
-                          "zoom"
-                        ],
+                        "required": ["x", "y", "zoom"],
                         "additionalProperties": false
                       }
                     },
-                    "required": [
-                      "nodes"
-                    ],
+                    "required": ["nodes"],
                     "additionalProperties": false
                   }
                 },
-                "required": [
-                  "nodes",
-                  "edges"
-                ],
+                "required": ["nodes", "edges"],
                 "additionalProperties": false
               },
               "display": {
@@ -2284,10 +1944,7 @@
                         "maxLength": 128
                       }
                     },
-                    "required": [
-                      "type",
-                      "color"
-                    ],
+                    "required": ["type", "color"],
                     "additionalProperties": false
                   },
                   {
@@ -2320,19 +1977,12 @@
                               "maximum": 100
                             }
                           },
-                          "required": [
-                            "color",
-                            "position"
-                          ],
+                          "required": ["color", "position"],
                           "additionalProperties": false
                         }
                       }
                     },
-                    "required": [
-                      "type",
-                      "angle",
-                      "stops"
-                    ],
+                    "required": ["type", "angle", "stops"],
                     "additionalProperties": false
                   },
                   {
@@ -2356,10 +2006,7 @@
                             "maximum": 100
                           }
                         },
-                        "required": [
-                          "x",
-                          "y"
-                        ],
+                        "required": ["x", "y"],
                         "additionalProperties": false
                       },
                       "stops": {
@@ -2380,19 +2027,12 @@
                               "maximum": 100
                             }
                           },
-                          "required": [
-                            "color",
-                            "position"
-                          ],
+                          "required": ["color", "position"],
                           "additionalProperties": false
                         }
                       }
                     },
-                    "required": [
-                      "type",
-                      "position",
-                      "stops"
-                    ],
+                    "required": ["type", "position", "stops"],
                     "additionalProperties": false
                   }
                 ]
@@ -2441,11 +2081,7 @@
                     "maximum": 100000
                   }
                 },
-                "required": [
-                  "anchor",
-                  "offsetX",
-                  "offsetY"
-                ],
+                "required": ["anchor", "offsetX", "offsetY"],
                 "additionalProperties": false
               }
             },
@@ -2513,10 +2149,7 @@
                         "maxLength": 128
                       }
                     },
-                    "required": [
-                      "type",
-                      "color"
-                    ],
+                    "required": ["type", "color"],
                     "additionalProperties": false
                   },
                   {
@@ -2549,19 +2182,12 @@
                               "maximum": 100
                             }
                           },
-                          "required": [
-                            "color",
-                            "position"
-                          ],
+                          "required": ["color", "position"],
                           "additionalProperties": false
                         }
                       }
                     },
-                    "required": [
-                      "type",
-                      "angle",
-                      "stops"
-                    ],
+                    "required": ["type", "angle", "stops"],
                     "additionalProperties": false
                   },
                   {
@@ -2585,10 +2211,7 @@
                             "maximum": 100
                           }
                         },
-                        "required": [
-                          "x",
-                          "y"
-                        ],
+                        "required": ["x", "y"],
                         "additionalProperties": false
                       },
                       "stops": {
@@ -2609,19 +2232,12 @@
                               "maximum": 100
                             }
                           },
-                          "required": [
-                            "color",
-                            "position"
-                          ],
+                          "required": ["color", "position"],
                           "additionalProperties": false
                         }
                       }
                     },
-                    "required": [
-                      "type",
-                      "position",
-                      "stops"
-                    ],
+                    "required": ["type", "position", "stops"],
                     "additionalProperties": false
                   }
                 ]
@@ -2632,17 +2248,10 @@
               },
               "backgroundImageFit": {
                 "type": "string",
-                "enum": [
-                  "cover",
-                  "contain"
-                ]
+                "enum": ["cover", "contain"]
               }
             },
-            "required": [
-              "width",
-              "height",
-              "backgroundColor"
-            ],
+            "required": ["width", "height", "backgroundColor"],
             "additionalProperties": false
           },
           "startCanvasId": {
@@ -2677,11 +2286,7 @@
                           "const": false
                         }
                       },
-                      "required": [
-                        "kind",
-                        "id",
-                        "componentId"
-                      ],
+                      "required": ["kind", "id", "componentId"],
                       "additionalProperties": false
                     },
                     {
@@ -2704,11 +2309,7 @@
                           "const": false
                         }
                       },
-                      "required": [
-                        "kind",
-                        "id",
-                        "variableId"
-                      ],
+                      "required": ["kind", "id", "variableId"],
                       "additionalProperties": false
                     },
                     {
@@ -2742,10 +2343,7 @@
                           "const": false
                         }
                       },
-                      "required": [
-                        "kind",
-                        "id"
-                      ],
+                      "required": ["kind", "id"],
                       "additionalProperties": false
                     },
                     {
@@ -2764,10 +2362,7 @@
                           "const": false
                         }
                       },
-                      "required": [
-                        "kind",
-                        "id"
-                      ],
+                      "required": ["kind", "id"],
                       "additionalProperties": false
                     },
                     {
@@ -2786,10 +2381,7 @@
                           "const": false
                         }
                       },
-                      "required": [
-                        "kind",
-                        "id"
-                      ],
+                      "required": ["kind", "id"],
                       "additionalProperties": false
                     },
                     {
@@ -2817,11 +2409,7 @@
                           "const": false
                         }
                       },
-                      "required": [
-                        "kind",
-                        "id",
-                        "intervalSeconds"
-                      ],
+                      "required": ["kind", "id", "intervalSeconds"],
                       "additionalProperties": false
                     },
                     {
@@ -2843,25 +2431,13 @@
                             },
                             "operator": {
                               "type": "string",
-                              "enum": [
-                                "eq",
-                                "neq",
-                                "gt",
-                                "gte",
-                                "lt",
-                                "lte",
-                                "contains",
-                                "exists"
-                              ]
+                              "enum": ["eq", "neq", "gt", "gte", "lt", "lte", "contains", "exists"]
                             },
                             "right": {
                               "$ref": "#/$defs/__schema0"
                             }
                           },
-                          "required": [
-                            "left",
-                            "operator"
-                          ],
+                          "required": ["left", "operator"],
                           "additionalProperties": false,
                           "allOf": [
                             {
@@ -2871,21 +2447,15 @@
                                     "const": "exists"
                                   }
                                 },
-                                "required": [
-                                  "operator"
-                                ]
+                                "required": ["operator"]
                               },
                               "then": {
                                 "not": {
-                                  "required": [
-                                    "right"
-                                  ]
+                                  "required": ["right"]
                                 }
                               },
                               "else": {
-                                "required": [
-                                  "right"
-                                ]
+                                "required": ["right"]
                               }
                             }
                           ]
@@ -2899,11 +2469,7 @@
                           "const": false
                         }
                       },
-                      "required": [
-                        "kind",
-                        "id",
-                        "condition"
-                      ],
+                      "required": ["kind", "id", "condition"],
                       "additionalProperties": false
                     },
                     {
@@ -2926,11 +2492,7 @@
                           "const": false
                         }
                       },
-                      "required": [
-                        "kind",
-                        "id",
-                        "canvasId"
-                      ],
+                      "required": ["kind", "id", "canvasId"],
                       "additionalProperties": false
                     },
                     {
@@ -2949,10 +2511,7 @@
                           "const": false
                         }
                       },
-                      "required": [
-                        "kind",
-                        "id"
-                      ],
+                      "required": ["kind", "id"],
                       "additionalProperties": false
                     }
                   ]
@@ -2986,10 +2545,7 @@
                               "pattern": "^(?:[a-z][a-z-]{0,31}|event:[A-Za-z_][A-Za-z0-9_]{0,127}|action:[A-Za-z0-9][A-Za-z0-9._:-]{0,127})$"
                             }
                           },
-                          "required": [
-                            "node",
-                            "port"
-                          ],
+                          "required": ["node", "port"],
                           "additionalProperties": false
                         },
                         "to": {
@@ -3004,10 +2560,7 @@
                               "pattern": "^(?:[a-z][a-z-]{0,31}|event:[A-Za-z_][A-Za-z0-9_]{0,127}|action:[A-Za-z0-9][A-Za-z0-9._:-]{0,127})$"
                             }
                           },
-                          "required": [
-                            "node",
-                            "port"
-                          ],
+                          "required": ["node", "port"],
                           "additionalProperties": false
                         },
                         "value": {
@@ -3021,11 +2574,7 @@
                           "properties": {
                             "effect": {
                               "type": "string",
-                              "enum": [
-                                "appear",
-                                "fade",
-                                "slide-up"
-                              ]
+                              "enum": ["appear", "fade", "slide-up"]
                             },
                             "durationMs": {
                               "type": "integer",
@@ -3034,18 +2583,10 @@
                             },
                             "easing": {
                               "type": "string",
-                              "enum": [
-                                "linear",
-                                "ease-in-out-quad",
-                                "ease-in-out-expo"
-                              ]
+                              "enum": ["linear", "ease-in-out-quad", "ease-in-out-expo"]
                             }
                           },
-                          "required": [
-                            "effect",
-                            "durationMs",
-                            "easing"
-                          ],
+                          "required": ["effect", "durationMs", "easing"],
                           "additionalProperties": false
                         },
                         "stateId": {
@@ -3060,12 +2601,7 @@
                           }
                         }
                       },
-                      "required": [
-                        "kind",
-                        "id",
-                        "from",
-                        "to"
-                      ],
+                      "required": ["kind", "id", "from", "to"],
                       "additionalProperties": false
                     },
                     {
@@ -3087,9 +2623,7 @@
                               "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
                             }
                           },
-                          "required": [
-                            "node"
-                          ],
+                          "required": ["node"],
                           "additionalProperties": false
                         },
                         "to": {
@@ -3100,28 +2634,15 @@
                               "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
                             }
                           },
-                          "required": [
-                            "node"
-                          ],
+                          "required": ["node"],
                           "additionalProperties": false
                         },
                         "role": {
                           "type": "string",
-                          "enum": [
-                            "related",
-                            "detail",
-                            "group",
-                            "drill-down"
-                          ]
+                          "enum": ["related", "detail", "group", "drill-down"]
                         }
                       },
-                      "required": [
-                        "kind",
-                        "id",
-                        "from",
-                        "to",
-                        "role"
-                      ],
+                      "required": ["kind", "id", "from", "to", "role"],
                       "additionalProperties": false
                     }
                   ]
@@ -3150,11 +2671,7 @@
                           "type": "boolean"
                         }
                       },
-                      "required": [
-                        "id",
-                        "x",
-                        "y"
-                      ],
+                      "required": ["id", "x", "y"],
                       "additionalProperties": false
                     }
                   },
@@ -3173,32 +2690,19 @@
                         "maximum": 4
                       }
                     },
-                    "required": [
-                      "x",
-                      "y",
-                      "zoom"
-                    ],
+                    "required": ["x", "y", "zoom"],
                     "additionalProperties": false
                   }
                 },
-                "required": [
-                  "nodes"
-                ],
+                "required": ["nodes"],
                 "additionalProperties": false
               }
             },
-            "required": [
-              "nodes",
-              "edges"
-            ],
+            "required": ["nodes", "edges"],
             "additionalProperties": false
           }
         },
-        "required": [
-          "id",
-          "ownerComponentId",
-          "canvas"
-        ],
+        "required": ["id", "ownerComponentId", "canvas"],
         "additionalProperties": false
       }
     },
@@ -3236,10 +2740,7 @@
                     "maxLength": 256
                   }
                 },
-                "required": [
-                  "kind",
-                  "datasetId"
-                ],
+                "required": ["kind", "datasetId"],
                 "additionalProperties": false
               },
               {
@@ -3259,11 +2760,7 @@
                     "maxLength": 256
                   }
                 },
-                "required": [
-                  "kind",
-                  "resourceType",
-                  "resourceId"
-                ],
+                "required": ["kind", "resourceType", "resourceId"],
                 "additionalProperties": false
               },
               {
@@ -3279,10 +2776,7 @@
                     "maxLength": 256
                   }
                 },
-                "required": [
-                  "kind",
-                  "sourceId"
-                ],
+                "required": ["kind", "sourceId"],
                 "additionalProperties": false
               },
               {
@@ -3298,10 +2792,7 @@
                     "maxLength": 256
                   }
                 },
-                "required": [
-                  "kind",
-                  "sourceId"
-                ],
+                "required": ["kind", "sourceId"],
                 "additionalProperties": false
               }
             ]
@@ -3328,10 +2819,7 @@
                       "const": true
                     }
                   },
-                  "required": [
-                    "kind",
-                    "value"
-                  ],
+                  "required": ["kind", "value"],
                   "additionalProperties": false
                 },
                 {
@@ -3346,10 +2834,7 @@
                       "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
                     }
                   },
-                  "required": [
-                    "kind",
-                    "variableId"
-                  ],
+                  "required": ["kind", "variableId"],
                   "additionalProperties": false
                 },
                 {
@@ -3372,11 +2857,7 @@
                       }
                     }
                   },
-                  "required": [
-                    "kind",
-                    "dataSourceId",
-                    "path"
-                  ],
+                  "required": ["kind", "dataSourceId", "path"],
                   "additionalProperties": false
                 }
               ]
@@ -3387,12 +2868,7 @@
             "properties": {
               "mode": {
                 "type": "string",
-                "enum": [
-                  "once",
-                  "manual",
-                  "auto",
-                  "push"
-                ]
+                "enum": ["once", "manual", "auto", "push"]
               },
               "intervalSeconds": {
                 "type": "integer",
@@ -3425,18 +2901,12 @@
                 },
                 "additionalProperties": false,
                 "dependentRequired": {
-                  "seconds": [
-                    "timeField"
-                  ],
-                  "timeField": [
-                    "seconds"
-                  ]
+                  "seconds": ["timeField"],
+                  "timeField": ["seconds"]
                 }
               }
             },
-            "required": [
-              "mode"
-            ],
+            "required": ["mode"],
             "additionalProperties": false,
             "allOf": [
               {
@@ -3446,20 +2916,14 @@
                       "const": "auto"
                     }
                   },
-                  "required": [
-                    "mode"
-                  ]
+                  "required": ["mode"]
                 },
                 "then": {
-                  "required": [
-                    "intervalSeconds"
-                  ]
+                  "required": ["intervalSeconds"]
                 },
                 "else": {
                   "not": {
-                    "required": [
-                      "intervalSeconds"
-                    ]
+                    "required": ["intervalSeconds"]
                   }
                 }
               },
@@ -3470,22 +2934,16 @@
                       "const": "push"
                     }
                   },
-                  "required": [
-                    "mode"
-                  ]
+                  "required": ["mode"]
                 },
                 "else": {
                   "not": {
                     "anyOf": [
                       {
-                        "required": [
-                          "fallbackIntervalSeconds"
-                        ]
+                        "required": ["fallbackIntervalSeconds"]
                       },
                       {
-                        "required": [
-                          "retain"
-                        ]
+                        "required": ["retain"]
                       }
                     ]
                   }
@@ -3502,12 +2960,7 @@
             "type": "boolean"
           }
         },
-        "required": [
-          "id",
-          "name",
-          "source",
-          "params"
-        ],
+        "required": ["id", "name", "source", "params"],
         "additionalProperties": false,
         "allOf": [
           {
@@ -3519,14 +2972,10 @@
                       "const": "url-query"
                     }
                   },
-                  "required": [
-                    "kind"
-                  ]
+                  "required": ["kind"]
                 }
               },
-              "required": [
-                "source"
-              ]
+              "required": ["source"]
             },
             "then": {
               "not": {
@@ -3537,14 +2986,10 @@
                         "const": "push"
                       }
                     },
-                    "required": [
-                      "mode"
-                    ]
+                    "required": ["mode"]
                   }
                 },
-                "required": [
-                  "updatePolicy"
-                ]
+                "required": ["updatePolicy"]
               }
             }
           }
@@ -3576,12 +3021,7 @@
               },
               "initialValue": {}
             },
-            "required": [
-              "type",
-              "id",
-              "name",
-              "initialValue"
-            ],
+            "required": ["type", "id", "name", "initialValue"],
             "additionalProperties": false
           },
           {
@@ -3625,20 +3065,11 @@
                     "maximum": 86400
                   }
                 },
-                "required": [
-                  "intervalSeconds"
-                ],
+                "required": ["intervalSeconds"],
                 "additionalProperties": false
               }
             },
-            "required": [
-              "type",
-              "id",
-              "name",
-              "initialValue",
-              "sourceId",
-              "controlled"
-            ],
+            "required": ["type", "id", "name", "initialValue", "sourceId", "controlled"],
             "additionalProperties": false
           },
           {
@@ -3674,14 +3105,7 @@
                 "type": "boolean"
               }
             },
-            "required": [
-              "type",
-              "id",
-              "name",
-              "initialValue",
-              "sourceId",
-              "controlled"
-            ],
+            "required": ["type", "id", "name", "initialValue", "sourceId", "controlled"],
             "additionalProperties": false
           },
           {
@@ -3714,10 +3138,7 @@
                         "const": true
                       }
                     },
-                    "required": [
-                      "kind",
-                      "value"
-                    ],
+                    "required": ["kind", "value"],
                     "additionalProperties": false
                   },
                   {
@@ -3732,10 +3153,7 @@
                         "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
                       }
                     },
-                    "required": [
-                      "kind",
-                      "variableId"
-                    ],
+                    "required": ["kind", "variableId"],
                     "additionalProperties": false
                   },
                   {
@@ -3758,11 +3176,7 @@
                         }
                       }
                     },
-                    "required": [
-                      "kind",
-                      "dataSourceId",
-                      "path"
-                    ],
+                    "required": ["kind", "dataSourceId", "path"],
                     "additionalProperties": false
                   }
                 ]
@@ -3771,13 +3185,7 @@
                 "type": "boolean"
               }
             },
-            "required": [
-              "id",
-              "name",
-              "initialValue",
-              "value",
-              "controlled"
-            ],
+            "required": ["id", "name", "initialValue", "value", "controlled"],
             "additionalProperties": false
           }
         ]
@@ -3811,11 +3219,7 @@
                     "const": false
                   }
                 },
-                "required": [
-                  "kind",
-                  "id",
-                  "componentId"
-                ],
+                "required": ["kind", "id", "componentId"],
                 "additionalProperties": false
               },
               {
@@ -3838,11 +3242,7 @@
                     "const": false
                   }
                 },
-                "required": [
-                  "kind",
-                  "id",
-                  "variableId"
-                ],
+                "required": ["kind", "id", "variableId"],
                 "additionalProperties": false
               },
               {
@@ -3876,10 +3276,7 @@
                     "const": false
                   }
                 },
-                "required": [
-                  "kind",
-                  "id"
-                ],
+                "required": ["kind", "id"],
                 "additionalProperties": false
               },
               {
@@ -3898,10 +3295,7 @@
                     "const": false
                   }
                 },
-                "required": [
-                  "kind",
-                  "id"
-                ],
+                "required": ["kind", "id"],
                 "additionalProperties": false
               },
               {
@@ -3920,10 +3314,7 @@
                     "const": false
                   }
                 },
-                "required": [
-                  "kind",
-                  "id"
-                ],
+                "required": ["kind", "id"],
                 "additionalProperties": false
               },
               {
@@ -3951,11 +3342,7 @@
                     "const": false
                   }
                 },
-                "required": [
-                  "kind",
-                  "id",
-                  "intervalSeconds"
-                ],
+                "required": ["kind", "id", "intervalSeconds"],
                 "additionalProperties": false
               },
               {
@@ -3977,25 +3364,13 @@
                       },
                       "operator": {
                         "type": "string",
-                        "enum": [
-                          "eq",
-                          "neq",
-                          "gt",
-                          "gte",
-                          "lt",
-                          "lte",
-                          "contains",
-                          "exists"
-                        ]
+                        "enum": ["eq", "neq", "gt", "gte", "lt", "lte", "contains", "exists"]
                       },
                       "right": {
                         "$ref": "#/$defs/__schema0"
                       }
                     },
-                    "required": [
-                      "left",
-                      "operator"
-                    ],
+                    "required": ["left", "operator"],
                     "additionalProperties": false,
                     "allOf": [
                       {
@@ -4005,21 +3380,15 @@
                               "const": "exists"
                             }
                           },
-                          "required": [
-                            "operator"
-                          ]
+                          "required": ["operator"]
                         },
                         "then": {
                           "not": {
-                            "required": [
-                              "right"
-                            ]
+                            "required": ["right"]
                           }
                         },
                         "else": {
-                          "required": [
-                            "right"
-                          ]
+                          "required": ["right"]
                         }
                       }
                     ]
@@ -4033,11 +3402,7 @@
                     "const": false
                   }
                 },
-                "required": [
-                  "kind",
-                  "id",
-                  "condition"
-                ],
+                "required": ["kind", "id", "condition"],
                 "additionalProperties": false
               },
               {
@@ -4060,11 +3425,7 @@
                     "const": false
                   }
                 },
-                "required": [
-                  "kind",
-                  "id",
-                  "canvasId"
-                ],
+                "required": ["kind", "id", "canvasId"],
                 "additionalProperties": false
               },
               {
@@ -4083,10 +3444,7 @@
                     "const": false
                   }
                 },
-                "required": [
-                  "kind",
-                  "id"
-                ],
+                "required": ["kind", "id"],
                 "additionalProperties": false
               }
             ]
@@ -4120,10 +3478,7 @@
                         "pattern": "^(?:[a-z][a-z-]{0,31}|event:[A-Za-z_][A-Za-z0-9_]{0,127}|action:[A-Za-z0-9][A-Za-z0-9._:-]{0,127})$"
                       }
                     },
-                    "required": [
-                      "node",
-                      "port"
-                    ],
+                    "required": ["node", "port"],
                     "additionalProperties": false
                   },
                   "to": {
@@ -4138,10 +3493,7 @@
                         "pattern": "^(?:[a-z][a-z-]{0,31}|event:[A-Za-z_][A-Za-z0-9_]{0,127}|action:[A-Za-z0-9][A-Za-z0-9._:-]{0,127})$"
                       }
                     },
-                    "required": [
-                      "node",
-                      "port"
-                    ],
+                    "required": ["node", "port"],
                     "additionalProperties": false
                   },
                   "value": {
@@ -4155,11 +3507,7 @@
                     "properties": {
                       "effect": {
                         "type": "string",
-                        "enum": [
-                          "appear",
-                          "fade",
-                          "slide-up"
-                        ]
+                        "enum": ["appear", "fade", "slide-up"]
                       },
                       "durationMs": {
                         "type": "integer",
@@ -4168,18 +3516,10 @@
                       },
                       "easing": {
                         "type": "string",
-                        "enum": [
-                          "linear",
-                          "ease-in-out-quad",
-                          "ease-in-out-expo"
-                        ]
+                        "enum": ["linear", "ease-in-out-quad", "ease-in-out-expo"]
                       }
                     },
-                    "required": [
-                      "effect",
-                      "durationMs",
-                      "easing"
-                    ],
+                    "required": ["effect", "durationMs", "easing"],
                     "additionalProperties": false
                   },
                   "stateId": {
@@ -4194,12 +3534,7 @@
                     }
                   }
                 },
-                "required": [
-                  "kind",
-                  "id",
-                  "from",
-                  "to"
-                ],
+                "required": ["kind", "id", "from", "to"],
                 "additionalProperties": false
               },
               {
@@ -4221,9 +3556,7 @@
                         "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
                       }
                     },
-                    "required": [
-                      "node"
-                    ],
+                    "required": ["node"],
                     "additionalProperties": false
                   },
                   "to": {
@@ -4234,28 +3567,15 @@
                         "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
                       }
                     },
-                    "required": [
-                      "node"
-                    ],
+                    "required": ["node"],
                     "additionalProperties": false
                   },
                   "role": {
                     "type": "string",
-                    "enum": [
-                      "related",
-                      "detail",
-                      "group",
-                      "drill-down"
-                    ]
+                    "enum": ["related", "detail", "group", "drill-down"]
                   }
                 },
-                "required": [
-                  "kind",
-                  "id",
-                  "from",
-                  "to",
-                  "role"
-                ],
+                "required": ["kind", "id", "from", "to", "role"],
                 "additionalProperties": false
               }
             ]
@@ -4284,11 +3604,7 @@
                     "type": "boolean"
                   }
                 },
-                "required": [
-                  "id",
-                  "x",
-                  "y"
-                ],
+                "required": ["id", "x", "y"],
                 "additionalProperties": false
               }
             },
@@ -4307,24 +3623,15 @@
                   "maximum": 4
                 }
               },
-              "required": [
-                "x",
-                "y",
-                "zoom"
-              ],
+              "required": ["x", "y", "zoom"],
               "additionalProperties": false
             }
           },
-          "required": [
-            "nodes"
-          ],
+          "required": ["nodes"],
           "additionalProperties": false
         }
       },
-      "required": [
-        "nodes",
-        "edges"
-      ],
+      "required": ["nodes", "edges"],
       "additionalProperties": false
     },
     "theme": {
@@ -4395,18 +3702,11 @@
           "additionalProperties": false
         }
       },
-      "required": [
-        "palette"
-      ],
+      "required": ["palette"],
       "additionalProperties": false
     }
   },
-  "required": [
-    "canvas",
-    "components",
-    "variables",
-    "blueprint"
-  ],
+  "required": ["canvas", "components", "variables", "blueprint"],
   "additionalProperties": false,
   "$defs": {
     "__schema0": {
@@ -4420,10 +3720,7 @@
             },
             "value": {}
           },
-          "required": [
-            "kind",
-            "value"
-          ],
+          "required": ["kind", "value"],
           "additionalProperties": false
         },
         {
@@ -4442,10 +3739,7 @@
               }
             }
           },
-          "required": [
-            "kind",
-            "path"
-          ],
+          "required": ["kind", "path"],
           "additionalProperties": false
         },
         {
@@ -4460,10 +3754,7 @@
               "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
             }
           },
-          "required": [
-            "kind",
-            "variableId"
-          ],
+          "required": ["kind", "variableId"],
           "additionalProperties": false
         },
         {
@@ -4481,10 +3772,7 @@
               }
             }
           },
-          "required": [
-            "kind",
-            "items"
-          ],
+          "required": ["kind", "items"],
           "additionalProperties": false
         },
         {
@@ -4505,10 +3793,7 @@
               "maxProperties": 256
             }
           },
-          "required": [
-            "kind",
-            "properties"
-          ],
+          "required": ["kind", "properties"],
           "additionalProperties": false
         }
       ]

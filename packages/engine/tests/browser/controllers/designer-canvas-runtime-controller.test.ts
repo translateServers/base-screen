@@ -224,7 +224,9 @@ describe('DesignerCanvasRuntimeController', () => {
         },
       ]),
     };
-    const { controller, renderer } = createHarness(undefined, { runtimeContributions: capabilities });
+    const { controller, renderer } = createHarness(undefined, {
+      runtimeContributions: capabilities,
+    });
     expect(controller.render(screen).ok).toBe(true);
     controller.handleMaterialEvent({
       type: 'base-screen-material-event',

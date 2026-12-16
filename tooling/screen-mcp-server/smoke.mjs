@@ -277,7 +277,8 @@ try {
     isolatedMaterialAudit.structuredContent?.runtimeSandboxRequired !== true ||
     blockedMaterialAudit.isError === true ||
     blockedMaterialAudit.structuredContent?.blockingFindings?.length === 0 ||
-    blockedMaterialAudit.structuredContent?.compiledManifest?.type !== 'host.online.audit-blocked' ||
+    blockedMaterialAudit.structuredContent?.compiledManifest?.type !==
+      'host.online.audit-blocked' ||
     warningMaterialAudit.isError === true ||
     warningMaterialAudit.structuredContent?.blockingFindings?.length !== 0 ||
     warningMaterialAudit.structuredContent?.warnings?.some((finding) => finding.rule === 'R4') !==

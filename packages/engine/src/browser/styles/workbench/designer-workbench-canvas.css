@@ -17,7 +17,7 @@
   height: 26px;
   padding: 0;
   border: 1px solid color-mix(in srgb, var(--designer-accent) 62%, transparent);
-  border-radius: 999px;
+  border-radius: var(--designer-radius-pill);
   background: var(--designer-surface-raised);
   color: var(--designer-accent);
   box-shadow: var(--designer-shadow-float);

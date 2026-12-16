@@ -1,8 +1,8 @@
 import {
-  readScreenDocumentDataSources,
   readScreenBlueprintActionPort,
   readScreenBlueprintEdgeCategory,
   readScreenBlueprintEventPort,
+  readScreenDocumentDataSources,
   SCREEN_BLUEPRINT_CAPABILITIES,
   SCREEN_BLUEPRINT_FIXED_INPUT_PORTS,
   SCREEN_BLUEPRINT_FIXED_OUTPUT_PORTS,
@@ -134,7 +134,9 @@ export function buildDesignerBlueprintConnectionContext(
       isDesignerBlueprintHostActionDeclared(runtimeContributions, actionId),
     isRequestDataSourceAvailable: (dataSourceId) => {
       if (dataSourceId === undefined) return false;
-      const source = readScreenDocumentDataSources(document).find((item) => item.id === dataSourceId);
+      const source = readScreenDocumentDataSources(document).find(
+        (item) => item.id === dataSourceId,
+      );
       return source?.source.kind === 'dataset' || source?.source.kind === 'host-resource';
     },
     componentStateIds: (componentId) =>
@@ -189,9 +191,7 @@ export function buildDesignerBlueprintComponentLibrary(
  * 编组时组壳总是追加在文档末尾，直接按 `components` 数组顺序列出会让带缩进的子项
  * 跑到父级上方、组壳孤零零落在列表末尾。
  */
-function orderBlueprintComponents(
-  components: readonly ScreenComponentNode[],
-): readonly {
+function orderBlueprintComponents(components: readonly ScreenComponentNode[]): readonly {
   readonly component: ScreenComponentNode;
   readonly depth: number;
   readonly childCount: number;
@@ -276,7 +276,9 @@ export function buildDesignerBlueprintGraph(
   const components = new Map(document.components.map((component) => [component.id, component]));
   const variables = new Map(readDesignerVariableViews(document).map((view) => [view.id, view]));
   const subCanvases = new Map((document.subCanvases ?? []).map((canvas) => [canvas.id, canvas]));
-  const dataSources = new Map(readScreenDocumentDataSources(document).map((source) => [source.id, source]));
+  const dataSources = new Map(
+    readScreenDocumentDataSources(document).map((source) => [source.id, source]),
+  );
   const saved = new Map(blueprint.layout?.nodes.map((node) => [node.id, node] as const));
   const positions = autoLayout(blueprint.nodes, blueprint.edges);
   const connectedPorts = new Set<string>();
@@ -332,8 +334,8 @@ export function buildDesignerBlueprintGraph(
           'in',
           id,
           node.kind === 'request-data' && id === 'execute'
-            ? TEXT.ports.execute ?? '执行'
-            : TEXT.ports[id] ?? id,
+            ? (TEXT.ports.execute ?? '执行')
+            : (TEXT.ports[id] ?? id),
           node.kind !== 'request-data' || requestSourceAvailable,
         ),
       );
@@ -685,5 +687,3 @@ function autoLayout(
   }
   return positions;
 }
-
-

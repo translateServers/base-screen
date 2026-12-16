@@ -28,6 +28,7 @@ import type {
   BaseScreenRenderer,
 } from '@base-screen/renderer';
 import { readDesignerVariableViews } from '../../common/operations/designer-variable-view.js';
+import { DESIGNER_UI_TEXT } from '../../common/ui-text/designer-ui-text.js';
 import { DesignerBlueprintTimerScheduler } from './blueprint/designer-blueprint-timer-scheduler.js';
 import { DesignerCanvasVariableController } from './variables/designer-canvas-variable-controller.js';
 
@@ -307,7 +308,8 @@ export class DesignerCanvasRuntimeController {
             generation !== this.#blueprintRequestGeneration ||
             renderer !== this.callbacks.getRenderer() ||
             document !== this.#document
-          ) return;
+          )
+            return;
           this.handleBlueprintEvent(
             {
               type: 'request-data-result',
@@ -317,7 +319,7 @@ export class DesignerCanvasRuntimeController {
                 ? response.value
                 : {
                     code: response.diagnostics[0]?.code ?? 'HOST_RESOURCE_FAILED',
-                    message: '数据请求失败，请检查数据源配置或宿主服务。',
+                    message: DESIGNER_UI_TEXT.data.notice.failed,
                   },
             },
             depth + 1,
@@ -330,7 +332,8 @@ export class DesignerCanvasRuntimeController {
             generation !== this.#blueprintRequestGeneration ||
             renderer !== this.callbacks.getRenderer() ||
             document !== this.#document
-          ) return;
+          )
+            return;
           this.handleBlueprintEvent(
             {
               type: 'request-data-result',
@@ -338,7 +341,7 @@ export class DesignerCanvasRuntimeController {
               outcome: 'failure',
               payload: {
                 code: 'HOST_RESOURCE_FAILED',
-                message: '数据请求失败，请检查数据源配置或宿主服务。',
+                message: DESIGNER_UI_TEXT.data.notice.failed,
               },
             },
             depth + 1,

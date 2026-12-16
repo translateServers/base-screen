@@ -121,6 +121,10 @@ const templateAdoptionOwners = new Map([
     'controllers/blueprint/designer-blueprint-panels-controller.ts',
   ],
   [
+    'dom/designer-collection-dom.ts',
+    'controllers/blueprint/designer-blueprint-panels-controller.ts',
+  ],
+  [
     'dom/blueprint/designer-blueprint-library-dom.ts',
     'controllers/blueprint/designer-blueprint-panels-controller.ts',
   ],

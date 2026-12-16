@@ -221,7 +221,7 @@ function nodeSpecificConfiguration(
       const current = dataSources.find((source) => source.id === node.dataSourceId);
       const sourceOptions = dataSources
         .map((source) => {
-          const kind = source.source.kind === 'dataset' ? '数据集' : '宿主资源';
+          const kind = DESIGNER_UI_TEXT.dataSource.sourceKind(source.source.kind);
           return `<option value="${escapeAttribute(source.id)}"${source.id === node.dataSourceId ? ' selected' : ''}>${escapeHtml(source.name)} · ${kind}</option>`;
         })
         .join('');

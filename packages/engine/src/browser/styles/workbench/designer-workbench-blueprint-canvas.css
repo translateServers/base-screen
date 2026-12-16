@@ -160,13 +160,6 @@
   gap: var(--designer-space-2);
 }
 
-.designer-blueprint-canvas .bp-simulation .designer-field-label {
-  color: var(--designer-text-muted);
-  font-size: var(--designer-font-size-xs);
-  font-weight: 550;
-  line-height: 1.2;
-}
-
 .designer-blueprint-canvas .bp-simulation-trigger {
   width: 100%;
   max-width: 250px;
@@ -210,11 +203,6 @@
   align-items: center;
   gap: var(--designer-space-2);
   padding-bottom: 1px;
-}
-
-.designer-blueprint-canvas .bp-simulation-actions .designer-button {
-  min-height: 34px;
-  padding-inline: var(--designer-space-5);
 }
 
 .designer-blueprint-canvas .bp-simulation-message {

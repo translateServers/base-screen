@@ -153,7 +153,8 @@ function actionEndpoint(action: ScreenBlueprintAction): {
         },
         port: 'execute',
         fields: {},
-      };    case 'request-component-data':
+      };
+    case 'request-component-data':
       return {
         node: {
           kind: 'component',

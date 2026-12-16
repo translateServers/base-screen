@@ -87,13 +87,14 @@ export function validateBlueprint(
   graph.nodes.forEach((node, index) => {
     if (node.kind === 'request-data') {
       for (const [name, expression] of Object.entries(node.parameters ?? {})) {
-        clean = validateBlueprintExpression(
-          expression,
-          ['blueprint', 'nodes', index, 'parameters', name],
-          at,
-          collector,
-          phase,
-        ) && clean;
+        clean =
+          validateBlueprintExpression(
+            expression,
+            ['blueprint', 'nodes', index, 'parameters', name],
+            at,
+            collector,
+            phase,
+          ) && clean;
       }
       return;
     }
@@ -242,10 +243,7 @@ function validateBlueprintGraph(
       return;
     }
     if (target.kind === 'request-data' && target.dataSourceId === undefined) {
-      fail(
-        [...base, 'to', 'port'],
-        'Configure a data source before connecting the request node.',
-      );
+      fail([...base, 'to', 'port'], 'Configure a data source before connecting the request node.');
     }
     const rule = screenBlueprintEdgeFieldRule(target.kind, edge.to.port);
     for (const field of ['value', 'payload'] as const) {

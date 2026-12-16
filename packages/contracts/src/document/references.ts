@@ -290,15 +290,8 @@ export function validateReferences(
       );
       clean = false;
     } else if (node.kind === 'request-data') {
-      clean = validateRequestDataNode(
-        document,
-        node,
-        base,
-        variableIds,
-        at,
-        collector,
-        phase,
-      ) && clean;
+      clean =
+        validateRequestDataNode(document, node, base, variableIds, at, collector, phase) && clean;
     } else if (node.kind === 'condition') {
       clean =
         validateExpressionVariables(
@@ -470,15 +463,8 @@ function validateSubCanvasBlueprintReferences(
         );
         clean = false;
       } else if (node.kind === 'request-data') {
-        clean = validateRequestDataNode(
-          document,
-          node,
-          base,
-          variables,
-          at,
-          collector,
-          phase,
-        ) && clean;
+        clean =
+          validateRequestDataNode(document, node, base, variables, at, collector, phase) && clean;
       } else if (node.kind === 'condition') {
         clean =
           validateExpressionVariables(
@@ -764,15 +750,8 @@ function validateCanvasScopeReferences(
         clean = false;
       }
       if (node.kind === 'request-data') {
-        clean = validateRequestDataNode(
-          document,
-          node,
-          base,
-          variableIds,
-          at,
-          collector,
-          phase,
-        ) && clean;
+        clean =
+          validateRequestDataNode(document, node, base, variableIds, at, collector, phase) && clean;
       }
     }
   }
@@ -812,7 +791,9 @@ function validateRequestDataNode(
   const source =
     node.dataSourceId === undefined
       ? undefined
-      : readScreenDocumentDataSources(document).find((candidate) => candidate.id === node.dataSourceId);
+      : readScreenDocumentDataSources(document).find(
+          (candidate) => candidate.id === node.dataSourceId,
+        );
   if (node.dataSourceId !== undefined && source === undefined) {
     collector.add(
       'DOCUMENT_FIELD_INVALID',
@@ -844,14 +825,15 @@ function validateRequestDataNode(
       );
       clean = false;
     }
-    clean = validateExpressionVariables(
-      expression,
-      variableIds,
-      [...base, 'parameters', name],
-      at,
-      collector,
-      phase,
-    ) && clean;
+    clean =
+      validateExpressionVariables(
+        expression,
+        variableIds,
+        [...base, 'parameters', name],
+        at,
+        collector,
+        phase,
+      ) && clean;
   }
   return clean;
 }

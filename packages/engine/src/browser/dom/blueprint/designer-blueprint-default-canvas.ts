@@ -1381,7 +1381,13 @@ class DefaultBlueprintCanvas {
     const nodes = this.#selection.nodes;
     if (action.startsWith('add:')) {
       const kind = action.slice('add:'.length);
-      if (kind === 'host' || kind === 'lifecycle' || kind === 'timer' || kind === 'condition' || kind === 'request-data') {
+      if (
+        kind === 'host' ||
+        kind === 'lifecycle' ||
+        kind === 'timer' ||
+        kind === 'condition' ||
+        kind === 'request-data'
+      ) {
         this.send({
           type: 'insert-node',
           kind,

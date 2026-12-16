@@ -126,7 +126,7 @@
   min-height: 28px;
   margin: 0;
   padding: var(--designer-space-3) var(--designer-space-3) calc(var(--designer-space-1) + 1px)
-    calc(var(--designer-space-4) + 2px);
+    calc(var(--designer-space-4) + var(--designer-space-1));
   color: var(--designer-text-muted);
   font: 500 var(--designer-font-size-xs) / 1.4 var(--designer-font-family-mono);
   letter-spacing: 0.05em;

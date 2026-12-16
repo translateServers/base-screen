@@ -320,12 +320,19 @@ export class DataSourceRuntime {
     const instance =
       document === undefined
         ? undefined
-        : readScreenDocumentDataSources(document).find((candidate) => candidate.id === dataSourceId);
-    if (instance === undefined) return requestFailure('HOST_RESOURCE_UNAVAILABLE', 'Configured data source is unavailable.');
+        : readScreenDocumentDataSources(document).find(
+            (candidate) => candidate.id === dataSourceId,
+          );
+    if (instance === undefined)
+      return requestFailure('HOST_RESOURCE_UNAVAILABLE', 'Configured data source is unavailable.');
     if (instance.source.kind !== 'dataset' && instance.source.kind !== 'host-resource') {
-      return requestFailure('HOST_RESOURCE_UNAVAILABLE', 'This data source cannot be requested by a Blueprint node.');
+      return requestFailure(
+        'HOST_RESOURCE_UNAVAILABLE',
+        'This data source cannot be requested by a Blueprint node.',
+      );
     }
-    if (this.options.isSuspended()) return requestFailure('HOST_RESOURCE_UNAVAILABLE', 'Data requests are currently suspended.');
+    if (this.options.isSuspended())
+      return requestFailure('HOST_RESOURCE_UNAVAILABLE', 'Data requests are currently suspended.');
     const dataSourceValues = new Map<string, ScreenJsonValue>();
     const dataSourceErrors = new Map<string, ScreenDiagnostic>();
     for (const [id, entry] of this.#entries) {
@@ -341,17 +348,26 @@ export class DataSourceRuntime {
       dataSourceErrors,
     });
     if (evaluated.kind === 'pending') {
-      return requestFailure('HOST_RESOURCE_FAILED', 'A configured data source parameter is not ready.');
+      return requestFailure(
+        'HOST_RESOURCE_FAILED',
+        'A configured data source parameter is not ready.',
+      );
     }
     if (evaluated.kind === 'failed') return { ok: false, diagnostics: [evaluated.diagnostic] };
     for (const name of Object.keys(overrides)) {
       if (!Object.hasOwn(instance.params, name)) {
-        return requestFailure('HOST_RESOURCE_INVALID', 'A request parameter is not declared by the configured data source.');
+        return requestFailure(
+          'HOST_RESOURCE_INVALID',
+          'A request parameter is not declared by the configured data source.',
+        );
       }
     }
-    const parsedParams = parseScreenJsonValue({ ...evaluated.params, ...overrides }, {
-      maxBytes: MAX_DATA_SOURCE_VALUE_BYTES,
-    });
+    const parsedParams = parseScreenJsonValue(
+      { ...evaluated.params, ...overrides },
+      {
+        maxBytes: MAX_DATA_SOURCE_VALUE_BYTES,
+      },
+    );
     if (
       !parsedParams.ok ||
       parsedParams.value === null ||
@@ -365,7 +381,10 @@ export class DataSourceRuntime {
     if (paramDiagnostic !== undefined) return { ok: false, diagnostics: [paramDiagnostic] };
     const coordinator = this.options.coordinator;
     if (coordinator === undefined || !this.options.sourcePort.accepts(instance.source)) {
-      return requestFailure('HOST_RESOURCE_UNAVAILABLE', 'The configured data source is unavailable.');
+      return requestFailure(
+        'HOST_RESOURCE_UNAVAILABLE',
+        'The configured data source is unavailable.',
+      );
     }
     const requestKey = requestKeyOf(dataSourceId, instance.source, params);
     // Blueprint calls are interactions, not render-time reads: identical parameters must not
@@ -1323,7 +1342,9 @@ function isBlueprintRequestOnlyDataSource(
     ...(document.canvasScopes ?? []).map((scope) => scope.blueprint),
   ].filter((blueprint) => blueprint !== undefined);
   const requested = blueprints.some((blueprint) =>
-    blueprint.nodes.some((node) => node.kind === 'request-data' && node.dataSourceId === dataSourceId),
+    blueprint.nodes.some(
+      (node) => node.kind === 'request-data' && node.dataSourceId === dataSourceId,
+    ),
   );
   if (!requested) return false;
   const directlyRead = document.components.some((component) => {

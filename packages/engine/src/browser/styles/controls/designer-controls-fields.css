@@ -475,3 +475,15 @@
     border-bottom: 1px solid var(--designer-border-subtle);
   }
 }
+
+/* 蓝图模拟条的字段标签用弱化小号标签，与检查器字段行保持同一来源。 */
+.designer-blueprint-canvas .bp-simulation .designer-field-label {
+  color: var(--designer-text-muted);
+  font-size: var(--designer-font-size-xs);
+  font-weight: 550;
+  line-height: 1.2;
+}
+
+.blueprint-request-source > .designer-field > .designer-field-label-text {
+  min-height: 0;
+}

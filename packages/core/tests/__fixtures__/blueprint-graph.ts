@@ -120,7 +120,6 @@ function triggerEndpoint(trigger: ScreenBlueprintTrigger): {
     };
   }
   return { node: { kind: 'request-data', id: trigger.nodeId }, port: trigger.outcome };
-
 }
 
 function actionEndpoint(action: ScreenBlueprintAction): {
@@ -146,7 +145,12 @@ function actionEndpoint(action: ScreenBlueprintAction): {
       };
     case 'request-data':
       return {
-        node: { kind: 'request-data', id: action.nodeId, dataSourceId: action.dataSourceId, parameters: action.parameters },
+        node: {
+          kind: 'request-data',
+          id: action.nodeId,
+          dataSourceId: action.dataSourceId,
+          parameters: action.parameters,
+        },
         port: 'execute',
         fields: {},
       };

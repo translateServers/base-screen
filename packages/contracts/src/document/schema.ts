@@ -567,10 +567,7 @@ const blueprintNodeSchema = z.discriminatedUnion('kind', [
     kind: z.literal('request-data'),
     id: blueprintIdSchema,
     dataSourceId: blueprintIdSchema.optional(),
-    parameters: z.record(
-      z.string().min(1).max(128),
-      blueprintValueExpressionSchema,
-    ).optional(),
+    parameters: z.record(z.string().min(1).max(128), blueprintValueExpressionSchema).optional(),
     enabled: blueprintEnabledSchema,
   }),
   z.strictObject({

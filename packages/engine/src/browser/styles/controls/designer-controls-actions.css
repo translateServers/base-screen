@@ -517,3 +517,17 @@
   color: var(--designer-text-secondary);
   font-size: var(--designer-font-size-xs);
 }
+
+/* 蓝图模拟条的运行 / 清除动作按钮比面板常规按钮略紧凑。 */
+.designer-blueprint-canvas .bp-simulation-actions .designer-button {
+  min-height: 34px;
+  padding-inline: var(--designer-space-5);
+}
+
+.blueprint-request-parameter-header > .designer-button {
+  line-height: 1.3;
+}
+
+.blueprint-request-parameter-default > .designer-button {
+  line-height: 1.35;
+}

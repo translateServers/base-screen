@@ -309,7 +309,12 @@ function runAction(
       parameters[name] = evaluated.value;
     }
     const parsed = parseScreenJsonValue(parameters, { maxBytes: 64 * 1024 });
-    if (!parsed.ok || parsed.value === null || Array.isArray(parsed.value) || typeof parsed.value !== 'object') {
+    if (
+      !parsed.ok ||
+      parsed.value === null ||
+      Array.isArray(parsed.value) ||
+      typeof parsed.value !== 'object'
+    ) {
       return failure('BLUEPRINT_EXPRESSION_INVALID', 'Blueprint request parameters are invalid.');
     }
     outputs.dataRequests.push({
@@ -327,7 +332,13 @@ function runAction(
         dataSourceId: action.dataSourceId,
         parameterNames,
         output: { nodeId: action.nodeId, dataSourceId: action.dataSourceId, parameterNames },
-        detached: { type: 'request-data', actionIndex, nodeId: action.nodeId, dataSourceId: action.dataSourceId, parameterNames },
+        detached: {
+          type: 'request-data',
+          actionIndex,
+          nodeId: action.nodeId,
+          dataSourceId: action.dataSourceId,
+          parameterNames,
+        },
       });
     }
     return undefined;
@@ -395,7 +406,11 @@ function triggerMatches(
   event: ScreenBlueprintEvent,
 ): boolean {
   if (event.type === 'request-data-result') {
-    return (trigger.type === 'request-data-result' && trigger.nodeId === event.nodeId && trigger.outcome === event.outcome);
+    return (
+      trigger.type === 'request-data-result' &&
+      trigger.nodeId === event.nodeId &&
+      trigger.outcome === event.outcome
+    );
   }
   if (trigger.type === 'request-data-result') return false;
   switch (trigger.type) {

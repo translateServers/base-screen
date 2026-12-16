@@ -3,8 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { graphFromRules } from '../__fixtures__/blueprint-graph.js';
 import {
   component,
-  createHostResourceCatalog,
   createDeferredResourcePort,
+  createHostResourceCatalog,
   createImmediateResourcePort,
   createViewerHarness,
   document,
@@ -86,7 +86,11 @@ describe('viewer blueprint lifecycle', () => {
         {
           id: 'alert-detail',
           name: 'Alert detail',
-          source: { kind: 'host-resource', resourceType: 'test_resource', resourceId: 'alert-detail' },
+          source: {
+            kind: 'host-resource',
+            resourceType: 'test_resource',
+            resourceId: 'alert-detail',
+          },
           params: { alertId: { kind: 'inline', value: 'ALT-001' } },
           updatePolicy: { mode: 'manual' },
         },
@@ -135,7 +139,16 @@ describe('viewer blueprint lifecycle', () => {
       ...ALL_CAPABILITIES,
       getResourceType: (resourceType: string) =>
         resourceType === 'test_resource'
-          ? { kind: 'dataResourceType' as const, id: resourceType, name: resourceType, configSchema: { kind: 'object' as const, properties: { alertId: { kind: 'string' as const } }, required: [] } }
+          ? {
+              kind: 'dataResourceType' as const,
+              id: resourceType,
+              name: resourceType,
+              configSchema: {
+                kind: 'object' as const,
+                properties: { alertId: { kind: 'string' as const } },
+                required: [],
+              },
+            }
           : undefined,
     };
     const { viewer, mount } = await createViewerHarness({
@@ -176,7 +189,14 @@ describe('viewer blueprint lifecycle', () => {
     ]);
     deferred.requests[1]!.resolveRequest({
       ok: false,
-      diagnostics: [{ severity: 'error', code: 'HOST_RESOURCE_FAILED', path: [], message: 'secret host diagnostic' }],
+      diagnostics: [
+        {
+          severity: 'error',
+          code: 'HOST_RESOURCE_FAILED',
+          path: [],
+          message: 'secret host diagnostic',
+        },
+      ],
     });
     deferred.requests[0]!.resolveRequest({
       ok: true,
