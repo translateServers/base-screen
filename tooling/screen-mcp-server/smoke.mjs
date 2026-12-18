@@ -92,6 +92,14 @@ try {
       ],
     },
   });
+  const appliedAgain = await client.callTool({
+    name: 'apply_screen_commands',
+    arguments: {
+      document: applied.structuredContent?.document,
+      commands: [{ type: 'update-canvas', patch: { height: 900 } }],
+    },
+  });
+  const chainedDocument = appliedAgain.structuredContent?.document;
   const a11y = await client.callTool({
     name: 'check_a11y',
     arguments: {
@@ -104,12 +112,12 @@ try {
     throw new Error('check_a11y did not report the failing sample.');
   const diffed = await client.callTool({
     name: 'diff_screens',
-    arguments: { after: applied.structuredContent?.document },
+    arguments: { after: chainedDocument },
   });
   const proposed = await client.callTool({
     name: 'propose_layout',
     arguments: {
-      document: applied.structuredContent?.document,
+      document: chainedDocument,
       componentIds: ['title', 'note'],
       operation: 'align-right',
     },
@@ -127,12 +135,12 @@ try {
     name: 'diff_against_baseline',
     arguments: {
       baseline: beforeFull.structuredContent?.data,
-      document: applied.structuredContent?.document,
+      document: chainedDocument,
     },
   });
   const exported = await client.callTool({
     name: 'export_screen',
-    arguments: { document: applied.structuredContent?.document },
+    arguments: { document: chainedDocument },
   });
   const after = await client.callTool({ name: 'get_screen', arguments: { view: 'summary' } });
   const validated = await client.callTool({ name: 'validate_screen', arguments: {} });
@@ -241,6 +249,10 @@ try {
     imported.isError === true ||
     imported.structuredContent?.document?.canvas?.width !== 1920 ||
     applied.structuredContent?.applied !== true ||
+    appliedAgain.structuredContent?.applied !== true ||
+    chainedDocument?.canvas?.width !== 1280 ||
+    chainedDocument?.canvas?.height !== 900 ||
+    chainedDocument?.components?.some((item) => item.id === 'note') !== true ||
     diffed.structuredContent?.changes?.canvas?.changedFields?.includes('width') !== true ||
     proposed.structuredContent?.proposed !== true ||
     proposed.structuredContent?.document?.components?.find((item) => item.id === 'note')?.position
@@ -258,6 +270,7 @@ try {
     baselineDiff.structuredContent?.rows?.length < 1 ||
     exported.isError === true ||
     JSON.parse(exported.structuredContent?.text ?? 'null')?.components?.length !== 2 ||
+    JSON.parse(exported.structuredContent?.text ?? 'null')?.canvas?.height !== 900 ||
     after.structuredContent?.data?.canvas?.width !== 1920 ||
     after.structuredContent?.data?.counts?.components !== 1 ||
     validated.structuredContent?.valid !== true ||

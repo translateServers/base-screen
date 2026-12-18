@@ -67,8 +67,8 @@ export function createScreenMcpServer(provider) {
   registerTool(
     server,
     'apply_screen_commands',
-    { commands: z.array(z.unknown()).min(1).max(1000) },
-    'Validate and apply a batch of Screen Document commands to the loaded snapshot without persisting. Returns the candidate document plus changedComponentIds and diagnostics; on failure the batch is rejected at failedCommandIndex. Command types: update-canvas, add-component, update-components, remove-components, reparent-components, replace-blueprint, replace-data-sources, replace-variables, rename-variable.',
+    { document: z.unknown().optional(), commands: z.array(z.unknown()).min(1).max(1000) },
+    'Validate and apply a batch of Screen Document commands without persisting. Omit document to start from the loaded snapshot, or pass a candidate returned by an earlier call to continue editing it. The server does not retain candidate state. Returns the candidate document plus changedComponentIds and diagnostics; on failure the batch is rejected at failedCommandIndex. Command types: update-canvas, add-component, update-components, remove-components, reparent-components, replace-blueprint, replace-data-sources, replace-variables, rename-variable.',
     (input) => provider.applyScreenCommands(input),
   );
   registerTool(

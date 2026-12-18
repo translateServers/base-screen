@@ -19,6 +19,7 @@ Create a Screen Document candidate that fits the consuming application's actual 
 - Read the target with `get_screen`; use the full document when making a candidate and the summary for orientation.
 - Obtain the current material catalog, dataset definitions and samples, asset references, and granted Blueprint capabilities from the host. The Screen MCP does not fetch these.
 - For a new full-screen request, use `compile_screen_intent` with the supplied catalog and references when its intent format fits the request. For a targeted edit, use `apply_screen_commands` against the snapshot.
+- `apply_screen_commands` is stateless. Omit `document` for the first edit from the loaded snapshot, then pass each successful response's `document` into the next call to continue a multi-step candidate.
 - Check the result with `validate_screen` and `audit_screen`. Use `simulate_blueprint` for requested interactions and `diff_screens` for revisions.
 - `export_screen` returns canonical JSON. MCP operations return candidates and never save the host project.
 

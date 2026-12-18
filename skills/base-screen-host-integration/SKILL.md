@@ -237,7 +237,7 @@ import { BaseScreenDesigner } from '@base-screen/vue';
 
 ## 通过 MCP 操作 Screen Document
 
-当任务需要智能体读取、校验、分析或生成 Screen Document 候选时，可在消费者项目安装 `@base-screen/mcp-server`。它处理文档级工具，宿主仍负责业务目录、数据样本、权限与候选保存。读取 [MCP server 配置与能力](references/mcp-server.md) 获取启动配置。
+当任务需要智能体读取、校验、分析或生成 Screen Document 候选时，可在消费者项目安装 `@base-screen/mcp-server`。用 Screen Document 创作 Skill 规定文档工作流，用 MCP 包 README 查工具清单与详细行为。服务器只处理文档级操作，宿主仍负责业务目录、数据样本、权限与候选保存。
 
 MCP 工具返回的候选不会自动写入宿主项目。通过宿主现有的项目适配器或保存流程审查并持久化。运行时装配、认证、业务数据查询和应用 UI 接线仍按本 Skill 的宿主集成流程处理。
 

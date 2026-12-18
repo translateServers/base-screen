@@ -139,10 +139,18 @@ export async function createScreenProvider(screenFile) {
         diagnostics,
       });
     },
-    applyScreenCommands({ commands }) {
-      // Commands are applied to the immutable snapshot only: the candidate document is returned,
-      // never persisted. Persisting stays with the host that owns the document.
-      const result = apis.applyScreenDocumentTransaction(document, { commands });
+    applyScreenCommands({ commands, document: base }) {
+      // Each call starts from the loaded snapshot or a caller-supplied candidate. The provider
+      // never retains candidates or persists changes, leaving both responsibilities with the host.
+      const target =
+        base === undefined ? snapshotTarget(document) : normalizeScreenDocument(apis, base);
+      if (!target.ok)
+        return failure({
+          applied: false,
+          changedComponentIds: [],
+          diagnostics: target.diagnostics,
+        });
+      const result = apis.applyScreenDocumentTransaction(target.document, { commands });
       if (!result.ok)
         return failure({
           applied: false,
