@@ -912,6 +912,7 @@ export class BaseScreenViewerElement extends ElementBase {
     set runtimeContributions(value: BaseScreenRuntimeContributionIndex | undefined);
     // (undocumented)
     unload(): void;
+    updateDocumentFrame(value: unknown): ScreenParseResult<ScreenDocument>;
 }
 
 // @public (undocumented)

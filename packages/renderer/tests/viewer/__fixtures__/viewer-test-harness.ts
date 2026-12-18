@@ -271,6 +271,16 @@ export function hostVariable(name: string, variableId: string): ScreenVariableEn
   };
 }
 
+export function inlineVariable(value: ScreenJsonValue): ScreenVariableEntry {
+  return {
+    id: 'region',
+    name: 'region',
+    initialValue: value,
+    controlled: false,
+    value: { kind: 'inline', value },
+  };
+}
+
 export function document(
   components: readonly ScreenComponentNode[],
   variables: readonly ScreenVariableEntry[] = [],

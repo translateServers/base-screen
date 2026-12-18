@@ -15,6 +15,7 @@ import {
   flush,
   hostSource,
   hostVariable,
+  inlineVariable,
   resolveAll,
 } from './__fixtures__/viewer-test-harness.js';
 
@@ -24,6 +25,133 @@ afterEach(() => {
 });
 
 describe('BaseScreenViewerElement refresh and variable behavior', () => {
+  it('updates complete document frames without aborting shared requests or replacing mounted materials', async () => {
+    const resources = createDeferredResourcePort();
+    const catalog = createHostResourceCatalog();
+    const initial = document([component('a', hostSource('orders'))], [inlineVariable('north')]);
+    const { viewer, mount } = await createViewerHarness({
+      catalog,
+      document: initial,
+      resourcePort: resources.port,
+    });
+    await flush();
+
+    const elementA = mount.children[0]!;
+    const request = resources.requests[0]!;
+    const next = document(
+      [{ ...component('a', hostSource('orders')), position: { x: 24, y: 0 } }, component('b')],
+      [inlineVariable('east')],
+    );
+    const updated = viewer.updateDocumentFrame(next);
+    expect(updated.ok).toBe(true);
+    await flush();
+
+    expect(viewer.document).toEqual(updated.ok ? updated.value : undefined);
+    expect(mount.children).toHaveLength(2);
+    expect(mount.children.find((element) => element.dataset.baseScreenComponentId === 'a')).toBe(
+      elementA,
+    );
+    expect(resources.requests).toHaveLength(1);
+    expect(request.aborted).toBe(false);
+    expect(viewer.getVariable('region')?.value).toBe('east');
+
+    request.resolveRequest({ ok: true, value: { rows: [{ id: 1 }] }, diagnostics: [] });
+    await flush();
+    expect(elementA.model?.dataState.status).toBe('ready');
+    viewer.unload();
+  });
+
+  it('keeps a host-updated inline variable while accepting later document frames', async () => {
+    const resources = createDeferredResourcePort();
+    const catalog = createHostResourceCatalog();
+    const initial = document([component('a')], [inlineVariable('north')]);
+    const { viewer } = await createViewerHarness({
+      catalog,
+      document: initial,
+      resourcePort: resources.port,
+    });
+    const changed = viewer.getVariable('region')?.set('south');
+    expect(changed?.ok).toBe(true);
+
+    const updated = viewer.updateDocumentFrame(
+      document([component('a')], [inlineVariable('east')]),
+    );
+    expect(updated.ok).toBe(true);
+    expect(viewer.getVariable('region')?.value).toBe('south');
+    viewer.unload();
+  });
+
+  it('rejects writes through a stale variable handle after a frame drops the variable', async () => {
+    const resources = createDeferredResourcePort();
+    const catalog = createHostResourceCatalog();
+    const initial = document([component('a')], [inlineVariable('north')]);
+    const { viewer } = await createViewerHarness({
+      catalog,
+      document: initial,
+      resourcePort: resources.port,
+    });
+    const handle = viewer.getVariable('region');
+    expect(handle?.value).toBe('north');
+
+    const updated = viewer.updateDocumentFrame(document([component('a')]));
+    expect(updated.ok).toBe(true);
+    expect(viewer.getVariable('region')).toBeUndefined();
+    expect(handle?.value).toBeNull();
+    const written = handle?.set('south');
+    expect(written?.ok).toBe(false);
+    expect(written?.diagnostics[0]?.code).toBe('PLUGIN_CORE_LIFECYCLE_INVALID');
+    expect(written?.diagnostics[0]?.path).toEqual(['variables', 'region']);
+    viewer.unload();
+  });
+
+  it('rejects an invalid document frame without replacing the current document or material', async () => {
+    const resources = createDeferredResourcePort();
+    const catalog = createHostResourceCatalog();
+    const initial = document([component('a', hostSource('orders'))]);
+    const { viewer, mount } = await createViewerHarness({
+      catalog,
+      document: initial,
+      resourcePort: resources.port,
+    });
+    await flush();
+
+    const current = viewer.document;
+    const element = mount.children[0];
+    const invalid = document([component('a'), component('a')]);
+    const result = viewer.updateDocumentFrame(invalid);
+
+    expect(result.ok).toBe(false);
+    expect(viewer.document).toBe(current);
+    expect(mount.children).toEqual([element]);
+    expect(resources.requests).toHaveLength(1);
+    expect(resources.requests[0]?.aborted).toBe(false);
+    viewer.unload();
+  });
+
+  it('skips catalog-incompatible streamed components while applying the rest of the frame', async () => {
+    const resources = createDeferredResourcePort();
+    const catalog = createHostResourceCatalog();
+    const initial = document([component('a')]);
+    const { viewer, mount } = await createViewerHarness({
+      catalog,
+      document: initial,
+      resourcePort: resources.port,
+    });
+    await flush();
+
+    const unsupported = { ...component('unsupported'), type: 'base.unsupported' };
+    const updated = viewer.updateDocumentFrame(document([component('a'), unsupported]));
+    expect(updated.ok).toBe(true);
+    expect(updated.diagnostics.some((item) => item.code === 'PLUGIN_CORE_IDENTITY_INVALID')).toBe(
+      true,
+    );
+    await flush();
+
+    expect(viewer.document?.components.map((item) => item.id)).toEqual(['a', 'unsupported']);
+    expect(mount.children.map((element) => element.dataset.baseScreenComponentId)).toEqual(['a']);
+    viewer.unload();
+  });
+
   it('refreshes catalog without resetting the document, mounted material or in-flight resource', async () => {
     const resources = createDeferredResourcePort();
     const catalog = createHostResourceCatalog();

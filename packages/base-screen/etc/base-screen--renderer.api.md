@@ -527,7 +527,7 @@ export interface BaseScreenRenderer {
     setVariables(variables: ScreenJsonObject): ScreenParseResult<null>;
     // (undocumented)
     suspendData(): void;
-    validateCatalog(document: ScreenDocument, catalog: BaseScreenMaterialCatalog): ScreenParseResult<null>;
+    validateCatalog(document: ScreenDocument, catalog: BaseScreenMaterialCatalog, failurePolicy?: ComponentFailurePolicy): ScreenParseResult<null>;
 }
 
 // @public (undocumented)
@@ -621,6 +621,7 @@ export class BaseScreenViewerElement extends ElementBase {
     set runtimeContributions(value: BaseScreenRuntimeContributionIndex | undefined);
     // (undocumented)
     unload(): void;
+    updateDocumentFrame(value: unknown): ScreenParseResult<ScreenDocument>;
 }
 
 // @public (undocumented)

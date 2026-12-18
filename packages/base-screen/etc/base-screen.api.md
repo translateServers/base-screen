@@ -2015,6 +2015,7 @@ export class BaseScreenViewerElement extends ElementBase_2 {
     set runtimeContributions(value: BaseScreenRuntimeContributionIndex | undefined);
     // (undocumented)
     unload(): void;
+    updateDocumentFrame(value: unknown): ScreenParseResult<ScreenDocument>;
 }
 
 // @public (undocumented)

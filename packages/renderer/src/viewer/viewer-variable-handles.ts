@@ -83,17 +83,37 @@ export class ViewerVariableHandles {
     const entry = this.host.readDocument()?.variables.find((variable) => variable.id === id);
     if (entry === undefined) return undefined;
     const handles = this;
-    const record = readScreenVariableRecord(entry);
     return {
       id,
       get value() {
+        const current = handles.host
+          .readDocument()
+          ?.variables.find((variable) => variable.id === id);
+        if (current === undefined) return null;
+        const record = readScreenVariableRecord(current);
         const runtime = handles.host.readVariables()?.[id];
         if (runtime !== undefined) return runtime;
         // 回落顺序：运行期值 → 文档值（inline 用 value，派生用 initialValue）→ null。
         return record.value.kind === 'inline' ? record.value.value : record.initialValue;
       },
       set: (value) => {
-        const forbidden = checkViewerVariableWritable(entry);
+        const current = handles.host
+          .readDocument()
+          ?.variables.find((variable) => variable.id === id);
+        if (current === undefined) {
+          return {
+            ok: false,
+            diagnostics: [
+              {
+                severity: 'error' as const,
+                code: 'PLUGIN_CORE_LIFECYCLE_INVALID' as const,
+                path: ['variables', id],
+                message: 'Variable is no longer present in the current document.',
+              },
+            ],
+          };
+        }
+        const forbidden = checkViewerVariableWritable(current);
         if (forbidden !== undefined) return forbidden;
         return handles.host.setValue(id, value);
       },

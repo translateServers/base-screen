@@ -167,10 +167,12 @@ export interface BaseScreenRenderer {
   setInteractive(enabled: boolean): ScreenParseResult<null>;
   /**
    * 用候选 catalog 预检当前文档：只读，不发请求、不改挂载，复用渲染候选的校验路径。
+   * failurePolicy 可选择将单个组件诊断作为非致命问题返回，默认保持失败关闭。
    */
   validateCatalog(
     document: ScreenDocument,
     catalog: BaseScreenMaterialCatalog,
+    failurePolicy?: ComponentFailurePolicy,
   ): ScreenParseResult<null>;
   /**
    * 交换 catalog：清除校验缓存，重挂载代码身份变化的类型；未变类型保留挂载与数据源状态。
@@ -443,6 +445,7 @@ class Renderer implements BaseScreenRenderer {
   validateCatalog(
     document: ScreenDocument,
     catalog: BaseScreenMaterialCatalog,
+    failurePolicy: ComponentFailurePolicy = 'fail',
   ): ScreenParseResult<null> {
     if (this.#state.disposed) {
       return failure('PLUGIN_CORE_LIFECYCLE_INVALID', [], 'Renderer has been disposed.');
@@ -458,10 +461,10 @@ class Renderer implements BaseScreenRenderer {
         this.#state.options.contributionIndex,
         this.#state.dataSources,
         { entries: new Map() },
-        'fail',
+        failurePolicy,
       );
       return prepared.ok
-        ? { ok: true, value: null, diagnostics: [] }
+        ? { ok: true, value: null, diagnostics: prepared.diagnostics }
         : { ok: false, diagnostics: prepared.diagnostics };
     } catch {
       return failure('PLUGIN_CORE_RENDER_FAILED', [], 'Catalog validation failed.');

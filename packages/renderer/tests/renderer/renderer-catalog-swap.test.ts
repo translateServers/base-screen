@@ -198,4 +198,19 @@ describe('BaseScreenRenderer.validateCatalog', () => {
 
     expect(renderer.validateCatalog(testDocument(), incompatible).ok).toBe(false);
   });
+
+  it('keeps skipped component diagnostics non-fatal when configured to skip', () => {
+    const { root, renderer } = rendererWith(catalog(TrackingElementA));
+    const result = renderer.validateCatalog(
+      testDocument(),
+      createBaseScreenMaterialCatalog([]),
+      'skip',
+    );
+
+    expect(result.ok).toBe(true);
+    expect(result.diagnostics.some((item) => item.code === 'PLUGIN_CORE_IDENTITY_INVALID')).toBe(
+      true,
+    );
+    expect(root.children).toHaveLength(0);
+  });
 });

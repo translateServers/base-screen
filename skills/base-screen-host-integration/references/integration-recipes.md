@@ -50,7 +50,32 @@ export async function mountPreview(container: HTMLElement, documentJson: unknown
 
 选择物料时遵循最小集合原则。只读入口不会自动注册全部官方物料，也不会引入 Designer。
 
-## 2. 项目会话 Designer
+## 2. 把外部智能体输出逐帧送到 Viewer
+
+宿主负责把智能体的结构化增量编译成**完整 Screen Document 快照**。每个快照都要能独立通过文档契约校验；不要把尚未闭合的 JSON token 交给 Viewer。Viewer 的 `updateDocumentFrame()` 会校验快照并原位更新，保留仍然存在且类型未变的物料、相同身份的数据请求和可保留的运行时变量。目录不支持或属性不兼容的组件沿用 Viewer 的 `skip` 策略，返回并派发诊断，同时显示其他有效组件。
+
+```ts
+import type { BaseScreenMountHandle } from 'base-screen';
+import type { BaseScreenViewerElement } from 'base-screen/viewer';
+
+async function previewAgentStream(
+  handle: BaseScreenMountHandle<BaseScreenViewerElement>,
+  frames: AsyncIterable<unknown>,
+) {
+  for await (const frame of frames) {
+    if (handle.disposed) return;
+    const result = handle.element.updateDocumentFrame(frame);
+    if (result.diagnostics.length > 0) showDiagnostics(result.diagnostics);
+    if (!result.ok) {
+      continue;
+    }
+  }
+}
+```
+
+每个帧都携带完整快照，适合由结构化增量（例如 item 事件）累积后编译。宿主可以按帧节流以控制编译和渲染频率。Viewer 只负责校验与预览，不负责模型调用、SSE/WebSocket 传输、取消、重连、保存或最终候选审核。流中断时，Viewer 保留最后一个成功显示的帧。
+
+## 3. 项目会话 Designer
 
 ```ts
 import { createBaseScreenRuntime } from 'base-screen';
@@ -99,7 +124,7 @@ handle.on('base-screen-diagnostic', (event) => {
 - 宿主服务端使用 revision 乐观锁；冲突返回冲突结果，由引擎进入冲突流程。
 - 不在离开页面时隐式保存。若产品要求自动保存，宿主必须显式实现防抖、重试、冲突合并和卸载异步任务管理。
 
-## 3. 直接文档 Designer
+## 4. 直接文档 Designer
 
 适合宿主自己管理文档、只需要编辑 UI 的场景：
 
@@ -112,7 +137,7 @@ const mounted = await runtime.mountDesigner(stage, {
 
 宿主监听公开变更事件或读取元素文档，通过自己的保存入口持久化。不要把直接文档模式与 `projectAdapter` 混用；需要项目生命周期、revision 和冲突语义时改用项目会话模式。
 
-## 4. React 宿主
+## 5. React 宿主
 
 ```tsx
 import { BaseScreenDesigner, BaseScreenViewer } from '@base-screen/react';

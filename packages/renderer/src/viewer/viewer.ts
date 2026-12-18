@@ -16,7 +16,11 @@ import type {
   ScreenVariableHandle,
   ScreenVariableRefreshOptions,
 } from '@base-screen/contracts';
-import { parseScreenJsonValue } from '@base-screen/contracts';
+import {
+  parseScreenDocument,
+  parseScreenJsonValue,
+  readScreenVariableRecord,
+} from '@base-screen/contracts';
 import {
   compileScreenBlueprint,
   dispatchScreenBlueprintEvent,
@@ -339,6 +343,41 @@ export class BaseScreenViewerElement extends ElementBase {
     }
   }
 
+  /**
+   * 接收一帧完整文档快照并原位更新 Viewer。适合宿主把外部智能体的结构化输出逐帧
+   * 编译为有效 Screen Document；保留身份未变组件的挂载、兼容的数据请求与仍存在的运行状态。
+   * 无效帧会在更改当前文档前失败。每帧都必须是完整文档，不能传未闭合的 JSON 或局部片段。
+   */
+  updateDocumentFrame(value: unknown): ScreenParseResult<ScreenDocument> {
+    const parsed = parseScreenDocument(value);
+    if (!parsed.ok) return parsed;
+    const renderer = this.#renderer;
+    const catalog = this.#catalog;
+    let catalogDiagnostics: readonly ScreenDiagnostic[] = [];
+    if (renderer !== undefined && catalog !== undefined) {
+      const validated = renderer.validateCatalog(parsed.value, catalog, 'skip');
+      if (!validated.ok) return validated;
+      catalogDiagnostics = validated.diagnostics;
+    }
+    const previousDocument = this.#document;
+    const previousVariables = this.#blueprintVariables;
+    this.#variableRuntime.cancel();
+    this.#document = parsed.value;
+    this.compileBlueprint({ document: previousDocument, variables: previousVariables });
+    this.ensureSkeleton();
+    this.initialize();
+    this.#scheduler.sync(this.#document);
+    this.#variableRuntime.start(undefined, false, true);
+    if (this.#blueprintPlan === undefined) {
+      this.markRendered();
+    }
+    return {
+      ok: true,
+      value: parsed.value,
+      diagnostics: [...parsed.diagnostics, ...catalogDiagnostics],
+    };
+  }
+
   connectedCallback(): void {
     this.ensureSkeleton();
     this.initialize();
@@ -509,7 +548,10 @@ export class BaseScreenViewerElement extends ElementBase {
     this.clearSkeleton();
   }
 
-  private compileBlueprint(): void {
+  private compileBlueprint(previousRuntime?: {
+    readonly document: ScreenDocument | undefined;
+    readonly variables: ScreenJsonObject | undefined;
+  }): void {
     this.#blueprintRequestGeneration++;
     this.#blueprintPlan = undefined;
     this.#scopedBlueprintPlans.clear();
@@ -524,7 +566,15 @@ export class BaseScreenViewerElement extends ElementBase {
     const compiled = compileScreenBlueprint(document, capabilities);
     if (compiled.ok) {
       this.#blueprintPlan = compiled.value;
-      this.#blueprintVariables = compiled.value.initialVariables;
+      this.#blueprintVariables =
+        previousRuntime !== undefined
+          ? mergeRuntimeVariables(
+              compiled.value.initialVariables,
+              previousRuntime.document,
+              previousRuntime.variables,
+              document,
+            )
+          : compiled.value.initialVariables;
     } else {
       this.dispatchEvent(
         new CustomEvent('base-screen-diagnostic', {
@@ -538,7 +588,15 @@ export class BaseScreenViewerElement extends ElementBase {
       const scoped = compileScreenBlueprint(scopedDocument, capabilities);
       if (scoped.ok) {
         this.#scopedBlueprintPlans.set(scope.id, scoped.value);
-        this.#blueprintVariables ??= scoped.value.initialVariables;
+        this.#blueprintVariables ??=
+          previousRuntime !== undefined
+            ? mergeRuntimeVariables(
+                scoped.value.initialVariables,
+                previousRuntime.document,
+                previousRuntime.variables,
+                document,
+              )
+            : scoped.value.initialVariables;
       } else {
         this.dispatchEvent(
           new CustomEvent('base-screen-diagnostic', {
@@ -558,7 +616,15 @@ export class BaseScreenViewerElement extends ElementBase {
       const targetPlan = compileScreenBlueprint(targetDocument, capabilities);
       if (targetPlan.ok) {
         this.#canvasBlueprintPlans.set(canvas.id, targetPlan.value);
-        this.#blueprintVariables ??= targetPlan.value.initialVariables;
+        this.#blueprintVariables ??=
+          previousRuntime !== undefined
+            ? mergeRuntimeVariables(
+                targetPlan.value.initialVariables,
+                previousRuntime.document,
+                previousRuntime.variables,
+                document,
+              )
+            : targetPlan.value.initialVariables;
       } else {
         this.dispatchEvent(
           new CustomEvent('base-screen-diagnostic', {
@@ -1016,6 +1082,34 @@ function componentCanvasIndexForViewer(document: ScreenDocument): Map<string, st
   };
   for (const component of document.components) resolve(component.id);
   return cache;
+}
+
+function mergeRuntimeVariables(
+  initial: ScreenJsonObject,
+  previousDocument: ScreenDocument | undefined,
+  previous: ScreenJsonObject | undefined,
+  document: ScreenDocument,
+): ScreenJsonObject {
+  if (previousDocument === undefined || previous === undefined) return initial;
+  const previousEntries = new Map(
+    previousDocument.variables.map((entry) => {
+      const record = readScreenVariableRecord(entry);
+      return [record.id, record] as const;
+    }),
+  );
+  const next: Record<string, ScreenJsonValue> = { ...initial };
+  for (const entry of document.variables) {
+    const record = readScreenVariableRecord(entry);
+    if (record.value.kind !== 'inline' || !Object.hasOwn(previous, record.id)) continue;
+    const previousEntry = previousEntries.get(record.id);
+    if (
+      previousEntry?.value.kind === 'inline' &&
+      !viewerVariableValuesEqual(previous[record.id], previousEntry.value.value)
+    ) {
+      next[record.id] = previous[record.id]!;
+    }
+  }
+  return next;
 }
 
 function componentScopeIndexForViewer(document: ScreenDocument): Map<string, string | undefined> {
