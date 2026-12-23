@@ -8,6 +8,39 @@
       content="Base Screen 是轻量、可嵌入、跨框架的可视化应用设计器与运行时基座：Viewer、Designer、Screen Document、物料与插件体系装进一个 npm 包。"
     />
     <title>Base Screen · 可嵌入的可视化应用设计器与运行时基座</title>
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="canonical" href="https://translateservers.github.io/base-screen/" />
+    <meta name="theme-color" content="#0b1016" />
+    <meta name="keywords" content="可视化设计器,大屏设计器,看板,Web Components,开源,嵌入,low-code,可视化应用" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Base Screen" />
+    <meta property="og:url" content="https://translateservers.github.io/base-screen/" />
+    <meta property="og:title" content="Base Screen · 可嵌入的可视化应用设计器与运行时基座" />
+    <meta property="og:description" content="轻量、可嵌入、跨框架：把 Viewer、Designer、物料与插件体系装进一个 base-screen 包，免安装在线体验。" />
+    <meta property="og:image" content="https://translateservers.github.io/base-screen/screenshots/og-cover.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:locale" content="zh_CN" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Base Screen · 可嵌入的可视化应用设计器与运行时基座" />
+    <meta name="twitter:description" content="轻量、可嵌入、跨框架：把 Viewer、Designer、物料与插件体系装进一个 base-screen 包，免安装在线体验。" />
+    <meta name="twitter:image" content="https://translateservers.github.io/base-screen/screenshots/og-cover.jpg" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Base Screen",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "Web",
+        "description": "轻量、可嵌入、跨框架的可视化应用设计器与运行时基座：Viewer、Designer、Screen Document、物料与插件体系装进一个 npm 包。",
+        "url": "https://translateservers.github.io/base-screen/",
+        "codeRepository": "https://github.com/translateServers/base-screen",
+        "downloadUrl": "https://www.npmjs.com/package/base-screen",
+        "license": "https://github.com/translateServers/base-screen/blob/master/LICENSE",
+        "image": "https://translateservers.github.io/base-screen/screenshots/og-cover.jpg",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+      }
+    </script>
     <style>
       :root {
         color-scheme: dark;
@@ -87,11 +120,15 @@
         width: 30px;
         height: 30px;
         border-radius: 8px;
-        display: grid;
-        place-items: center;
-        background: var(--accent);
-        color: #06201e;
-        font: 800 15px/1 system-ui, sans-serif;
+        display: block;
+        overflow: hidden;
+        flex: none;
+      }
+
+      .brand-mark img {
+        display: block;
+        width: 100%;
+        height: 100%;
       }
 
       nav.top-links {
@@ -351,6 +388,10 @@
         gap: 14px;
       }
 
+      .shot-wide {
+        grid-column: 1 / -1;
+      }
+
       .shot {
         margin: 0;
         overflow: hidden;
@@ -515,7 +556,7 @@
     <div class="wrap">
       <header class="top">
         <a class="brand" href="./">
-          <span class="brand-mark">B</span>
+          <span class="brand-mark"><img src="./favicon.svg" alt="" width="30" height="30" /></span>
           Base Screen
         </a>
         <nav class="top-links" aria-label="主导航">
@@ -641,6 +682,21 @@
             <p>截图来自仓库内 browser-harness 的真实页面，不是设计稿。</p>
           </div>
           <div class="shots">
+            <figure class="shot shot-wide">
+              <a href="./designer.html?designer">
+                <img
+                  src="./screenshots/designer-demo.gif"
+                  alt="Base Screen 设计器实操：选中组件、拖动改变位置并切换到蓝图工作台"
+                  width="960"
+                  height="600"
+                  loading="lazy"
+                />
+              </a>
+              <figcaption>
+                <strong>设计器实操录屏</strong>
+                <span>选中组件 → 拖动改位置 → 切换到蓝图工作台</span>
+              </figcaption>
+            </figure>
             <figure class="shot">
               <a href="./designer.html?designer&amp;gallery">
                 <img

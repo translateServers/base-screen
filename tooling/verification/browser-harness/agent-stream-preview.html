@@ -3,7 +3,15 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>外部智能体逐帧预览 · Base Screen Harness</title>
+    <title>外部智能体逐帧预览 · Base Screen</title>
+    <meta name="description" content="外部智能体逐帧预览演示：宿主把每帧编译成完整 Screen Document，交给 Base Screen Viewer 的 updateDocumentFrame() 原位更新，同 id 组件复用挂载。" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="canonical" href="https://translateservers.github.io/base-screen/agent-stream-preview.html" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="外部智能体逐帧预览 · Base Screen" />
+    <meta property="og:description" content="每帧都是完整文档，原地更新看板；无效帧保留上一帧，不支持组件按 skip 跳过。" />
+    <meta property="og:image" content="https://translateservers.github.io/base-screen/screenshots/agent-stream.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
     <style>
       :root {
         color-scheme: dark;

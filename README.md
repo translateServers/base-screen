@@ -1,6 +1,13 @@
+<p align="center">
+  <img src="./docs/screenshots/icon.svg" width="96" height="96" alt="Base Screen" />
+</p>
+
 # Base Screen
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](./LICENSE)
+[![npm](https://img.shields.io/npm/v/base-screen?logo=npm&color=cb3837)](https://www.npmjs.com/package/base-screen)
+[![GitHub stars](https://img.shields.io/github/stars/translateServers/base-screen?logo=github)](https://github.com/translateServers/base-screen/stargazers)
+[![Demo](https://img.shields.io/badge/demo-online-39c5bb)](https://translateServers.github.io/base-screen/)
 ![Node](https://img.shields.io/badge/node-%E2%89%A522.20-339933?logo=nodedotjs&logoColor=white)
 ![pnpm](https://img.shields.io/badge/pnpm-11.18.0-F69220?logo=pnpm&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-7.0-3178C6?logo=typescript&logoColor=white)
@@ -21,7 +28,7 @@ Designer（可视化编辑）、物料与插件体系装进一个 `base-screen` 
 全部演示页面由 [browser-harness](./tooling/verification/browser-harness) 静态构建并发布到
 [GitHub Pages](https://translateServers.github.io/base-screen/)，无需安装、无需后端。
 
-![Base Screen 设计器：左侧物料库与图层，中间画布，右侧属性检查器](./docs/screenshots/designer.jpg)
+![Base Screen 设计器实操：选中组件、拖动改位置并切换到蓝图工作台](./docs/screenshots/designer-demo.gif)
 
 | 我要… | 入口 |
 | --- | --- |

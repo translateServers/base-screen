@@ -138,18 +138,20 @@ export default defineConfig({
           const fileName = decodeURIComponent(
             (req.url.slice('/screenshots/'.length).split('?')[0] ?? '').trim(),
           );
-          if (!/^[a-z0-9-]+\.(png|jpe?g|svg|webp)$/i.test(fileName)) return next();
+          if (!/^[a-z0-9-]+\.(png|jpe?g|gif|svg|webp)$/i.test(fileName)) return next();
           const filePath = resolve(docsScreenshots, fileName);
           if (!existsSync(filePath) || !statSync(filePath).isFile()) return next();
           const extension = extname(fileName).toLowerCase();
           const contentType =
             extension === '.png'
               ? 'image/png'
-              : extension === '.svg'
-                ? 'image/svg+xml'
-                : extension === '.webp'
-                  ? 'image/webp'
-                  : 'image/jpeg';
+              : extension === '.gif'
+                ? 'image/gif'
+                : extension === '.svg'
+                  ? 'image/svg+xml'
+                  : extension === '.webp'
+                    ? 'image/webp'
+                    : 'image/jpeg';
           res.setHeader('Content-Type', contentType);
           res.setHeader('Cache-Control', 'no-store');
           res.end(readFileSync(filePath));

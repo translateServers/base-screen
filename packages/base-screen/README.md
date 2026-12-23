@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/translateServers/base-screen/master/docs/screenshots/icon.png" width="96" height="96" alt="Base Screen" />
+</p>
+
 # base-screen
 
 可视化应用设计器与运行时基座：把 **Viewer（只读展示）**、**Designer（可视化编辑）**、物料体系与插件体系
@@ -9,7 +13,7 @@
 [智能体逐帧预览](https://translateServers.github.io/base-screen/agent-stream-preview.html) ·
 [全部演示](https://translateServers.github.io/base-screen/)
 
-![Base Screen 设计器：物料库、画布与属性检查器](https://raw.githubusercontent.com/translateServers/base-screen/master/docs/screenshots/designer.jpg)
+![Base Screen 设计器实操：选中组件、拖动改位置并切换到蓝图工作台](https://raw.githubusercontent.com/translateServers/base-screen/master/docs/screenshots/designer-demo.gif)
 
 > 截图来自仓库内 `browser-harness` 的真实页面；点击上方链接可免安装在线体验。
 
