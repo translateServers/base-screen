@@ -1,5 +1,14 @@
 # @base-screen/material
 
+## 0.2.2
+
+### Patch Changes
+
+- Updated dependencies [a728b6a]
+  - @base-screen/contracts@0.3.1
+  - @base-screen/plugin-core@0.2.3
+  - @base-screen/plugin-sdk@0.3.3
+
 ## 0.2.2-rc.2
 
 ### Patch Changes

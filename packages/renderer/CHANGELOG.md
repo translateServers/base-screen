@@ -1,5 +1,16 @@
 # @base-screen/renderer
 
+## 0.2.2
+
+### Patch Changes
+
+- a728b6a: 为页面与弹窗提供独立蓝图，并支持通过蓝图在平级画布目标之间切换或打开弹窗；保留旧的组件局部画布文档兼容。
+- faf6719: Add validated in-place Viewer document frame updates for host-managed agent streams.
+- Updated dependencies [a728b6a]
+  - @base-screen/contracts@0.3.1
+  - @base-screen/core@0.3.1
+  - @base-screen/plugin-core@0.2.3
+
 ## 0.2.2-rc.2
 
 ### Patch Changes

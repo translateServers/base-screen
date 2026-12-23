@@ -1,6 +1,6 @@
 {
   "name": "@base-screen/engine",
-  "version": "0.3.1-rc.2",
+  "version": "0.3.1",
   "private": true,
   "description": "Designer 会话、画布交互、检查器和工作台编排",
   "license": "MIT",

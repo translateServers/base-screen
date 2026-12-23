@@ -1,5 +1,14 @@
 # @base-screen-example/vanilla-host
 
+## 0.0.5
+
+### Patch Changes
+
+- Updated dependencies [a728b6a]
+- Updated dependencies [faf6719]
+  - base-screen@0.4.3
+  - @base-screen/plugin-materials@0.2.2
+
 ## 0.0.5-rc.2
 
 ### Patch Changes

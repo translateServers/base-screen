@@ -1,5 +1,13 @@
 # @base-screen/host-kit
 
+## 0.3.1
+
+### Patch Changes
+
+- Updated dependencies [a728b6a]
+  - @base-screen/contracts@0.3.1
+  - @base-screen/core@0.3.1
+
 ## 0.3.1-rc.2
 
 ### Patch Changes
