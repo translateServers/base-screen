@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: 集成与使用疑问
-    url: https://github.com/translateServers/base-screen/blob/master/README.md
-    about: 接入、宿主端口与物料问题建议先阅读 README 与 CONTRIBUTING.md，再附上下文提交 issue
+    url: https://github.com/translateServers/base-screen/discussions
+    about: 接入、宿主端口与物料问题请先到 Discussions 提问，附上下文；缺陷请用 bug 模板提交
+  - name: 阅读 README 与集成指南
+    url: https://github.com/translateServers/base-screen/blob/master/docs/adoption-guide.md
+    about: 按只读展示、嵌入编辑器、React/Vue 或自定义物料选择接入路径

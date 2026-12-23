@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>外部智能体逐帧预览 · Base Screen Harness</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --page-bg: #0b0f14;
+        --page-panel: #121820;
+        --page-border: #263140;
+        --page-fg: #e6edf6;
+        --page-muted: #94a3b8;
+        --page-accent: #5297fc;
+        --page-ok: #34d399;
+        --page-warn: #f59e0b;
+        --page-error: #f87171;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        padding: 20px;
+        background: var(--page-bg);
+        color: var(--page-fg);
+        font: 14px/1.6 -apple-system, "Segoe UI", "Microsoft YaHei", Arial, sans-serif;
+      }
+      h1 { margin: 0 0 4px; font-size: 20px; }
+      p.lead { margin: 0 0 16px; max-width: 92ch; color: var(--page-muted); }
+      code {
+        padding: 1px 5px;
+        border-radius: 4px;
+        background: rgb(255 255 255 / 8%);
+        font: 12px/1.4 ui-monospace, Consolas, monospace;
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 320px;
+        gap: 16px;
+        align-items: start;
+        max-width: 1360px;
+        margin: 0 auto;
+      }
+      @media (min-width: 1080px) {
+        .stage { max-width: 960px; margin: 0 auto; }
+      }
+      @media (max-width: 980px) {
+        .layout { grid-template-columns: minmax(0, 1fr); }
+      }
+      .stage-card, .side {
+        border: 1px solid var(--page-border);
+        border-radius: 12px;
+        background: var(--page-panel);
+      }
+      .stage-card { padding: 12px; }
+      .stage {
+        width: 100%;
+        aspect-ratio: 16 / 9;
+        overflow: hidden;
+        border: 1px solid var(--page-border);
+        border-radius: 8px;
+        background: #05080c;
+      }
+      .stage > base-screen-viewer {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+      .side { padding: 14px; display: grid; gap: 12px; }
+      .side h2 { margin: 0; font-size: 14px; }
+      .controls { display: flex; flex-wrap: wrap; gap: 8px; }
+      button {
+        padding: 7px 12px;
+        border: 1px solid var(--page-border);
+        border-radius: 8px;
+        background: #172231;
+        color: var(--page-fg);
+        font: inherit;
+        cursor: pointer;
+      }
+      button:hover { border-color: var(--page-accent); }
+      button.primary { background: var(--page-accent); border-color: var(--page-accent); color: #06121f; font-weight: 600; }
+      .progress {
+        height: 6px;
+        overflow: hidden;
+        border-radius: 999px;
+        background: #1b2635;
+      }
+      .progress > span {
+        display: block;
+        width: 0;
+        height: 100%;
+        border-radius: inherit;
+        background: linear-gradient(90deg, #38bdf8, #22c55e);
+        transition: width 260ms ease;
+      }
+      .status-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+      .status-list li {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 6px 8px;
+        border: 1px solid rgb(255 255 255 / 6%);
+        border-radius: 8px;
+        background: rgb(255 255 255 / 3%);
+      }
+      .status-list span:first-child { color: var(--page-muted); }
+      .ok { color: var(--page-ok); }
+      .warn { color: var(--page-warn); }
+      .error { color: var(--page-error); }
+      .diagnostics {
+        margin: 0;
+        padding: 10px;
+        min-height: 64px;
+        max-height: 180px;
+        overflow: auto;
+        border: 1px dashed var(--page-border);
+        border-radius: 8px;
+        color: var(--page-muted);
+        font: 12px/1.5 ui-monospace, Consolas, monospace;
+        white-space: pre-wrap;
+      }
+      .diagnostics:empty::before { content: "暂无诊断"; }
+      .hint { margin: 0; color: var(--page-muted); font-size: 12px; }
+    </style>
+  </head>
+  <body>
+    <h1>外部智能体逐帧预览</h1>
+    <p class="lead">
+      每一帧都由宿主编译成完整 Screen Document 快照，再交给 Viewer 的
+      <code>updateDocumentFrame(frame)</code> 原位更新：同 id 且类型未变的组件复用挂载，
+      无效帧不会改动当前画面；不支持的组件按 <code>skip</code> 策略跳过并返回诊断。
+    </p>
+    <div class="layout">
+      <section class="stage-card">
+        <div class="stage" data-stage></div>
+      </section>
+      <aside class="side">
+        <div class="controls">
+          <button class="primary" data-action="replay" type="button">重新播放</button>
+          <button data-action="invalid" type="button">发送无效帧</button>
+          <button data-action="unsupported" type="button">插入不支持组件</button>
+        </div>
+        <div class="progress"><span data-progress></span></div>
+        <ul class="status-list">
+          <li><span>帧进度</span><strong data-status="frame">等待开始</strong></li>
+          <li><span>应用结果</span><strong data-status="result">—</strong></li>
+          <li><span>诊断条数</span><strong data-status="diagnostics">0</strong></li>
+          <li><span>当前文档组件</span><strong data-status="components">0</strong></li>
+        </ul>
+        <h2>最近一次诊断</h2>
+        <pre class="diagnostics" data-diagnostics></pre>
+        <p class="hint">「发送无效帧」会提交重复组件 id 的快照，用于观察 Viewer 保留上一帧。</p>
+      </aside>
+    </div>
+    <script type="module" src="./agent-stream-preview.ts"></script>
+  </body>
+</html>

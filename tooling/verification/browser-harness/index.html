@@ -1,312 +1,812 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Base Screen Browser Harness</title>
+    <meta
+      name="description"
+      content="Base Screen 是轻量、可嵌入、跨框架的可视化应用设计器与运行时基座：Viewer、Designer、Screen Document、物料与插件体系装进一个 npm 包。"
+    />
+    <title>Base Screen · 可嵌入的可视化应用设计器与运行时基座</title>
     <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0b1016;
+        --panel: #0e1620;
+        --panel-strong: #111a25;
+        --border: #223044;
+        --border-strong: #2b3a4e;
+        --text: #d7e2f0;
+        --text-strong: #eef4fb;
+        --muted: #9fb1c9;
+        --accent: #39c5bb;
+        --accent-soft: rgb(57 197 187 / 12%);
+        --accent-strong: #5fe0d6;
+        --success: #86c99a;
+        --warn: #f5b85c;
+        --radius: 12px;
+        --font:
+          15px/1.6 system-ui, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+        --mono: 12.5px/1.55 ui-monospace, "SFMono-Regular", Consolas, monospace;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
       html,
       body {
         width: 100%;
-        height: 100%;
+        min-height: 100%;
         margin: 0;
-        background: #0b1016;
+        background: var(--bg);
       }
 
-      /* 默认页是「设计器 + viewer」对照布局，设计器被第二栏挤到约 972px，属于窄栏档。
-         性能测量请统一用 ?designer&verify（单栏，1440 视口下为 1408×868），避免把并排布局
-         造成的窄宽度当成设计器自身性能数据。 */
       body {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) 420px;
-        gap: 16px;
-        padding: 16px;
-        box-sizing: border-box;
+        color: var(--text);
+        font: var(--font);
+        -webkit-font-smoothing: antialiased;
+        background:
+          radial-gradient(1100px 520px at 85% -10%, rgb(57 197 187 / 10%), transparent 60%),
+          radial-gradient(900px 480px at -10% 20%, rgb(57 122 197 / 10%), transparent 55%),
+          var(--bg);
       }
 
-      base-screen-designer,
-      base-screen-viewer {
-        min-width: 0;
-        min-height: 0;
-        height: calc(100vh - 32px);
+      a {
+        color: inherit;
       }
 
-      #host-shell {
-        position: fixed;
-        right: 12px;
-        bottom: 12px;
-        z-index: 10;
-        display: grid;
-        align-content: start;
-        gap: 10px;
-        width: 380px;
-        max-width: calc(100vw - 24px);
-        max-height: 45vh;
-        overflow: auto;
-        padding: 12px;
-        border: 1px solid #2b3a4e;
-        border-radius: 8px;
-        background: #0e1620;
-        color: #d7e2f0;
-        font:
-          13px/1.5 system-ui,
-          sans-serif;
-        box-shadow: 0 8px 24px rgb(0 0 0 / 45%);
+      .wrap {
+        width: min(1120px, calc(100vw - 48px));
+        margin: 0 auto;
       }
 
-      body[data-layout="designer"] #host-shell {
-        display: none;
-      }
-
-      body[data-layout="designer"][data-case-host-shell] #host-shell {
-        display: grid;
-      }
-
-      #feature-cases {
-        position: fixed;
-        left: 12px;
-        bottom: 12px;
-        z-index: 11;
-        display: grid;
-        gap: 8px;
-        width: 280px;
-        max-width: calc(100vw - 24px);
-        max-height: 55vh;
-        overflow: auto;
-        padding: 12px;
-        border: 1px solid #2b3a4e;
-        border-radius: 8px;
-        background: #0e1620;
-        color: #d7e2f0;
-        font:
-          13px/1.5 system-ui,
-          sans-serif;
-        box-shadow: 0 8px 24px rgb(0 0 0 / 45%);
-        scrollbar-gutter: stable;
-      }
-
-      #feature-cases[hidden] {
-        display: none;
-      }
-
-      #feature-cases header {
+      header.top {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 8px;
-        font-weight: 700;
+        gap: 16px;
+        padding: 22px 0;
       }
 
-      #feature-cases header a {
-        color: #9fb1c9;
-        font-weight: 500;
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        color: var(--text-strong);
+        font-weight: 700;
+        letter-spacing: -0.01em;
         text-decoration: none;
       }
 
-      #feature-cases header a:hover {
-        color: #d7e2f0;
-      }
-
-      #feature-cases .feature-cases-actions {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-      }
-
-      #feature-cases p {
-        margin: 0;
-        color: #9fb1c9;
-      }
-
-      #feature-cases nav {
+      .brand-mark {
+        width: 30px;
+        height: 30px;
+        border-radius: 8px;
         display: grid;
-        gap: 4px;
+        place-items: center;
+        background: var(--accent);
+        color: #06201e;
+        font: 800 15px/1 system-ui, sans-serif;
       }
 
-      #feature-cases button {
-        padding: 4px 10px;
-        border: 1px solid #2b3a4e;
-        border-radius: 6px;
-        background: #17212b;
-        color: #d7e2f0;
-        cursor: pointer;
-        text-align: left;
-      }
-
-      #feature-cases button:hover {
-        outline: 1px solid #39c5bb;
-        outline-offset: -1px;
-      }
-
-      #feature-cases button[aria-current="page"] {
-        border-color: #39c5bb;
-        background: #14343a;
-      }
-
-      #feature-cases code {
-        display: block;
-        margin-top: 4px;
-        color: #86c99a;
-        font:
-          11px/1.4 ui-monospace,
-          monospace;
-      }
-
-      #host-shell header {
-        font-weight: 700;
-      }
-
-      #host-shell textarea {
-        box-sizing: border-box;
-        width: 100%;
-        background: #0b1016;
-        border: 1px solid #2b3a4e;
-        border-radius: 6px;
-        color: #d7e2f0;
-        font:
-          12px/1.4 ui-monospace,
-          monospace;
-      }
-
-      #host-shell output {
-        white-space: pre-wrap;
-        overflow-wrap: anywhere;
-        color: #86c99a;
-      }
-
-      #host-shell output[data-tone="error"] {
-        color: #ff8197;
-      }
-
-      .host-actions {
+      nav.top-links {
         display: flex;
         flex-wrap: wrap;
-        gap: 6px;
-      }
-
-      #host-shell button {
-        padding: 4px 10px;
-        border: 1px solid #2b3a4e;
-        border-radius: 6px;
-        background: #17212b;
-        color: #d7e2f0;
-        cursor: pointer;
-      }
-
-      body[data-layout="designer"] {
-        display: block;
-      }
-
-      body[data-layout="designer"] base-screen-designer {
-        display: block;
-        width: 100%;
-      }
-
-      body[data-layout="designer"] base-screen-viewer {
-        display: none;
-      }
-
-      [data-harness-blueprint-canvas] {
-        width: 100%;
-        height: 100%;
-        min-width: 0;
-        min-height: 0;
-        display: grid;
-        grid-template-rows: 40px minmax(0, 1fr);
-        overflow: hidden;
-        color: #d7e2f0;
-        background: #0b1016;
-        font:
-          12px/1.4 system-ui,
-          sans-serif;
-      }
-
-      [data-harness-blueprint-toolbar] {
-        height: 40px;
-        box-sizing: border-box;
-        display: flex;
         align-items: center;
-        padding: 0 12px;
-        border-bottom: 1px solid #2b3a4e;
-        background: #111923;
+        gap: 6px 18px;
+        font-size: 13.5px;
       }
 
-      [data-harness-blueprint-graph] {
-        min-width: 0;
-        min-height: 0;
+      nav.top-links a {
+        color: var(--muted);
+        text-decoration: none;
+        transition: color 140ms ease;
+      }
+
+      nav.top-links a:hover {
+        color: var(--accent-strong);
+      }
+
+      main {
         display: grid;
-        place-content: center;
+        gap: 72px;
+        padding-bottom: 88px;
+      }
+
+      .hero {
+        display: grid;
+        grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+        align-items: center;
+        gap: 44px;
+        padding-top: 26px;
+      }
+
+      .eyebrow {
+        margin: 0 0 14px;
+        color: var(--accent);
+        font: 700 12px/1.4 var(--mono);
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+      }
+
+      h1 {
+        margin: 0 0 18px;
+        color: var(--text-strong);
+        font-size: clamp(32px, 4.4vw, 50px);
+        line-height: 1.12;
+        letter-spacing: -0.025em;
+      }
+
+      h1 em {
+        color: var(--accent);
+        font-style: normal;
+      }
+
+      .lede {
+        margin: 0 0 26px;
+        max-width: 52ch;
+        color: var(--muted);
+        font-size: 16px;
+        line-height: 1.75;
+      }
+
+      .lede strong {
+        color: var(--text);
+        font-weight: 600;
+      }
+
+      .cta-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-bottom: 24px;
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
         gap: 8px;
-        overflow: auto;
-        scrollbar-gutter: stable;
+        min-height: 42px;
+        padding: 0 18px;
+        border: 1px solid var(--border-strong);
+        border-radius: 9px;
+        background: var(--panel);
+        color: var(--text);
+        font: 600 14px/1 system-ui, sans-serif;
+        text-decoration: none;
+        transition:
+          border-color 140ms ease,
+          transform 140ms ease,
+          background 140ms ease;
+      }
+
+      .btn:hover {
+        border-color: var(--accent);
+        transform: translateY(-1px);
+      }
+
+      .btn.primary {
+        border-color: var(--accent);
+        background: var(--accent);
+        color: #06201e;
+      }
+
+      .btn.primary:hover {
+        background: var(--accent-strong);
+        border-color: var(--accent-strong);
+      }
+
+      .install {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        padding: 9px 12px 9px 14px;
+        border: 1px solid var(--border);
+        border-radius: 9px;
+        background: rgb(8 13 19 / 72%);
+        color: var(--success);
+        font: var(--mono);
+      }
+
+      .install span.prompt {
+        color: var(--muted);
+        user-select: none;
+      }
+
+      .hero-shot {
+        position: relative;
+        margin: 0;
+      }
+
+      .hero-shot img {
+        display: block;
+        width: 100%;
+        height: auto;
+        border: 1px solid var(--border-strong);
+        border-radius: var(--radius);
+        box-shadow: 0 28px 70px rgb(0 0 0 / 55%);
+      }
+
+      .hero-shot figcaption {
+        margin-top: 10px;
+        color: var(--muted);
+        font-size: 12.5px;
         text-align: center;
       }
 
-      @media (max-width: 800px) {
-        body {
-          display: block;
-          overflow: auto;
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+      }
+
+      .stat {
+        padding: 18px 18px 16px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background: var(--panel);
+      }
+
+      .stat strong {
+        display: block;
+        margin-bottom: 4px;
+        color: var(--text-strong);
+        font-size: 22px;
+        letter-spacing: -0.01em;
+      }
+
+      .stat span {
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      section.block {
+        display: grid;
+        gap: 22px;
+      }
+
+      .section-head {
+        display: grid;
+        gap: 8px;
+        max-width: 68ch;
+      }
+
+      .section-head h2 {
+        margin: 0;
+        color: var(--text-strong);
+        font-size: 26px;
+        letter-spacing: -0.015em;
+      }
+
+      .section-head p {
+        margin: 0;
+        color: var(--muted);
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        gap: 14px;
+      }
+
+      .card {
+        display: grid;
+        gap: 8px;
+        align-content: start;
+        padding: 18px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background: var(--panel);
+        transition:
+          border-color 140ms ease,
+          transform 140ms ease;
+      }
+
+      a.card {
+        text-decoration: none;
+      }
+
+      a.card:hover {
+        border-color: var(--accent);
+        transform: translateY(-2px);
+      }
+
+      .card h3 {
+        margin: 0;
+        color: var(--text-strong);
+        font-size: 15.5px;
+      }
+
+      .card p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 13.5px;
+        line-height: 1.65;
+      }
+
+      .card .tag {
+        justify-self: start;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: var(--accent-soft);
+        color: var(--accent);
+        font: var(--mono);
+      }
+
+      .card .action {
+        margin-top: 4px;
+        color: var(--accent-strong);
+        font-size: 13px;
+        font-weight: 600;
+      }
+
+      .shots {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+      }
+
+      .shot {
+        margin: 0;
+        overflow: hidden;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background: var(--panel);
+      }
+
+      .shot a {
+        display: block;
+      }
+
+      .shot img {
+        display: block;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 16 / 10;
+        object-fit: cover;
+        object-position: top center;
+      }
+
+      .shot figcaption {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 6px 12px;
+        padding: 12px 14px;
+        border-top: 1px solid var(--border);
+      }
+
+      .shot figcaption strong {
+        color: var(--text-strong);
+        font-size: 14px;
+      }
+
+      .shot figcaption span {
+        color: var(--muted);
+        font-size: 12.5px;
+      }
+
+      .code {
+        margin: 0;
+        padding: 18px 20px;
+        overflow-x: auto;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background: #080d13;
+        color: var(--text);
+        font: var(--mono);
+      }
+
+      .code .k {
+        color: #7cc7ff;
+      }
+
+      .code .s {
+        color: var(--success);
+      }
+
+      .code .c {
+        color: #6b7d94;
+      }
+
+      .two-col {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 14px;
+        align-items: start;
+      }
+
+      .two-col h3 {
+        margin: 0 0 8px;
+        color: var(--text-strong);
+        font-size: 15px;
+      }
+
+      ul.checks {
+        display: grid;
+        gap: 8px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        color: var(--muted);
+        font-size: 14px;
+      }
+
+      ul.checks li {
+        display: flex;
+        gap: 9px;
+      }
+
+      ul.checks li::before {
+        content: "✓";
+        flex: none;
+        color: var(--accent);
+        font-weight: 700;
+      }
+
+      footer {
+        padding: 26px 0 34px;
+        border-top: 1px solid var(--border);
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      footer .wrap {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px 20px;
+      }
+
+      footer a {
+        color: var(--text);
+        text-decoration: none;
+      }
+
+      footer a:hover {
+        color: var(--accent-strong);
+      }
+
+      .footer-links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 18px;
+      }
+
+      @media (max-width: 920px) {
+        .hero {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 28px;
         }
 
-        base-screen-designer,
-        base-screen-viewer {
-          display: block;
-          width: 100%;
-          min-height: 520px;
-          height: 70vh;
-          margin-bottom: 16px;
+        .stats {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .two-col {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+
+      @media (max-width: 720px) {
+        .shots {
+          grid-template-columns: minmax(0, 1fr);
+        }
+
+        main {
+          gap: 54px;
+        }
+
+        header.top {
+          flex-direction: column;
+          align-items: flex-start;
         }
       }
     </style>
   </head>
   <body>
-    <base-screen-designer>
-      <section
-        slot="base-screen-designer-blueprint-canvas"
-        data-harness-blueprint-canvas
-        data-active="false"
-        aria-label="Harness Blueprint canvas"
-      >
-        <header data-harness-blueprint-toolbar>Harness 图形画布</header>
-        <main data-harness-blueprint-graph aria-live="polite">
-          等待 Blueprint 状态
-        </main>
-      </section>
-    </base-screen-designer>
-    <base-screen-viewer></base-screen-viewer>
-    <aside id="feature-cases" data-feature-cases hidden aria-label="专项案例">
-      <header>
-        专项案例
-        <span class="feature-cases-actions">
-          <a href="./">目录</a>
-          <button type="button" data-feature-cases-close>关闭</button>
-        </span>
+    <div class="wrap">
+      <header class="top">
+        <a class="brand" href="./">
+          <span class="brand-mark">B</span>
+          Base Screen
+        </a>
+        <nav class="top-links" aria-label="主导航">
+          <a href="./designer.html?designer">在线设计器</a>
+          <a href="./cases.html">专项案例</a>
+          <a href="./system.html">设计系统</a>
+          <a href="https://github.com/translateServers/base-screen" target="_blank" rel="noreferrer"
+            >GitHub</a
+          >
+          <a href="https://www.npmjs.com/package/base-screen" target="_blank" rel="noreferrer"
+            >npm</a
+          >
+        </nav>
       </header>
-      <p data-feature-cases-hint>选择一条专项案例，设计器会跳到对应选区或面板。</p>
-      <nav data-feature-cases-list></nav>
-    </aside>
-    <section id="host-shell" data-host-shell aria-label="宿主作者面板">
-      <header>宿主作者面板</header>
-      <p data-host-selection>未选择组件</p>
-      <div class="host-actions">
-        <button type="button" data-host-action="component-text">
-          编辑组件 props
-        </button>
-        <button type="button" data-host-action="component-data">
-          编辑数据参数
-        </button>
-        <button type="button" data-host-action="blueprint">切换蓝图</button>
+
+      <main>
+        <section class="hero" aria-labelledby="hero-title">
+          <div>
+            <p class="eyebrow">Visualization Designer &amp; Runtime Foundation</p>
+            <h1 id="hero-title">
+              把可视化设计器<em>嵌进</em>你的 Web 应用
+            </h1>
+            <p class="lede">
+              Base Screen 是<strong>轻量、可嵌入、跨框架</strong>的可视化应用设计器与运行时基座。
+              统一 Screen Document 文档，Web Components 集成边界，物料与插件体系装进一个
+              <code>base-screen</code> 包。大屏、驾驶舱、看板与嵌入式面板共用同一份文档。
+            </p>
+            <div class="cta-row">
+              <a class="btn primary" href="./designer.html?designer">在线体验设计器</a>
+              <a class="btn" href="./designer.html?designer&amp;gallery">看范式组件展墙</a>
+              <a class="btn" href="./agent-stream-preview.html">看智能体逐帧预览</a>
+            </div>
+            <div class="install" aria-label="安装命令">
+              <span class="prompt">$</span>
+              <code>npm install base-screen</code>
+            </div>
+          </div>
+          <figure class="hero-shot">
+            <a href="./designer.html?designer">
+              <img
+                src="./screenshots/designer.jpg"
+                alt="Base Screen 设计器界面：左侧物料库与图层，中间画布，右侧属性检查器与蓝图"
+                width="1440"
+                height="900"
+                loading="eager"
+              />
+            </a>
+            <figcaption>真实设计器界面 · 无需安装，点开即用</figcaption>
+          </figure>
+        </section>
+
+        <section class="stats" aria-label="项目要点">
+          <div class="stat">
+            <strong>1 个包</strong>
+            <span>内部 12 个包内联，按子路径导入</span>
+          </div>
+          <div class="stat">
+            <strong>18+ 子路径</strong>
+            <span>viewer / designer / contracts / engine / host-kit…</span>
+          </div>
+          <div class="stat">
+            <strong>3 种宿主</strong>
+            <span>Vanilla、React、Vue 对等示例</span>
+          </div>
+          <div class="stat">
+            <strong>MIT</strong>
+            <span>开源免费，商用友好</span>
+          </div>
+        </section>
+
+        <section class="block" aria-labelledby="try-title">
+          <div class="section-head">
+            <h2 id="try-title">先看再决定</h2>
+            <p>每个入口都是当前仓库的真实运行页面，全部在浏览器里运行，不需要后端。</p>
+          </div>
+          <div class="grid">
+            <a class="card" href="./designer.html?designer">
+              <span class="tag">Designer</span>
+              <h3>完整设计器</h3>
+              <p>
+                画布与属性检查器、物料库、图层、变量、蓝图工作台和页面/弹窗设计目标一应俱全。
+              </p>
+              <span class="action">打开设计器 →</span>
+            </a>
+            <a class="card" href="./designer.html?designer&amp;gallery">
+              <span class="tag">Showcase</span>
+              <h3>1920 × 1080 范式展墙</h3>
+              <p>一屏展示项目自带的文本、图形、图表、表格、装饰边框与容器等范式物料。</p>
+              <span class="action">打开展墙 →</span>
+            </a>
+            <a class="card" href="./agent-stream-preview.html">
+              <span class="tag">Viewer</span>
+              <h3>智能体逐帧预览</h3>
+              <p>
+                宿主把每帧编译成完整文档交给 Viewer 的 updateDocumentFrame()，同 id 组件原位复用。
+              </p>
+              <span class="action">打开逐帧预览 →</span>
+            </a>
+            <a class="card" href="./cases.html">
+              <span class="tag">Catalog</span>
+              <h3>专项案例目录</h3>
+              <p>按改动面与关键词筛选 20+ 条功能案例，每条都能直接跳转到对应选区。</p>
+              <span class="action">浏览案例 →</span>
+            </a>
+            <a class="card" href="./system.html">
+              <span class="tag">Design System</span>
+              <h3>设计系统清单</h3>
+              <p>宿主面板令牌、状态矩阵与组件原语铺在一页，浅深主题可切换。</p>
+              <span class="action">查看设计系统 →</span>
+            </a>
+            <a class="card" href="./push.html">
+              <span class="tag">Push</span>
+              <h3>推送数据源</h3>
+              <p>查看器订阅、按帧合并、游标重同步、过期角标与回退轮询的真实演示。</p>
+              <span class="action">查看推送演示 →</span>
+            </a>
+          </div>
+        </section>
+
+        <section class="block" aria-labelledby="shots-title">
+          <div class="section-head">
+            <h2 id="shots-title">界面实拍</h2>
+            <p>截图来自仓库内 browser-harness 的真实页面，不是设计稿。</p>
+          </div>
+          <div class="shots">
+            <figure class="shot">
+              <a href="./designer.html?designer&amp;gallery">
+                <img
+                  src="./screenshots/showcase.jpg"
+                  alt="范式组件展墙：深色画布上排布多种图表、表格与装饰物料"
+                  width="1440"
+                  height="900"
+                  loading="lazy"
+                />
+              </a>
+              <figcaption>
+                <strong>范式组件 · 1920 × 1080</strong>
+                <span>点击打开交互版本</span>
+              </figcaption>
+            </figure>
+            <figure class="shot">
+              <a href="./agent-stream-preview.html">
+                <img
+                  src="./screenshots/agent-stream.jpg"
+                  alt="外部智能体逐帧预览：运营看板由多帧文档逐步搭建"
+                  width="1440"
+                  height="900"
+                  loading="lazy"
+                />
+              </a>
+              <figcaption>
+                <strong>外部智能体逐帧预览</strong>
+                <span>updateDocumentFrame() 实时演示</span>
+              </figcaption>
+            </figure>
+          </div>
+        </section>
+
+        <section class="block" aria-labelledby="start-title">
+          <div class="section-head">
+            <h2 id="start-title">在你的应用中使用</h2>
+            <p>四步完成最小接入：注册元素与物料、组装目录、解析文档、配置并装载。</p>
+          </div>
+          <div class="two-col">
+            <pre class="code"><code><span class="c">// 1. 安装</span>
+npm install base-screen
+
+<span class="c">// 2. 只读展示文档</span>
+<span class="k">import</span> { parseScreenDocument } <span class="k">from</span> <span class="s">'base-screen/contracts'</span>;
+<span class="k">import</span> { defineBaseScreenTextMaterial } <span class="k">from</span> <span class="s">'base-screen/material'</span>;
+<span class="k">import</span> { createBaseScreenViewerRuntime } <span class="k">from</span> <span class="s">'base-screen/viewer'</span>;
+
+<span class="k">const</span> parsed = parseScreenDocument(screenDocumentJson);
+<span class="k">if</span> (!parsed.ok) <span class="k">throw</span> <span class="k">new</span> Error(parsed.diagnostics[0]?.message);
+
+<span class="k">const</span> text = defineBaseScreenTextMaterial();
+<span class="k">if</span> (!text.ok) <span class="k">throw</span> <span class="k">new</span> Error(text.diagnostics[0]?.message);
+
+<span class="k">const</span> runtime = <span class="k">await</span> createBaseScreenViewerRuntime({
+  instanceId: <span class="s">'my-app'</span>,
+  materials: [text.value],
+});
+<span class="k">if</span> (!mounted.ok) <span class="k">throw</span> <span class="k">new</span> Error(mounted.diagnostics[0]?.message);
+
+<span class="k">await</span> mounted.value.dispose();
+<span class="k">await</span> runtime.dispose();</code></pre>
+            <div class="grid" style="grid-template-columns: 1fr">
+              <div class="card">
+                <h3>只读展示 · Viewer</h3>
+                <p>
+                  轻量组合层不引入 Designer 实现，可按需选择物料；适合发布页、预览页和嵌入式面板。
+                </p>
+              </div>
+              <div class="card">
+                <h3>嵌入编辑器 · Designer</h3>
+                <p>
+                  通过 <code>createBaseScreenRuntime()</code> 一次注册 Designer、Viewer
+                  与官方物料，并把宿主自己的项目适配器、资源端口与数据集端口传入。
+                </p>
+              </div>
+              <div class="card">
+                <h3>框架与扩展</h3>
+                <p>
+                  可选 <code>@base-screen/react</code> / <code>@base-screen/vue</code>
+                  薄封装；物料与插件通过 Manifest、catalog 与能力授权扩展。
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="block" aria-labelledby="why-title">
+          <div class="section-head">
+            <h2 id="why-title">为什么不是又一个独立大屏编辑器</h2>
+            <p>Base Screen 只负责当前浏览器实例里的编辑、渲染与有界宿主端口，其余交给你的系统。</p>
+          </div>
+          <div class="grid">
+            <div class="card">
+              <span class="tag">嵌入优先</span>
+              <h3>复用宿主的一切</h3>
+              <p>
+                账号、权限、路由、项目存储、发布流程都留在宿主里；跨框架物料通过桥接包接入，不要求更换技术栈。
+              </p>
+            </div>
+            <div class="card">
+              <span class="tag">文档统一</span>
+              <h3>同一份 Screen Document</h3>
+              <p>
+                Designer 编辑与 Viewer 展示围绕同一份严格契约：命令与事务、撤销重做、解析诊断与 JSON Schema。
+              </p>
+            </div>
+            <div class="card">
+              <span class="tag">智能体友好</span>
+              <h3>面向 Agent 的边界</h3>
+              <p>
+                Viewer 支持逐帧原位更新；仓库附带 Codex Skills 与可选 Screen Document MCP，可校验、分析与起草文档。
+              </p>
+            </div>
+            <div class="card">
+              <span class="tag">可扩展</span>
+              <h3>物料与插件体系</h3>
+              <p>
+                Manifest 声明属性、样式、事件与检查控件；支持 React/Vue 物料桥、能力授权、主题 Token 与公开 slot。
+              </p>
+            </div>
+            <div class="card">
+              <span class="tag">职责清晰</span>
+              <h3>不越界</h3>
+              <p>
+                数据查询、凭证、存储、发布和长任务由宿主负责；Base Screen 提供可组合的前端基座与有界端口。
+              </p>
+            </div>
+            <div class="card">
+              <span class="tag">开源</span>
+              <h3>MIT 许可</h3>
+              <p>
+                源码、文档、三端示例与浏览器验证矩阵全部公开；欢迎 issue 与 PR。
+              </p>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <footer>
+      <div class="wrap">
+        <span>Base Screen · MIT License</span>
+        <nav class="footer-links" aria-label="页脚链接">
+          <a href="https://github.com/translateServers/base-screen" target="_blank" rel="noreferrer"
+            >GitHub</a
+          >
+          <a
+            href="https://github.com/translateServers/base-screen/blob/master/docs/adoption-guide.md"
+            target="_blank"
+            rel="noreferrer"
+            >集成指南</a
+          >
+          <a
+            href="https://github.com/translateServers/base-screen/tree/master/examples"
+            target="_blank"
+            rel="noreferrer"
+            >宿主示例</a
+          >
+          <a
+            href="https://www.npmjs.com/package/base-screen"
+            target="_blank"
+            rel="noreferrer"
+            >npm</a
+          >
+        </nav>
       </div>
-      <label>
-        编辑器候选（JSON）
-        <textarea data-host-editor rows="8" spellcheck="false"></textarea>
-      </label>
-      <div class="host-actions">
-        <button type="button" data-host-action="commit">提交到设计器</button>
-        <button type="button" data-host-action="cancel">取消</button>
-      </div>
-      <output data-host-status aria-live="polite"></output>
-    </section>
-    <script type="module" src="/main.ts"></script>
+    </footer>
   </body>
 </html>

@@ -1,12 +1,31 @@
 # base-screen
 
 可视化应用设计器与运行时基座：把 **Viewer（只读展示）**、**Designer（可视化编辑）**、物料体系与插件体系
-装进一个包，按子路径引入，浏览器内以 Web Components 对外。
+装进一个包，按子路径引入，浏览器内以 Web Components 对外。适用于数据大屏、监控驾驶舱、运营看板、
+信息展示页与嵌入式可视化面板。
 
-适用于数据大屏、监控驾驶舱、运营看板、信息展示页与嵌入式可视化面板。大屏是成熟预设场景，
-不是包名、领域模型或公共 API 的边界。
+[**▶ 在线体验设计器**](https://translateServers.github.io/base-screen/designer.html?designer) ·
+[范式组件展墙](https://translateServers.github.io/base-screen/designer.html?designer&gallery) ·
+[智能体逐帧预览](https://translateServers.github.io/base-screen/agent-stream-preview.html) ·
+[全部演示](https://translateServers.github.io/base-screen/)
 
-第一次接入？先看 [消费者集成指南与能力地图](https://github.com/translateServers/base-screen/blob/master/docs/adoption-guide.md)，按只读展示、嵌入编辑器、React/Vue 或自定义物料选择入口。
+![Base Screen 设计器：物料库、画布与属性检查器](https://raw.githubusercontent.com/translateServers/base-screen/master/docs/screenshots/designer.jpg)
+
+> 截图来自仓库内 `browser-harness` 的真实页面；点击上方链接可免安装在线体验。
+
+## 30 秒看它是什么
+
+- 一个包：`npm install base-screen`，内部 12 个包全部内联，按 `base-screen/viewer`、
+  `base-screen/designer`、`base-screen/contracts` 等子路径导入。
+- 一份文档：Designer 编辑与 Viewer 展示围绕同一份 Screen Document，严格解析、诊断、命令/事务、
+  JSON Schema 全部内置。
+- 一个集成边界：浏览器内是 `<base-screen-viewer>` / `<base-screen-designer>` 自定义元素；
+  React / Vue 项目可另装薄封装桥接包。
+- 宿主掌控一切：账号、权限、项目存储、数据查询、发布与资产由宿主负责，Base Screen 只提供当前
+  实例内的编辑、渲染与有界宿主端口。
+
+想按目标选入口，看 [消费者集成指南与能力地图](https://github.com/translateServers/base-screen/blob/master/docs/adoption-guide.md)
+或 [根 README](https://github.com/translateServers/base-screen)。
 
 单包分发：内部实现全部内联，宿主不需要安装 `@base-screen/*` 之类的内部包。
 npm 包只包含运行时 `dist`；Codex Skills 与 Screen MCP 是独立的可选开发工具，需要在消费者项目单独安装和配置。

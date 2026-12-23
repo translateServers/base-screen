@@ -39,3 +39,5 @@ packages/*/LICENSE
 
 # 本地验证/调试的临时日志与脚本（不参与构建与门禁）
 tmp-dev-logs/
+# GitHub Pages 演示站构建产物（由 .github/workflows/pages.yml 生成，不入库）
+dist-pages/

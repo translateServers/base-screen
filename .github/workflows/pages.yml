@@ -1,0 +1,59 @@
+name: Deploy Demo to GitHub Pages
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'tooling/verification/browser-harness/**'
+      - 'docs/screenshots/**'
+      - 'packages/**'
+      - 'plugins/**'
+      - 'pnpm-lock.yaml'
+      - 'package.json'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build static demo
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.2'
+      - run: corepack enable pnpm
+      - run: corepack install --global pnpm@11.18.0
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Build demo site
+        run: pnpm exec vite build tooling/verification/browser-harness --base=/base-screen/ --outDir ../../../dist-pages
+      - name: Disable Jekyll
+        run: touch dist-pages/.nojekyll
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist-pages
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

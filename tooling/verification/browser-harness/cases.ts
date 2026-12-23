@@ -19,17 +19,17 @@ const BASELINES: readonly BaselineEntry[] = [
   {
     title: '局部切换与循环嵌套示例',
     summary: '左右主画布内容常驻，中间设备 / 告警视图按蓝图切换；各自打开弹窗并可循环嵌套。',
-    href: './?designer',
+    href: './designer.html?designer',
   },
   {
     title: '范式组件展示',
     summary: '1920 × 1080 画布展示项目自带物料；物料库只列交付面的范式物料。',
-    href: './?designer&gallery',
+    href: './designer.html?designer&gallery',
   },
   {
     title: '全屏设计器（验证文档）',
     summary: 'Playwright 设计器布局，无案例舱；浏览器断言用的验证文档。',
-    href: './?designer&verify',
+    href: './designer.html?designer&verify',
   },
   {
     title: '设计系统清单',
@@ -46,6 +46,12 @@ const BASELINES: readonly BaselineEntry[] = [
     summary:
       '查看器订阅、按帧合并、游标重同步、过期角标、回退轮询；设计器「实时推送」门控。事件由控制台 basePushHarness.emit() 投递。',
     href: './push.html',
+  },
+  {
+    title: '外部智能体逐帧预览',
+    summary:
+      '宿主把每帧编译成完整文档交给 Viewer 的 updateDocumentFrame()：逐帧搭建看板并复用同 id 组件挂载，可演示无效帧被拒绝与不支持组件按 skip 策略跳过。',
+    href: './agent-stream-preview.html',
   },
 ];
 
@@ -200,7 +206,7 @@ function caseCard(item: FeatureCaseCatalogEntry): HTMLElement {
 
   const link = document.createElement('a');
   link.className = 'card-main';
-  link.href = `./${featureCaseQuery(item)}`;
+  link.href = `./designer.html${featureCaseQuery(item)}`;
 
   const title = document.createElement('strong');
   title.className = 'card-title';

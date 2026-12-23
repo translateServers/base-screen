@@ -8,17 +8,29 @@
 
 > Lightweight, embeddable, cross-framework visualization application designer and runtime foundation for the web.
 
-Base Screen 是一个轻量、可嵌入、跨框架的可视化应用设计器与运行时基座，为现有 Web 应用提供可视化编排、
-只读渲染和物料扩展能力。宿主可以只接入展示页，也可以嵌入完整的设计器工作台，同时保留自己的业务界面和技术栈。
+**把可视化设计器嵌进你的 Web 应用。** Base Screen 是一个轻量、可嵌入、跨框架的可视化应用设计器与
+运行时基座：以 **Screen Document** 为统一文档、**Web Components** 为集成边界，把 Viewer（只读展示）、
+Designer（可视化编辑）、物料与插件体系装进一个 `base-screen` 包。适用于数据大屏、监控驾驶舱、
+运营看板、信息展示页与嵌入式可视化面板；大屏是成熟预设场景，不是产品边界。
 
-这里的“可视化应用”包括数据大屏、监控驾驶舱、运营看板、信息展示页和嵌入式可视化面板。大屏是当前最成熟的
-预设场景，不是产品边界。
+[**▶ 在线体验设计器**](https://translateServers.github.io/base-screen/designer.html?designer) ·
+[范式组件展墙](https://translateServers.github.io/base-screen/designer.html?designer&gallery) ·
+[智能体逐帧预览](https://translateServers.github.io/base-screen/agent-stream-preview.html) ·
+[全部演示入口](https://translateServers.github.io/base-screen/)
 
-项目以 **Screen Document** 作为统一文档，以 **Web Components** 作为浏览器集成边界，以 **物料目录**
-描述可使用的可视组件。Designer 编辑和 Viewer 展示围绕同一份文档工作；项目、数据、资产、发布和长任务的
-真实处理由宿主负责，Base Screen 提供当前实例内的编辑、渲染与有界宿主端口。
+全部演示页面由 [browser-harness](./tooling/verification/browser-harness) 静态构建并发布到
+[GitHub Pages](https://translateServers.github.io/base-screen/)，无需安装、无需后端。
 
-[集成指南：按目标选择入口](./docs/adoption-guide.md) · [快速体验](#快速体验) · [示例总览](./examples/README.md)
+![Base Screen 设计器：左侧物料库与图层，中间画布，右侧属性检查器](./docs/screenshots/designer.jpg)
+
+| 我要… | 入口 |
+| --- | --- |
+| 在线玩一下，不装任何东西 | [在线演示站](https://translateServers.github.io/base-screen/) |
+| 只读展示一份可视化文档 | `npm install base-screen` + [`base-screen/viewer`](./docs/adoption-guide.md#只读展示) |
+| 在现有应用里嵌入可视化编辑器 | [`base-screen` 组合层](./docs/adoption-guide.md#嵌入可视化编辑器) |
+| 接入 React 或 Vue | [框架桥接包与生命周期说明](./docs/adoption-guide.md#react-或-vue-页面) |
+| 自己写物料、插件或宿主端口 | [扩展路径与宿主职责](./docs/adoption-guide.md#按目标选择接入路径) |
+| 看真实产品截图与逐帧预览 | [界面实拍](#界面实拍) · [示例总览](./examples/README.md) |
 
 ## 从这里开始
 
@@ -33,7 +45,7 @@ Base Screen 是面向现有 Web 产品的开源前端基座。想采用它时，
 | 实现自己的物料、数据或项目接入 | [扩展路径与宿主职责](./docs/adoption-guide.md#按目标选择接入路径) |
 | 先看完整产品体验 | [Vanilla / React / Vue 宿主示例](./examples/README.md) |
 
-README 后半部分保留底层 API 示例与设计边界；若你第一次接入，建议先读上面的集成指南。
+首次接入读上表即可，README 后半部分保留底层 API 示例与设计边界。
 
 ## 适用场景
 
@@ -74,9 +86,27 @@ pnpm build
 pnpm dev:browser-harness  # 浏览器验证矩阵（tooling/verification/browser-harness）
 ```
 
-打开终端输出的本地地址即可查看浏览器组合示例；根地址 `/` 是专项案例导航页（直链 `/cases.html`
-同样可用），`?designer` 为 1920 × 1080 的范式组件展示（画布与物料库只含范式物料），
-`?designer&verify` 为验收用全屏设计器。示例自带演示文档与模拟宿主能力。
+打开终端输出的本地地址：根地址 `/` 是公开落地页，`/?designer`（或 `/designer.html?designer`）
+是 1920 × 1080 的循环嵌套示例，`/?designer&gallery` 是范式组件展墙，`/?designer&verify`
+是 Playwright 验收用的全屏设计器，`/cases.html` 是专项案例导航页。示例自带演示文档与模拟宿主能力。
+
+本地生成与 GitHub Pages 相同的静态演示站：
+
+```bash
+pnpm build:demo   # 输出到 dist-pages/，基路径 /base-screen/
+```
+
+## 界面实拍
+
+| 设计器 | 范式组件展墙 |
+| --- | --- |
+| ![设计器](./docs/screenshots/designer.jpg) | ![范式展墙](./docs/screenshots/showcase.jpg) |
+
+| 智能体逐帧预览 | 在线演示站 |
+| --- | --- |
+| ![逐帧预览](./docs/screenshots/agent-stream.jpg) | [打开落地页](https://translateServers.github.io/base-screen/) |
+
+截图均来自本仓库的真实页面（`docs/screenshots/`），由 `browser-harness` 单页构建并用于本站与 README。
 
 ## 在你的应用中使用
 

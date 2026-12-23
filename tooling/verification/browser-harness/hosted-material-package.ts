@@ -5,6 +5,7 @@ import type {
   ScreenParseResult,
 } from '../../../packages/plugin-core/src/index.ts';
 import { createMaterialPackage } from '../../../packages/plugin-sdk/src/index.ts';
+import { assetUrl } from './asset-url.ts';
 
 /**
  * 模拟“宿主托管的可信远程物料包”：由宿主加载并审核的独立物料模块。
@@ -90,7 +91,7 @@ const hostedMetricManifest = {
   category: '托管',
   keywords: ['hosted'],
   // 宿主封面：根相对 URL，Designer 物料库卡片在缩略图区渲染该图。
-  cover: '/cover.svg',
+  cover: assetUrl('/cover.svg'),
   defaultSize: { width: 260, height: 96 },
   defaultProps: {},
   defaultStyle: {},
@@ -132,7 +133,7 @@ const hostedTinyManifest = {
   keywords: ['hosted'],
   // 自适应封面：200x24 窄条与 16:10 缩略图区宽高比偏差极大，
   // 引擎应以 contain 完整显示，不放大、不裁切。
-  cover: '/tiny-cover.svg',
+  cover: assetUrl('/tiny-cover.svg'),
   defaultSize: { width: 260, height: 96 },
   defaultProps: {},
   defaultStyle: {},
@@ -177,7 +178,7 @@ export const hostedDatasetRankingManifest = {
   name: '数据集排行卡',
   category: '最佳实践',
   keywords: ['数据集', '排行', '自定义组件', '最佳实践'],
-  cover: '/dataset-ranking-cover.svg',
+  cover: assetUrl('/dataset-ranking-cover.svg'),
   defaultSize: { width: 420, height: 220 },
   defaultProps: { title: '区域营收排行', unit: '万元', maxItems: 5, showRank: true },
   defaultData: {

@@ -8,6 +8,7 @@
       "!**/.pnpm-store",
       "!**/.turbo",
       "!**/dist",
+      "!**/dist-pages",
       "!**/coverage",
       "!**/playwright-report",
       "!**/test-results",

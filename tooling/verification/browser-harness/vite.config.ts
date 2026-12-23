@@ -1,4 +1,5 @@
-import { resolve } from 'node:path';
+import { cpSync, existsSync, readFileSync, statSync } from 'node:fs';
+import { extname, resolve } from 'node:path';
 import { defineConfig } from 'vite';
 
 // monorepo 开发工作流：harness 直接编辑 packages/* 的源码并在 dev server 里热更新。
@@ -30,6 +31,24 @@ const PRODUCT_ALIASES = [
   ['base-screen/plugin-sdk', 'plugin-sdk'],
   ['base-screen', 'sdk'],
 ] as const;
+
+// 静态站点导出的全部 HTML 入口。dev server 只服务单个根地址，这份列表只在
+// `vite build` 时生效：GitHub Pages 工作流用它把所有演示页一起发布。
+const HARNESS_PAGES = [
+  'index.html',
+  'designer.html',
+  'cases.html',
+  'system.html',
+  'loading-states.html',
+  'push.html',
+  'templates.html',
+  'l3-isolation.html',
+  'agent-stream-preview.html',
+] as const;
+
+const harnessRoot = resolve(import.meta.dirname);
+const docsScreenshots = resolve(harnessRoot, '../../../docs/screenshots');
+let resolvedOutDir = '';
 
 export default defineConfig({
   define: {
@@ -64,6 +83,14 @@ export default defineConfig({
       },
     },
   },
+  build: {
+    target: 'baseline-widely-available',
+    rolldownOptions: {
+      input: Object.fromEntries(
+        HARNESS_PAGES.map((page) => [page.replace(/\.html$/, ''), resolve(harnessRoot, page)]),
+      ),
+    },
+  },
   plugins: [
     {
       name: 'watch-monorepo-packages',
@@ -72,15 +99,66 @@ export default defineConfig({
       },
     },
     {
-      // 根地址是专项案例导航页。只在请求完全没有查询参数时改写为 cases.html；
-      // `?designer`、`?designer&verify`、`?campaign=browser-harness` 等既有 Playwright
-      // 入口仍由 index.html（设计器 harness）提供，避免测试链路被导航页截断。
-      name: 'cases-navigation-root',
+      // 同一个根地址承载三类入口：
+      // - 带查询参数（`?designer`、`?designer&verify`、`?campaign=browser-harness`）时
+      //   继续交给 designer.html 的设计器 harness，不让 Playwright 链路被截断；
+      // - 无查询参数的 `/` 返回公开落地页 index.html；
+      // - `/designer` 同样映射到设计器 harness。
+      name: 'harness-root-routing',
       configureServer(server) {
         server.middlewares.use((req, _res, next) => {
-          if (req.url === '/') req.url = '/cases.html';
+          if (req.url === undefined) return next();
+          const [pathname] = req.url.split('?');
+          if (pathname === '/' && req.url === '/') {
+            req.url = '/index.html';
+            return next();
+          }
+          if (pathname === '/' && req.url.includes('?')) {
+            req.url = `/designer.html${req.url.slice(1)}`;
+            return next();
+          }
+          if (pathname === '/designer') {
+            req.url = `/designer.html${req.url.slice('/designer'.length)}`;
+            return next();
+          }
           next();
         });
+      },
+    },
+    {
+      // README 与公开落地页共用 docs/screenshots 下的真实产品截图：
+      // dev server 按 /screenshots/* 提供，静态构建时复制进产物目录。
+      name: 'docs-screenshots',
+      configResolved(config) {
+        resolvedOutDir = config.build.outDir;
+      },
+      configureServer(server) {
+        server.middlewares.use((req, res, next) => {
+          if (req.url === undefined || !req.url.startsWith('/screenshots/')) return next();
+          const fileName = decodeURIComponent(
+            (req.url.slice('/screenshots/'.length).split('?')[0] ?? '').trim(),
+          );
+          if (!/^[a-z0-9-]+\.(png|jpe?g|svg|webp)$/i.test(fileName)) return next();
+          const filePath = resolve(docsScreenshots, fileName);
+          if (!existsSync(filePath) || !statSync(filePath).isFile()) return next();
+          const extension = extname(fileName).toLowerCase();
+          const contentType =
+            extension === '.png'
+              ? 'image/png'
+              : extension === '.svg'
+                ? 'image/svg+xml'
+                : extension === '.webp'
+                  ? 'image/webp'
+                  : 'image/jpeg';
+          res.setHeader('Content-Type', contentType);
+          res.setHeader('Cache-Control', 'no-store');
+          res.end(readFileSync(filePath));
+        });
+      },
+      writeBundle(options) {
+        const outDir = options.dir ?? resolvedOutDir;
+        if (outDir === undefined || outDir.length === 0 || !existsSync(docsScreenshots)) return;
+        cpSync(docsScreenshots, resolve(outDir, 'screenshots'), { recursive: true });
       },
     },
   ],

@@ -85,6 +85,7 @@ import {
   PLUGIN_PIPELINE_TOP_BY_PROCESSOR_ID,
   registerPluginMaterials,
 } from '../../../plugins/plugin-materials/src/index.ts';
+import { assetUrl } from './asset-url.ts';
 import {
   applyHostScriptFilter,
   BOARD_COMPOSITION_PLUGIN_ID,
@@ -807,7 +808,7 @@ const SHOWCASE_SLOTS: readonly ShowcaseSlot[] = [
 /** 只有标题文案和图片地址需要覆盖默认数据，其余组件一律用物料自带的示例数据。 */
 const SHOWCASE_STATIC_VALUES: Readonly<Record<string, ScreenJsonValue>> = {
   'showcase-title': '范式组件 · 1920 × 1080',
-  'showcase-image': '/cover.svg',
+  'showcase-image': assetUrl('/cover.svg'),
 };
 const SHOWCASE_STYLE_OVERRIDES: Readonly<Record<string, ScreenJsonObject>> = {
   'showcase-title': { color: '#e9f2ff', fontSize: 30, fontWeight: '700' },
@@ -1463,7 +1464,7 @@ const resourcePort = {
     readonly resourceId: string;
   }) {
     if (resourceType === 'host_image' && resourceId === 'harness-image-asset') {
-      return { ok: true as const, value: '/cover.svg', diagnostics: [] };
+      return { ok: true as const, value: assetUrl('/cover.svg'), diagnostics: [] };
     }
     return { ok: true as const, value: { records: 5 }, diagnostics: [] };
   },

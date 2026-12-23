@@ -38,6 +38,7 @@
     "build": "pnpm sync:license && turbo run build",
     "clean": "turbo run clean && node tooling/clean.mjs",
     "dev:browser-harness": "vite tooling/verification/browser-harness",
+    "build:demo": "vite build tooling/verification/browser-harness --base=/base-screen/ --outDir ../../../dist-pages",
     "dev:shared-backend": "pnpm --filter @base-screen-example/shared-backend dev",
     "dev:react-host": "pnpm --filter @base-screen-example/react-host dev",
     "dev:vue-host": "pnpm --filter @base-screen-example/vue-host dev",
