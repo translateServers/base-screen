@@ -3,15 +3,15 @@
 ===/<repository>/===
 .editorconfig[FC2T]: F:编辑器统一缩进与行尾约定 | R:- | A:- | S:默认 UTF-8/LF/2 空格缩进；Markdown 不裁剪行尾空白
 .gitattributes[FC3T]: F:Git 行尾与二进制资产声明 | R:- | A:- | S:文本强制 LF 关闭 autocrlf；图片/字体/压缩包标 binary 防 eol 破坏
-.gitignore[FC4T]: F:版本库忽略规则 | R:- | A:- | S:忽略 node_modules/.turbo/dist、数据库快照、签名私钥与 tmp-dev-logs；忽略 .workbuddy/.qoder/.trae/.zcode/.base-screen 本地工作区与 *.backup.*；AOCI 提交面由 .aoci/.gitignore 独占，本节不重复声明。
+.gitignore[FC4T]: F:版本库忽略规则 | R:- | A:- | S:忽略 node_modules/.turbo/dist、数据库快照、签名私钥、tmp-dev-logs 与 dist-pages 演示站产物；忽略 .workbuddy/.qoder/.trae/.zcode/.base-screen 本地工作区与 *.backup.*；AOCI 提交面由 .aoci/.gitignore 独占，本节不重复声明。
 .node-version[FV2T]: F:声明项目 Node 版本 | R:- | A:- | S:版本为 22
 AGENTS.md[SG8S]: F:仓库指南：产品定位、环境与验证入口、契约归属三节基本事实，加 AOCI 托管区块 | R:code:packages/contracts/src/screen-document.schema.json | A:产品定位 / 环境与验证 / 契约 / AOCI 仓库认知 | S:托管区块由 AOCI 独占，不要手工改写；人工区只陈述事实，不写禁令或流程
 CONTEXT.md[SG6S]: F:Base Screen 领域词汇表，记录跨包须统一理解的概念及其唯一实现落点 | R:code:AGENTS.md,code:packages/engine/src/browser/styles/designer-tokens.css,code:tooling/verification/browser-harness/system/system-gallery.ts | A:契约与诊断 / 插件贡献词汇 / Designer 组合根 / 数据面板 / 物料 / 设计系统 | S:设计数值以 designer-tokens.css 为准，清单由 tests/tooling/design-system-contract.test.ts 锁定；主操作统一 button-primary-*，文档不得复制过期数值
 CONTRIBUTING.md[SG8L]: F:面向人类贡献者的参与指南：环境、验证、代码边界与 PR 流程 | R:code:README.md,code:CONTEXT.md,code:.github/PULL_REQUEST_TEMPLATE.md | A:环境要求 / 开发验证 / 代码组织约定 / 提交与变更记录 / 提交 PR / 报告问题 | S:Node22+pnpm11.18 由版本文件固定；日常验证用 verify:fast，verify:m0 仅发布前；跨包只走声明的公共导出；公共 API 变更需 Changeset；CI 与本地版本一致
 LICENSE[SZ3T]: F:MIT 开源许可证 | R:- | A:- | S:Copyright 2026 zhouan190
-README.md[SG9M]: F:Base Screen 可视化应用总览、消费者集成指南入口与 Codex Skills、MCP 使用说明 | R:code:CONTEXT.md,code:CONTRIBUTING.md,code:docs/adoption-guide.md,code:skills/base-screen-host-integration/SKILL.md,code:skills/base-screen-screen-authoring/SKILL.md,code:skills/base-screen-online-component-authoring/SKILL.md,code:tooling/screen-mcp-server/README.md | A:从这里开始入口 / 适用场景 / 核心能力与平级页面弹窗 / 组合层快速接入与React/Vue薄封装 / 单包分发与tarball离线验证 / 宿主职责划分与示例 / Codex Skills与Screen MCP / Viewer逐帧更新 | S:npm 运行包只包含 dist；Skills 与 MCP 是消费者项目单独安装的可选开发工具；外部智能体逐帧内容须由宿主编译为完整文档再交 updateDocumentFrame，未闭合 JSON 不接受
-biome.json[FC5T]: F:Biome 格式化与检查配置 | R:- | A:- | S:2 空格 LF 100 列单引号始终分号；preset=none 仅 noDebugger=error；includes 排除 docs 软链接、.aoci、generated、host-tokens、vendor、数据库、签名私钥、tmp-dev-logs 与 pnpm-lock，避免格式工具覆盖托管或本机资产。
-package.json[FV5T]: F:monorepo包清单和构建、Codex Skill同步、MCP验证入口 | R:code:pnpm-workspace.yaml,code:tooling/screen-mcp-server/package.json,code:tooling/checks/packages.mjs,code:tooling/codex/sync-skills.mjs | A:工作区脚本 / Codex Skill同步与一致性检查 / MCP stdio验证 / 包管理 / 发布门禁 | S:verify:fast先检查Codex Skill镜像一致性；verify:screen-mcp运行全部文档MCP的真实stdio smoke
+README.md[SG9M]: F:Base Screen 可视化应用总览、在线演示与界面实拍入口、消费者集成指南与 Codex Skills、MCP 使用说明 | R:code:CONTEXT.md,code:CONTRIBUTING.md,code:docs/adoption-guide.md,code:skills/base-screen-host-integration/SKILL.md,code:skills/base-screen-screen-authoring/SKILL.md,code:skills/base-screen-online-component-authoring/SKILL.md,code:tooling/screen-mcp-server/README.md | A:从这里开始入口 / 在线演示与界面实拍 / 适用场景与核心能力 / 组合层快速接入与React/Vue薄封装 / 单包分发与tarball离线验证 / 宿主职责划分与示例 / Codex Skills与Screen MCP | S:npm 运行包只包含 dist；在线演示站由 browser-harness 以 /base-screen/ 基路径静态构建并部署到 GitHub Pages；根地址为公开落地页，/designer.html?designer 为设计器；Skills 与 MCP 是消费者项目单独安装的可选开发工具；外部智能体逐帧内容须由宿主编译为完整文档再交 updateDocumentFrame，未闭合 JSON 不接受
+biome.json[FC5T]: F:Biome 格式化与检查配置 | R:- | A:- | S:2 空格 LF 100 列单引号始终分号；preset=none 仅 noDebugger=error；includes 排除 docs 软链接、.aoci、generated、host-tokens、vendor、数据库、签名私钥、tmp-dev-logs、dist-pages 与 pnpm-lock，避免格式工具覆盖托管或本机资产。
+package.json[FV5T]: F:monorepo包清单和构建、Codex Skill同步、MCP验证与演示站构建入口 | R:code:pnpm-workspace.yaml,code:tooling/screen-mcp-server/package.json,code:tooling/checks/packages.mjs,code:tooling/codex/sync-skills.mjs | A:工作区脚本 / Codex Skill同步与一致性检查 / MCP stdio验证 / build:demo演示站构建 / 包管理 / 发布门禁 | S:verify:fast先检查Codex Skill镜像一致性；verify:screen-mcp运行全部文档MCP的真实stdio smoke；build:demo固定以 /base-screen/ 为基路径输出到 dist-pages
 pnpm-workspace.yaml[FO4T]: F:monorepo 的工作区包声明 | R:- | A:声明 packages、plugins、examples 与独立 screen-mcp-server 工作区包 | S:tooling/screen-mcp-server 是唯一加入工作区的 tooling 子目录。
 tsconfig.base.json[FO5T]: F:全仓共享的 TypeScript 编译基线 | R:- | A:- | S:ES2022 目标 Bundler 解析，strict 全开含 noUncheckedIndexedAccess 与 exactOptionalPropertyTypes；verbatimModuleSyntax 与 isolatedModules，types 为空不引入全局类型
 turbo.json[FO5T]: F:monorepo 任务编排的配置 | R:- | A:- | S:build lint typecheck 依赖上游构建，test 纳入测试范围配置并输出报告，clean 关闭缓存
@@ -19,11 +19,6 @@ vitest.config.ts[FO4T]: F:单元测试的运行配置 | R:code:packages/engine/v
 
 ===/<repository>/.changeset/===
 config.json[FC3T]: F:Changesets 版本发布配置 | R:- | A:- | S:baseBranch=master；access=public；内部依赖升级用 patch
-flat-target-blueprints.md[SV2T]: F:声明平级画布目标蓝图与数据请求节点的minor变更 | R:code:packages/contracts/package.json | A:contracts/core/renderer/sdk/base-screen同步minor / 旧局部画布文档保持兼容 | S:-
-online-material-spec-audit.md[SV2T]: F:声明Screen MCP在线物料规格体检工具的minor变更 | R:code:tooling/screen-mcp-server/package.json | A:新增audit_material_spec工具 / 发布级别声明 | S:-
-pre.json[FV3T]: F:Changesets预发布状态配置 | R:- | A:预发布模式 / rc标签 / 初始版本映射 / 已纳入changeset | S:由Changesets CLI读取预发布状态
-quiet-streaming-frames.md[SV2T]: F:声明Viewer逐帧文档更新与目录预检诊断的patch变更集 | R:code:packages/renderer/package.json | A:renderer/sdk/base-screen同步patch / 声明updateDocumentFrame与validateCatalog公开变化 | S:-
-steady-ravens-breathe.md[SV2T]: F:Screen MCP连续候选编辑变更说明 | R:code:tooling/screen-mcp-server/package.json | A:声明apply_screen_commands输入兼容与发布级别 | S:-
 
 ===/<repository>/.github/===
 CODEOWNERS[FC2T]: F:全仓库代码所有者 | R:- | A:- | S:所有文件的 owner 为 @zhouan190
@@ -31,22 +26,23 @@ PULL_REQUEST_TEMPLATE.md[SQ2T]: F:PR 变更说明与自查清单模板 | R:code:
 
 ===/<repository>/.github/ISSUE_TEMPLATE/===
 bug_report.md[SQ2T]: F:缺陷报告 issue 模板 | R:- | A:- | S:提交前须确认问题可在 master 最新代码复现；需附脱敏的文档 JSON、报错或最小复现
-config.yml[FC2T]: F:issue 模板配置与文档联系入口 | R:- | A:- | S:关闭空白 issue；疑问入口指向 GitHub 主仓库 README
+config.yml[FC2T]: F:issue 模板配置与外部联系入口 | R:- | A:- | S:关闭空白 issue；集成与使用疑问指向 GitHub Discussions
 feature_request.md[SQ2T]: F:功能建议 issue 模板 | R:- | A:- | S:要求先说使用场景再谈方案；存储/数据/发布类请求默认导向宿主端口
 
 ===/<repository>/.github/workflows/===
 ci.yml[OV8S]: F:主干与 PR 的 CI 校验流水线 | R:- | A:verify-m0 / coverage-signal / browser-verification / 门禁缓存 | S:固定 Node 22.23.2 与 pnpm 11.18.0；build 后恢复 .base-screen/local/cache 供 check:api 与 verify:tarball 复用；verify:m0 后跑 check:api-changesets 与 git diff --exit-code 确保验证不改 tracked 文件。
 mirror-gitee.yml[OV5T]: F:把 master 与 v* 标签单向镜像到 Gitee 的推送流水线 | R:code:.github/workflows/release.yml | A:触发面 / 令牌与目标仓库注入 / 分叉失败关闭 / 标签尽力同步 | S:需 GITEE_TOKEN secret，缺失即失败；Gitee 出现独有提交时拒绝覆盖且不 force；另以 UTC 01:00/13:00 定时兜底
+pages.yml[OV7T]: F:构建并部署静态演示站到 GitHub Pages | R:code:tooling/verification/browser-harness/vite.config.ts,code:package.json | A:master 推送或手动触发 / pnpm build 后 vite build --base=/base-screen/ --outDir dist-pages / 上传并部署 Pages | S:必须用 /base-screen/ 基路径构建并写 .nojekyll；仅在演示站相关路径变更时触发
 release.yml[OV8T]: F:发布标签触发的 GitHub Release 自动创建 | R:code:.github/workflows/ci.yml,code:packages/base-screen/CHANGELOG.md | A:v* 标签触发 / 变更日志抽取 / 幂等创建 Release | S:推送 v* 标签后从 base-screen CHANGELOG 抽取对应版本，使用 contents:write 创建 GitHub Release；已存在则幂等跳过
 
 ===/<repository>/examples/===
 README.md[SG9L]: F:三端示例总览与集成指南入口：一个共享后端加 React/Vue/Vanilla 宿主的接入、数据层、智能体与资产包说明 | R:code:examples/shared-backend/README.md,code:examples/react-host/README.md,code:docs/adoption-guide.md | A:三端技术对照与共享层逐字一致清单 / 页面、保存规格与 REST、资产包契约 / 资产包入口由 Vue 的 host-app.asset-bundle 插件经 menu.file 贡献 / datasetPort 与 hostCatalogPort 四条硬规矩 / 轮询节拍、降级角标与告警推送 / 数据源、素材、在线物料与智能体目录驱动 / 数据集目录游标分页与 catalogVisibleCount 口径 | S:共享宿主逻辑（lib/screen/store 名单）三端必须逐字一致且同批落地；端口须在 configure 时一次提交，之后再赋值会被拒绝；datasetPort 的 list 必须剥掉 groups、query 的 abort signal 在第二参数、不下发 componentId；查看器用 componentFailurePolicy:'skip' 隔离坏组件，设计器仍失败关闭；/api/datasets 按 nextCursor 游标分页，limit 只是单页上限，目录不再截断
 
 ===/<repository>/examples/react-host/===
-CHANGELOG.md[SV2T]: F:React示例前端变更日志 | R:- | A:0.0.4依赖升级记录 | S:0.0.4跟随base-screen@0.4.0与桥接、物料包升级
+CHANGELOG.md[SV2T]: F:React示例前端变更日志 | R:- | A:0.0.5依赖升级记录 | S:0.0.5跟随base-screen@0.4.3与桥接、物料包升级
 README.md[SG5T]: F:React 示例前端架构与运行说明 | R:code:examples/README.md | A:目录结构 / 技术选型 / 运行 / 页面路由 / 组件库与框架源码文件 | S:物料样式内联，因 React 桥不传播文档全局样式进 shadow root；HashRouter 免 SPA fallback，三端路由行为对等
 index.html[EU2T]: F:React 示例 HTML 入口 | R:- | A:- | S:body 启用 bs-host；#app 以 module 加载 /src/main.tsx
-package.json[FV4T]: F:React示例前端包清单 | R:- | A:dev/build/preview/typecheck/verify脚本 | S:当前0.0.4；私有包；依赖base-screen、@base-screen/react、plugin-materials、CodeMirror、echarts与typescript；verify执行smoke.mjs
+package.json[FV4T]: F:React示例前端包清单 | R:- | A:dev/build/preview/typecheck/verify脚本 | S:当前0.0.5；私有包；依赖base-screen、@base-screen/react、plugin-materials、CodeMirror、echarts与typescript；verify执行smoke.mjs
 tsconfig.json[FC3T]: F:React 示例 TypeScript 编译配置 | R:- | A:- | S:ES2022+Bundler+react-jsx，strict 全开；noEmit 不产出
 vite.config.ts[FV4T]: F:React 示例 Vite 构建与开发配置 | R:code:examples/react-host/src/lib/api-base.ts | A:- | S:dev 把 /api 代理到 127.0.0.1:3000，生产靠运行时解析 API Base 不依赖代理；dedupe react/react-dom 避免双 dispatcher；dev 端口 5174
 
@@ -334,10 +330,10 @@ llm-stub.ts[TQ6S]: F:本地 OpenAI 兼容模型桩 | R:code:examples/shared-back
 temp-dir.ts[TQ5T]: F:e2e 临时受管目录助手 | R:code:examples/shared-backend/test/datasources.e2e-spec.ts | A:建临时目录 / 带重试删除 / 等子进程退出 | S:rmSync 会撞 EBUSY 因 SQLite 子进程 SIGKILL 句柄释放异步；删除重试10次最终失败只吞不抛；目录只放受管 db 不指向 data
 
 ===/<repository>/examples/vanilla-host/===
-CHANGELOG.md[SG2T]: F:Vanilla示例前端变更日志 | R:- | A:0.0.4依赖升级记录 | S:0.0.4跟随base-screen@0.4.0与物料包升级
+CHANGELOG.md[SG2T]: F:Vanilla示例前端变更日志 | R:- | A:0.0.5依赖升级记录 | S:0.0.5跟随base-screen@0.4.3与物料包升级
 README.md[SG5T]: F:Vanilla 示例前端架构与运行说明 | R:code:examples/README.md | A:目录结构 / 零框架实现 / 路由与视图 / 组件库与组合 | S:三端功能对等，本工程是零框架参考实现；router 用动态 import 做路由级代码分割；物料自定义元素与 manifest 跟 React/Vue 同 type/tagName
 index.html[FG2T]: F:Vanilla 示例 HTML 入口 | R:- | A:- | S:body 启用 bs-host；#app 以 module 加载 /src/main.ts
-package.json[FV4T]: F:Vanilla示例前端包清单 | R:- | A:dev/build/preview/typecheck/verify脚本 | S:当前0.0.4；私有包；依赖base-screen、plugin-materials、codemirror系列、echarts、lang-html与zustand；typescript在devDependencies；verify执行smoke.mjs
+package.json[FV4T]: F:Vanilla示例前端包清单 | R:- | A:dev/build/preview/typecheck/verify脚本 | S:当前0.0.5；私有包；依赖base-screen、plugin-materials、codemirror系列、echarts、lang-html与zustand；typescript在devDependencies；verify执行smoke.mjs
 tsconfig.json[FC3T]: F:Vanilla 前端 TypeScript 编译配置 | R:- | A:- | S:ES2022+Bundler 解析；strict 全开；noEmit
 vite.config.ts[FV4T]: F:Vanilla 前端 Vite 构建与开发配置 | R:code:examples/vanilla-host/src/lib/api-base.ts | A:- | S:dev 把 /api 代理到 127.0.0.1:3000，生产靠运行时解析 API Base；dev 端口 5175
 
@@ -422,10 +418,10 @@ screen-list.ts[EU7M]: F:大屏列表视图（Vanilla） | R:code:examples/vanill
 screen-view.ts[EU7L]: F:Vanilla 大屏只读查看视图 | R:code:examples/vanilla-host/src/screen/host-runtime.ts,code:examples/vanilla-host/src/screen/host-refresh-controller.ts | A:等比缩放播放 / 端口装配与轮询 / 数据状态与告警浮条 / URL 变量播种 | S:frame 保持 canonical 像素用 transform 适配；datasetPort、hostCatalogPort 与 observer 须在 configure 内提交；在线离线按组件判定，任一组件失败即离线
 
 ===/<repository>/examples/vue-host/===
-CHANGELOG.md[SG2T]: F:Vue示例前端变更日志 | R:- | A:0.0.4依赖升级记录 | S:0.0.4跟随base-screen@0.4.0与Vue桥、物料包升级
+CHANGELOG.md[SG2T]: F:Vue示例前端变更日志 | R:- | A:0.0.5依赖升级记录 | S:0.0.5跟随base-screen@0.4.3与Vue桥、物料包升级
 README.md[SG6T]: F:Vue 示例前端架构与运行说明 | R:code:examples/README.md | A:目录结构 / tarball 外部消费者 / 三端对等 / 组件库与框架源码文件 | S:同时是 verify:tarball 载体，CI 复制到仓库外换真实 tarball 验证从发布物消费 ABI
 index.html[FG2T]: F:Vue 示例 HTML 入口 | R:code:examples/vue-host/src/main.ts | A:zh-CN 页面元数据 / #app 挂载点 / module 脚本入口 | S:body.bs-host 启用宿主别名；#app 由 /src/main.ts 挂载
-package.json[FV4T]: F:Vue示例前端包清单 | R:code:examples/vue-host/scripts/smoke.mjs | A:dev/build/preview/typecheck/verify脚本 | S:当前0.0.4；私有包；typescript置于dependencies供浏览器编译；typecheck走vue-tsc --noEmit；verify执行smoke.mjs
+package.json[FV4T]: F:Vue示例前端包清单 | R:code:examples/vue-host/scripts/smoke.mjs | A:dev/build/preview/typecheck/verify脚本 | S:当前0.0.5；私有包；typescript置于dependencies供浏览器编译；typecheck走vue-tsc --noEmit；verify执行smoke.mjs
 tsconfig.json[FC3T]: F:Vue 前端 TypeScript 编译配置 | R:- | A:- | S:ES2022+Bundler+noEmit，strict 全开；include 含 vue 文件
 vite.config.ts[FV4T]: F:Vue 前端 Vite 构建与开发配置 | R:code:examples/vue-host/src/lib/api-base.ts | A:- | S:vue 插件把 base-screen-/host-app- 前缀当自定义元素不走组件编译；dev 代理 /api 到 3000
 
@@ -526,9 +522,9 @@ online-materials.css[FU6M]: F:Vue 在线物料浮层与编辑对话框样式 | R
 screen-bundle.css[FU5S]: F:资产包菜单与导入对话框样式 | R:code:examples/vue-host/src/components/ScreenBundleImportDialog.vue | A:卡片更多菜单 details 浮层 / 资产包预览与结果对话框 / 摘要网格与依赖列表 / 720px 以下单列 | S:菜单绝对定位在按钮上方且 z-index 20；对话框 fixed 全屏遮罩，卡片最大 760px 或 90vh 内部滚动；只复用 host tokens 不写死颜色
 
 ===/<repository>/packages/base-screen/===
-CHANGELOG.md[SG7L]: F:base-screen包的正式版本变更记录 | R:code:packages/base-screen/package.json | A:0.2.0至0.4.2功能与迁移说明 / 发布版本和依赖变化 | S:0.4.2修正插件自定义元素注册表、数据处理器授权与处理器结果校验；细节以本日志为准
-README.md[SG8S]: F:base-screen单包分发、公开子路径与Codex工具安装说明，附消费者集成指南入口 | R:code:packages/base-screen/CHANGELOG.md,code:README.md,code:docs/adoption-guide.md,code:tooling/screen-mcp-server/README.md | A:安装 / 子路径与最小示例 / 框架组件 / ESM运行环境 / Codex Skills和可选Screen MCP | S:npm产物只含dist；Codex Skills和MCP配置须在消费者项目单独安装
-package.json[FV5S]: F:base-screen 单包发布清单与子路径入口 | R:code:packages/base-screen/README.md,code:packages/base-screen/src/index.ts | A:子路径导出 / 构建与检查脚本 / 运行时与可选 peer 依赖 | S:当前 0.4.2；定位为可视化应用设计器与运行时，大屏是预设场景；仅发布 dist；运行时只依赖 zod，内部包构建期内联；自动注册入口与 host-tokens.css 保持 sideEffects
+CHANGELOG.md[SG7L]: F:base-screen包的正式版本变更记录 | R:code:packages/base-screen/package.json | A:0.2.0至0.4.3功能与迁移说明 / 发布版本和依赖变化 | S:0.4.3为页面与弹窗独立蓝图及Viewer逐帧原位更新；0.4.2修正插件自定义元素注册表、数据处理器授权与处理器结果校验；细节以本日志为准
+README.md[SG8S]: F:base-screen单包分发、在线体验与截图、公开子路径与Codex工具安装说明 | R:code:packages/base-screen/CHANGELOG.md,code:README.md,code:docs/adoption-guide.md,code:tooling/screen-mcp-server/README.md | A:在线体验与30秒概览 / 安装 / 子路径与最小示例 / 框架组件 / ESM运行环境 / Codex Skills和可选Screen MCP | S:npm产物只含dist；截图使用 GitHub raw 绝对地址避免 npm 页面缺图；Codex Skills和MCP配置须在消费者项目单独安装
+package.json[FV5S]: F:base-screen 单包发布清单与子路径入口 | R:code:packages/base-screen/README.md,code:packages/base-screen/src/index.ts | A:子路径导出 / 构建与检查脚本 / 运行时与可选 peer 依赖 / npm keywords | S:当前 0.4.3；定位为可视化应用设计器与运行时，大屏是预设场景；含 npm 搜索 keywords；仅发布 dist；运行时只依赖 zod，内部包构建期内联；自动注册入口与 host-tokens.css 保持 sideEffects
 tsconfig.api.json[FC2T]: F:API 报告生成 tsconfig | R:code:packages/base-screen/tsconfig.json | A:- | S:供 API Extractor 生成各子路径报告使用
 tsconfig.build.json[FC2T]: F:base-screen 构建 tsconfig | R:code:packages/base-screen/tsconfig.json | A:- | S:继承基础配置并排除测试与 API 报告
 tsconfig.json[FC3T]: F:base-screen TypeScript 编译配置 | R:- | A:- | S:ES 模块与严格检查配置，供源码与 API 生成共用
@@ -573,8 +569,8 @@ viewer-auto-register.ts[FG1T]: F:viewer-auto-register 子路径再导出 | R:cod
 viewer.ts[FG1T]: F:viewer 子路径再导出 | R:code:packages/base-screen/src/index.ts | A:- | S:单行 re-export @base-screen/sdk/viewer
 
 ===/<repository>/packages/contracts/===
-CHANGELOG.md[SG6M]: F:contracts 包变更日志 | R:code:packages/contracts/package.json,code:packages/contracts/etc/contracts.api.md | A:文档与数据契约 / 版面、提案与示例值诊断 / 蓝图与宿主端口 | S:0.3.0 增加版面审计、提案与流式诊断、inline sample:true；历史日志不能当作当前 API，以源码、解析器与 API 报告为准
-package.json[FV5T]: F:contracts 内部包清单 | R:code:packages/contracts/CHANGELOG.md,code:packages/contracts/src/index.ts | A:主入口与 JSON Schema 导出 / 构建测试脚本 / zod 依赖 | S:当前 0.3.0；private 包不单独发布，产物仅 dist 且无副作用；build 同时写出黄金 screen-document.schema.json，不得只改类型或运行时
+CHANGELOG.md[SG6M]: F:contracts 包变更日志 | R:code:packages/contracts/package.json,code:packages/contracts/etc/contracts.api.md | A:文档与数据契约 / 版面、提案与示例值诊断 / 蓝图与宿主端口 | S:0.3.1 汇总平级画布目标蓝图与旧局部画布兼容；0.3.0 增加版面审计、提案与流式诊断、inline sample:true；历史日志不能当作当前 API，以源码、解析器与 API 报告为准
+package.json[FV5T]: F:contracts 内部包清单 | R:code:packages/contracts/CHANGELOG.md,code:packages/contracts/src/index.ts | A:主入口与 JSON Schema 导出 / 构建测试脚本 / zod 依赖 | S:当前 0.3.1；private 包不单独发布，产物仅 dist 且无副作用；build 同时写出黄金 screen-document.schema.json，不得只改类型或运行时
 tsconfig.build.json[FC2T]: F:contracts 构建 tsconfig | R:code:packages/contracts/tsconfig.json | A:- | S:继承基础配置排除测试
 tsconfig.json[FC3T]: F:contracts TypeScript 编译配置 | R:- | A:- | S:ESM 模块与严格检查配置
 vitest.config.ts[FG3T]: F:contracts 测试配置 | R:code:packages/contracts/tsconfig.json | A:- | S:配置契约包单元测试运行环境
@@ -659,8 +655,8 @@ variable.ts[FG5T]: F:宿主来源目录类型 | R:code:packages/contracts/src/ty
 parse.ts[FG7M]: F:宿主来源目录解析（目录项、分页与参数定义） | R:code:packages/contracts/src/json/parse.ts,code:packages/contracts/src/push/delivery.ts | A:解析目录项详情与分页 / 参数定义 / 摘要字段校验 | S:目录条目与参数值有界拒控制字符；页项≤50、总字节≤256KiB；name 是展示名（任意语言、≤256 码点），sourceId 才是标识，参数名仍走变量名标识符规则；delivery 与 levelScales 复用 push 下的共享校验
 
 ===/<repository>/packages/core/===
-CHANGELOG.md[SG6M]: F:core 包变更日志 | R:code:packages/core/package.json,code:packages/core/etc/core.api.md | A:文档命令事务与差异 / 蓝图级联模拟 / 版面审计与示例值 | S:0.3.0 汇总局部集合命令、蓝图模拟与状态预置下沉、版面审计；历史设计不能当作当前契约，以源码与 API 报告为准
-package.json[FV5T]: F:core 内部包清单 | R:code:packages/core/CHANGELOG.md,code:packages/core/src/index.ts | A:公共入口 / 构建测试脚本 / contracts 工作区依赖 | S:当前 0.3.0；private 无副作用包，仅发布 dist；运行时只依赖 contracts，发布时随 base-screen 内联，不进入宿主运行时依赖
+CHANGELOG.md[SG6M]: F:core 包变更日志 | R:code:packages/core/package.json,code:packages/core/etc/core.api.md | A:文档命令事务与差异 / 蓝图级联模拟 / 版面审计与示例值 | S:0.3.1 汇总平级画布目标蓝图与旧局部画布兼容；0.3.0 汇总局部集合命令、蓝图模拟与状态预置下沉、版面审计；历史设计不能当作当前契约，以源码与 API 报告为准
+package.json[FV5T]: F:core 内部包清单 | R:code:packages/core/CHANGELOG.md,code:packages/core/src/index.ts | A:公共入口 / 构建测试脚本 / contracts 工作区依赖 | S:当前 0.3.1；private 无副作用包，仅发布 dist；运行时只依赖 contracts，发布时随 base-screen 内联，不进入宿主运行时依赖
 tsconfig.build.json[FC2T]: F:core 构建 tsconfig | R:code:packages/core/tsconfig.json | A:- | S:继承基础配置排除测试
 tsconfig.json[FC3T]: F:core TypeScript 编译配置 | R:- | A:- | S:ESM 模块与严格检查配置
 
@@ -739,9 +735,9 @@ legibility.ts[DA7T]: F:目标屏参数到最小可读字号的换算 | R:code:pa
 validate-semantics.ts[FG8T]: F:Core 语义不变量校验 | R:code:packages/core/src/geometry/bounds.ts | A:validateCoreSemantics | S:契约负责结构与资源上限，Core 校验祖先深度≤256 等额外领域不变量
 
 ===/<repository>/packages/engine/===
-CHANGELOG.md[SG7L]: F:engine 包变更日志 | R:code:packages/engine/package.json,code:packages/engine/etc/engine.api.md | A:设计器会话与画布 / 数据源作者面与交互收敛 / 蓝图及插件编排变更 | S:0.3.0 汇总数据编辑、蓝图与智能体作者面变更；当前还包含数据面板重入和变量浮层稳定性修复；历史能力以源码、测试与 API 报告为准
+CHANGELOG.md[SG7L]: F:engine 包变更日志 | R:code:packages/engine/package.json,code:packages/engine/etc/engine.api.md | A:设计器会话与画布 / 数据源作者面与交互收敛 / 蓝图及插件编排变更 | S:0.3.1 汇总平级画布目标蓝图与旧局部画布兼容；0.3.0 汇总数据编辑、蓝图与智能体作者面变更；历史能力以源码、测试与 API 报告为准
 README.md[SG4T]: F:engine 包说明 | R:code:packages/engine/package.json | A:- | S:说明引擎包职责与设计器会话编排定位
-package.json[FV5T]: F:engine 内部包清单 | R:code:packages/engine/CHANGELOG.md,code:packages/engine/src/index.ts | A:主入口与宿主令牌导出 / 构建检查脚本 / contracts、core、plugin-core、renderer 依赖 | S:当前 0.3.0；private 包；host-tokens.css 是唯一 sideEffects；build 清理 vendor JS 并生成宿主令牌，发布时内联进 base-screen
+package.json[FV5T]: F:engine 内部包清单 | R:code:packages/engine/CHANGELOG.md,code:packages/engine/src/index.ts | A:主入口与宿主令牌导出 / 构建检查脚本 / contracts、core、plugin-core、renderer 依赖 | S:当前 0.3.1；private 包；host-tokens.css 是唯一 sideEffects；build 清理 vendor JS 并生成宿主令牌，发布时内联进 base-screen
 tsconfig.build.json[FO4T]: F:引擎构建期声明输出的编译配置 | R:code:packages/engine/tsconfig.json | A:- | S:继承基础配置，仅输出声明与 sourceMap，排除测试夹具与 vendor 目录
 tsconfig.json[FO4T]: F:引擎的类型检查编译配置 | R:code:packages/engine/tsconfig.build.json | A:- | S:包级编译选项基线，构建配置在其上追加声明输出
 tsconfig.vendor.json[FO4T]: F:引擎 vendor 代码的独立编译配置 | R:code:packages/engine/tsconfig.json | A:- | S:为内置 moveable 裁剪代码提供与主源码隔离的类型检查范围
@@ -1257,9 +1253,9 @@ designer-element-surface-bindings.ts[EA8M]: F:设计器表面 DOM 事件到控�
 index.ts[FC4T]: F:引擎包的公共入口再导出 | R:code:packages/engine/src/designer-element/base-screen-designer-element.ts | A:- | S:导出插件端口项目控制器设计器元素类与全部公共 API，作为包唯一入口
 
 ===/<repository>/packages/host-kit/===
-CHANGELOG.md[SZ4T]: F:host-kit 包变更日志 | R:code:packages/host-kit/package.json | A:意图编译器 / 行为与蓝图模拟 / 推送与依赖升级 | S:0.3.0 汇总意图解析、布局、组合、行为与多轮迭代，并把蓝图模拟接到 core；历史条目不能当作当前 API
+CHANGELOG.md[SZ4T]: F:host-kit 包变更日志 | R:code:packages/host-kit/package.json | A:意图编译器 / 行为与蓝图模拟 / 推送与依赖升级 | S:0.3.1 仅依赖升级；0.3.0 汇总意图解析、布局、组合、行为与多轮迭代，并把蓝图模拟接到 core；历史条目不能当作当前 API
 README.md[SG5T]: F:host-kit 包能力与接入说明 | R:code:packages/host-kit/src/index.ts | A:项目适配器与 HTTP / 数据集端口与推送订阅 / 意图解析编译布局 / 行为生成、数据验证和多轮会话 | S:只依赖 contracts 与 core，不承载存储、重试或业务降级；SSE 重连交原生 EventSource；单包发布时内部依赖在构建期内联。
-package.json[FO4T]: F:host-kit 包元数据、ESM 导出与构建检查脚本 | R:code:packages/host-kit/CHANGELOG.md | A:包身份与仓库元数据 / ESM 导出 / contracts+core 工作区依赖 / 构建检查测试脚本 | S:当前 0.3.0；private，仅 dist 入包；ESM 无副作用；core 用于可读字号、状态预置与蓝图模拟；build 先清 dist 再 tsc
+package.json[FO4T]: F:host-kit 包元数据、ESM 导出与构建检查脚本 | R:code:packages/host-kit/CHANGELOG.md | A:包身份与仓库元数据 / ESM 导出 / contracts+core 工作区依赖 / 构建检查测试脚本 | S:当前 0.3.1；private，仅 dist 入包；ESM 无副作用；core 用于可读字号、状态预置与蓝图模拟；build 先清 dist 再 tsc
 tsconfig.build.json[FO4T]: F:host-kit 构建期声明输出的编译配置 | R:code:packages/host-kit/tsconfig.json | A:- | S:继承包基础配置追加声明输出
 tsconfig.json[FO4T]: F:host-kit 的类型检查编译配置 | R:code:packages/host-kit/tsconfig.build.json | A:- | S:包级编译选项基线
 
@@ -1277,8 +1273,8 @@ sse-subscribe.ts[IN7M]: F:基于原生 EventSource 的推送订阅 helper | R:co
 subscription-hub.ts[IN7M]: F:推送订阅中心：同键逻辑订阅复用一条上游连接 | R:code:packages/host-kit/src/sse-subscribe.ts | A:createSubscriptionHub | S:复用键只由资源身份与参数派生不混入会话凭证；迟到者先收连接状态再收合成快照；最后订阅者离开 linger 2000ms 后关闭；上游 failed 立即关闭清缓存
 
 ===/<repository>/packages/material/===
-CHANGELOG.md[SZ4M]: F:官方 material 包 0.1.0–0.2.1 变更记录 | R:code:packages/material/package.json | A:检查器描述符与配置组 / 数据源与推送 / 物料渲染 / 状态视图 / 发布依赖 | S:0.2.1 仅依赖升级；0.2.0 记录描述符、推送、渲染盒与状态视图
-package.json[FO4T]: F:官方物料包的元数据、导出与构建脚本 | R:- | A:- | S:当前 0.2.1；私有 workspace 包只发布 dist；auto-register 是唯一声明的副作用入口
+CHANGELOG.md[SZ4M]: F:官方 material 包 0.1.0–0.2.2 变更记录 | R:code:packages/material/package.json | A:检查器描述符与配置组 / 数据源与推送 / 物料渲染 / 状态视图 / 发布依赖 | S:0.2.2 仅依赖升级；0.2.1 仅依赖升级；0.2.0 记录描述符、推送、渲染盒与状态视图
+package.json[FO4T]: F:官方物料包的元数据、导出与构建脚本 | R:- | A:- | S:当前 0.2.2；私有 workspace 包只发布 dist；auto-register 是唯一声明的副作用入口
 tsconfig.build.json[FO4T]: F:material 构建期声明输出的编译配置 | R:code:packages/material/tsconfig.json | A:- | S:继承包基础配置追加声明输出
 tsconfig.json[FO4T]: F:material 的类型检查编译配置 | R:code:packages/material/tsconfig.build.json | A:- | S:包级编译选项基线
 vite.config.ts[FO4T]: F:material 的 Vite 构建配置 | R:- | A:- | S:库模式多入口构建配置，覆盖八种子路径
@@ -1308,8 +1304,8 @@ table.ts[EA7L]: F:表格官方物料的定义、可访问网格与行列事件 |
 text.ts[EA7L]: F:文本官方物料的定义与 manifest | R:code:packages/material/src/base-material.ts | A:文本官方物料定义与 manifest / 前后缀 tag-array 配置 / 文本内容渲染 | S:数据能力含 host-resource 可直接读推送指标，但不开放宿主资源选择入口；垂直居中与底对齐用内层 flex 包装，元素本身保持 block；affixes 最多 16 项且属高级分区，静态装饰不参与绑定与双击编辑，空文案项跳过，间距落在朝向正文一侧
 
 ===/<repository>/packages/plugin-core/===
-CHANGELOG.md[SZ5L]: F:plugin-core 从 0.1.0 到 0.2.2 的契约、运行时与作者面变更记录 | R:- | A:破坏性契约 / 蓝图与组件状态 / 描述符与物料规范 / 数据源与插件能力 | S:0.2.2 随 plugin-sdk 补丁更新；0.2.1 仅依赖升级，0.2.0 切换蓝图节点图并替换旧 relations/rules；历史条目不代表当前状态
-package.json[FO4T]: F:plugin-core 元数据、根导出与构建脚本 | R:- | A:- | S:当前 0.2.2；无导入副作用；唯一外部运行时依赖是 contracts，且只开放根入口
+CHANGELOG.md[SZ5L]: F:plugin-core 从 0.1.0 到 0.2.3 的契约、运行时与作者面变更记录 | R:- | A:破坏性契约 / 蓝图与组件状态 / 描述符与物料规范 / 数据源与插件能力 | S:0.2.3 汇总平级画布目标蓝图并随 plugin-sdk 补丁更新；0.2.2 随 plugin-sdk 补丁更新；0.2.0 切换蓝图节点图并替换旧 relations/rules；历史条目不代表当前状态
+package.json[FO4T]: F:plugin-core 元数据、根导出与构建脚本 | R:- | A:- | S:当前 0.2.3；无导入副作用；唯一外部运行时依赖是 contracts，且只开放根入口
 tsconfig.build.json[FO4T]: F:plugin-core 构建期声明输出的编译配置 | R:code:packages/plugin-core/tsconfig.json | A:- | S:继承包基础配置追加声明输出
 tsconfig.json[FO4T]: F:plugin-core 的类型检查编译配置 | R:code:packages/plugin-core/tsconfig.build.json | A:- | S:包级编译选项基线
 
@@ -1352,8 +1348,8 @@ material-validation-utils.ts[DB7M]: F:物料校验的底层工具函数集 | R:c
 material.ts[FC4T]: F:物料校验公共 API 的再导出 | R:code:packages/plugin-core/src/material/material-manifest.ts | A:- | S:汇总清单解析身份校验保留样式键与 props 校验的导出，不承载实现
 
 ===/<repository>/packages/plugin-manager/===
-CHANGELOG.md[SZ5M]: F:plugin-manager 的激活、能力授权、贡献投影与组合分片变更记录 | R:- | A:运行时贡献 / 原子激活与懒加载 / 能力管线 / 分片贡献 / 故障归因 | S:0.2.1 仅依赖升级；0.2.0 起懒激活、能力授权与组合分片按当前条目执行，历史已知问题不是现状
-package.json[FO4T]: F:plugin-manager 包的元数据、主入口与 remote-sandbox 子路径定义 | R:- | A:- | S:当前 0.2.1；无导入副作用；依赖 contracts 与 plugin-core，远程沙箱经独立子路径导出
+CHANGELOG.md[SZ5M]: F:plugin-manager 的激活、能力授权、贡献投影与组合分片变更记录 | R:- | A:运行时贡献 / 原子激活与懒加载 / 能力管线 / 分片贡献 / 故障归因 | S:0.2.2 仅依赖升级；0.2.1 仅依赖升级；0.2.0 起懒激活、能力授权与组合分片按当前条目执行，历史已知问题不是现状
+package.json[FO4T]: F:plugin-manager 包的元数据、主入口与 remote-sandbox 子路径定义 | R:- | A:- | S:当前 0.2.2；无导入副作用；依赖 contracts 与 plugin-core，远程沙箱经独立子路径导出
 tsconfig.build.json[FO4T]: F:plugin-manager 构建期声明输出的编译配置 | R:code:packages/plugin-manager/tsconfig.json | A:- | S:继承包基础配置追加声明输出
 tsconfig.json[FO4T]: F:plugin-manager 的类型检查编译配置 | R:code:packages/plugin-manager/tsconfig.build.json | A:- | S:包级编译选项基线
 
@@ -1378,8 +1374,8 @@ session.ts[IA6S]: F:插件激活会话与其端口的构造 | R:code:packages/pl
 types.ts[FC7T]: F:插件管理器的公共类型与状态定义 | R:code:packages/plugin-manager/src/preflight-types.ts | A:- | S:状态含未激活激活中活动中停用中失败清理中已清理；激活失败按插件记录不扩散，快照汇总目录与索引
 
 ===/<repository>/packages/plugin-sdk/===
-CHANGELOG.md[SZ5L]: F:plugin-sdk 0.1.0–0.3.2 的物料作者面与外围插件变更记录 | R:- | A:在线物料规格 / L2 模板与 L3 隔离代码 / 描述符、配置组与插件注册 | S:0.3.2 扩展物料定义与包的 define(registry?) 以贯通自定义注册表，并依赖 plugin-core 0.2.2；历史记录不能代替当前契约
-package.json[FO4T]: F:plugin-sdk 元数据、根导出与构建测试脚本 | R:- | A:- | S:当前 0.3.2；无导入副作用；依赖 contracts、core 与 plugin-core，测试命令允许空测试集
+CHANGELOG.md[SZ5L]: F:plugin-sdk 0.1.0–0.3.3 的物料作者面与外围插件变更记录 | R:- | A:在线物料规格 / L2 模板与 L3 隔离代码 / 描述符、配置组与插件注册 | S:0.3.3 仅依赖升级；0.3.2 扩展物料定义与包的 define(registry?) 以贯通自定义注册表，并依赖 plugin-core 0.2.2；历史记录不能代替当前契约
+package.json[FO4T]: F:plugin-sdk 元数据、根导出与构建测试脚本 | R:- | A:- | S:当前 0.3.3；无导入副作用；依赖 contracts、core 与 plugin-core，测试命令允许空测试集
 tsconfig.build.json[FO4T]: F:plugin-sdk 构建期声明输出的编译配置 | R:code:packages/plugin-sdk/tsconfig.json | A:- | S:继承包基础配置追加声明输出
 tsconfig.json[FO4T]: F:plugin-sdk 的类型检查编译配置 | R:code:packages/plugin-sdk/tsconfig.build.json | A:- | S:包级编译选项基线
 
@@ -1415,9 +1411,9 @@ plugin-package.ts[IB6S]: F:插件包的构造与定义 | R:code:packages/plugin-
 plugin-registration.ts[IB8M]: F:宿主侧插件与物料的注册编排 | R:code:packages/plugin-sdk/src/plugin-package.ts | A:- | S:创建期纯数据校验不触浏览器全局；define先对所有tag冲突整体预检，冲突在首个注册前失败；plugin package、material package与definition共享注入registry；同构造函数重复tag视为幂等重放；插件上限128，条目512
 
 ===/<repository>/packages/react/===
-CHANGELOG.md[SZ4S]: F:React 桥接组件的迟挂载、生命周期、独立包迁移与依赖升级记录 | R:- | A:组件挂载 / 物料桥接 / 宿主协议 / 发布迁移 | S:0.2.2 仅跟随 base-screen@0.4.0 升级；桥接包仍须独立安装
+CHANGELOG.md[SZ4S]: F:React 桥接组件的迟挂载、生命周期、独立包迁移与依赖升级记录 | R:- | A:组件挂载 / 物料桥接 / 宿主协议 / 发布迁移 | S:0.2.3 跟随 base-screen@0.4.3 升级；0.2.2 仅跟随 base-screen@0.4.0 升级；桥接包仍须独立安装
 README.md[SZ4T]: F:react 适配包的说明文档 | R:- | A:React 挂载组件与物料适配 / 集成指南入口 | S:说明 React 挂载组件与物料适配的用法；顶部指向消费者集成指南
-package.json[FO4T]: F:React 桥接包的发布元数据、根导出与构建脚本 | R:- | A:- | S:当前 0.2.2；公开发布；React 与 ReactDOM 是 ^19.1.0 peer，不随包内联
+package.json[FO4T]: F:React 桥接包的发布元数据、根导出与构建脚本 | R:- | A:- | S:当前 0.2.3；公开发布；React 与 ReactDOM 是 ^19.1.0 peer，不随包内联
 tsconfig.build.json[FO4T]: F:react 构建期声明输出的编译配置 | R:code:packages/react/tsconfig.json | A:- | S:继承包基础配置追加声明输出
 tsconfig.json[FO4T]: F:react 的类型检查编译配置 | R:code:packages/react/tsconfig.build.json | A:- | S:包级编译选项基线
 vite.config.ts[FO4T]: F:react 适配包的 Vite 构建配置 | R:- | A:- | S:库模式构建入口配置，体量极小
@@ -1430,9 +1426,9 @@ components.ts[IA7M]: F:React 设计器与查看器挂载组件 | R:code:packages
 index.ts[IB7S]: F:React 物料定义与组件入口汇总 | R:code:packages/react/src/components.ts | A:- | S:导出挂载组件与 React 物料定义构造器；桥接渲染的非交互控件用原生 CSS 门控指针事件，规则按属性作用域幂等注入
 
 ===/<repository>/packages/renderer/===
-CHANGELOG.md[SZ5M]: F:renderer 的数据实例化、目录热更新、组件状态、从画布与推送运行时演进记录 | R:- | A:组件状态 / 从画布 / 推送数据源 / 主题与保留样式 / 挂载性能 / 失败策略 | S:0.2.1 仅依赖升级；0.2.0 的节点图、组件状态、从画布与推送仍是当前形态，旧条目仅属历史
+CHANGELOG.md[SZ5M]: F:renderer 的数据实例化、目录热更新、组件状态、从画布与推送运行时演进记录 | R:- | A:组件状态 / 从画布 / 推送数据源 / 主题与保留样式 / 挂载性能 / 失败策略 / Viewer 逐帧更新 | S:0.2.2 支持 Viewer 逐帧原位更新文档并随 base-screen@0.4.3 升级；0.2.0 的节点图、组件状态、从画布与推送仍是当前形态，旧条目仅属历史
 README.md[SZ4T]: F:renderer 包说明 | R:code:packages/renderer/src/index.ts | A:- | S:纯展示不感知设计器；configure 端口在渲染器创建时捕获，之后赋值被拒
-package.json[FO4T]: F:renderer 包的元数据、根导出与构建脚本 | R:- | A:- | S:当前 0.2.1；无导入副作用；仅依赖 contracts、core 与 plugin-core，保持纯展示包边界
+package.json[FO4T]: F:renderer 包的元数据、根导出与构建脚本 | R:- | A:- | S:当前 0.2.2；无导入副作用；仅依赖 contracts、core 与 plugin-core，保持纯展示包边界
 tsconfig.build.json[FO4T]: F:renderer 构建期声明输出的编译配置 | R:code:packages/renderer/tsconfig.json | A:- | S:继承包基础配置追加声明输出
 tsconfig.json[FO4T]: F:renderer 的类型检查编译配置 | R:code:packages/renderer/tsconfig.build.json | A:- | S:包级编译选项基线
 vite.config.ts[FO4T]: F:renderer 的 Vite 构建配置 | R:- | A:- | S:库模式构建入口配置，体量极小
@@ -1482,9 +1478,9 @@ viewer-variable-handles.ts[RG7S]: F:查看器变量写入权限的守卫与句�
 viewer.ts[EA9L]: F:查看器自定义元素的实现 | R:code:packages/renderer/src/viewer/viewer-variable-controller.ts,code:packages/renderer/src/viewer/viewer-blueprint-runtime.ts,code:packages/renderer/src/renderer/renderer.ts,code:packages/renderer/src/sub-canvas-layer.ts | A:自定义元素生命周期 / 逐帧文档原位更新 / 作用域与目标级蓝图计划编译分派 / 数据请求与结果事件 / 变量与画布切换 | S:装载替换重新武装 ready 每文档至多一次；分发中的状态与画布改变排队后分发；setter 只保留值不独立初始化；蓝图编译失败也要撤骨架；带过期角标默认样式；按 scope 与 canvas 选择蓝图计划并回退根计划，canvas change 与 material event 按作用域解析，dataRequests 调 requestDataSource 并以 request-data-result 分发成败，重编译递增请求代次丢弃迟到结果；updateDocumentFrame 先以 skip 预检目录再替换文档，无效帧不改当前文档与在途请求，仅合并仍存在且被宿主改过的 inline 运行时值
 
 ===/<repository>/packages/sdk/===
-CHANGELOG.md[SZ5L]: F:sdk 产品组合入口的版本变更记录 | R:- | A:宿主集成与物料、插件和意图能力的版本记录 | S:0.2.3 将 plugin-core 0.2.2 与 plugin-sdk 0.3.2 纳入产品组合；0.2.2 汇总自由版面参考图、框架物料、条件操作符和插件菜单能力
+CHANGELOG.md[SZ5L]: F:sdk 产品组合入口的版本变更记录 | R:- | A:宿主集成与物料、插件和意图能力的版本记录 | S:0.2.4 纳入 base-screen@0.4.3、renderer 逐帧更新与平级画布目标蓝图；0.2.3 将 plugin-core 0.2.2 与 plugin-sdk 0.3.2 纳入产品组合；0.2.2 汇总自由版面参考图、框架物料、条件操作符和插件菜单能力
 README.md[SZ4T]: F:sdk 包的说明文档 | R:- | A:- | S:说明产品 SDK 的接入与运行时用法
-package.json[FO4T]: F:私有 sdk 组合包元数据、子路径导出与构建脚本 | R:- | A:- | S:当前 0.2.3；私有包仅发布 dist；sideEffects 限自动注册与宿主令牌；内部依赖用 workspace，构建复制引擎令牌
+package.json[FO4T]: F:私有 sdk 组合包元数据、子路径导出与构建脚本 | R:- | A:- | S:当前 0.2.4；私有包仅发布 dist；sideEffects 限自动注册与宿主令牌；内部依赖用 workspace，构建复制引擎令牌
 tsconfig.build.json[FO4T]: F:sdk 构建期声明输出的编译配置 | R:code:packages/sdk/tsconfig.json | A:- | S:继承包基础配置追加声明输出
 tsconfig.json[FO4T]: F:sdk 的类型检查编译配置 | R:code:packages/sdk/tsconfig.build.json | A:- | S:包级编译选项基线
 vite.config.ts[FO4T]: F:sdk 的 Vite 构建配置 | R:- | A:- | S:库模式多子路径构建入口配置
@@ -1530,9 +1526,9 @@ viewer-runtime.ts[IA5T]: F:只读查看器运行时的构造 | R:code:packages/s
 viewer.ts[IB5T]: F:查看器子路径的元素注册与 API 汇总 | R:code:packages/sdk/src/definition.ts | A:- | S:定义 BASE_SCREEN_VIEWER_TAG_NAME，注册查看器元素并再导出配置元素类挂载选项与运行时构造
 
 ===/<repository>/packages/vue/===
-CHANGELOG.md[SZ4S]: F:Vue 适配包的版本变更记录 | R:- | A:- | S:0.2.2 仅跟随 base-screen@0.4.0 升级；0.2.1 也只是依赖升级
+CHANGELOG.md[SZ4S]: F:Vue 适配包的版本变更记录 | R:- | A:- | S:0.2.3 跟随 base-screen@0.4.3 升级；0.2.2 仅跟随 base-screen@0.4.0 升级；0.2.1 也只是依赖升级
 README.md[SZ4T]: F:vue 适配包的说明文档 | R:- | A:Vue 挂载组件与物料适配 / 集成指南入口 | S:说明 Vue 挂载组件与物料适配的用法；顶部指向消费者集成指南
-package.json[FO4T]: F:Vue 适配包的元数据、入口与构建脚本 | R:- | A:- | S:当前 0.2.2；仅发布 dist 的公开 ESM 包；依赖 base-screen，Vue ^3.5.0 为 peer，sideEffects false
+package.json[FO4T]: F:Vue 适配包的元数据、入口与构建脚本 | R:- | A:- | S:当前 0.2.3；仅发布 dist 的公开 ESM 包；依赖 base-screen，Vue ^3.5.0 为 peer，sideEffects false
 tsconfig.build.json[FO4T]: F:vue 构建期声明输出的编译配置 | R:code:packages/vue/tsconfig.json | A:- | S:继承包基础配置追加声明输出
 tsconfig.json[FO4T]: F:vue 的类型检查编译配置 | R:code:packages/vue/tsconfig.build.json | A:- | S:包级编译选项基线
 vite.config.ts[FO4T]: F:vue 适配包的 Vite 构建配置 | R:- | A:- | S:库模式构建入口配置，体量极小
@@ -1546,8 +1542,8 @@ global-styles.ts[IB6T]: F:全局样式的收集与传播辅助 | R:code:packages
 index.ts[IB7M]: F:Vue 物料定义与组件入口汇总 | R:code:packages/vue/src/components.ts,code:packages/vue/src/global-styles.ts | A:- | S:导出挂载组件与 Vue 物料定义构造器；挂载前把全局样式传播进 shadow root 使组件库首次初始化拿到正确尺寸；非交互控件用 CSS 门控指针事件
 
 ===/<repository>/plugins/plugin-materials/===
-CHANGELOG.md[SZ5S]: F:大屏物料插件 0.1.0–0.2.1 变更记录 | R:- | A:- | S:0.2.1 仅依赖升级；0.2.0 记录容器、组合分片与作者面收敛，旧键失败关闭
-package.json[FO4T]: F:大屏物料插件包的元数据、入口与构建脚本 | R:- | A:- | S:当前 0.2.1；私有 ESM 包仅发布 dist；contracts/plugin-core/plugin-sdk 为内部依赖，ECharts 同时为 peer/dev，sideEffects false
+CHANGELOG.md[SZ5S]: F:大屏物料插件 0.1.0–0.2.2 变更记录 | R:- | A:- | S:0.2.2 仅依赖升级；0.2.1 仅依赖升级；0.2.0 记录容器、组合分片与作者面收敛，旧键失败关闭
+package.json[FO4T]: F:大屏物料插件包的元数据、入口与构建脚本 | R:- | A:- | S:当前 0.2.2；私有 ESM 包仅发布 dist；contracts/plugin-core/plugin-sdk 为内部依赖，ECharts 同时为 peer/dev，sideEffects false
 tsconfig.build.json[FO4T]: F:plugin-materials 构建期声明输出的编译配置 | R:code:plugins/plugin-materials/tsconfig.json | A:- | S:继承包基础配置追加声明输出
 tsconfig.json[FO4T]: F:plugin-materials 的类型检查编译配置 | R:code:plugins/plugin-materials/tsconfig.build.json | A:- | S:包级编译选项基线
 
@@ -1644,13 +1640,13 @@ scope-report.mjs[FO7M]: F:测试范围报告的落盘与历史 | R:code:tooling/
 stable-global-variables.mjs[FO7M]: F:全局变量稳定 id 的一次性迁移脚本 | R:code:tooling/checks/packages.mjs | A:- | S:把按名字寻址的变量及组件、蓝图中的引用迁成稳定 id；名字歧义、静态值缺失或未知引用即抛错
 
 ===/<repository>/tooling/screen-mcp-server/===
-CHANGELOG.md[SZ4T]: F:@base-screen/mcp-server 的版本功能与发布记录 | R:code:tooling/screen-mcp-server/package.json | A:首次发布 / 发布物修复 / 在线物料规格体检工具 | S:发布版本以 package.json 为准
+CHANGELOG.md[SZ4T]: F:@base-screen/mcp-server 的版本功能与发布记录 | R:code:tooling/screen-mcp-server/package.json | A:首次发布 / 发布物修复 / 在线物料规格体检工具 / 候选文档续编辑 | S:0.2.0 允许 apply_screen_commands 在调用方候选文档上续编辑并新增 audit_material_spec；发布版本以 package.json 为准
 README.md[SG7T]: F:Screen MCP 消费者安装、Codex配置、18项工具与宿主边界说明 | R:code:tooling/screen-mcp-server/package.json,code:tooling/screen-mcp-server/server.mjs,code:tooling/screen-mcp-server/provider.mjs | A:安装与Codex配置 / 文档工具与资源 / 连续候选编辑 / 在线规格体检 / 宿主上下文 / 持久化边界 / smoke验证 | S:服务不查询宿主目录或业务数据；apply_screen_commands不保留候选且不改变加载快照；候选保存与发布归宿主
 apis.mjs[FB6T]: F:从 Base Screen 公开子路径装载 MCP 所需 API 并验证导出 | R:code:tooling/screen-mcp-server/provider.mjs,code:packages/base-screen/src/plugin-sdk.ts | A:contracts / core / host-kit / plugin-sdk 导出集合 / 缺失导出断言 | S:只从 Base Screen 公开子路径导入；必需导出缺失时启动失败
 document.mjs[FB5T]: F:屏幕文档的读取辅助 | R:code:tooling/screen-mcp-server/provider.mjs | A:- | S:从 provider 读取 canonical 文档并提供摘要与完整视图
 export-host-screen.mjs[FB6S]: F:宿主屏幕的导出脚本 | R:code:tooling/screen-mcp-server/provider.mjs | A:- | S:把当前宿主屏幕导出为可复用的文档或 fixture 文件
 fixture-screen.json[FB4T]: F:屏幕 MCP 的示例文档 | R:- | A:- | S:含一个文本组件、一个文档级数据集实例，蓝图为空 nodes/edges
-package.json[FV5T]: F:monorepo根包工作区清单与验证入口 | R:code:tooling/codex/sync-skills.mjs,code:tooling/screen-mcp-server/smoke.mjs | A:构建与格式检查 / Codex Skill同步和一致性校验 / MCP stdio验证 / tarball发布门禁 | S:verify:fast先校验Codex Skill镜像；verify:screen-mcp运行真实stdio smoke，逐项核对18个工具和3个资源。
+package.json[FV5T]: F:@base-screen/mcp-server 的发布元数据与 files 清单 | R:code:tooling/screen-mcp-server/CHANGELOG.md,code:tooling/screen-mcp-server/server.mjs | A:bin 与 files / publishConfig 与仓库信息 / MCP 工具测试脚本 | S:当前 0.2.0；公开发布到 npmjs；bin base-screen-mcp 指向 server.mjs，files 仅含 apis/document/provider/server/README；依赖 MCP SDK、base-screen 与 zod
 provider.mjs[FB9L]: F:Screen MCP只读快照操作、意图数据分析与在线物料规格体检提供者 | R:code:tooling/screen-mcp-server/apis.mjs,code:tooling/screen-mcp-server/server.mjs | A:文档校验与候选 / 连续命令候选 / 布局可访问性与意图 / 数据画像 / 蓝图模拟 / 在线物料规格编译体检 | S:物料体检复用plugin-sdk且只返回体检结果和Manifest预览；候选可由调用方显式传回下一轮；不检查宿主目录、不扫描或运行L3源码、不保存或发布
 server.mjs[FB7M]: F:Base Screen文档MCP的资源、18项工具schema与stdio CLI | R:code:tooling/screen-mcp-server/apis.mjs,code:tooling/screen-mcp-server/provider.mjs,code:tooling/screen-mcp-server/package.json | A:3个JSON资源 / 文档操作工具 / 候选文档连续编辑输入 / L2与L3规格体检 / 宿主边界 / --screen启动 | S:文档与物料工具都只返回校验或候选；不写回宿主项目、不运行L3沙箱，候选状态不由服务器保留
 smoke.mjs[TQ6M]: F:Screen MCP完整stdio资源与工具行为冒烟 | R:code:tooling/screen-mcp-server/server.mjs | A:工具与资源清单 / 两轮候选编辑 / 意图数据布局蓝图 / L2-L3规格体检 / 阻断和警告结果 / 快照不变式 | S:校验L2/L3、非法规格、阻断项仍伴随Manifest、警告与占位标签；第二轮显式传回第一轮候选，原始快照保持不变且不访问宿主数据
@@ -1678,14 +1674,18 @@ assert-workbench.mjs[FB9L]: F:工作台外壳、项目与作者流的浏览器�
 assert-blueprint.mjs[FB9L]: F:蓝图工作台与相关作者流的浏览器断言 | R:code:tooling/verification/browser-harness/main.ts | A:蓝图工作台 / 文本提交 / 语义图表作者流 | S:覆盖蓝图工作台、组件文本提交与语义图表作者流；按当前密度核对拖动偏移与 30px 控件，基础密度也检查 zIndex；快捷样式先展开预设；陈旧 revision 失败关闭；内部事件面板只读
 
 ===/<repository>/tooling/verification/browser-harness/===
+agent-stream-preview.html[FB7M]: F:外部智能体逐帧预览页面骨架 | R:code:tooling/verification/browser-harness/agent-stream-preview.ts | A:- | S:演示 Viewer.updateDocumentFrame 逐帧搭建看板、同 id 组件原位复用、无效帧保持上一帧与 skip 跳过不支持组件；提供重放、发送无效帧、插入不支持组件按钮与诊断状态区
+agent-stream-preview.ts[FB8L]: F:外部智能体逐帧预览的帧序列与交互驱动 | R:code:tooling/verification/browser-harness/agent-stream-preview.html | A:帧文档构造 / 重放与定时推进 / 无效帧与不支持组件测试 | S:每帧编译为完整 ScreenDocument 后调用 updateDocumentFrame；不支持类型 base.unsupported 触发 skip 策略；活动运行以 activeRun 防止过期定时器写入
+asset-url.ts[FB5T]: F:把 public 根相对资源解析为当前部署基路径 | R:- | A:- | S:读取 import.meta.env.BASE_URL 并补齐尾部斜杠；dev 下 BASE_URL 为 / 返回原路径，Pages 构建为 /base-screen/ 时返回带基路径地址
 board-composition-fixture.ts[FB7M]: F:大屏组合场景的固定文档夹具 | R:code:tooling/verification/browser-harness/main.ts | A:- | S:提供由原子物料组合的大屏文档供浏览器验证复用
-cases.html[FB8L]: F:浏览器验证专项案例的页面骨架 | R:code:tooling/verification/browser-harness/cases.ts | A:- | S:标题 Base Screen 专项案例，加载 cases.ts 承载案例列表、筛选与导航
-cases.ts[FB7M]: F:专项案例目录页的渲染与交互 | R:code:tooling/verification/browser-harness/feature-case-catalog.ts | A:专项案例目录与筛选 / 局部切换与循环嵌套示例项 / 范式组件展示 gallery 入口 | S:按包筛选与搜索案例，渲染基线卡、案例卡与可复制的验证命令，含键盘导航与空态；默认案例含局部切换与循环嵌套示例，范式组件展示走 ?designer&gallery
+cases.html[FB8L]: F:浏览器验证专项案例的页面骨架 | R:code:tooling/verification/browser-harness/cases.ts | A:- | S:标题 Base Screen 专项案例，加载 cases.ts 承载案例列表、筛选与导航；链接指向首页 index.html 与 designer.html 设计器入口
+cases.ts[FB7M]: F:专项案例目录页的渲染与交互 | R:code:tooling/verification/browser-harness/feature-case-catalog.ts | A:专项案例目录与筛选 / 局部切换与循环嵌套示例项 / 范式组件展示 gallery 入口 | S:按包筛选与搜索案例，渲染基线卡、案例卡与可复制的验证命令，含键盘导航与空态；设计器链接统一走 designer.html?designer 或 ?designer&gallery，新增外部智能体逐帧预览入口
 component-workshop-host.ts[FB5T]: F:harness 中挂载组件工坊 | R:code:examples/vanilla-host/src/screen/component-workshop.ts | A:- | S:复用三端示例同一份工坊实现，存储换成 localStorage 并重建 catalog 后刷新；只在带 workshop 参数时挂载，避免固定按钮干扰命中测试
+designer.html[FB8L]: F:浏览器验证主页面（设计器 harness）骨架 | R:code:tooling/verification/browser-harness/main.ts | A:- | S:标题 Base Screen Browser Harness，加载 main.ts 承载设计器与查看器验证场景；由 ?designer、?designer&verify 等带查询参数路由到，原目录链接指向 cases.html
 feature-case-catalog.ts[FB7M]: F:浏览器专项案例的元数据、命令与查询生成 | R:code:tooling/verification/browser-harness/feature-cases.ts | A:案例标题与说明 / 影响包 / 聚焦用例 / 验证命令 / 压力分组标记 / URL 查询 | S:每个 id 必须有对应 applier；查询统一带 designer 与 case，仅 stressGrouping 为真时附加压力参数；目录本身不执行案例，也不持有设计器状态。
 feature-cases.ts[FB9L]: F:浏览器专项案例的应用、URL 分发与停靠栏交互 | R:code:tooling/verification/browser-harness/feature-case-catalog.ts,code:tooling/verification/browser-harness/main.ts | A:URL 历史与案例停靠栏 / 智能体提案与流式 / 真实目录组合产物 / 示例数据 / 插件与数据面板 / 组合分片插入 | S:CASE_APPLIERS 用 satisfies 保证目录全覆盖；压力参数与案例不一致时先导航再应用；组合分片只调用 insertComponentFragment 一次建四节点；智能体组合案例用真实目录编译。
-hosted-material-package.ts[FB9L]: F:宿主托管物料包的验证夹具 | R:code:tooling/verification/browser-harness/main.ts | A:- | S:定义供浏览器验证的宿主托管物料包，用于验证物料包注册与目录构建通路
-index.html[FB7M]: F:浏览器验证主页面骨架 | R:code:tooling/verification/browser-harness/main.ts | A:- | S:标题 Base Screen Browser Harness，加载 main.ts 承载设计器与查看器验证场景
+hosted-material-package.ts[FB9L]: F:宿主托管物料包的验证夹具 | R:code:tooling/verification/browser-harness/main.ts,code:tooling/verification/browser-harness/asset-url.ts | A:- | S:定义供浏览器验证的宿主托管物料包，用于验证物料包注册与目录构建通路；封面等根相对资源经 assetUrl 适配部署基路径
+index.html[FB8L]: F:静态演示站公开落地页 | R:code:tooling/verification/browser-harness/vite.config.ts,code:docs/screenshots/designer.jpg | A:Hero 与安装命令 / 在线入口卡片 / 界面实拍 / 接入代码与差异化说明 | S:根地址 / 无查询参数时由 vite 返回本页；所有演示链接指向 designer.html、cases.html、agent-stream-preview.html 等；截图来自 ./screenshots 下的 docs/screenshots 真实截图，构建时复制到 dist-pages/screenshots
 inspector-control-fixture.ts[FB7M]: F:检查器控件样例的夹具 | R:code:tooling/verification/browser-harness/feature-cases.ts | A:- | S:定义自定义检查器控件物料类型供验证插件作者面路径
 l3-isolation-bench.mjs[TQ8M]: F:L3 隔离技术矩阵的批量浏览器测量与沙箱路由验收 | R:code:tooling/verification/browser-harness/l3-isolation.html,code:tooling/verification/browser-harness/l3-isolation.ts,code:tooling/verification/browser-verification.mjs | A:画布与 ECharts 矩阵 / SDK 与路由组 / 首帧帧率更新延迟 / 进程内存采样 / 设计器拖选 / 顶层沙箱隔离核验 | S:不进 verify:m0，需运行中的示例后端与系统 Edge；结果写到 tmp-l3-bench 组文件和截图；只有 sdknet 路由组要求后端 3000 端口，顶层打开沙箱必须是不透明源且存储读取失败。
 l3-isolation.html[FQ6T]: F:L3 隔离测量页的静态挂载外壳 | R:code:tooling/verification/browser-harness/l3-isolation.ts | A:data-stage 宿主挂载点 / data-result 结果面板 / 深色全高布局 | S:HTML 只提供舞台与结果两个挂载点；测量、安全策略与结果写入全在 l3-isolation.ts，不得在页面内复制实现。
@@ -1693,7 +1693,7 @@ l3-isolation.ts[TQ9L]: F:L3 隔离、SDK 沙箱与真实路由的综合测量页
 loading-states.html[FB8M]: F:加载态观察的页面 | R:code:tooling/verification/browser-harness/loading-states.ts | A:- | S:为加载态骨架与超时兜底提供观察页面
 loading-states.ts[FB8M]: F:加载态观察页的驱动逻辑 | R:code:tooling/verification/browser-harness/main.ts | A:- | S:依次演示设计器骨架、文档加载、查看器骨架与物料加载转圈；文档加载期 catalog 立即注入，只显示空画布与状态栏文本
 loop-nesting-demo.ts[FB8L]: F:页面与弹窗循环嵌套蓝图示例文档 | R:code:tooling/verification/browser-harness/main.ts | A:常驻主画布公共层 / 设备页与告警页各自蓝图 / 循环打开弹窗与切页 / request-data 动作写变量 / 数据集与变量夹具 | S:主画布左右内容用 belowSubCanvas 常驻，透明页面只绘制中间模块；设备页与告警页及两种弹窗可交替打开形成循环嵌套；告警详情请求结果写入变量供弹窗绑定，失败只写安全摘要；5 个手动刷新数据集带 inline alertId 参数
-main.ts[FB9L]: F:浏览器验证的引导入口、插件装配与交付面展示 | R:code:tooling/verification/browser-harness/feature-cases.ts | A:元素与插件注册 / 插件快照断言 / 官方宿主与草稿目录 / 默认循环嵌套示例与 gallery 展示 / 标签页案例文档 / 作用域与 belowSubCanvas 组件工厂 / 专项案例 URL / 宿主端口 | S:?designer 默认加载页面与弹窗循环嵌套示例，范式组件展示改走 ?designer&gallery，verify、case、workshop 与压力模式改用验证文档；面板标签须在 manager 激活前注册；外部物料包经宿主受控 import；插件贡献只读 manager 快照，不复刻字面量索引；browser harness 的插件授权明确包含 data.process；组件工厂支持 scopeId、belowSubCanvas、dataValue、dataBinding 与 staticBinding。
+main.ts[FB9L]: F:浏览器验证的引导入口、插件装配与交付面展示 | R:code:tooling/verification/browser-harness/feature-cases.ts,code:tooling/verification/browser-harness/asset-url.ts | A:元素与插件注册 / 插件快照断言 / 官方宿主与草稿目录 / 默认循环嵌套示例与 gallery 展示 / 标签页案例文档 / 作用域与 belowSubCanvas 组件工厂 / 专项案例 URL / 宿主端口 | S:?designer 默认加载页面与弹窗循环嵌套示例，范式组件展示改走 ?designer&gallery，verify、case、workshop 与压力模式改用验证文档；封面等资源经 assetUrl 适配部署基路径；面板标签须在 manager 激活前注册；外部物料包经宿主受控 import；插件贡献只读 manager 快照，不复刻字面量索引；browser harness 的插件授权明确包含 data.process；组件工厂支持 scopeId、belowSubCanvas、dataValue、dataBinding 与 staticBinding。
 plugin-panel-element.ts[FB5T]: F:插件面板元素的夹具 | R:code:tooling/verification/browser-harness/main.ts | A:- | S:定义供验证的插件面板自定义元素
 push.html[FB5T]: F:推送数据源探针页骨架 | R:code:tooling/verification/browser-harness/push.ts | A:- | S:上方设计器只拉取不订阅，下方查看器订阅；事件由页面暴露的 emit 按需投递
 push.ts[FB7M]: F:推送数据源浏览器探针页的宿主实现 | R:code:tooling/verification/browser-harness/dataset/assert-push.mjs | A:- | S:宿主资源端口由页面实现，subscribe 只登记不自推；标量快照、时序增量、静默超时三类资源加只拉取对照组；向已退订 sink 投递以证明 abort 后事件被丢弃
@@ -1703,7 +1703,7 @@ system.html[FB4T]: F:设计系统清单的页面 | R:code:tooling/verification/b
 template-materials.ts[FQ8L]: F:验证工程使用的六种 L2 模板物料规格 | R:code:tooling/verification/browser-harness/templates.ts,code:packages/plugin-sdk/src/material-template.ts | A:水位图 / 翻牌器 / 环形仪表 / 状态灯 / 折线 / 装饰边框 / 数据字段事件与动画 | S:规格只存在于验证工程且不含渲染代码；每份必须通过模板体检；用于验证受限图元、表达式与动画最小集够用，不得被产品运行时隐式依赖。
 templates.html[FQ5T]: F:L2 模板与手写物料对照页的静态外壳 | R:code:tooling/verification/browser-harness/templates.ts | A:换组读数按钮 / 事件提示 / 体检与反例输出 / 对照网格挂载点 | S:HTML 只提供外壳和挂载点；模板注册、反例体检、文档生成与事件展示全在 templates.ts，不得在页面内复制。
 templates.ts[TQ8M]: F:L2 模板物料与手写实现并排验收页 | R:code:tooling/verification/browser-harness/template-materials.ts,code:plugins/plugin-materials/src/index.ts | A:模板注册与体检 / 手写对照文档 / TPL 反例输出 / 换组读数 / 查看器诊断与事件 / 全局调试句柄 | S:每份模板规格发布前都必须零体检错误，否则页面直接失败；反例只展示诊断不注册；动画和事件只在交互态生效；结果暴露在 __templateHarness 供浏览器断言读取。
-vite.config.ts[FB5T]: F:浏览器验证的 Vite 源码别名、监听、根路径导航与 API 代理 | R:- | A:@base-screen 源码别名 / base-screen 子路径别名 / packages watcher / Vue define / /api 代理 / 根路径导航页改写 | S:产品子路径必须先于裸包精确匹配，base-screen/engine 也直连源码；watcher 显式加入 packages；/api 代理到 127.0.0.1:3000，harness 不自带临时沙箱路由；仅在无查询参数的 / 改写为 cases.html，带查询参数时保留 index.html 设计器入口，避免 Playwright 链路被截断
+vite.config.ts[FB5T]: F:浏览器验证的 Vite 别名、多页静态构建、根路径路由与截图插件 | R:code:tooling/verification/browser-harness/designer.html,code:tooling/verification/browser-harness/index.html | A:@base-screen 源码别名 / 多页 build 输入 / 根路径路由 / docs-screenshots 截图服务与复制 / /api 代理 | S:产品子路径必须先于裸包精确匹配；watcher 显式加入 packages；无查询参数 / 返回落地页 index.html，带查询参数时改写为 designer.html 保留 Playwright 链路；HARNESS_PAGES 作为 build 入口，docs/screenshots 由 dev 中间件与 writeBundle 复制到产物；/api 代理到 127.0.0.1:3000
 
 ===/<repository>/tooling/verification/browser-harness/canvas/===
 assert-canvas.mjs[FB9L]: F:画布基础、内容裁剪与坐标精度的浏览器断言 | R:code:tooling/verification/browser-harness/run-browser-harness.mjs,code:tooling/verification/browser-harness/shared/harness-utils.mjs | A:初始指针与键盘焦点 / 基础手势与菜单 / 内容裁剪和预览 / 标尺参考线 / 缩放网格与 resize | S:指针聚焦无 focus ring、键盘聚焦有；内容 clip 不裁作者覆盖层，预览 hidden；参考线不改文档、置于所有组件之上并可双击删除；缩放锚定中心，标尺随缩放/resize 重绘；Alt 复制按当前组件数增量
